@@ -53,12 +53,12 @@ Ghi chú: ________________________________________________
 - [ ] Điền: bệnh nhân mới, dịch vụ `CT-SN`, máy `CT-01`
 - [ ] Bấm "Tạo mới" → ca mới xuất hiện ở tab **Chờ**, trạng thái "Chờ thực hiện"
 - [ ] Ca có **mã phiếu tự sinh** (không phải ô trống)
-- [ ] ⚠️ **Thử lỗi `L1`:** nhập ngày sinh `2030-01-01` → form có chặn không? (hiện tại **KHÔNG**)
+- [ ] [LƯU Ý] **Thử lỗi `L1`:** nhập ngày sinh `2030-01-01` → form có chặn không? (hiện tại **KHÔNG**)
 
 Trạng thái sau: `SCHEDULED` · Ghi chú: ______________________
 
 ### Bước 3 — Đẩy ảnh DICOM + chuyển "Chưa đọc" (T2) · **TC-03, TC-15**
-> 🚫 **Bị chặn bởi `D12-01`** — bộ ảnh DICOM mẫu chưa có (`doc/12` mục 3.3). Bỏ qua và ghi lý do.
+> [CHẶN] **Bị chặn bởi `D12-01`** — bộ ảnh DICOM mẫu chưa có (`doc/12` mục 3.3). Bỏ qua và ghi lý do.
 - [ ] *(nếu có ảnh)* `storescu -c VRRIS_PACS@localhost:4242 --bind SIM_CT01 <thư-mục-study>` không lỗi
 - [ ] Nhập tay `study_instance_uid` vào ca
 - [ ] Ca chuyển tab **Đã thực hiện**, trạng thái "Chưa đọc"
@@ -78,7 +78,7 @@ Trạng thái sau: `READING` · Ghi chú: ______________________
 - [ ] Mở mục Báo cáo, nhập **Kỹ thuật** và **Kết luận**
 - [ ] Thử bấm "Chốt đọc" khi **chưa** nhập đủ → nút bị khóa, tooltip giải thích
 - [ ] Nhập đủ → "Chốt đọc" bấm được → trạng thái "Đọc xong"
-- [ ] ⚠️ Lưu ý `UX-02`: nút ghi "Chốt đọc" nhưng hộp thoại ghi "Lưu báo cáo chính thức"
+- [ ] [LƯU Ý] Lưu ý `UX-02`: nút ghi "Chốt đọc" nhưng hộp thoại ghi "Lưu báo cáo chính thức"
 
 Trạng thái sau: `READ` · Ghi chú: ________________________
 
@@ -86,27 +86,27 @@ Trạng thái sau: `READ` · Ghi chú: ________________________
 - [ ] Đăng nhập `bsduyet` → vào sẵn tab "Đã thực hiện"
 - [ ] "Mở ca để duyệt" → trạng thái "Đang duyệt"
 - [ ] "Duyệt" → trạng thái "Duyệt xong"
-- [ ] ⚠️ **Thử vượt quyền:** đăng nhập `admin` ở ca "Đang duyệt" → **không** được thấy nút "Duyệt"
+- [ ] [LƯU Ý] **Thử vượt quyền:** đăng nhập `admin` ở ca "Đang duyệt" → **không** được thấy nút "Duyệt"
       (RBAC-06 / D15)
 
 Trạng thái sau: `APPROVED` · Ghi chú: ____________________
 
 ### Bước 7 — `admin` xem audit log · **TC-07**
-> ⬜ **Frontend chưa có màn này** (`doc/13` mục 5.2). Phương án thay thế: xem bảng `audit_log`
+> [CHƯA] **Frontend chưa có màn này** (`doc/13` mục 5.2). Phương án thay thế: xem bảng `audit_log`
 > trực tiếp bằng DBeaver.
 - [ ] Thấy đủ dòng cho các bước 2–6, đúng `actor_username` và thời điểm
 
 Bỏ qua vì: ______________________________________________
 
 ### Bước 8 — Xem danh sách lệch dữ liệu HIS↔RIS · **TC-08**
-> ⬜ **Frontend chưa có màn này** (`doc/01-scope` mục 11). Thay thế: xem bảng `identity_conflict`
+> [CHƯA] **Frontend chưa có màn này** (`doc/01-scope` mục 11). Thay thế: xem bảng `identity_conflict`
 > bằng DBeaver.
 - [ ] `TEST0002`: thấy dòng `PENDING`, năm sinh RIS `1958` ≠ HIS `1952`
 - [ ] Hệ thống **không** tự động ghi đè
 
 Bỏ qua vì: ______________________________________________
 
-### Bước 9 — Kiểm cột Tuổi · **TC-09** ⭐ quan trọng
+### Bước 9 — Kiểm cột Tuổi · **TC-09** quan trọng
 - [ ] Mở tab **Chờ** (cột "Tuổi" chỉ có ở tab này)
 - [ ] `TEST0001` (đủ ngày sinh) → tuổi **chính xác**, không có dấu `~`
 - [ ] `TEST0003` (chỉ tháng) → tuổi **xấp xỉ**, có dấu `~`
@@ -121,7 +121,7 @@ Ghi chú: ________________________________________________
 - [ ] Chọn ca `SCHEDULED` chưa có ảnh → nút "Hủy ca" bấm được
 - [ ] Bấm → hộp thoại "Hủy ca" mở ra, có ô **Lý do \***
 - [ ] Để trống lý do → nút xác nhận **bị khóa**
-- [ ] ⚠️ **Thử `UX-01`:** để trống lý do — có **thông báo lỗi dạng chữ** nào trên màn hình không?
+- [ ] [LƯU Ý] **Thử `UX-01`:** để trống lý do — có **thông báo lỗi dạng chữ** nào trên màn hình không?
       (hiện tại **KHÔNG**, chỉ có tooltip khi trỏ chuột)
 - [ ] Nhập chỉ **khoảng trắng** → vẫn bị khóa (đúng)
 - [ ] Nhập lý do thật → xác nhận được → trạng thái "Đã hủy"
@@ -189,6 +189,6 @@ kiểm tay khi đổi bảng quyền trong `auth.ts`.
 | Số bước bỏ qua | ______ (lý do đã ghi ở từng bước) |
 | Lỗi **mới** phát hiện | ______ → ghi vào `reports/bug-report.md` |
 | Lỗi **Nặng** còn mở | ______ |
-| **Kết luận: đủ điều kiện deploy?** | ☐ Có ☐ Không — vì: ____________________ |
+| **Kết luận: đủ điều kiện deploy?** | [ ] Có [ ] Không — vì: ____________________ |
 
 Người chạy: ________________  Ngày: ________  Ký: ________

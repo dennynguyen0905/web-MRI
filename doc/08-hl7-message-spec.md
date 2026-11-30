@@ -5,7 +5,7 @@ Tài liệu con của `README.md`, mục 6B ([T4–T5] Đặc tả message `ORM^
 | Phiên bản | **0.1 — NHÁP, đề xuất chờ nhóm xác nhận** |
 |---|---|
 | Ngày | 2026-11-05 |
-| Trạng thái | Bản khung đầy đủ cấu trúc và ví dụ, nhưng **mọi lựa chọn kỹ thuật (phiên bản HL7, bảng field, ORC-1, schema JSON) là đề xuất của tài liệu, chưa được nhóm xác nhận.** Không dùng làm căn cứ để code cho tới khi các ô ❓ được chốt — cùng quy ước với `07-pacs-dicom.md` |
+| Trạng thái | Bản khung đầy đủ cấu trúc và ví dụ, nhưng **mọi lựa chọn kỹ thuật (phiên bản HL7, bảng field, ORC-1, schema JSON) là đề xuất của tài liệu, chưa được nhóm xác nhận.** Không dùng làm căn cứ để code cho tới khi các ô [CHƯA CHỐT] được chốt — cùng quy ước với `07-pacs-dicom.md` |
 | Tài liệu liên quan | `01-scope.md` mục 2, 4, **4.1** (quyết định chọn HL7 v2 và hệ quả) · `02-erd.md` mục 4.3, **4.9**, 4.10, 7 · `03-state-machine.md` mục 2.2 (mã chuyển T1–T10) · `04-his-ris-reconciliation.md` (nguồn duy nhất của quy tắc đối chiếu — không chép lại ở đây) · `05-luong-ngoai-le.md` (4 luồng ngoại lệ) · `07-pacs-dicom.md` (file anh em — cạnh DICOM) · `09-bao-mat-toan-ven-du-lieu.md` mục 3.4 (idempotency) · `15-kien-truc-backend.md` mục 3, 5 (vị trí `integration/` trong kiến trúc tầng) · `Backend/src/main/java/com/vrris/pacs/integration/` (code hiện có) |
 
 > **Phạm vi trong 8 tuần:** chỉ mục 8 (interface `HisGateway`) và mục 9 (schema JSON cho bản giả lập) là việc thật phải code (`01-scope.md` mục 4.1). Toàn bộ phần còn lại — cấu trúc message, bảng field, ví dụ message, MLLP, `his_message_log` — là **đặc tả viết trước** vì nó ràng buộc schema (`patient`, `imaging_order`, `study`) và quy tắc đối chiếu (`04-his-ris-reconciliation.md`) phải bám đúng các trường này ngay từ đầu, giống hệt lý do nêu ở `01-scope.md` mục 4.1 và cách `07-pacs-dicom.md` đã làm với MWL/C-STORE.
@@ -14,9 +14,9 @@ Tài liệu con của `README.md`, mục 6B ([T4–T5] Đặc tả message `ORM^
 
 ## 0. Phiên bản HL7 đã chọn
 
-**Đề xuất: HL7 v2.5.1.** ❓ Chờ nhóm xác nhận.
+**Đề xuất: HL7 v2.5.1.** [CHƯA CHỐT] Chờ nhóm xác nhận.
 
-Lý do (một dòng): v2.5.1 là bản ổn định, được `HAPI HL7v2` (thư viện Java sẽ dùng để parse khi code hoá ở H-03) hỗ trợ đầy đủ bằng các lớp cấu trúc sinh sẵn (`ca.uhn.hl7v2.model.v251.message.ORM_O01`, `ORU_R01`, `ACK`), và vẫn giữ nguyên hai loại message `ORM^O01` / `ORU^R01` đã chốt ở `01-scope.md` mục 8 câu 7 — không cần đổi quyết định đó. (Ghi chú kỹ thuật: bản HL7 v2.4 trở về sau đã "nghỉ hưu" `ORM`/`ORR` trên giấy tờ để thay bằng `OML^O21`/`ORL^O22`, nhưng `ORM^O01`/`ORU^R01` vẫn được HAPI giữ cấu trúc và vẫn là cặp message phổ biến nhất trong thực tế tích hợp HIS–RIS tại Việt Nam; đổi sang `OML^O21` là một lựa chọn khác, ❓ chưa cân nhắc, không nằm trong phạm vi tài liệu này vì `01-scope.md` đã chốt tên message.)
+Lý do (một dòng): v2.5.1 là bản ổn định, được `HAPI HL7v2` (thư viện Java sẽ dùng để parse khi code hoá ở H-03) hỗ trợ đầy đủ bằng các lớp cấu trúc sinh sẵn (`ca.uhn.hl7v2.model.v251.message.ORM_O01`, `ORU_R01`, `ACK`), và vẫn giữ nguyên hai loại message `ORM^O01` / `ORU^R01` đã chốt ở `01-scope.md` mục 8 câu 7 — không cần đổi quyết định đó. (Ghi chú kỹ thuật: bản HL7 v2.4 trở về sau đã "nghỉ hưu" `ORM`/`ORR` trên giấy tờ để thay bằng `OML^O21`/`ORL^O22`, nhưng `ORM^O01`/`ORU^R01` vẫn được HAPI giữ cấu trúc và vẫn là cặp message phổ biến nhất trong thực tế tích hợp HIS–RIS tại Việt Nam; đổi sang `OML^O21` là một lựa chọn khác, [CHƯA CHỐT] chưa cân nhắc, không nằm trong phạm vi tài liệu này vì `01-scope.md` đã chốt tên message.)
 
 Mọi field/segment liệt kê ở mục 3 bám theo định nghĩa HL7 v2.5.1 **ở mức phục vụ tích hợp CĐHA** (không phải bản sao 100% chuẩn HL7 International) — xem cảnh báo ở đầu mục 3.
 
@@ -29,9 +29,9 @@ Mọi field/segment liệt kê ở mục 3 bám theo định nghĩa HL7 v2.5.1 *
 | `ORM^O01` (`ORC-1 = NW`) | HIS → RIS | HIS tạo chỉ định mới | Tạo `patient` (nếu chưa có) + `imaging_order` + một hoặc nhiều `study` → **T1** (`03-state-machine.md`). Phải qua đối chiếu HIS/RIS (`04-his-ris-reconciliation.md`) trước khi tạo `study` |
 | `ORM^O01` (`ORC-1 = XO`) | HIS → RIS | HIS sửa chỉ định đã gửi (ví dụ đổi khoa chỉ định, đổi bác sĩ, đổi chẩn đoán ban đầu) | Cập nhật `imaging_order` đang có (khớp theo ORC-2); **không** đổi trạng thái `study`. Nếu trường định danh bệnh nhân khác → áp quy tắc `04-his-ris-reconciliation.md` mục 2 (chặn, ghi `identity_conflict`), không tự ghi đè |
 | `ORM^O01` (`ORC-1 = CA`) | HIS → RIS | HIS hủy chỉ định | Nếu `study` tương ứng còn `SCHEDULED` và chưa có ảnh → **T10** (hủy). Nếu đã có ảnh → **từ chối**, giống luồng 2 ở `05-luong-ngoai-le.md` ("Ca đã có ảnh… không hủy được bằng luồng này") — trả `NACK` (mã `AE`), không tự động hủy |
-| `ORM^O01` (`ORC-1 = DC`) | HIS → RIS | HIS yêu cầu ngừng thực hiện (khác hủy: ngụ ý "đừng làm tiếp", không nhất thiết do sai chỉ định) | Nếu `study` còn `SCHEDULED` → xử lý như `CA` (T10, bắt buộc lý do). Nếu đã `UNREAD` trở đi → **không có chuyển trạng thái tương ứng** trong `03-state-machine.md`; chỉ ghi chú vào `study_status_history.note` qua nghiệp vụ ngoài state machine (giống nhánh "Xử lý ngoài state machine ❓" ở `05-luong-ngoai-le.md` mục 2) — **chưa thiết kế đủ, ❓** |
+| `ORM^O01` (`ORC-1 = DC`) | HIS → RIS | HIS yêu cầu ngừng thực hiện (khác hủy: ngụ ý "đừng làm tiếp", không nhất thiết do sai chỉ định) | Nếu `study` còn `SCHEDULED` → xử lý như `CA` (T10, bắt buộc lý do). Nếu đã `UNREAD` trở đi → **không có chuyển trạng thái tương ứng** trong `03-state-machine.md`; chỉ ghi chú vào `study_status_history.note` qua nghiệp vụ ngoài state machine (giống nhánh "Xử lý ngoài state machine [CHƯA CHỐT]" ở `05-luong-ngoai-le.md` mục 2) — **chưa thiết kế đủ, [CHƯA CHỐT]** |
 | `ORU^R01` (`OBR-25 = F`) | RIS → HIS | `study` chuyển **T7** (`APPROVING → APPROVED`) — chỉ bản báo cáo `APPROVED` mới gửi (`02-erd.md` mục 4.10) | Thành công → `imaging_order.sync_status = RESULT_SENT`. Lỗi/mất kết nối → luồng 4 ở `05-luong-ngoai-le.md` |
-| `ORU^R01` (`OBR-25 = C`) | RIS → HIS | Báo cáo được mở lại sau khi đã gửi (**T9** rồi duyệt lại) — bản tin **hiệu chỉnh** | Cùng luồng 4 ở `05-luong-ngoai-le.md` ("Báo cáo sửa sau khi đã gửi… OBR-25 = C ❓"). Chưa chốt có cần đánh dấu gì khác ngoài `OBR-25 = C` — ❓ |
+| `ORU^R01` (`OBR-25 = C`) | RIS → HIS | Báo cáo được mở lại sau khi đã gửi (**T9** rồi duyệt lại) — bản tin **hiệu chỉnh** | Cùng luồng 4 ở `05-luong-ngoai-le.md` ("Báo cáo sửa sau khi đã gửi… OBR-25 = C [CHƯA CHỐT]"). Chưa chốt có cần đánh dấu gì khác ngoài `OBR-25 = C` — [CHƯA CHỐT] |
 | `ACK` (mã `AA`) | Bên nhận → bên gửi | Nhận đúng, xử lý thành công | Với `ORM`: tương đương "đã nhận chỉ định". Với `ORU`: tương đương `sync_status = RESULT_SENT` |
 | `ACK`/`NACK` (mã `AE`, `AR`) | Bên nhận → bên gửi | Lỗi dữ liệu (`AE`) hoặc từ chối hẳn (`AR`) | Xem mục 1 bảng trên (ví dụ `CA` trên ca đã có ảnh) và mục 10 (retry khi gửi `ORU`) |
 
@@ -81,26 +81,26 @@ Một `ORU^R01` chỉ mang kết quả của **một `study`** (một cặp `ORC
 
 ## 3. Bảng field theo segment
 
-⚠️ **Phạm vi và độ tin cậy của bảng dưới đây:** liệt kê các field **thường dùng trong tích hợp CĐHA** (không phải bản sao nguyên văn 100% chuẩn HL7 v2.5.1 — một số segment như `PID` có hơn 30 field theo chuẩn gốc, phần lớn không liên quan tới RIS). Cột **"RIS dùng 8 tuần?"**: ✅ = `JsonFileHisGateway`/đối chiếu cần đọc field này ngay; — = chỉ giữ chỗ cho H-03 hoặc không dùng. Khi code hoá bằng HAPI (H-03), đối chiếu lại với cấu trúc Java thật (`ca.uhn.hl7v2.model.v251.segment.*`) — ❓ chưa kiểm chứng bằng thư viện thật.
+[LƯU Ý] **Phạm vi và độ tin cậy của bảng dưới đây:** liệt kê các field **thường dùng trong tích hợp CĐHA** (không phải bản sao nguyên văn 100% chuẩn HL7 v2.5.1 — một số segment như `PID` có hơn 30 field theo chuẩn gốc, phần lớn không liên quan tới RIS). Cột **"RIS dùng 8 tuần?"**: [OK] = `JsonFileHisGateway`/đối chiếu cần đọc field này ngay; — = chỉ giữ chỗ cho H-03 hoặc không dùng. Khi code hoá bằng HAPI (H-03), đối chiếu lại với cấu trúc Java thật (`ca.uhn.hl7v2.model.v251.segment.*`) — [CHƯA CHỐT] chưa kiểm chứng bằng thư viện thật.
 
 ### 3.1. `MSH` — Message Header (dùng chung cho mọi message)
 
 | # | Tên field | Kiểu | R/O | Ví dụ (giả) | Cột RIS | RIS dùng 8 tuần? | Ghi chú |
 |---|---|---|---|---|---|---|---|
-| 1 | Field Separator | ST | R | `\|` | — | ✅ | Luôn là `\|`, nằm ngay sau `MSH` |
-| 2 | Encoding Characters | ST | R | `^~\&` | — | ✅ | Component/repeat/escape/subcomponent |
+| 1 | Field Separator | ST | R | `\|` | — | [OK] | Luôn là `\|`, nằm ngay sau `MSH` |
+| 2 | Encoding Characters | ST | R | `^~\&` | — | [OK] | Component/repeat/escape/subcomponent |
 | 3 | Sending Application | HD | O | `MOCK_HIS` | — | — | |
 | 4 | Sending Facility | HD | O | `BV_GIA_DINH_FAKE` | — | — | Tên bệnh viện giả |
 | 5 | Receiving Application | HD | O | `VRRIS` | — | — | |
 | 6 | Receiving Facility | HD | O | `VRRIS_RIS` | — | — | |
-| 7 | Date/Time of Message | TS | R | `20261105103000` | — | ✅ | Giờ tạo message (không phải giờ chỉ định) |
-| 9 | Message Type | MSG | R | `ORM^O01` | — | ✅ | `<message code>^<trigger event>` |
-| 10 | **Message Control ID** | ST | R | `HISMSG00001234` | — | ✅ | **Khóa chống trùng (idempotency)** — xem mục 10, `09-bao-mat-toan-ven-du-lieu.md` mục 3.4 |
-| 11 | Processing ID | PT | R | `T` | — | ✅ | `T` (test) trong 8 tuần — không có HIS thật; `P` (production) là H-03 |
-| 12 | Version ID | VID | R | `2.5.1` | — | ✅ | Phải khớp mục 0 |
+| 7 | Date/Time of Message | TS | R | `20261105103000` | — | [OK] | Giờ tạo message (không phải giờ chỉ định) |
+| 9 | Message Type | MSG | R | `ORM^O01` | — | [OK] | `<message code>^<trigger event>` |
+| 10 | **Message Control ID** | ST | R | `HISMSG00001234` | — | [OK] | **Khóa chống trùng (idempotency)** — xem mục 10, `09-bao-mat-toan-ven-du-lieu.md` mục 3.4 |
+| 11 | Processing ID | PT | R | `T` | — | [OK] | `T` (test) trong 8 tuần — không có HIS thật; `P` (production) là H-03 |
+| 12 | Version ID | VID | R | `2.5.1` | — | [OK] | Phải khớp mục 0 |
 | 15 | Accept Acknowledgment Type | ID | O | `AL` | — | — | `AL` = luôn trả ACK |
 | 17 | Country Code | ID | O | `VN` | — | — | |
-| 18 | Character Set | ID | O | `UNICODE UTF-8` | — | ✅ | **Bắt buộc dùng thực tế** — tên tiếng Việt có dấu (PID-5), thiếu khai báo này dễ sinh lỗi mã hóa |
+| 18 | Character Set | ID | O | `UNICODE UTF-8` | — | [OK] | **Bắt buộc dùng thực tế** — tên tiếng Việt có dấu (PID-5), thiếu khai báo này dễ sinh lỗi mã hóa |
 
 Field không liệt kê (8, 13, 14, 16, 19, 20, 21): không dùng trong 8 tuần, giữ nguyên theo chuẩn khi H-03 code hoá.
 
@@ -109,13 +109,13 @@ Field không liệt kê (8, 13, 14, 16, 19, 20, 21): không dùng trong 8 tuần
 | # | Tên field | Kiểu | R/O | Ví dụ (giả) | Cột RIS | RIS dùng 8 tuần? | Ghi chú |
 |---|---|---|---|---|---|---|---|
 | 1 | Set ID | SI | O | `1` | — | — | |
-| 3 | **Patient Identifier List** | CX (lặp) | R | `TEST0001^^^VRRIS^PI~GIA0000000001^^^BHXH^BHXH` | `patient.patient_code`, `patient.social_insurance_no` | ✅ | **Khóa đối chiếu chính** — chỉ lấy repetition có type code `PI`; `BHXH` là khóa phụ. Chi tiết: `04-his-ris-reconciliation.md` mục 1 |
-| 5 | **Patient Name** | XPN (lặp) | R | `Nguyễn^Văn^Giả A` | `patient.full_name` | ✅ | Family^Given^Middle. Quy tắc ghép: mục 7 |
-| 7 | **Date/Time of Birth** | TS | R (RIS yêu cầu, HL7 chuẩn là O) | `19580315` | `patient.date_of_birth` + `dob_precision` | ✅ | Độ dài biến đổi (4/6/8 ký tự) → `dob_precision` (mục 7) |
-| 8 | **Administrative Sex** | IS | R (RIS yêu cầu) | `M` | `patient.gender` | ✅ | `M`/`F`/`O`/`U` — chuẩn hóa ở mục 7 |
+| 3 | **Patient Identifier List** | CX (lặp) | R | `TEST0001^^^VRRIS^PI~GIA0000000001^^^BHXH^BHXH` | `patient.patient_code`, `patient.social_insurance_no` | [OK] | **Khóa đối chiếu chính** — chỉ lấy repetition có type code `PI`; `BHXH` là khóa phụ. Chi tiết: `04-his-ris-reconciliation.md` mục 1 |
+| 5 | **Patient Name** | XPN (lặp) | R | `Nguyễn^Văn^Giả A` | `patient.full_name` | [OK] | Family^Given^Middle. Quy tắc ghép: mục 7 |
+| 7 | **Date/Time of Birth** | TS | R (RIS yêu cầu, HL7 chuẩn là O) | `19580315` | `patient.date_of_birth` + `dob_precision` | [OK] | Độ dài biến đổi (4/6/8 ký tự) → `dob_precision` (mục 7) |
+| 8 | **Administrative Sex** | IS | R (RIS yêu cầu) | `M` | `patient.gender` | [OK] | `M`/`F`/`O`/`U` — chuẩn hóa ở mục 7 |
 | 10 | Race | CE (lặp) | O | — | — | — | RIS không có cột tương ứng, bỏ qua |
-| 11 | Patient Address | XAD (lặp) | O | `Địa chỉ giả 1^^^^` | `patient.address` | ✅ (mức thấp) | Tự đồng bộ, không chặn (`04-…` mục 2.1) |
-| 13 | Phone Number – Home | XTN (lặp) | O | `0900000001` | `patient.phone` | ✅ (mức thấp) | Như trên |
+| 11 | Patient Address | XAD (lặp) | O | `Địa chỉ giả 1^^^^` | `patient.address` | [OK] (mức thấp) | Tự đồng bộ, không chặn (`04-…` mục 2.1) |
+| 13 | Phone Number – Home | XTN (lặp) | O | `0900000001` | `patient.phone` | [OK] (mức thấp) | Như trên |
 | 16 | Marital Status | CE | O | — | — | — | Không dùng |
 | 18 | Patient Account Number | CX | O | — | — | — | Không dùng — RIS không có khái niệm "account number" riêng ngoài `patient_code` |
 | 22 | Ethnic Group | CE (lặp) | O | — | — | — | Không dùng |
@@ -127,38 +127,38 @@ Field không liệt kê (2, 4, 6, 9, 12, 14, 15, 17, 19, 20, 21, 23+): deprecate
 | # | Tên field | Kiểu | R/O | Ví dụ (giả) | Cột RIS | RIS dùng 8 tuần? | Ghi chú |
 |---|---|---|---|---|---|---|---|
 | 1 | Set ID | SI | O | `1` | — | — | |
-| 2 | **Patient Class** | IS | R | `O` | `imaging_order.patient_class` | ✅ | `I`→`INPATIENT`, `O`→`OUTPATIENT` (mục 7) |
-| 3 | Assigned Patient Location | PL | O | `^A305^12^BV_FAKE` | `imaging_order.room`, `imaging_order.bed` | ✅ | Component 2 = phòng (`room`), component 3 = giường (`bed`). Component 1 (point of care) → `ordering_department_id` ❓ chưa chốt cách ánh xạ về `department.code` |
+| 2 | **Patient Class** | IS | R | `O` | `imaging_order.patient_class` | [OK] | `I`→`INPATIENT`, `O`→`OUTPATIENT` (mục 7) |
+| 3 | Assigned Patient Location | PL | O | `^A305^12^BV_FAKE` | `imaging_order.room`, `imaging_order.bed` | [OK] | Component 2 = phòng (`room`), component 3 = giường (`bed`). Component 1 (point of care) → `ordering_department_id` [CHƯA CHỐT] chưa chốt cách ánh xạ về `department.code` |
 | 4 | Admission Type | IS | O | — | — | — | Không dùng |
 | 7 | Attending Doctor | XCN (lặp) | O | — | — | — | RIS chỉ có một "bác sĩ chỉ định", không phân biệt attending/referring — dùng field 8 |
-| 8 | **Referring Doctor** | XCN (lặp) | O (RIS coi là nên có) | `BS^Chỉ Định A (giả)` | `imaging_order.ordering_doctor_name` | ✅ | Tên tự do trong 8 tuần (`02-erd.md` mục 9) — RIS chỉ lấy phần tên hiển thị, không tách thành `app_user` |
+| 8 | **Referring Doctor** | XCN (lặp) | O (RIS coi là nên có) | `BS^Chỉ Định A (giả)` | `imaging_order.ordering_doctor_name` | [OK] | Tên tự do trong 8 tuần (`02-erd.md` mục 9) — RIS chỉ lấy phần tên hiển thị, không tách thành `app_user` |
 | 10 | Hospital Service | IS | O | — | — | — | Không dùng |
-| **19** | **Visit Number** | CX | O | `VV0001` | `imaging_order.visit_code` | ✅ | **Đề xuất mới của tài liệu này** — `02-erd.md` mục 4.9 chưa ánh xạ `visit_code` sang field HL7 nào; đây là chỗ hợp lý nhất (mã LSVV = một lần vào viện). ❓ Chưa xác nhận |
+| **19** | **Visit Number** | CX | O | `VV0001` | `imaging_order.visit_code` | [OK] | **Đề xuất mới của tài liệu này** — `02-erd.md` mục 4.9 chưa ánh xạ `visit_code` sang field HL7 nào; đây là chỗ hợp lý nhất (mã LSVV = một lần vào viện). [CHƯA CHỐT] Chưa xác nhận |
 | 44 | Admit Date/Time | TS | O | — | — | — | Không dùng |
 
 ### 3.4. `ORC` — Common Order
 
 | # | Tên field | Kiểu | R/O | Ví dụ (giả) | Cột RIS | RIS dùng 8 tuần? | Ghi chú |
 |---|---|---|---|---|---|---|---|
-| 1 | **Order Control** | ID | R | `NW` | — | ✅ | `NW`/`XO`/`CA`/`DC` — xem mục 1 và mục 4 |
-| 2 | **Placer Order Number** | EI | R (ở `ORM`) | `HISO2026110500007` | `imaging_order.his_order_id` | ✅ | Do **HIS** đặt. Khóa chống trùng chỉ định (mục 10) |
-| 3 | **Filler Order Number** | EI | R (ở `ORU`, do RIS điền) | `PH20261105001` | `imaging_order.order_code` | ✅ | Do **RIS** đặt. HIS không gửi ở `ORM`; RIS điền khi tạo `imaging_order` và gửi lại đúng giá trị này trong `ORU` — đây là cách HIS khớp `ORU` về đúng chỉ định của nó |
+| 1 | **Order Control** | ID | R | `NW` | — | [OK] | `NW`/`XO`/`CA`/`DC` — xem mục 1 và mục 4 |
+| 2 | **Placer Order Number** | EI | R (ở `ORM`) | `HISO2026110500007` | `imaging_order.his_order_id` | [OK] | Do **HIS** đặt. Khóa chống trùng chỉ định (mục 10) |
+| 3 | **Filler Order Number** | EI | R (ở `ORU`, do RIS điền) | `PH20261105001` | `imaging_order.order_code` | [OK] | Do **RIS** đặt. HIS không gửi ở `ORM`; RIS điền khi tạo `imaging_order` và gửi lại đúng giá trị này trong `ORU` — đây là cách HIS khớp `ORU` về đúng chỉ định của nó |
 | 5 | Order Status | ID | O | `SC` | — | — | Không dùng — RIS tự quản trạng thái qua `study.status`, không đồng bộ ngược trạng thái ORC |
 | 9 | Date/Time of Transaction | TS | O | `20261105103000` | `imaging_order.ordered_at` (nếu không lấy từ `OBR-6`) | — | Dự phòng, ưu tiên `OBR-6` |
-| 12 | Ordering Provider | XCN (lặp) | O | — | — | — | Trùng vai trò với `PV1-8` — RIS **chỉ đọc `PV1-8`**, bỏ qua field này để tránh hai nguồn cho cùng một dữ liệu ❓ |
+| 12 | Ordering Provider | XCN (lặp) | O | — | — | — | Trùng vai trò với `PV1-8` — RIS **chỉ đọc `PV1-8`**, bỏ qua field này để tránh hai nguồn cho cùng một dữ liệu [CHƯA CHỐT] |
 
 ### 3.5. `OBR` — Observation Request
 
 | # | Tên field | Kiểu | R/O | Ví dụ (giả) | Cột RIS | RIS dùng 8 tuần? | Ghi chú |
 |---|---|---|---|---|---|---|---|
-| 1 | Set ID | SI | R | `1` | — | ✅ | |
+| 1 | Set ID | SI | R | `1` | — | [OK] | |
 | 2 | Placer Order Number | EI | O | (trùng `ORC-2`) | — | — | RIS chỉ đọc ở `ORC`, bỏ qua ở đây |
 | 3 | Filler Order Number | EI | O | (trùng `ORC-3`) | — | — | Như trên |
-| 4 | **Universal Service ID** | CE | R | `CT-NGUC^Chụp CT ngực^VRRIS` | `service_item.code` | ✅ | Khớp `service_item.code` trong `database/migrations/V1__ref_data.sql` (ví dụ `CT-NGUC`, `XQ-NGUC`) |
-| 6 | Requested Date/Time | TS | O *(deprecated trong chuẩn gốc, vẫn dùng ở đây — ❓)* | `20261106080000` | `study.scheduled_at` | ✅ | Thay cho `TQ1` (chưa triển khai) để đơn giản trong 8 tuần |
+| 4 | **Universal Service ID** | CE | R | `CT-NGUC^Chụp CT ngực^VRRIS` | `service_item.code` | [OK] | Khớp `service_item.code` trong `database/migrations/V1__ref_data.sql` (ví dụ `CT-NGUC`, `XQ-NGUC`) |
+| 6 | Requested Date/Time | TS | O *(deprecated trong chuẩn gốc, vẫn dùng ở đây — [CHƯA CHỐT])* | `20261106080000` | `study.scheduled_at` | [OK] | Thay cho `TQ1` (chưa triển khai) để đơn giản trong 8 tuần |
 | 16 | Ordering Provider | XCN (lặp) | O | — | — | — | Trùng `PV1-8`, bỏ qua |
-| **25** | **Result Status** | ID | R (ở `ORU`) | `F` | `report.status` (gián tiếp) | ✅ | `F` = Final (báo cáo `APPROVED` gửi lần đầu), `C` = Correction (gửi lại sau khi mở lại ca — T9 — và duyệt lại). Xem mục 1 và `05-luong-ngoai-le.md` mục 4 |
-| **31** | **Reason for Study** | CE (lặp) | O | `Đau đầu đột ngột (dữ liệu giả)` | `imaging_order.clinical_diagnosis` | ✅ | **Đề xuất mới của tài liệu này** — `07-pacs-dicom.md` mục 7.2 còn để ❓ cho cạnh DICOM; cạnh HL7 dùng field này, tên gọi chuẩn khớp đúng ý nghĩa "chẩn đoán ban đầu/lý do chỉ định" |
+| **25** | **Result Status** | ID | R (ở `ORU`) | `F` | `report.status` (gián tiếp) | [OK] | `F` = Final (báo cáo `APPROVED` gửi lần đầu), `C` = Correction (gửi lại sau khi mở lại ca — T9 — và duyệt lại). Xem mục 1 và `05-luong-ngoai-le.md` mục 4 |
+| **31** | **Reason for Study** | CE (lặp) | O | `Đau đầu đột ngột (dữ liệu giả)` | `imaging_order.clinical_diagnosis` | [OK] | **Đề xuất mới của tài liệu này** — `07-pacs-dicom.md` mục 7.2 còn để [CHƯA CHỐT] cho cạnh DICOM; cạnh HL7 dùng field này, tên gọi chuẩn khớp đúng ý nghĩa "chẩn đoán ban đầu/lý do chỉ định" |
 
 ### 3.6. `OBX` — Observation/Result (chỉ trong `ORU^R01`)
 
@@ -166,17 +166,17 @@ Mỗi dòng `report` (`technique`, `findings`, `diagnosis`, `conclusion`, `recom
 
 | # | Tên field | Kiểu | R/O | Ví dụ (giả) | Cột RIS | RIS dùng 8 tuần? | Ghi chú |
 |---|---|---|---|---|---|---|---|
-| 1 | Set ID | SI | R | `1`, `2`, `3`… | — | ✅ | Tăng dần theo thứ tự các `OBX` trong cùng `OBR` |
-| 2 | Value Type | ID | R | `TX` | — | ✅ | Text tự do; dùng `TX` cho mọi field báo cáo (không cần `FT` có định dạng) |
-| 3 | **Observation Identifier** | CE | R | `CONCLUSION^Kết luận^VRRIS` | map 1-1 sang `report.technique/findings/diagnosis/conclusion/recommendation` | ✅ | Bảng mã đề xuất: `TECHNIQUE`, `FINDINGS`, `DIAGNOSIS`, `CONCLUSION`, `RECOMMENDATION` — hệ thống mã `VRRIS` (tự định nghĩa, không phải LOINC — ❓ có cần đổi sang LOINC khi tích hợp thật không, chưa chốt) |
-| 5 | **Observation Value** | TX | R | `Không thấy tổn thương nhu mô phổi (dữ liệu giả)` | nội dung trường tương ứng | ✅ | |
-| 11 | **Observation Result Status** | ID | R | `F` | — | ✅ | Luôn `F` (Final) — chỉ gửi báo cáo `APPROVED` (`02-erd.md` mục 4.10); không có khái niệm "Preliminary" vì AI draft không được gửi (nguyên tắc bất biến: AI không tự trả kết quả chính thức) |
-| 14 | Date/Time of the Observation | TS | O | `20261106093000` | `report.approved_at` | ✅ | |
+| 1 | Set ID | SI | R | `1`, `2`, `3`… | — | [OK] | Tăng dần theo thứ tự các `OBX` trong cùng `OBR` |
+| 2 | Value Type | ID | R | `TX` | — | [OK] | Text tự do; dùng `TX` cho mọi field báo cáo (không cần `FT` có định dạng) |
+| 3 | **Observation Identifier** | CE | R | `CONCLUSION^Kết luận^VRRIS` | map 1-1 sang `report.technique/findings/diagnosis/conclusion/recommendation` | [OK] | Bảng mã đề xuất: `TECHNIQUE`, `FINDINGS`, `DIAGNOSIS`, `CONCLUSION`, `RECOMMENDATION` — hệ thống mã `VRRIS` (tự định nghĩa, không phải LOINC — [CHƯA CHỐT] có cần đổi sang LOINC khi tích hợp thật không, chưa chốt) |
+| 5 | **Observation Value** | TX | R | `Không thấy tổn thương nhu mô phổi (dữ liệu giả)` | nội dung trường tương ứng | [OK] | |
+| 11 | **Observation Result Status** | ID | R | `F` | — | [OK] | Luôn `F` (Final) — chỉ gửi báo cáo `APPROVED` (`02-erd.md` mục 4.10); không có khái niệm "Preliminary" vì AI draft không được gửi (nguyên tắc bất biến: AI không tự trả kết quả chính thức) |
+| 14 | Date/Time of the Observation | TS | O | `20261106093000` | `report.approved_at` | [OK] | |
 | 16 | Responsible Observer | XCN | O | `BS^CĐHA A (giả)` | tên người tạo/duyệt report | — | Chỉ để tham khảo, RIS không cần HIS lưu lại |
 
 ### 3.7. `NTE` — Notes and Comments
 
-Chưa dùng trong 8 tuần. Giữ chỗ cho ghi chú tự do (ví dụ lý do hủy/trả lại nếu muốn gửi sang HIS). ❓ Chưa chốt có gửi hay không — hiện tại `study_status_history.reason`/`note` chỉ ở RIS, không đẩy sang HIS.
+Chưa dùng trong 8 tuần. Giữ chỗ cho ghi chú tự do (ví dụ lý do hủy/trả lại nếu muốn gửi sang HIS). [CHƯA CHỐT] Chưa chốt có gửi hay không — hiện tại `study_status_history.reason`/`note` chỉ ở RIS, không đẩy sang HIS.
 
 ### 3.8. `MSA` / `ERR` — Acknowledgment
 
@@ -198,7 +198,7 @@ Chưa dùng trong 8 tuần. Giữ chỗ cho ghi chú tự do (ví dụ lý do h�
 | `NW` | New order | HIS | Tạo chỉ định mới | **T1** | — (luồng chính, không phải ngoại lệ) |
 | `XO` | Change order | HIS | HIS sửa thông tin chỉ định (khoa, bác sĩ, chẩn đoán ban đầu…) hoặc gửi lại bản tin đã sửa thông tin bệnh nhân | Không đổi `study.status`; có thể kích hoạt `identity_conflict` nếu trường định danh lệch | **Luồng 3 — Sai thông tin bệnh nhân**: nguồn phát hiện (1) "Đối chiếu HIS và RIS" trong sơ đồ `04-his-ris-reconciliation.md` mục 9 chính là khi nhận một `XO` có PID lệch |
 | `CA` | Cancel order | HIS | HIS hủy chỉ định | **T10** nếu `study` còn `SCHEDULED` và chưa có ảnh; **từ chối** (`NACK AR`) nếu đã có ảnh | **Luồng 2 — Hủy chỉ định**, đúng hai nhánh của sơ đồ ở `05-luong-ngoai-le.md` mục 2 (có thể hủy / từ chối) |
-| `DC` | Discontinue order | HIS | Yêu cầu ngừng thực hiện (không hẳn là "sai", có thể bác sĩ đổi ý) | Như `CA` nếu còn `SCHEDULED`; nếu đã `UNREAD` trở đi → **chưa có chuyển trạng thái phù hợp**, xử lý ngoài state machine ❓ | **Luồng 2** (nhánh "Xử lý ngoài state machine ❓") — nhưng khác `CA` ở **lý do nghiệp vụ**, không khác ở hệ quả kỹ thuật trong 8 tuần |
+| `DC` | Discontinue order | HIS | Yêu cầu ngừng thực hiện (không hẳn là "sai", có thể bác sĩ đổi ý) | Như `CA` nếu còn `SCHEDULED`; nếu đã `UNREAD` trở đi → **chưa có chuyển trạng thái phù hợp**, xử lý ngoài state machine [CHƯA CHỐT] | **Luồng 2** (nhánh "Xử lý ngoài state machine [CHƯA CHỐT]") — nhưng khác `CA` ở **lý do nghiệp vụ**, không khác ở hệ quả kỹ thuật trong 8 tuần |
 
 **Luồng 1 (Chụp lại) và luồng 4 (Mất kết nối HIS khi trả kết quả) không dùng `ORC-1`:**
 
@@ -268,9 +268,9 @@ ERR||ORC^1^1|102^Data already processed^HL70357|E||Ca PH20261105002 đã có ả
 |---|---|---|---|
 | Mã bệnh nhân | **PID-3**, repetition loại `PI` | HIS (nếu bệnh nhân đã có trong HIS) hoặc RIS (bệnh nhân mới tạo tay) | Khóa đối chiếu chính HIS ↔ RIS — chi tiết đầy đủ: `04-his-ris-reconciliation.md` mục 1 |
 | Chỉ định (phiếu) | **ORC-2** (Placer, HIS đặt) / **ORC-3** (Filler, RIS đặt) | HIS / RIS | Khóa nối chỉ định hai chiều — `imaging_order.his_order_id` / `imaging_order.order_code` |
-| Ca chụp ↔ ảnh | **OBR-18** *(ghi chú: dự án dùng `study.accession_number` ở `OBR-4` component 1 trong ví dụ mục 5; chuẩn HL7 gốc đặt Accession Number ở `OBR-18`, ❓ cần đối chiếu lại khi code hoá xem RIS tự sinh `OBR-18` hay dùng `service_item` ở `OBR-4` làm đủ)* | RIS | **Khóa nối ba chiều HIS ↔ RIS ↔ PACS** — đồng thời là DICOM tag (0008,0050). Mô tả đầy đủ, không chép lại: `07-pacs-dicom.md` mục 7.4 |
+| Ca chụp ↔ ảnh | **OBR-18** *(ghi chú: dự án dùng `study.accession_number` ở `OBR-4` component 1 trong ví dụ mục 5; chuẩn HL7 gốc đặt Accession Number ở `OBR-18`, [CHƯA CHỐT] cần đối chiếu lại khi code hoá xem RIS tự sinh `OBR-18` hay dùng `service_item` ở `OBR-4` làm đủ)* | RIS | **Khóa nối ba chiều HIS ↔ RIS ↔ PACS** — đồng thời là DICOM tag (0008,0050). Mô tả đầy đủ, không chép lại: `07-pacs-dicom.md` mục 7.4 |
 
-⚠️ **Điểm cần chốt trước khi code (ghi lại, không tự quyết):** ví dụ ở mục 5 chưa điền `OBR-18` tường minh vì `accession_number` của dự án (quy ước `YYYYMMDD` + 5 chữ số, `02-erd.md` mục 4.3) được sinh **sau khi đối chiếu bệnh nhân thành công**, còn `ORM^O01` là **đầu vào** của bước đối chiếu đó — tức RIS nhận `ORM` **trước khi** có `accession_number` để điền vào `OBR-18` phản hồi. Hai hướng xử lý: (a) RIS không điền `OBR-18` ở `ACK` của `ORM`, chỉ điền khi gửi `ORU` (như ví dụ mục 5.3); (b) RIS tạo `accession_number` ngay khi nhận `ORM` hợp lệ (khớp `02-erd.md` mục 4.3 "sinh ngay khi tạo study, kể cả khi chưa có ảnh") và gửi riêng một message xác nhận có `OBR-18` — HL7 chuẩn không có message kiểu này, nên hướng (a) hợp lý hơn. ❓ Chưa chốt chính thức, đề xuất hướng (a).
+[LƯU Ý] **Điểm cần chốt trước khi code (ghi lại, không tự quyết):** ví dụ ở mục 5 chưa điền `OBR-18` tường minh vì `accession_number` của dự án (quy ước `YYYYMMDD` + 5 chữ số, `02-erd.md` mục 4.3) được sinh **sau khi đối chiếu bệnh nhân thành công**, còn `ORM^O01` là **đầu vào** của bước đối chiếu đó — tức RIS nhận `ORM` **trước khi** có `accession_number` để điền vào `OBR-18` phản hồi. Hai hướng xử lý: (a) RIS không điền `OBR-18` ở `ACK` của `ORM`, chỉ điền khi gửi `ORU` (như ví dụ mục 5.3); (b) RIS tạo `accession_number` ngay khi nhận `ORM` hợp lệ (khớp `02-erd.md` mục 4.3 "sinh ngay khi tạo study, kể cả khi chưa có ảnh") và gửi riêng một message xác nhận có `OBR-18` — HL7 chuẩn không có message kiểu này, nên hướng (a) hợp lý hơn. [CHƯA CHỐT] Chưa chốt chính thức, đề xuất hướng (a).
 
 ---
 
@@ -286,7 +286,7 @@ ERR||ORC^1^1|102^Data already processed^HL70357|E||Ca PH20261105002 đã có ả
 | PID-7 | `patient.date_of_birth` + `dob_precision` | Cao | **Luôn chặn**, trừ khi "tương thích" (một bên chỉ biết năm, phần chung khớp) | `04-…` mục 2.1, 2.2 |
 | PID-8 | `patient.gender` | Trung bình–cao | **Chặn** | `04-…` mục 2.1 |
 | PID-11, PID-13 | `patient.address`, `patient.phone` | Thấp | **Tự đồng bộ** (trừ khi đã sửa tay) | `04-…` mục 2.1, mục 3 |
-| PV1-19 *(đề xuất mới, mục 3.3)* | `imaging_order.visit_code` | Chưa định nghĩa — `04-…` không có quy tắc cho field này vì đây là field mới bổ sung ở tài liệu này | Đề xuất: tự đồng bộ (giống mức thấp), vì `visit_code` không phải khóa định danh con người | ❓ Chưa có trong `04-…`, cần bổ sung khi field này được xác nhận |
+| PV1-19 *(đề xuất mới, mục 3.3)* | `imaging_order.visit_code` | Chưa định nghĩa — `04-…` không có quy tắc cho field này vì đây là field mới bổ sung ở tài liệu này | Đề xuất: tự đồng bộ (giống mức thấp), vì `visit_code` không phải khóa định danh con người | [CHƯA CHỐT] Chưa có trong `04-…`, cần bổ sung khi field này được xác nhận |
 | ORC-2 ↔ ORC-3 | `imaging_order.his_order_id` ↔ `order_code` | Cao (nhận diện trùng chỉ định) | Trùng `ORC-2`, khác `PID-3` → **conflict mức cao**, không đổi bệnh nhân của chỉ định đã có | `04-…` mục 6.1 (RC-17) |
 
 ---
@@ -316,11 +316,11 @@ public interface HisGateway {
 
 `JsonFileHisGateway` (duy nhất implementation hiện có) luôn trả `Optional.empty()` — khung tối thiểu, **chưa đọc file JSON nào** (đúng như comment trong code: "khung toi thieu, CHUA doc file thuc").
 
-### 8.3. ⚠️ Đối chiếu — hợp đồng hiện tại **chưa đủ** *(tại thời điểm viết mục này — đã sửa, xem khung cập nhật ở mục 8.2)*
+### 8.3. [LƯU Ý] Đối chiếu — hợp đồng hiện tại **chưa đủ** *(tại thời điểm viết mục này — đã sửa, xem khung cập nhật ở mục 8.2)*
 
 `HisOrderSnapshot` chỉ có 3 field (`hisOrderId`, `patientCode`, `fullName`). Theo `04-his-ris-reconciliation.md` (đối chiếu cần `PID-3/5/7/8`) và `02-erd.md` (`imaging_order` cần `visit_code`, `patient_class`, `room`, `bed`, `ordering_doctor_name`, `clinical_diagnosis`, `service_item`), snapshot hiện tại **thiếu**: ngày sinh + độ chính xác, giới tính, BHXH, địa chỉ, điện thoại, mã LSVV, loại bệnh nhân, buồng/giường, bác sĩ chỉ định, chẩn đoán ban đầu, mã dịch vụ, thời gian chỉ định dự kiến.
 
-**Đề xuất mở rộng (❓ cần sửa code ở Pha sau, chưa làm trong tài liệu này):**
+**Đề xuất mở rộng ([CHƯA CHỐT] cần sửa code ở Pha sau, chưa làm trong tài liệu này):**
 
 ```java
 public interface HisGateway {
@@ -356,14 +356,14 @@ public interface HisGateway {
 
 | Giai đoạn | Hành vi |
 |---|---|
-| **8 tuần (`JsonFileHisGateway`)** | Không có khái niệm "không phản hồi" — chỉ có "không tìm thấy bản ghi" → `Optional.empty()`, không phải lỗi. Đọc file JSON lỗi (file không tồn tại, JSON sai cú pháp) nên **ném exception** (ví dụ `HisGatewayException` chưa có trong `exception/`) thay vì nuốt lỗi thành `Optional.empty()` — ❓ hành vi hiện tại (luôn `Optional.empty()`) chưa phân biệt được hai trường hợp này, cần sửa |
+| **8 tuần (`JsonFileHisGateway`)** | Không có khái niệm "không phản hồi" — chỉ có "không tìm thấy bản ghi" → `Optional.empty()`, không phải lỗi. Đọc file JSON lỗi (file không tồn tại, JSON sai cú pháp) nên **ném exception** (ví dụ `HisGatewayException` chưa có trong `exception/`) thay vì nuốt lỗi thành `Optional.empty()` — [CHƯA CHỐT] hành vi hiện tại (luôn `Optional.empty()`) chưa phân biệt được hai trường hợp này, cần sửa |
 | **H-03 (`Hl7HisGateway` qua MLLP)** | Timeout/mất kết nối phải ném exception riêng để `service/impl` áp dụng `05-luong-ngoai-le.md` mục 4 (hàng đợi, retry) — không chặn luồng chính của RIS. Chi tiết: mục 10 |
 
 ---
 
 ## 9. Bản giả lập `JsonFileHisGateway` — schema JSON đề xuất
 
-**Đường dẫn file đề xuất (❓ chưa chốt):** `Backend/src/main/resources/his-mock/his-orders.json` — nằm trong classpath của backend vì `HisGateway` là thành phần của backend (khác `database/migrations/`, vốn chỉ chứa schema+seed cho MySQL). Agent 2 sẽ sinh file JSON thật; mục này chỉ đặc tả.
+**Đường dẫn file đề xuất ([CHƯA CHỐT] chưa chốt):** `Backend/src/main/resources/his-mock/his-orders.json` — nằm trong classpath của backend vì `HisGateway` là thành phần của backend (khác `database/migrations/`, vốn chỉ chứa schema+seed cho MySQL). Agent 2 sẽ sinh file JSON thật; mục này chỉ đặc tả.
 
 ### 9.1. Schema (mỗi phần tử tương ứng một chỉ định HIS có thể trả về)
 
@@ -478,7 +478,7 @@ public interface HisGateway {
 | `clinicalDiagnosis` | OBR-31 | `imaging_order.clinical_diagnosis` |
 | `serviceItemCode` | OBR-4 | `study.service_item_id` (tra theo `service_item.code`) |
 | `scheduledAt` | OBR-6 | `study.scheduled_at` |
-| `messageControlId` | MSH-10 | không lưu trong 8 tuần (chưa có `his_message_log`) — chỉ dùng để `service/impl` thử logic bỏ qua bản tin trùng (mục 10.2), giữ tạm trong bộ nhớ hoặc bỏ qua ❓ |
+| `messageControlId` | MSH-10 | không lưu trong 8 tuần (chưa có `his_message_log`) — chỉ dùng để `service/impl` thử logic bỏ qua bản tin trùng (mục 10.2), giữ tạm trong bộ nhớ hoặc bỏ qua [CHƯA CHỐT] |
 
 ---
 
@@ -497,10 +497,10 @@ MLLP (Minimal Lower Layer Protocol) đóng khung một message HL7 bằng ba byt
 
 | Hạng mục | Đề xuất | Trạng thái |
 |---|---|---|
-| Thư viện | HAPI HL7v2 (`ca.uhn.hl7v2`), có sẵn `MllpTransport`/`HL7Service` | 💡 |
-| Port Mock HIS lắng nghe (nếu Mock HIS chủ động gửi) hoặc RIS lắng nghe (nếu HIS gửi vào RIS) | **Chưa chốt** — ❓ cần biết ai là "server" trong quan hệ MLLP (thường là bên nhận). Gợi ý `2575` (không phải cổng IANA chính thức nhưng là quy ước phổ biến trong cộng đồng tích hợp HL7) | ❓ |
-| Loại Service trong k8s | **Service riêng, không qua Ingress** — giống lý do đã ghi ở `01-scope.md` mục 4.1 và `07-pacs-dicom.md` mục 3.1 cho DICOM: MLLP là socket thuần, không phải HTTP | ✅ theo nguyên tắc đã có, áp dụng lại |
-| ACK đồng bộ hay bất đồng bộ | Đồng bộ — gửi message xong chờ `ACK` ngay trên cùng kết nối (mô hình MLLP cổ điển), không dùng hàng đợi riêng cho ACK | 💡 |
+| Thư viện | HAPI HL7v2 (`ca.uhn.hl7v2`), có sẵn `MllpTransport`/`HL7Service` | [GỢI Ý] |
+| Port Mock HIS lắng nghe (nếu Mock HIS chủ động gửi) hoặc RIS lắng nghe (nếu HIS gửi vào RIS) | **Chưa chốt** — [CHƯA CHỐT] cần biết ai là "server" trong quan hệ MLLP (thường là bên nhận). Gợi ý `2575` (không phải cổng IANA chính thức nhưng là quy ước phổ biến trong cộng đồng tích hợp HL7) | [CHƯA CHỐT] |
+| Loại Service trong k8s | **Service riêng, không qua Ingress** — giống lý do đã ghi ở `01-scope.md` mục 4.1 và `07-pacs-dicom.md` mục 3.1 cho DICOM: MLLP là socket thuần, không phải HTTP | [OK] theo nguyên tắc đã có, áp dụng lại |
+| ACK đồng bộ hay bất đồng bộ | Đồng bộ — gửi message xong chờ `ACK` ngay trên cùng kết nối (mô hình MLLP cổ điển), không dùng hàng đợi riêng cho ACK | [GỢI Ý] |
 
 ### 10.2. Idempotency
 
@@ -511,7 +511,7 @@ MLLP (Minimal Lower Layer Protocol) đóng khung một message HL7 bằng ba byt
 | Khóa chống trùng lớp 1 | `MSH-10` (Message Control ID) — mỗi message có một `MSH-10` duy nhất; bên gửi dùng **lại đúng `MSH-10` cũ** khi gửi lại do timeout/chưa nhận `ACK` (mục 5 ví dụ `ACK`/`NACK` đã echo đúng field này) |
 | Khóa chống trùng lớp 2 | `UNIQUE(imaging_order.his_order_id)` (= `ORC-2`) — `02-erd.md` hiện **không có** ràng buộc này (`09-…` mục S-11); cần migration V8+ nếu chốt |
 | Hành vi khi gặp lại `MSH-10` đã xử lý | Trả `ACK AA` (coi như đã xử lý xong), **không** xử lý lại, không tạo `imaging_order` thứ hai |
-| Hành vi khi `ORC-2` trùng nhưng `MSH-10` khác (gửi lại bằng tay, không phải do lỗi mạng) | Coi là `XO` ngầm định nếu `ORC-1 = NW` lần hai — ❓ cần chốt có tự động coi `NW` lặp lại là `XO` hay từ chối (`NACK AE`, bắt HIS tự sửa `ORC-1`) |
+| Hành vi khi `ORC-2` trùng nhưng `MSH-10` khác (gửi lại bằng tay, không phải do lỗi mạng) | Coi là `XO` ngầm định nếu `ORC-1 = NW` lần hai — [CHƯA CHỐT] cần chốt có tự động coi `NW` lặp lại là `XO` hay từ chối (`NACK AE`, bắt HIS tự sửa `ORC-1`) |
 
 ### 10.3. Bảng `his_message_log`
 
@@ -523,7 +523,7 @@ Chưa có trong `02-erd.md` (file đó ghi rõ bảng này thuộc H-03). Đề 
 | `direction` | VARCHAR(10) | `IN` (nhận từ HIS) / `OUT` (gửi tới HIS) |
 | `message_type` | VARCHAR(20) | `ORM^O01` / `ORU^R01` / `ACK` |
 | `message_control_id` | VARCHAR(50) | `MSH-10` — nên có `UNIQUE` theo (`direction`, `message_control_id`) cho chiều `IN` |
-| `raw_message` | TEXT/MEDIUMTEXT | Toàn văn message (giữ `\r` hay chuẩn hóa `\n` khi lưu ❓) |
+| `raw_message` | TEXT/MEDIUMTEXT | Toàn văn message (giữ `\r` hay chuẩn hóa `\n` khi lưu [CHƯA CHỐT]) |
 | `related_order_id` | BIGINT, nullable, FK → `imaging_order` | |
 | `related_study_id` | BIGINT, nullable, FK → `study` | Chỉ có với `ORU` |
 | `ack_code` | VARCHAR(2), nullable | `AA`/`AE`/`AR` |
@@ -533,7 +533,7 @@ Chưa có trong `02-erd.md` (file đó ghi rõ bảng này thuộc H-03). Đề 
 
 ### 10.4. Thứ tự message
 
-❓ **Chưa chốt:** nếu HIS gửi `XO` (sửa) trước khi RIS kịp xử lý xong `NW` (tạo) do hai kết nối MLLP song song — cần hàng đợi xử lý tuần tự theo `his_order_id`, hay chấp nhận xử lý song song và để `UNIQUE` constraint tự phát hiện xung đột? Đề xuất: xử lý tuần tự theo `his_order_id` (hàng đợi trong bộ nhớ hoặc khóa theo key), nhưng chưa thiết kế chi tiết cơ chế hàng đợi — ngoài phạm vi 8 tuần.
+[CHƯA CHỐT] **Chưa chốt:** nếu HIS gửi `XO` (sửa) trước khi RIS kịp xử lý xong `NW` (tạo) do hai kết nối MLLP song song — cần hàng đợi xử lý tuần tự theo `his_order_id`, hay chấp nhận xử lý song song và để `UNIQUE` constraint tự phát hiện xung đột? Đề xuất: xử lý tuần tự theo `his_order_id` (hàng đợi trong bộ nhớ hoặc khóa theo key), nhưng chưa thiết kế chi tiết cơ chế hàng đợi — ngoài phạm vi 8 tuần.
 
 ---
 
@@ -601,14 +601,14 @@ sequenceDiagram
 | H8-07 | Bảng mã `OBX-3` (`VRRIS`) có cần đổi sang LOINC khi tích hợp HIS thật không | 3.6 | H-03, không chặn 8 tuần |
 | H8-08 | Port MLLP và ai là server/client trong quan hệ MLLP | 10.1 | H-03, không chặn 8 tuần |
 | H8-09 | Có gửi `NTE` (ghi chú lý do hủy/trả lại) sang HIS không | 3.7 | Không chặn 8 tuần |
-| H8-10 | ~~Đường dẫn file `his-orders.json` có đúng chỗ không~~ → ✅ **Giữ nguyên đề xuất, đã dùng** (`Backend/src/main/resources/his-mock/his-orders.json`) — Agent 2, 2026-11-05, xem mục 12 | 9 | — |
+| H8-10 | ~~Đường dẫn file `his-orders.json` có đúng chỗ không~~ → [OK] **Giữ nguyên đề xuất, đã dùng** (`Backend/src/main/resources/his-mock/his-orders.json`) — Agent 2, 2026-11-05, xem mục 12 | 9 | — |
 
 ## 14. Phát hiện mâu thuẫn và đã sửa
 
 Không tìm thấy mâu thuẫn trực tiếp cần sửa trong các file đã có (01-scope.md, 02-erd.md, 03/04/05, 07-pacs-dicom.md, 09-bao-mat-toan-ven-du-lieu.md, 15-kien-truc-backend.md) — mọi quyết định đã chốt ở các file đó (tên message, khóa đối chiếu, mã trạng thái T1–T10) đều được giữ nguyên và chỉ được chi tiết hóa thêm ở đây. Có hai điểm là **bổ sung** (không phải sửa mâu thuẫn, vì chỗ đó trước nay còn thiếu, không nói khác):
 
 - `02-erd.md` mục 4.9 không có mapping cho `imaging_order.visit_code` → đã bổ sung đề xuất `PV1-19` ở mục 3.3 của tài liệu này. Đã thêm một dòng tham chiếu ngắn trong `02-erd.md` mục 4.9 trỏ sang tài liệu này (không chép lại bảng).
-- `07-pacs-dicom.md` mục 7.2 để ❓ cho `imaging_order.clinical_diagnosis` ở cạnh DICOM — tài liệu này chốt đề xuất ở cạnh HL7 (`OBR-31`), không ảnh hưởng ô ❓ đó ở `07-pacs-dicom.md` (hai cạnh độc lập, chỉ gặp nhau ở `accession_number` theo đúng nguyên tắc mục 7.4 của file đó).
+- `07-pacs-dicom.md` mục 7.2 để [CHƯA CHỐT] cho `imaging_order.clinical_diagnosis` ở cạnh DICOM — tài liệu này chốt đề xuất ở cạnh HL7 (`OBR-31`), không ảnh hưởng ô [CHƯA CHỐT] đó ở `07-pacs-dicom.md` (hai cạnh độc lập, chỉ gặp nhau ở `accession_number` theo đúng nguyên tắc mục 7.4 của file đó).
 
 Ngoài ra, đã sửa hai chỗ tham chiếu lỗi thời "`08-hl7-message-spec.md` (chưa viết)" thành đường dẫn mục cụ thể, ở `02-erd.md` mục 4.9 và `09-bao-mat-toan-ven-du-lieu.md` mục 3.4 — ghi lại ở README mục 11.
 

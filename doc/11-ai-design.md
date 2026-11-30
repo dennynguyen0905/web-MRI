@@ -5,7 +5,7 @@ Tài liệu con của `README.md`, mục 6E: [T3→T8] `doc/11-ai-design.md`. De
 | Phiên bản | 0.1 (nháp — chưa được nhóm xác nhận) |
 |---|---|
 | Ngày | 2026-11-05 |
-| Trạng thái tài liệu | Mọi điểm gắn ❓ là **đề xuất, chờ nhóm xác nhận**. Ba quyết định ở mục 0 đã được nhóm chốt trước khi viết file này — các mục còn lại **thiết kế theo đúng ba quyết định đó**, không mở lại |
+| Trạng thái tài liệu | Mọi điểm gắn [CHƯA CHỐT] là **đề xuất, chờ nhóm xác nhận**. Ba quyết định ở mục 0 đã được nhóm chốt trước khi viết file này — các mục còn lại **thiết kế theo đúng ba quyết định đó**, không mở lại |
 | Nguồn | README mục 0, 2.1, 2.2, 2.7, Phần 9 (câu 11–13) · `01-scope.md` IN-21, IN-22, H-04 · `02-erd.md` mục 2 (`report.origin`), mục 4.10, mục 8 · `03-state-machine.md` mục 2.2, 2.5, 2.6 (sửa trong lần này — xem mục 11 dưới) · `06-rbac-matrix.md` · `09-bao-mat-toan-ven-du-lieu.md` mục 2 · `07-pacs-dicom.md` mục 1, 6 · `api/openapi.yaml` (`Report`, `ReportWrite`, `/integration/pacs/study-notifications`) |
 | Không đọc được độc lập | Tài liệu này **đọc được độc lập** (README mục 6.0): không hạng mục nào chặn nó, và nó không chặn hạng mục nào ngoài chính nó (IN-21, IN-22) |
 
@@ -13,11 +13,11 @@ Tài liệu con của `README.md`, mục 6E: [T3→T8] `doc/11-ai-design.md`. De
 
 ## 0. Ba quyết định đã chốt — thiết kế dưới đây bám theo, không mở lại
 
-Trả lời cho README Phần 9 câu 11–13. Cách viết: gạch ngang câu hỏi cũ + ✅ quyết định, đúng quy ước đang dùng ở README Phần 9.
+Trả lời cho README Phần 9 câu 11–13. Cách viết: gạch ngang câu hỏi cũ + [OK] quyết định, đúng quy ước đang dùng ở README Phần 9.
 
-1. ~~Model đã có sẵn hay cần huấn luyện?~~ → ✅ **Dùng model có sẵn (pretrained), không huấn luyện trong phạm vi đồ án.** Không có mục "dữ liệu huấn luyện" trong file này. Thay vào đó, mục 1.2 nêu **tiêu chí chọn model có sẵn** và **giả định đầu vào/đầu ra** mà pipeline phải tuân theo bất kể chọn model nào.
-2. ~~AI có được phép hiển thị gợi ý chẩn đoán cho bác sĩ không, hay chỉ highlight vùng bất thường?~~ → ✅ **Cả hai**: AI **highlight vùng bất thường** (mask, DICOM SEG — mục 3) **và** đưa **gợi ý chẩn đoán** bằng văn bản nháp (nhãn + mô tả ngắn, mục 3 và 5) cho bác sĩ CĐHA. AI không tự quyết — mọi gợi ý đều đi qua nguyên tắc human-in-the-loop ở mục 4.
-3. **AI có làm thay đổi state machine hay không — và làm thay đổi thế nào.** → ✅ **Có, nhưng chỉ ở một trường phụ, không chạm vào 7 trạng thái chính của `study.status`.** Đề xuất cụ thể: thêm cột phụ **`study.ai_status`** (độc lập với `study.status`), mô tả đầy đủ ở mục 2 và 2.6-mới của `03-state-machine.md`. Đây là **thay đổi lớn** cần nhóm xác nhận và cần migration mới (V8+) nếu được chấp nhận — **chưa đưa vào `02-erd.md`**, chỉ là đề xuất ở đây và ở `03-state-machine.md`.
+1. ~~Model đã có sẵn hay cần huấn luyện?~~ → [OK] **Dùng model có sẵn (pretrained), không huấn luyện trong phạm vi đồ án.** Không có mục "dữ liệu huấn luyện" trong file này. Thay vào đó, mục 1.2 nêu **tiêu chí chọn model có sẵn** và **giả định đầu vào/đầu ra** mà pipeline phải tuân theo bất kể chọn model nào.
+2. ~~AI có được phép hiển thị gợi ý chẩn đoán cho bác sĩ không, hay chỉ highlight vùng bất thường?~~ → [OK] **Cả hai**: AI **highlight vùng bất thường** (mask, DICOM SEG — mục 3) **và** đưa **gợi ý chẩn đoán** bằng văn bản nháp (nhãn + mô tả ngắn, mục 3 và 5) cho bác sĩ CĐHA. AI không tự quyết — mọi gợi ý đều đi qua nguyên tắc human-in-the-loop ở mục 4.
+3. **AI có làm thay đổi state machine hay không — và làm thay đổi thế nào.** → [OK] **Có, nhưng chỉ ở một trường phụ, không chạm vào 7 trạng thái chính của `study.status`.** Đề xuất cụ thể: thêm cột phụ **`study.ai_status`** (độc lập với `study.status`), mô tả đầy đủ ở mục 2 và 2.6-mới của `03-state-machine.md`. Đây là **thay đổi lớn** cần nhóm xác nhận và cần migration mới (V8+) nếu được chấp nhận — **chưa đưa vào `02-erd.md`**, chỉ là đề xuất ở đây và ở `03-state-machine.md`.
 
 Còn mở (README Phần 9 câu 11, phần "loại ảnh"): xem mục 1.3.
 
@@ -67,7 +67,7 @@ Vì quyết định 1 ở mục 0 là dùng model có sẵn, tài liệu này kh
 | Định dạng đầu vào giả định | Ảnh DICOM một series, grayscale, đã chuẩn hoá kích thước/windowing theo tiền xử lý chuẩn của model (mục 2 bước 3) | Để pipeline tiền xử lý (bước 3) có một mục tiêu rõ ràng, không phụ thuộc model cụ thể |
 | Định dạng đầu ra giả định | (a) **mask** theo từng pixel/voxel, có thể đóng gói thành DICOM SEG; (b) **nhãn phân loại** kèm **điểm tin cậy dạng xác suất [0,1]** cho mỗi nhãn | Khớp với mục 3 (DICOM SEG cho mask) và mục 5 (AI Panel hiển thị điểm tin cậy) |
 | Suy luận | Chỉ **inference** (forward pass), không fine-tune trong đồ án | Khớp quyết định 1 |
-| Thời gian chạy | Chấp nhận được trên CPU của máy demo (không có GPU chuyên dụng trong cụm k8s local) — ❓ ngưỡng cụ thể chưa đo được vì chưa chọn model, xem mục 2 bước 4 |
+| Thời gian chạy | Chấp nhận được trên CPU của máy demo (không có GPU chuyên dụng trong cụm k8s local) — [CHƯA CHỐT] ngưỡng cụ thể chưa đo được vì chưa chọn model, xem mục 2 bước 4 |
 
 ### 1.3. Loại ảnh AI xử lý (README Phần 9 câu 11 — chưa chốt)
 
@@ -77,7 +77,7 @@ Vì quyết định 1 ở mục 0 là dùng model có sẵn, tài liệu này kh
 | **CT sọ não** | Thường gắn với bài toán phân đoạn (segmentation) rõ ràng hơn, hợp với việc minh hoạ DICOM SEG | Nặng hơn, cần model 3D hoặc xử lý theo lát, khó chạy trên CPU trong thời gian hợp lý |
 | **Cả hai** | Minh hoạ pipeline tổng quát (không phụ thuộc modality) | Tốn công thiết kế gấp đôi cho một hạng mục chỉ cần **trình bày** (IN-21, IN-22) |
 
-**Đề xuất (❓ chưa chốt):** chọn theo đúng modality demo của `07-pacs-dicom.md` mục 9 — **CR + CT** (đã đề xuất, cũng chưa chốt) — để pipeline AI không cần một quyết định modality riêng. Vì AI là tài liệu, không code, việc này **không chặn** gì khác; chỉ cần nêu là câu hỏi mở trong báo cáo (01-scope.md mục 3.5).
+**Đề xuất ([CHƯA CHỐT] chưa chốt):** chọn theo đúng modality demo của `07-pacs-dicom.md` mục 9 — **CR + CT** (đã đề xuất, cũng chưa chốt) — để pipeline AI không cần một quyết định modality riêng. Vì AI là tài liệu, không code, việc này **không chặn** gì khác; chỉ cần nêu là câu hỏi mở trong báo cáo (01-scope.md mục 3.5).
 
 ---
 
@@ -90,8 +90,8 @@ Từng bước từ lúc ảnh vào PACS đến lúc bác sĩ thấy kết quả
 | 1 | **Kích hoạt** | PACS nhận đủ ảnh của một study (C-STORE hoàn tất) có `modality` thuộc danh sách AI hỗ trợ (mục 1.3) | Yêu cầu xử lý được xếp hàng ở AI Backend, có `StudyInstanceUID` | Tức thời (< 1s) | Nếu AI Backend không nhận được yêu cầu (service down) → không event nào được gửi đi; RIS giữ `ai_status = NOT_TRIGGERED` mãi (an toàn: bác sĩ đọc như không có AI) |
 | 2 | **Lấy ảnh** | `StudyInstanceUID` | Pixel data + header DICOM của mọi instance trong study (qua QIDO-RS tìm, WADO-RS lấy) | Vài giây (CR) đến vài chục giây (CT nhiều lát) | Orthanc không phản hồi, hoặc ảnh lỗi/thiếu lát → AI gửi event `ai_status = FAILED`, lý do `KHONG_LAY_DUOC_ANH` |
 | 3 | **Tiền xử lý** | Pixel data thô | Tensor đã chuẩn hoá (resize, windowing theo modality — mục 1.2) | Vài giây | Ảnh không đúng định dạng/kích thước tối thiểu (ví dụ CT thiếu lát) → `FAILED`, lý do `TIEN_XU_LY_LOI` |
-| 4 | **Suy luận** | Tensor chuẩn hoá | Mask (segmentation) + danh sách nhãn kèm điểm tin cậy | ❓ Chưa đo được vì chưa chọn model; đề xuất ngưỡng timeout mặc định **5 phút**/study trên hạ tầng CPU của đồ án, chờ xác nhận | Lỗi runtime (hết bộ nhớ, exception) → `FAILED`, lý do `SUY_LUAN_LOI`. Quá ngưỡng thời gian → `TIMEOUT` (tách riêng khỏi `FAILED` để phân biệt nguyên nhân — xem mục 2.6 mới ở `03-state-machine.md`) |
-| 5 | **Lưu kết quả** | Mask + nhãn + điểm tin cậy | (a) DICOM SEG ghi vào PACS qua STOW-RS; (b) nội dung phi ảnh ghi vào kho riêng của AI Backend (mục 3); (c) **một event trạng thái** gửi tới RIS qua endpoint tích hợp hệ thống | Vài giây | Ghi SEG vào PACS lỗi → `FAILED`, lý do `LUU_PACS_LOI`. **Event tới RIS phải được gửi trong mọi trường hợp**, kể cả khi bước 2–4 lỗi — nếu không, RIS kẹt ở `PENDING`. Đề xuất thêm cơ chế phía RIS: nếu `ai_status = PENDING` quá một ngưỡng (❓ ví dụ 10 phút) mà không nhận event nào, RIS tự chuyển `PENDING → TIMEOUT` để không treo UI (không phụ thuộc hoàn toàn vào AI Backend báo đúng) |
+| 4 | **Suy luận** | Tensor chuẩn hoá | Mask (segmentation) + danh sách nhãn kèm điểm tin cậy | [CHƯA CHỐT] Chưa đo được vì chưa chọn model; đề xuất ngưỡng timeout mặc định **5 phút**/study trên hạ tầng CPU của đồ án, chờ xác nhận | Lỗi runtime (hết bộ nhớ, exception) → `FAILED`, lý do `SUY_LUAN_LOI`. Quá ngưỡng thời gian → `TIMEOUT` (tách riêng khỏi `FAILED` để phân biệt nguyên nhân — xem mục 2.6 mới ở `03-state-machine.md`) |
+| 5 | **Lưu kết quả** | Mask + nhãn + điểm tin cậy | (a) DICOM SEG ghi vào PACS qua STOW-RS; (b) nội dung phi ảnh ghi vào kho riêng của AI Backend (mục 3); (c) **một event trạng thái** gửi tới RIS qua endpoint tích hợp hệ thống | Vài giây | Ghi SEG vào PACS lỗi → `FAILED`, lý do `LUU_PACS_LOI`. **Event tới RIS phải được gửi trong mọi trường hợp**, kể cả khi bước 2–4 lỗi — nếu không, RIS kẹt ở `PENDING`. Đề xuất thêm cơ chế phía RIS: nếu `ai_status = PENDING` quá một ngưỡng ([CHƯA CHỐT] ví dụ 10 phút) mà không nhận event nào, RIS tự chuyển `PENDING → TIMEOUT` để không treo UI (không phụ thuộc hoàn toàn vào AI Backend báo đúng) |
 | 6 | **Thông báo / hiển thị** | `StudyInstanceUID`, `ai_status` | AI Panel trong OHIF hiển thị theo trạng thái khi bác sĩ mở ca (mục 5) | — | Không có "hỏng" riêng ngoài lỗi mạng chung khi OHIF gọi AI Backend/PACS để lấy nội dung — xử lý như trạng thái lỗi tải (mục 5) |
 
 ```mermaid
@@ -131,13 +131,13 @@ Nguồn: `doc/diagrams/11-ai-pipeline.mmd`.
 - **Mask phân vùng đóng gói thành DICOM SEG** (SOP Class *Segmentation Storage*), ghi vào **PACS** (Orthanc) qua STOW-RS — **không phải RIS** (nguyên tắc bất biến README mục 0, ràng buộc R-02 ở `01-scope.md`).
 - **Nối với study gốc:** DICOM SEG tham chiếu `StudyInstanceUID` của study nguồn và `ReferencedSeriesSequence` / `ReferencedInstanceSequence` tới các SOP Instance mà nó phân vùng — đây là cơ chế liên kết chuẩn của DICOM SEG, không cần RIS tham gia.
 - **OHIF hiển thị:** OHIF có sẵn khả năng đọc và vẽ overlay cho SOP Class Segmentation (tính năng có sẵn của viewer, **không phải việc nhóm code**) — nhóm chỉ cần: (a) đảm bảo Orthanc trả đúng SEG qua DICOMweb cho OHIF query, (b) thêm **AI Panel** làm nơi bật/tắt overlay và đọc thông tin kèm theo (mục 5). Không vẽ lại viewer OHIF (README mục 6E).
-- **RIS lưu gì:** **Chỉ metadata và tham chiếu**, không lưu file ảnh hay mask. Cụ thể (❓ đề xuất, xem mục 0 quyết định 3): cột phụ `study.ai_status` (trạng thái xử lý) — không lưu `SOPInstanceUID` của SEG trong RIS; OHIF tự tìm SEG của một study qua DICOMweb khi mở ca, giống cách nó tìm ảnh gốc. Giữ đúng nguyên tắc "RIS không lưu URL/tham chiếu ảnh thành cột" đã áp dụng cho `study_instance_uid` (`02-erd.md` mục 4.4).
+- **RIS lưu gì:** **Chỉ metadata và tham chiếu**, không lưu file ảnh hay mask. Cụ thể ([CHƯA CHỐT] đề xuất, xem mục 0 quyết định 3): cột phụ `study.ai_status` (trạng thái xử lý) — không lưu `SOPInstanceUID` của SEG trong RIS; OHIF tự tìm SEG của một study qua DICOMweb khi mở ca, giống cách nó tìm ảnh gốc. Giữ đúng nguyên tắc "RIS không lưu URL/tham chiếu ảnh thành cột" đã áp dụng cho `study_instance_uid` (`02-erd.md` mục 4.4).
 
 ### 3.2. Dữ liệu phi ảnh — điểm tin cậy, nhãn gợi ý, văn bản nháp
 
 Đây là phần **không phải DICOM** (không có chỗ chuẩn trong PACS, trừ khi đóng gói thêm thành DICOM SR — Structured Report, nặng hơn cho một AI Backend tự viết) và **không được phép** nằm trong schema của RIS (`02-erd.md` mục 8 liệt kê rõ "toàn bộ bảng cho AI (mask, feature, report nháp)" là **ngoài phạm vi ERD**).
 
-**Đề xuất (❓ chưa chốt, không tự thêm vào `02-erd.md`):** một kho dữ liệu nhỏ riêng của **AI Backend** (schema/CSDL riêng, không phải MySQL của RIS), với hai bảng ở mức thiết kế:
+**Đề xuất ([CHƯA CHỐT] chưa chốt, không tự thêm vào `02-erd.md`):** một kho dữ liệu nhỏ riêng của **AI Backend** (schema/CSDL riêng, không phải MySQL của RIS), với hai bảng ở mức thiết kế:
 
 | Bảng đề xuất | Cột chính | Vai trò |
 |---|---|---|
@@ -145,9 +145,9 @@ Nguồn: `doc/diagrams/11-ai-pipeline.mmd`.
 | `ai_finding` | `id`, `analysis_id` (FK), `label`, `confidence` (0–1), `seg_sop_instance_uid` (tham chiếu DICOM SEG tương ứng trong PACS), `draft_technique`, `draft_findings`, `draft_diagnosis`, `draft_conclusion`, `draft_recommendation` | Từng phát hiện/gợi ý cụ thể — nội dung nháp cho 5 trường báo cáo (khớp `report.*`, `02-erd.md`) |
 
 - **OHIF AI Panel** đọc trực tiếp từ kho này (API đọc riêng của AI Backend, theo `StudyInstanceUID`) — không qua RIS.
-- **Phương án thay thế đã xét:** đóng gói nội dung nháp vào DICOM SR, lưu cùng PACS. Chuẩn hơn về mặt DICOM nhưng nặng hơn để tự viết (AI Backend phải là một DICOM SR writer). Đề xuất của tài liệu này nghiêng về kho riêng ở trên vì đơn giản hơn cho một pipeline tự viết trong đồ án; ❓ **chưa chốt**, có thể đổi khi chọn model/thư viện AI cụ thể.
+- **Phương án thay thế đã xét:** đóng gói nội dung nháp vào DICOM SR, lưu cùng PACS. Chuẩn hơn về mặt DICOM nhưng nặng hơn để tự viết (AI Backend phải là một DICOM SR writer). Đề xuất của tài liệu này nghiêng về kho riêng ở trên vì đơn giản hơn cho một pipeline tự viết trong đồ án; [CHƯA CHỐT] **chưa chốt**, có thể đổi khi chọn model/thư viện AI cụ thể.
 
-### 3.3. ⚠️ Khoảng hở phát hiện khi viết mục này — xem mục 11
+### 3.3. [LƯU Ý] Khoảng hở phát hiện khi viết mục này — xem mục 11
 
 `api/openapi.yaml` hiện tại (`ReportWrite`, endpoint `PUT /studies/{studyId}/reports/current`) **không có chỗ** cho OHIF khai báo "nội dung này lấy từ gợi ý AI nào". Nếu không có chỗ đó, backend không thể tự xác định `report.origin` là `AI_DRAFT` hay `AI_DRAFT_EDITED` một cách đáng tin (không thể để client tự khai báo origin — đó là dữ liệu cần kiểm chứng được, không phải tự xưng). Đề xuất và chi tiết: mục 4 và mục 11.
 
@@ -213,7 +213,7 @@ Panel đặt ở **cạnh phải của OHIF**, dạng panel đóng/mở được
       - Thanh trượt độ trong suốt (0–100%) và chú giải màu theo nhãn, chỉ hiện khi công tắc đang bật.
 
    b. **Khối gợi ý chẩn đoán**
-      - Danh sách các nhãn AI đề xuất, mỗi nhãn kèm **điểm tin cậy hiển thị dạng mức** (Thấp / Trung bình / Cao — không hiện số thập phân thô, ❓ đề xuất, tránh gây cảm giác chính xác giả — xem mục 7) và một thanh mức trực quan.
+      - Danh sách các nhãn AI đề xuất, mỗi nhãn kèm **điểm tin cậy hiển thị dạng mức** (Thấp / Trung bình / Cao — không hiện số thập phân thô, [CHƯA CHỐT] đề xuất, tránh gây cảm giác chính xác giả — xem mục 7) và một thanh mức trực quan.
       - Văn bản nháp cho các trường báo cáo tương ứng (kỹ thuật, mô tả, chẩn đoán, kết luận, khuyến nghị) hiển thị dạng xem trước (không phải ô nhập — ô nhập là form báo cáo chính, không thuộc AI Panel).
 
    c. **Dòng cảnh báo cố định (không thể ẩn)**
@@ -237,7 +237,7 @@ Khi ca được mở lại (`APPROVED → READING`, tạo version báo cáo mớ
 
 Dùng lại đúng cấu trúc `audit_log` đã có ở `02-erd.md` và đặc tả ở `09-bao-mat-toan-ven-du-lieu.md` mục 2 — **không đặt kiểu log riêng cho AI**.
 
-### 6.1. Giá trị `action` mới cần thêm (❓ đề xuất)
+### 6.1. Giá trị `action` mới cần thêm ([CHƯA CHỐT] đề xuất)
 
 | `action` | Khi nào ghi | `actor_user_id` | `patient_id` | `after_value` gợi ý |
 |---|---|---|---|---|
@@ -261,10 +261,10 @@ Dùng lại đúng cấu trúc `audit_log` đã có ở `02-erd.md` và đặc t
 
 | Rủi ro | Biểu hiện | Biện pháp giảm (giao diện / quy trình) |
 |---|---|---|
-| **Tin AI quá mức** — bác sĩ chấp nhận gợi ý mà không tự đọc kỹ ảnh | Tỷ lệ `AI_SUGGESTION_ACCEPTED` cao bất thường, thời gian mở ca tới lúc lưu báo cáo rất ngắn | (1) Overlay mask **mặc định tắt** (mục 5.2.5.a) — bác sĩ phải tự bật, buộc phải nhìn ảnh gốc "sạch" trước. (2) Khối gợi ý chẩn đoán **không tự bung** khi mở ca (mục 5.3) — phải bấm mới thấy. (3) Câu chữ dùng "**gợi ý**", không dùng "chẩn đoán AI" hay "kết quả AI" ở bất cứ đâu trong panel (tránh ngôn ngữ quyết đoán). (4) ❓ **Đề xuất mạnh, cần bác sĩ CĐHA góp ý trước khi chốt:** ẩn khối gợi ý chẩn đoán cho tới khi bác sĩ đã tương tác với ảnh gốc (cuộn/zoom tối thiểu, hoặc bấm "Tôi đã xem ảnh gốc") — có thể làm chậm luồng đọc nếu áp dụng cứng, nên cân nhắc mức độ |
+| **Tin AI quá mức** — bác sĩ chấp nhận gợi ý mà không tự đọc kỹ ảnh | Tỷ lệ `AI_SUGGESTION_ACCEPTED` cao bất thường, thời gian mở ca tới lúc lưu báo cáo rất ngắn | (1) Overlay mask **mặc định tắt** (mục 5.2.5.a) — bác sĩ phải tự bật, buộc phải nhìn ảnh gốc "sạch" trước. (2) Khối gợi ý chẩn đoán **không tự bung** khi mở ca (mục 5.3) — phải bấm mới thấy. (3) Câu chữ dùng "**gợi ý**", không dùng "chẩn đoán AI" hay "kết quả AI" ở bất cứ đâu trong panel (tránh ngôn ngữ quyết đoán). (4) [CHƯA CHỐT] **Đề xuất mạnh, cần bác sĩ CĐHA góp ý trước khi chốt:** ẩn khối gợi ý chẩn đoán cho tới khi bác sĩ đã tương tác với ảnh gốc (cuộn/zoom tối thiểu, hoặc bấm "Tôi đã xem ảnh gốc") — có thể làm chậm luồng đọc nếu áp dụng cứng, nên cân nhắc mức độ |
 | **Bỏ qua vùng AI không đánh dấu** — bác sĩ coi "AI không đánh dấu gì" nghĩa là "không có bất thường" | Case có tổn thương ở vùng ngoài mask AI bị đọc sót | Dòng cảnh báo cố định không thể ẩn (mục 5.2.5.c) nói rõ: *"AI chỉ đánh dấu một số vùng nghi ngờ, không thay thế việc đọc toàn bộ ảnh."* Không dùng overlay để "tô xám" hoặc làm mờ phần còn lại của ảnh — mask chỉ highlight, không bao giờ che hoặc làm nổi bật kiểu loại trừ phần khác |
 | **Kém tập trung khi đọc lại** — ở lượt đọc thứ hai (ca bị trả lại, hoặc mở lại sau duyệt), bác sĩ chỉ nhìn lại gợi ý AI cũ thay vì đọc lại ảnh | Version báo cáo mới giữ gần như nguyên văn version cũ dù đã có yêu cầu sửa | Khi trả lại (T8) hoặc mở lại (T9), AI Panel **không tự hiện gợi ý cũ** (mục 5.3) — phải bấm "Xem lại gợi ý AI" một cách chủ động. Lý do trả lại (`study_status_history.reason`, bắt buộc ở T8/T9) hiển thị nổi bật cạnh form báo cáo mới để bác sĩ biết chỗ cần đọc lại kỹ |
-| **Điểm tin cậy gây cảm giác chính xác giả** | Một số thập phân (ví dụ "87.3%") khiến bác sĩ coi là số đo khách quan, trong khi model không được đánh giá/hiệu chỉnh trong đồ án | Hiển thị theo **mức** (Thấp/Trung bình/Cao), không hiện số thập phân thô (mục 5.2.5.b) — ❓ đề xuất, đổi được nếu nhóm muốn minh bạch số thật kèm chú thích rõ "chưa được hiệu chỉnh/đánh giá" |
+| **Điểm tin cậy gây cảm giác chính xác giả** | Một số thập phân (ví dụ "87.3%") khiến bác sĩ coi là số đo khách quan, trong khi model không được đánh giá/hiệu chỉnh trong đồ án | Hiển thị theo **mức** (Thấp/Trung bình/Cao), không hiện số thập phân thô (mục 5.2.5.b) — [CHƯA CHỐT] đề xuất, đổi được nếu nhóm muốn minh bạch số thật kèm chú thích rõ "chưa được hiệu chỉnh/đánh giá" |
 
 ---
 
@@ -272,10 +272,10 @@ Dùng lại đúng cấu trúc `audit_log` đã có ở `02-erd.md` và đặc t
 
 > Theo `01-scope.md` mục 5 (OUT) và README Phần 9 câu 19: pháp lý/kiểm định thiết bị y tế **ngoài phạm vi đồ án**. Mục này chỉ **nêu câu hỏi**, không kết luận, để đưa vào chương AI của báo cáo (IN-22).
 
-- **Thiết bị y tế phải kiểm định.** Nhiều khung pháp lý (ví dụ FDA SaMD — Software as a Medical Device ở Mỹ, EU MDR ở châu Âu) coi phần mềm hỗ trợ chẩn đoán bằng AI là thiết bị y tế cần kiểm định trước khi dùng trên bệnh nhân thật. Việt Nam cũng đang xây dựng khung quản lý cho phần mềm/AI y tế — ❓ chưa có căn cứ cụ thể để trích dẫn trong tài liệu này; nêu như hướng cần tìm hiểu nếu dự án đi tiếp.
+- **Thiết bị y tế phải kiểm định.** Nhiều khung pháp lý (ví dụ FDA SaMD — Software as a Medical Device ở Mỹ, EU MDR ở châu Âu) coi phần mềm hỗ trợ chẩn đoán bằng AI là thiết bị y tế cần kiểm định trước khi dùng trên bệnh nhân thật. Việt Nam cũng đang xây dựng khung quản lý cho phần mềm/AI y tế — [CHƯA CHỐT] chưa có căn cứ cụ thể để trích dẫn trong tài liệu này; nêu như hướng cần tìm hiểu nếu dự án đi tiếp.
 - **Trách nhiệm khi AI sai.** Nếu một gợi ý AI sai và bác sĩ chấp nhận theo (`AI_SUGGESTION_ACCEPTED`) dẫn tới chẩn đoán sai, câu hỏi "ai chịu trách nhiệm — bác sĩ ký tên, đơn vị vận hành AI, hay đơn vị cung cấp model" không có câu trả lời thiết kế được — đây là câu hỏi pháp lý/đạo đức, không phải câu hỏi kỹ thuật. Thiết kế ở mục 4 chỉ đảm bảo **có dấu vết** (`report.origin`, audit log) để truy vết được, không đảm bảo **phân định trách nhiệm**.
-- **Dữ liệu bệnh nhân rời khỏi bệnh viện hay không.** Trong thiết kế này, AI Backend chạy **trong cùng cụm Kubernetes local**, không gửi ảnh ra ngoài (khớp nguyên tắc bất biến README mục 0: OHIF/Orthanc không mở công khai). Nếu dự án đi tiếp và dùng dịch vụ AI chạy ngoài (cloud), câu hỏi này trở nên nghiêm trọng hơn — ❓ ngoài phạm vi thiết kế hiện tại.
-- **Minh bạch với bệnh nhân.** Bệnh nhân có được biết báo cáo của mình có phần do AI hỗ trợ không? Thiết kế hiện tại lưu được thông tin này (`report.origin`) nhưng **không có** màn hình nào hiển thị điều đó cho bệnh nhân — đồ án không có cổng bệnh nhân. ❓ Nêu như câu hỏi mở, không giải quyết.
+- **Dữ liệu bệnh nhân rời khỏi bệnh viện hay không.** Trong thiết kế này, AI Backend chạy **trong cùng cụm Kubernetes local**, không gửi ảnh ra ngoài (khớp nguyên tắc bất biến README mục 0: OHIF/Orthanc không mở công khai). Nếu dự án đi tiếp và dùng dịch vụ AI chạy ngoài (cloud), câu hỏi này trở nên nghiêm trọng hơn — [CHƯA CHỐT] ngoài phạm vi thiết kế hiện tại.
+- **Minh bạch với bệnh nhân.** Bệnh nhân có được biết báo cáo của mình có phần do AI hỗ trợ không? Thiết kế hiện tại lưu được thông tin này (`report.origin`) nhưng **không có** màn hình nào hiển thị điều đó cho bệnh nhân — đồ án không có cổng bệnh nhân. [CHƯA CHỐT] Nêu như câu hỏi mở, không giải quyết.
 
 ---
 
@@ -313,7 +313,7 @@ Cả hai đã xuất `.png` cùng tên — xem báo cáo cuối của phiên là
 
 - [ ] Nhóm xác nhận ba quyết định ở mục 0 vẫn đúng ý (tài liệu này chỉ triển khai theo, không tự đặt ra).
 - [ ] Nhóm xác nhận đề xuất `study.ai_status` (mục 0 quyết định 3) — nếu đồng ý, cần migration V8+ ở `02-erd.md`/`database/migrations/` (ngoài phạm vi file này) và cập nhật `03-state-machine.md` chính thức (đã sửa nháp trong lần này).
-- [ ] Nhóm xác nhận loại ảnh AI xử lý (mục 1.3) — hiện để ❓, đề xuất CR + CT theo `07-pacs-dicom.md`.
+- [ ] Nhóm xác nhận loại ảnh AI xử lý (mục 1.3) — hiện để [CHƯA CHỐT], đề xuất CR + CT theo `07-pacs-dicom.md`.
 - [ ] Nhóm xác nhận kho dữ liệu phi ảnh của AI (mục 3.2) là bảng riêng của AI Backend, không đưa vào `02-erd.md`.
 - [ ] Nhóm xác nhận cần thêm trường tham chiếu AI vào `ReportWrite`/`PUT /studies/{studyId}/reports/current` (mục 11, lỗ hổng phát hiện ở mục 3.3) — việc sửa `api/openapi.yaml` thuộc người phụ trách file đó, không sửa trong lần này.
 - [ ] Wireframe Figma AI Panel dựng từ mục 5 (IN-21) — chưa làm, thuộc công việc Figma (README mục 6E).
@@ -322,12 +322,12 @@ Cả hai đã xuất `.png` cùng tên — xem báo cáo cuối của phiên là
 ## 12. Câu hỏi còn mở
 
 1. Loại ảnh AI xử lý (mục 1.3) — README Phần 9 câu 11.
-2. Phương án lưu dữ liệu phi ảnh của AI: kho riêng (đề xuất) hay DICOM SR (mục 3.2) — ❓.
+2. Phương án lưu dữ liệu phi ảnh của AI: kho riêng (đề xuất) hay DICOM SR (mục 3.2) — [CHƯA CHỐT].
 3. Ngưỡng timeout của bước suy luận (mục 2 bước 4) — đề xuất 5 phút, chưa đo được vì chưa chọn model.
 4. Ngưỡng RIS tự chuyển `PENDING → TIMEOUT` khi không nhận được event (mục 2 bước 5) — đề xuất 10 phút, chưa chốt.
-5. Có hiện điểm tin cậy dạng số thập phân hay chỉ dạng mức (mục 5.2.5.b, mục 7) — ❓.
-6. Có bắt bác sĩ tương tác với ảnh gốc trước khi mở khối gợi ý chẩn đoán không (mục 7, đề xuất mạnh nhưng có đánh đổi UX) — ❓, cần ý kiến bác sĩ CĐHA.
-7. Trường tham chiếu AI trong `ReportWrite` (mục 3.3, mục 11) — tên trường, cơ chế server so khớp nội dung để tự xác định `origin` — ❓, thuộc phạm vi sửa `api/openapi.yaml`, không sửa trong lần này.
+5. Có hiện điểm tin cậy dạng số thập phân hay chỉ dạng mức (mục 5.2.5.b, mục 7) — [CHƯA CHỐT].
+6. Có bắt bác sĩ tương tác với ảnh gốc trước khi mở khối gợi ý chẩn đoán không (mục 7, đề xuất mạnh nhưng có đánh đổi UX) — [CHƯA CHỐT], cần ý kiến bác sĩ CĐHA.
+7. Trường tham chiếu AI trong `ReportWrite` (mục 3.3, mục 11) — tên trường, cơ chế server so khớp nội dung để tự xác định `origin` — [CHƯA CHỐT], thuộc phạm vi sửa `api/openapi.yaml`, không sửa trong lần này.
 8. Mọi câu hỏi pháp lý/đạo đức ở mục 8 — nêu, không giải quyết, đúng phạm vi đồ án.
 
 ## 13. Phát hiện mâu thuẫn và đã sửa

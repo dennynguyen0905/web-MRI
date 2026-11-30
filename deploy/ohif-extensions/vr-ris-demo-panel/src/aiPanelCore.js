@@ -20,10 +20,28 @@ export const BADGE_LABEL = {
   READY: 'Có gợi ý AI',
   FAILED: 'AI lỗi',
   TIMEOUT: 'AI không phản hồi',
+  OFFLINE: 'Không nối được AI',
 };
+const RUN_BUTTON = `<button class="ai-btn ai-btn--primary" type="button" data-act="run">▶ Chạy phân tích AI</button>`;
+const RETRY_BUTTON = `<button class="ai-btn ai-btn--outline" type="button" data-act="run" data-force="1" style="flex:none;width:fit-content">${ICON.refresh}Thử phân tích lại</button>`;
+const RERUN_BUTTON = `<button class="ai-btn ai-btn--outline" type="button" data-act="run" data-force="1" style="flex:none;width:fit-content">${ICON.refresh}Chạy lại phân tích AI</button>`;
 export const LEVEL_LABEL = { high: 'Cao', medium: 'Trung bình', low: 'Thấp' };
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function renderMeasurements(rows) {
+  if (!rows || rows.length === 0) return '';
+  return `
+      <div class="ai-measure">
+        <h4>Thể tích do AI ước lượng</h4>
+        <table>
+          ${rows.map((r) => `<tr${r.sub ? ' class="ai-measure__sub"' : ''}>
+            <td>${r.color ? `<span class="ai-legend__dot" style="background:${r.color}"></span>` : ''}${esc(r.label)}</td>
+            <td>${esc(r.value)}</td></tr>`).join('')}
+        </table>
+        <p class="ai-text-muted">Số đo của model, chưa được bác sĩ xác nhận — cần đối chiếu ranh giới trên ảnh.</p>
+      </div>`;
+}
 
 function renderReadyBody(s) {
   const o = s.overlay || { on: false, opacity: 65, legend: [] };
@@ -33,6 +51,16 @@ function renderReadyBody(s) {
       <div class="ai-divider"></div>
       <p class="ai-text-muted">Đã bỏ qua gợi ý AI cho lượt đọc này.</p>
       <button class="ai-link" type="button" data-act="restore">Xem lại gợi ý AI</button>`;
+  }
+
+  if (s.noFinding) {
+    return `
+    <div class="ai-divider"></div>
+    <p class="ai-text-body"><strong>AI không đánh dấu vùng nghi ngờ nào trên ca này.</strong></p>
+    <div class="ai-warning" role="note">
+      <span class="ai-warning__icon" aria-hidden="true">!</span>
+      <p>${esc(s.warning)}</p>
+    </div>`;
   }
 
   return `
@@ -47,14 +75,17 @@ function renderReadyBody(s) {
         <button class="ai-toggle" type="button" role="switch" aria-labelledby="ai-ovl-label"
                 aria-checked="${o.on}" data-act="overlay"></button>
       </div>
+      ${o.canRerun ? `<p class="ai-text-muted">Chưa tải được vùng đánh dấu từ dịch vụ AI.</p>${RERUN_BUTTON}` : ''}
 
       <div ${o.on ? '' : 'hidden'} data-ovl-extra>
         <div class="ai-block">
-          <div class="ai-overlay-preview">
+          ${o.real
+            ? `<p class="ai-text-muted">Vùng AI đánh dấu được vẽ trực tiếp lên ảnh đang xem.</p>`
+            : `<div class="ai-overlay-preview">
             <p class="ai-overlay-preview__note">Minh hoạ: mask DICOM SEG chồng lên ảnh gốc (OHIF tự vẽ)</p>
             <span class="ai-mask ai-mask--1" style="opacity:${o.opacity / 100}"></span>
             <span class="ai-mask ai-mask--2" style="opacity:${o.opacity / 100}"></span>
-          </div>
+          </div>`}
           <div class="ai-slider">
             <div class="ai-slider__row"><span>Độ trong suốt</span><span data-opacity-val>${o.opacity}%</span></div>
             <input type="range" min="0" max="100" value="${o.opacity}" style="--fill:${o.opacity}%"
@@ -79,6 +110,7 @@ function renderReadyBody(s) {
             <span class="ai-conf__bars" aria-hidden="true"><i></i><i></i><i></i></span>${LEVEL_LABEL[f.level]}
           </span>
         </div>`).join('')}
+      ${renderMeasurements(s.measurements)}
     </section>
 
     <div class="ai-divider"></div>
@@ -118,18 +150,26 @@ export function renderAiPanel(root, s) {
   if (collapsed) {
     body = s.status === 'READY' ? `<p class="ai-text-muted">Bấm để mở — khối gợi ý chưa tự bung</p>` : '';
   } else if (s.status === 'NOT_TRIGGERED') {
-    body = `<p class="ai-text-body">${esc(s.message)}</p><p class="ai-text-muted">${esc(s.hint)}</p>`;
+    body = `<p class="ai-text-body">${esc(s.message)}</p><p class="ai-text-muted">${esc(s.hint)}</p>${s.canRun ? RUN_BUTTON : ''}`;
   } else if (s.status === 'PENDING') {
+    const pct = typeof s.progress === 'number' ? Math.round(s.progress * 100) : null;
     body = `
       <div class="ai-pending">${ICON.spinner}<p class="ai-text-body" style="width:auto">${esc(s.pendingText)}</p></div>
-      <button class="ai-btn ai-btn--ghost ai-btn--sm" type="button" data-act="refresh" style="flex:none">${ICON.refresh}Làm mới</button>`;
+      ${pct === null ? '' : `<div class="ai-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Tiến độ phân tích AI">
+        <div class="ai-progress__fill" style="width:${pct}%"></div><span>${pct}%</span></div>`}
+      ${s.live
+        ? `<p class="ai-text-muted">Tự cập nhật tiến độ.</p>`
+        : `<button class="ai-btn ai-btn--ghost ai-btn--sm" type="button" data-act="refresh" style="flex:none">${ICON.refresh}Làm mới</button>`}`;
+  } else if (s.status === 'OFFLINE') {
+    body = `<p class="ai-text-body"><strong>${esc(s.message)}</strong></p><p class="ai-text-muted">${esc(s.hint)}</p>
+      <button class="ai-btn ai-btn--ghost ai-btn--sm" type="button" data-act="refresh" style="flex:none">${ICON.refresh}Thử kết nối lại</button>`;
   } else if (s.status === 'READY') {
     body = `<p class="ai-text-muted">${esc(s.metaText)}</p>` + renderReadyBody(s);
   } else {
     // FAILED | TIMEOUT
     body = `<p class="ai-text-muted">${esc(s.metaText)}</p>
             <p class="ai-text-body">${esc(s.message)}</p>
-            <p class="ai-text-muted">${esc(s.hint)}</p>`;
+            <p class="ai-text-muted">${esc(s.hint)}</p>${s.canRetry ? RETRY_BUTTON : ''}`;
   }
 
   root.innerHTML = `
@@ -173,6 +213,9 @@ export function bindAiPanel(root, onEmit) {
         break;
       case 'refresh':
         emit('refresh');
+        break;
+      case 'run':
+        emit('run', { force: el.dataset.force === '1' });
         break;
       case 'accept':
         // Kem s.draft (co key) de host (index.js) dung lam fields cho AI_DRAFT_APPLY - xem risBridge.js.

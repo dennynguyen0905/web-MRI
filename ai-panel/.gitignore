@@ -1,3 +1,15 @@
 node_modules
 dist
 *.tsbuildinfo
+
+# --- inference-server (AI cuc bo tren GPU) ---
+# Trong so model ~330 MB: KHONG commit. Anh DICOM/ket qua tam co the chua du lieu benh nhan.
+*.pt
+inference-server/.venv/
+inference-server/work/
+inference-server/**/__pycache__/
+inference-server/.pytest_cache/
+*.log
+# Ban sao nguyen goi NeuroView (350 MB, co ca model) chi de tham chieu mau nguon — da chep phan can dung vao inference-server/neuroview/
+Bo_ma_nguon_NeuroView/
+inference-server/phantom/

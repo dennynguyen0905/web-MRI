@@ -1,12 +1,6 @@
 package com.vrris.pacs.enu;
 
-/**
- * 5 vai tro nguoi dung (README Phan 5, doc/06-rbac-matrix.md) - khop bang role.code (V2) va claim
- * "roles" cua JWT. Spring Security gan authority "ROLE_" + ten vai tro (security.JwtAuthenticationFilter).
- *
- * Dung enum nay thay cho chuoi "ROLE_ADMIN"... viet cung rai rac trong service.impl. Chuoi trong
- * @PreAuthorize (rest.RestSupport) van la SpEL nen giu dang hang so chuoi o do.
- */
+// Phân quyền
 public enum UserRole {
     ADMIN,        // 0
     CLINICIAN,    // 1

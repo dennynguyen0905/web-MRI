@@ -9,11 +9,12 @@ const LABEL: Record<AiStatusBadgeKind, string> = {
   timeout: 'AI không phản hồi',
 }
 
-export function StatusBadge({ kind }: { kind: AiStatusBadgeKind }) {
+/** `label` chỉ để ghi đè nhãn khi không thuộc bảng 5 trạng thái (vd. "Không nối được AI"). */
+export function StatusBadge({ kind, label }: { kind: AiStatusBadgeKind; label?: string }) {
   return (
     <span className={`badge ${kind}`}>
       <span className="dot" />
-      {LABEL[kind]}
+      {label ?? LABEL[kind]}
     </span>
   )
 }

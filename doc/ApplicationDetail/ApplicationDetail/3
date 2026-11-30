@@ -1,0 +1,65 @@
+ import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.inn.symworld.devportal.model.ApplicationDetail;
+import com.inn.symworld.devportal.wrapper.AppDetailListWrapper;
+import com.inn.symworld.devportal.wrapper.ApplicationListWrapper;
+import com.inn.symworld.devportal.wrapper.ApplicationVersionWrapper;
+import com.inn.symworld.devportal.wrapper.ApplicationWrapper;
+import com.inn.symworld.devportal.wrapper.ReviewListWrapper;
+
+/**
+ * @author abhishek.maharishi
+ *
+ */
+public interface ApplicationDetailService {
+
+	ApplicationWrapper create(ApplicationWrapper detailWrapper);
+
+	void triggerWorkFlow(ApplicationDetail applicationDetail);
+
+	String deleteApplication(ApplicationWrapper detailWrapper);
+
+	ApplicationDetail getApplicationById(String id);
+
+	Map<String, String> upload(List<MultipartFile> files, String type) throws IOException;
+
+	Integer getApplicationCount(String query);
+
+	List<ApplicationListWrapper> getAppList(String status, Integer lowerLimit, Integer upperLimit, String orderBy, String orderType, String name ,String category, String vendor, String creator, String type);
+
+	ResponseEntity<byte[]> download(String filePath);
+
+	ApplicationDetail update(ApplicationWrapper detailWrapper);
+
+	String getValuesFromSystemConfig(String name);
+
+	List<ApplicationVersionWrapper> getVersionByAppNameDomainCategory(String appName,String domain,String category,List<String> statusList);
+
+	ApplicationWrapper updateAppDetail(ApplicationWrapper detailWrapper);
+
+	String sendApplicationDetailEmail();
+
+	List<ReviewListWrapper> getProgressReviewList(String name,String assignee,String type,String taskName, String creator,String status,Integer lowerLimit, Integer upperLimit,String orderBy,String orderType);
+
+	Long getProgressReviewListCount(String name,String assignee,String type,String taskName, String creator,String status);
+
+	List<ReviewListWrapper> getProgressDevList(Integer llimit, Integer ulimit);
+
+	Long getProgressDevListCount();
+
+	Map<String, Integer> getStatusWiseCount();
+
+	List<String> getAppName(String name);
+	
+	String sendAppVersionUpdateNotificationEmail(ApplicationDetail applicationDetail,String sendTo, String content);
+
+	void appVersionUpdateNotice(ApplicationDetail applicationDetail);
+
+	String createAppOnClient(List<AppDetailListWrapper> appDetailsListWrapper);
+
+}

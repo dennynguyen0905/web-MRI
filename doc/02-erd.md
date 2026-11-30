@@ -2,14 +2,14 @@
 
 Tài liệu con của README.md, mục 6C: [T1] ERD rút gọn. Phạm vi bảng bám đúng README: Bệnh nhân, Chỉ định, Ca chụp, Lịch sử trạng thái, Máy/Modality, Khoa, User/Role, Audit log — cộng thêm 4 bảng bắt buộc vì nguyên tắc dự án (xem mục 3).
 
-| Phiên bản | 0.9 (nháp — còn ❓ ở mục 9, chưa nâng lên v1.0) |
+| Phiên bản | 0.9 (nháp — còn [CHƯA CHỐT] ở mục 9, chưa nâng lên v1.0) |
 |---|---|
 | Ngày | 2026-11-05 (v0.9: 2026-10-31; v0.2: 2026-10-17) |
 | DB | MySQL 8, InnoDB, utf8mb4_0900_ai_ci |
 | Migration | Flyway, V{n}__{mo_ta}.sql |
 | Điều kiện lên v1.0 | Nhóm xác nhận **7** ô ở mục 9 (gồm `facility_id`, phụ thuộc câu 8 ở `01-scope.md`) |
 
-> Thay đổi so với v0.2: thêm trạng thái `CANCELLED` (❓), bảng ánh xạ mã trạng thái DB/API/UI/Frontend (4.5), quy tắc version báo cáo (4.10), tuổi xấp xỉ khi chỉ biết năm sinh (4.2), mục 10 "Cần Frontend sửa". Mọi điểm gắn ❓ là **đề xuất, chờ nhóm xác nhận**, chưa phải quyết định.
+> Thay đổi so với v0.2: thêm trạng thái `CANCELLED` ([CHƯA CHỐT]), bảng ánh xạ mã trạng thái DB/API/UI/Frontend (4.5), quy tắc version báo cáo (4.10), tuổi xấp xỉ khi chỉ biết năm sinh (4.2), mục 10 "Cần Frontend sửa". Mọi điểm gắn [CHƯA CHỐT] là **đề xuất, chờ nhóm xác nhận**, chưa phải quyết định.
 >
 > Thay đổi ngày 2026-11-05: `audit_log.action` thêm `VIEW_IMAGE` + mục 4.11 giải thích (ghi khi có người mở viewer); mục 4.4 thêm quy tắc **không lưu URL viewer thành cột**; mục 4.9 trỏ sang `07-pacs-dicom.md` cho mapping DICOM tag và cảnh báo `PatientBirthDate` (0010,0030) là kiểu DA đủ ngày; mục 9 thêm 2 ô cần xác nhận (`study` ↔ `service_item`, `patient_code` ↔ `visit_code`). Sơ đồ nguồn `diagrams/02-erd.mmd` đã cập nhật theo — **ảnh `.png` đã xuất lại ngày 2026-11-05, xem mục 0.**
 
@@ -282,7 +282,7 @@ erDiagram
 | READ | Đọc xong | DOC_XONG |
 | APPROVING | Đang duyệt | DANG_DUYET |
 | APPROVED | Duyệt xong | DUYET_XONG |
-| CANCELLED ❓ | Đã hủy | *(chưa có)* — đề xuất giữ, chờ xác nhận, README Phần 4 đang đánh dấu (?) |
+| CANCELLED [CHƯA CHỐT] | Đã hủy | *(chưa có)* — đề xuất giữ, chờ xác nhận, README Phần 4 đang đánh dấu (?) |
 
 4.6. Không xóa cứng dữ liệu nghiệp vụ. patient, imaging_order, study dùng is_deleted + deleted_at khi có nhu cầu; hiện chỉ cho phép hủy bằng trạng thái.
 
@@ -315,10 +315,10 @@ Hai điều này không làm bây giờ nhưng đã biết trước: his_message
 **Cảnh báo một chỗ dễ sinh lỗi “Tuổi 0”:** DICOM `PatientBirthDate` (0010,0030) là **kiểu DA — ngày đầy đủ `YYYYMMDD`**, không có dạng ngắn. HL7 PID-7 thì **cho phép độ dài thay đổi** (`1958`, `195803`, `19580315`) — đúng lý do cần `dob_precision` ở mục 4.2. Nên khi RIS ghi ngày sinh vào header DICOM (qua MWL, H-01):
 
 - Ca `dob_precision = 'YEAR'` **không biểu diễn được trung thực** trong tag DA. Phải quy ước: ghi `19580101` (mất thông tin “chỉ biết năm”), hoặc để **trống** tag đó.
-- ❓ **Chưa chốt** chọn cách nào — xem `07-pacs-dicom.md` mục 4 và mục 8.
+- [CHƯA CHỐT] **Chưa chốt** chọn cách nào — xem `07-pacs-dicom.md` mục 4 và mục 8.
 - Vì sao quan trọng: `01-scope.md` mục 6 bước 10 yêu cầu **không ca nào ra “Tuổi 0”**. Nếu ghi `19580101` rồi hệ thống khác đọc header và coi là ngày sinh chính xác, hoặc nếu để trống rồi viewer tự tính tuổi từ tag rỗng, thì lỗi “Tuổi 0” ở README 2.5 **xuất hiện lại ở phía ảnh** — nơi RIS không sửa được nữa, vì header đã nằm trong PACS.
 
-4.10. Version báo cáo (❓ đề xuất, chờ nhóm xác nhận).
+4.10. Version báo cáo ([CHƯA CHỐT] đề xuất, chờ nhóm xác nhận).
 
 - `DRAFT → FINAL → APPROVED` của một lượt đọc dùng **cùng một bản ghi** `report`, cùng `version`.
 - Báo cáo bị trả lại (`APPROVING → READING`): bản hiện tại đổi sang `RETURNED` và **giữ nguyên làm lịch sử**. Khi bác sĩ chốt lại (`READING → READ`), tạo bản ghi **mới** với `version + 1`, trạng thái `FINAL`.
@@ -330,12 +330,12 @@ Hai điều này không làm bây giờ nhưng đã biết trước: his_message
 
 - **Vì sao phải có riêng, không dùng `READ`:** nguyên tắc bất biến của dự án là *mọi hành vi đọc dữ liệu bệnh nhân đều phải ghi audit log*. Mở viewer **là** một hành vi đọc dữ liệu bệnh nhân — ảnh y tế là dữ liệu nhạy cảm nhất trong hệ thống. Nhưng **PACS không biết ai gọi** nó (README 2.7): nó chỉ thấy một yêu cầu DICOMweb cho một study. Nếu RIS không ghi lại lúc sinh deep-link thì **không chỗ nào trong hệ thống biết ai đã xem ảnh của ai**. `READ` dùng cho việc đọc bản ghi RIS; `VIEW_IMAGE` tách riêng để truy vết được theo đúng câu hỏi “ai đã xem ảnh bệnh nhân này”.
 - **Ghi ở đâu:** ở RIS, tại endpoint sinh deep-link, **trước** khi trả URL cho trình duyệt. Không ghi ở phía OHIF (OHIF là sản phẩm có sẵn, không sửa) và không ghi được ở Orthanc.
-- **Giá trị cột:** `entity_type = 'STUDY'`, `entity_id = study.id`, `patient_id` = bệnh nhân của study. `before_value` / `after_value` để NULL (không phải hành vi sửa). ❓ Có ghi thêm `study_instance_uid` vào `after_value` để tiện đối chiếu với log Orthanc hay không — **chưa chốt**.
+- **Giá trị cột:** `entity_type = 'STUDY'`, `entity_id = study.id`, `patient_id` = bệnh nhân của study. `before_value` / `after_value` để NULL (không phải hành vi sửa). [CHƯA CHỐT] Có ghi thêm `study_instance_uid` vào `after_value` để tiện đối chiếu với log Orthanc hay không — **chưa chốt**.
 - **Hệ quả:** nếu viewer mở trực tiếp bằng URL dán tay (không qua RIS) thì **không có dòng audit nào** — đây chính là lý do OHIF không được mở công khai (nguyên tắc bất biến ở README mục 0; `01-scope.md` IN-19 điểm 3).
-- Migration: thêm vào `V5__audit_and_conflict.sql` chỉ là **sửa COMMENT** của cột (cột đang là `VARCHAR(20)`, không có `CHECK`/`ENUM`). Theo mục 7, **không sửa V1–V7 đã vào `main`** → cần file mới (V8) chỉ để đổi comment, hoặc để comment lệch và coi tài liệu này là chuẩn ❓ chưa chốt.
-- Bổ sung (2026-11-21, 🟡 chưa xác nhận): backend còn ghi hai giá trị `LOGIN_FAILED` (đăng nhập sai) và `ACCESS_DENIED` (403 ở tầng service), ghi trong transaction riêng để không bị rollback theo lỗi. Cột vẫn `VARCHAR(20)` nên không cần migration ❓ nhóm chưa chốt có giữ hai giá trị này không.
+- Migration: thêm vào `V5__audit_and_conflict.sql` chỉ là **sửa COMMENT** của cột (cột đang là `VARCHAR(20)`, không có `CHECK`/`ENUM`). Theo mục 7, **không sửa V1–V7 đã vào `main`** → cần file mới (V8) chỉ để đổi comment, hoặc để comment lệch và coi tài liệu này là chuẩn [CHƯA CHỐT] chưa chốt.
+- Bổ sung (2026-11-21, [NHÁP] chưa xác nhận): backend còn ghi hai giá trị `LOGIN_FAILED` (đăng nhập sai) và `ACCESS_DENIED` (403 ở tầng service), ghi trong transaction riêng để không bị rollback theo lỗi. Cột vẫn `VARCHAR(20)` nên không cần migration [CHƯA CHỐT] nhóm chưa chốt có giữ hai giá trị này không.
 
-4.12. Khóa lạc quan và bộ sinh số tuần tự (🟡 nháp, thêm 2026-11-21 bằng `V9__optimistic_lock_and_daily_sequence.sql`).
+4.12. Khóa lạc quan và bộ sinh số tuần tự ([NHÁP] nháp, thêm 2026-11-21 bằng `V9__optimistic_lock_and_daily_sequence.sql`).
 - Cột `row_version BIGINT NOT NULL DEFAULT 0` ở `study`, `report`, `imaging_order`, map vào `@Version` của Hibernate. Hai yêu cầu đồng thời sửa cùng bản ghi (ví dụ hai bác sĩ cùng T3 mở đọc một ca) thì yêu cầu sau nhận 409 `CONCURRENT_MODIFICATION`. Tên `row_version`, không phải `version`, vì `report.version` đã là số phiên bản báo cáo (mục 4.10).
 - Bảng `daily_sequence (seq_key VARCHAR(32) PK, seq_value INT)`: cấp số tăng dần trong ngày cho `accession_number` (khóa `ACC:<YYYYMMDD>`, mục 4.3) và `order_code` (khóa `ORD:PH<YYYYMMDD>`) bằng `INSERT … ON DUPLICATE KEY UPDATE seq_value = LAST_INSERT_ID(seq_value + 1)`. Cách cũ "đếm số bản ghi trong ngày + 1" sinh trùng số khi hai yêu cầu chạy cùng lúc. Migration khởi tạo bảng từ số lớn nhất đang có để không cấp lại số của dữ liệu seed.
 - Đây là bảng thứ 15 (ngoài 14 bảng ở mục 2), chỉ phục vụ kỹ thuật, không mang dữ liệu bệnh nhân.
@@ -384,13 +384,13 @@ Cột "Đề xuất" là trả lời của tài liệu; cột "Trạng thái" ch
 
 | Câu hỏi | Đề xuất | Trạng thái |
 |---|---|---|
-| Có trạng thái `CANCELLED` không, ai được hủy | **Có.** Chỉ hủy khi ca đang `SCHEDULED` (chưa có ảnh). Vai trò hủy: `ADMIN`, `TECHNICIAN`. Bắt buộc ghi lý do vào `study_status_history.reason`. `CANCELLED` là trạng thái cuối (liên quan README Phần 4, Phần 9 câu 1) | ❓ đề xuất, chờ nhóm xác nhận |
-| `due_at` tính theo quy tắc nào | **Để NULL, chưa dùng**, cho đến khi định nghĩa "quá hạn" được chốt (README Phần 9 câu 2) | ❓ đề xuất, chờ nhóm xác nhận |
-| Một `imaging_order` có nhiều `study` | **Giữ quan hệ 1–n** (khớp IN-02 trong scope doc). Cần đối chiếu với nghiệp vụ thật ở UI tham chiếu | ❓ đề xuất, chờ nhóm xác nhận |
-| "Bác sĩ chỉ định" lưu tên tự do hay là `app_user` | **Tên tự do** (`ordering_doctor_name`) trong 8 tuần; ghi vào nợ kỹ thuật tuần 8. Vai trò Bác sĩ lâm sàng (README mục 5) là người dùng đăng nhập nhưng chưa gắn khóa ngoại vào chỉ định | ❓ đề xuất, chờ nhóm xác nhận |
-| Có cần `facility_id` không | **Không thêm** (một bệnh viện, nhiều khoa). Phụ thuộc câu 8 ở `01-scope.md`, câu này **chưa được xác nhận** nên ô này cũng chưa chốt | ❓ đề xuất, chờ nhóm xác nhận |
-| Một `study` có luôn đúng **một** `service_item`, hay một `study` gồm **nhiều dịch vụ** | **Giữ đúng một** (`study.service_item_id` là FK đơn, không nullable về nghiệp vụ). Hệ quả: chụp 2 dịch vụ trên cùng một lần vào máy = **2 study**, 2 `accession_number`, nhưng có thể **chung một `study_instance_uid`** nếu máy gộp vào một study DICOM — khi đó cột `UK(study_instance_uid)` sẽ **vỡ**. Cần đối chiếu nghiệp vụ thật ở UI tham chiếu, và kiểm tra lại ràng buộc UNIQUE | ❓ đề xuất, chờ nhóm xác nhận — **ảnh hưởng ràng buộc DB, nên chốt trước tuần 7** |
-| `patient_code` (mã bệnh nhân) và `visit_code` (mã hồ sơ / LSVV) là **hai mã tách biệt** | **Có, hai mã khác nhau, không suy ra được từ nhau.** `patient_code` gắn với **một người** và sống qua mọi lần đến viện (khóa đối chiếu chính, mục 4.9 → PID-3). `visit_code` gắn với **một lần vào viện**, nằm ở `imaging_order.visit_code`, một bệnh nhân có nhiều `visit_code`. Đã khớp với hệ thống tham chiếu: bộ lọc README 3.2 cho tìm **riêng** theo “mã bệnh nhân” và theo “mã LSVV”, và cột hiển thị có “Mã hồ sơ” riêng | ❓ đề xuất, chờ nhóm xác nhận (suy luận từ UI tham chiếu, chưa có người xác nhận nghiệp vụ) |
+| Có trạng thái `CANCELLED` không, ai được hủy | **Có.** Chỉ hủy khi ca đang `SCHEDULED` (chưa có ảnh). Vai trò hủy: `ADMIN`, `TECHNICIAN`. Bắt buộc ghi lý do vào `study_status_history.reason`. `CANCELLED` là trạng thái cuối (liên quan README Phần 4, Phần 9 câu 1) | [CHƯA CHỐT] đề xuất, chờ nhóm xác nhận |
+| `due_at` tính theo quy tắc nào | **Để NULL, chưa dùng**, cho đến khi định nghĩa "quá hạn" được chốt (README Phần 9 câu 2) | [CHƯA CHỐT] đề xuất, chờ nhóm xác nhận |
+| Một `imaging_order` có nhiều `study` | **Giữ quan hệ 1–n** (khớp IN-02 trong scope doc). Cần đối chiếu với nghiệp vụ thật ở UI tham chiếu | [CHƯA CHỐT] đề xuất, chờ nhóm xác nhận |
+| "Bác sĩ chỉ định" lưu tên tự do hay là `app_user` | **Tên tự do** (`ordering_doctor_name`) trong 8 tuần; ghi vào nợ kỹ thuật tuần 8. Vai trò Bác sĩ lâm sàng (README mục 5) là người dùng đăng nhập nhưng chưa gắn khóa ngoại vào chỉ định | [CHƯA CHỐT] đề xuất, chờ nhóm xác nhận |
+| Có cần `facility_id` không | **Không thêm** (một bệnh viện, nhiều khoa). Phụ thuộc câu 8 ở `01-scope.md`, câu này **chưa được xác nhận** nên ô này cũng chưa chốt | [CHƯA CHỐT] đề xuất, chờ nhóm xác nhận |
+| Một `study` có luôn đúng **một** `service_item`, hay một `study` gồm **nhiều dịch vụ** | **Giữ đúng một** (`study.service_item_id` là FK đơn, không nullable về nghiệp vụ). Hệ quả: chụp 2 dịch vụ trên cùng một lần vào máy = **2 study**, 2 `accession_number`, nhưng có thể **chung một `study_instance_uid`** nếu máy gộp vào một study DICOM — khi đó cột `UK(study_instance_uid)` sẽ **vỡ**. Cần đối chiếu nghiệp vụ thật ở UI tham chiếu, và kiểm tra lại ràng buộc UNIQUE | [CHƯA CHỐT] đề xuất, chờ nhóm xác nhận — **ảnh hưởng ràng buộc DB, nên chốt trước tuần 7** |
+| `patient_code` (mã bệnh nhân) và `visit_code` (mã hồ sơ / LSVV) là **hai mã tách biệt** | **Có, hai mã khác nhau, không suy ra được từ nhau.** `patient_code` gắn với **một người** và sống qua mọi lần đến viện (khóa đối chiếu chính, mục 4.9 → PID-3). `visit_code` gắn với **một lần vào viện**, nằm ở `imaging_order.visit_code`, một bệnh nhân có nhiều `visit_code`. Đã khớp với hệ thống tham chiếu: bộ lọc README 3.2 cho tìm **riêng** theo “mã bệnh nhân” và theo “mã LSVV”, và cột hiển thị có “Mã hồ sơ” riêng | [CHƯA CHỐT] đề xuất, chờ nhóm xác nhận (suy luận từ UI tham chiếu, chưa có người xác nhận nghiệp vụ) |
 
 ## 10. Cần Frontend sửa
 

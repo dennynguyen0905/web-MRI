@@ -5,9 +5,19 @@ import type {
   Department, Device, Modality, PatientClass, ServiceItem, StatusCounts, StudyStatus,
 } from '@/shared/lib/types'
 import { Checkbox, Select } from '@/shared/ui/controls'
-import { ChevronDown, ChevronRight, Folder, Lock, Settings } from '@/shared/ui/Icon'
+import { ChevronDown, ChevronLeft, ChevronRight, Folder, Lock, Settings } from '@/shared/ui/Icon'
 
 const MODALITIES: Modality[] = ['CT', 'MR', 'CR', 'DX', 'US']
+
+const SIDEBAR_COLLAPSE_KEY = 'vr-ris.worklist.sidebarCollapsed'
+
+function readSidebarCollapsed(): boolean {
+  try { return localStorage.getItem(SIDEBAR_COLLAPSE_KEY) === '1' } catch { return false }
+}
+
+function writeSidebarCollapsed(v: boolean) {
+  try { localStorage.setItem(SIDEBAR_COLLAPSE_KEY, v ? '1' : '0') } catch { /* ignore */ }
+}
 
 export interface SidebarFilters {
   modality: Modality | ''
@@ -43,8 +53,35 @@ interface Props {
  * cạnh hai tab "Chờ" và "Đã thực hiện".
  */
 export function Sidebar({ filters, onChange, departments, devices, serviceItems, counts, visibleCount }: Props) {
+  const [panelCollapsed, setPanelCollapsed] = useState(readSidebarCollapsed)
+
+  const toggleCollapsed = () => {
+    setPanelCollapsed(prev => {
+      const next = !prev
+      writeSidebarCollapsed(next)
+      return next
+    })
+  }
+
+  if (panelCollapsed) {
+    return (
+      <aside className="flex w-12 shrink-0 flex-col items-center border-r border-line bg-white pt-2.5">
+        <button
+          onClick={toggleCollapsed}
+          title="Mở rộng danh sách máy"
+          className="focus-ring flex h-7 w-7 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-line-soft hover:text-ink"
+        >
+          <ChevronRight size={14} />
+        </button>
+      </aside>
+    )
+  }
+
   return (
-    <aside className="flex w-[240px] shrink-0 flex-col overflow-hidden border-r border-line bg-white desktop:w-[300px]">
+    <aside
+      className="flex shrink-0 flex-col overflow-hidden border-r border-line bg-white"
+      style={{ width: 'var(--sidebar-w)' }}
+    >
       <DeviceTree
         filters={filters}
         onChange={onChange}
@@ -52,15 +89,16 @@ export function Sidebar({ filters, onChange, departments, devices, serviceItems,
         devices={devices}
         total={counts?.total ?? 0}
         visibleCount={visibleCount}
+        onCollapse={toggleCollapsed}
       />
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 desktop:px-3 desktop:pb-4">
-        <div className="mt-3 mb-1.5 flex items-center justify-between desktop:mt-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2.5">
+        <div className="mt-2.5 mb-1.5 flex items-center justify-between">
           <span className="section-label">Thông tin ca chụp</span>
-          <Settings size={12} className="text-brand-500" />
+          <Settings size={12} className="shrink-0 text-brand-500" />
         </div>
 
-        <div className="space-y-1.5 desktop:space-y-2">
+        <div className="space-y-1.5">
           <Select
             placeholder="Chọn loại bệnh nhân"
             value={filters.patientClass}
@@ -93,19 +131,20 @@ export function Sidebar({ filters, onChange, departments, devices, serviceItems,
 
 /* ------------------------------------------------------------- Cây máy chụp */
 
-function DeviceTree({ filters, onChange, departments, devices, total, visibleCount }: {
+function DeviceTree({ filters, onChange, departments, devices, total, visibleCount, onCollapse }: {
   filters: SidebarFilters
   onChange: (next: Partial<SidebarFilters>) => void
   departments: Department[]
   devices: Device[]
   total: number
   visibleCount: number
+  onCollapse?: () => void
 }) {
-  const [collapsed, setCollapsed] = useState<Set<number>>(new Set())
+  const [collapsedNodes, setCollapsedNodes] = useState<Set<number>>(new Set())
   const roots = departments.filter(d => d.parentId === null)
 
   const toggleNode = (id: number) =>
-    setCollapsed(prev => {
+    setCollapsedNodes(prev => {
       const next = new Set(prev)
       if (next.has(id)) next.delete(id)
       else next.add(id)
@@ -120,16 +159,27 @@ function DeviceTree({ filters, onChange, departments, devices, total, visibleCou
     })
 
   return (
-    <div className="shrink-0 border-b border-line px-2.5 pb-2.5 pt-3">
-      <div className="mb-1.5 flex items-center justify-between">
-        <span className="section-label">Danh sách máy</span>
-        <span className="text-[10.5px] font-semibold text-ink-3 desktop:text-[11.5px]">
-          {visibleCount} <span className="text-ink-4">| {formatThousands(total)}</span>
-        </span>
+    <div className="shrink-0 border-b border-line px-2 pb-2 pt-2.5">
+      <div className="mb-1.5 flex items-center justify-between gap-1.5">
+        <span className="section-label shrink-0">Danh sách máy</span>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="min-w-0 truncate text-[10.5px] font-semibold text-ink-3 desktop:text-[11.5px]">
+            {visibleCount} <span className="text-ink-4">| {formatThousands(total)}</span>
+          </span>
+          {onCollapse && (
+            <button
+              onClick={onCollapse}
+              title="Thu gọn panel"
+              className="focus-ring flex h-5 w-5 shrink-0 items-center justify-center rounded text-ink-4 transition-colors hover:bg-line-soft hover:text-ink"
+            >
+              <ChevronLeft size={12} />
+            </button>
+          )}
+        </div>
       </div>
 
-      <div className="mb-2 flex items-center gap-1.5 desktop:gap-2">
-        <span className="flex h-6 items-center rounded-md border border-line bg-line-soft px-1.5 text-[10.5px] font-semibold text-ink-3 desktop:h-7 desktop:px-2 desktop:text-[11.5px]">
+      <div className="mb-2 flex items-center gap-1.5">
+        <span className="flex h-6 shrink-0 items-center rounded-md border border-line bg-line-soft px-1.5 text-[10.5px] font-semibold text-ink-3 desktop:h-7 desktop:text-[11.5px]">
           ALL
         </span>
         <Select
@@ -144,17 +194,18 @@ function DeviceTree({ filters, onChange, departments, devices, total, visibleCou
       <div className="max-h-[260px] space-y-px overflow-y-auto pr-0.5 desktop:max-h-[340px]">
         {roots.map(khoa => {
           const groups = departments.filter(d => d.parentId === khoa.id)
-          const open = !collapsed.has(khoa.id)
+          const open = !collapsedNodes.has(khoa.id)
           const direct = devices.filter(d => d.departmentId === khoa.id)
           return (
             <div key={khoa.id}>
               <button
                 onClick={() => toggleNode(khoa.id)}
-                className="flex h-[22px] w-full items-center gap-1 rounded px-0.5 text-left transition-colors hover:bg-line-soft desktop:h-[26px] desktop:gap-1.5"
+                title={khoa.name}
+                className="flex h-[22px] w-full items-center gap-1 rounded px-0.5 text-left transition-colors hover:bg-line-soft desktop:h-[26px]"
               >
-                {open ? <ChevronDown size={11} className="text-ink-4" /> : <ChevronRight size={11} className="text-ink-4" />}
-                <Lock size={11} className="text-brand-500" />
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-ink desktop:text-[12px]">{khoa.name}</span>
+                {open ? <ChevronDown size={11} className="shrink-0 text-ink-4" /> : <ChevronRight size={11} className="shrink-0 text-ink-4" />}
+                <Lock size={11} className="shrink-0 text-brand-500" />
+                <span className="min-w-0 flex-1 truncate text-[11px] font-semibold uppercase tracking-wide text-ink desktop:text-[12px]">{khoa.name}</span>
               </button>
 
               {open && direct.map(dev => (
@@ -163,16 +214,17 @@ function DeviceTree({ filters, onChange, departments, devices, total, visibleCou
 
               {open && groups.map(nhom => {
                 const groupDevices = devices.filter(d => d.departmentId === nhom.id)
-                const gopen = !collapsed.has(nhom.id)
+                const gopen = !collapsedNodes.has(nhom.id)
                 return (
                   <div key={nhom.id} className="pl-3">
                     <button
                       onClick={() => toggleNode(nhom.id)}
-                      className="flex h-[22px] w-full items-center gap-1 rounded px-0.5 text-left transition-colors hover:bg-line-soft desktop:h-[26px] desktop:gap-1.5"
+                      title={nhom.name}
+                      className="flex h-[22px] w-full items-center gap-1 rounded px-0.5 text-left transition-colors hover:bg-line-soft desktop:h-[26px]"
                     >
-                      {gopen ? <ChevronDown size={11} className="text-ink-4" /> : <ChevronRight size={11} className="text-ink-4" />}
-                      <Folder size={11} className="text-ink-4" />
-                      <span className="text-[11px] text-ink-2 desktop:text-[12px]">{nhom.name}</span>
+                      {gopen ? <ChevronDown size={11} className="shrink-0 text-ink-4" /> : <ChevronRight size={11} className="shrink-0 text-ink-4" />}
+                      <Folder size={11} className="shrink-0 text-ink-4" />
+                      <span className="min-w-0 flex-1 truncate text-[11px] text-ink-2 desktop:text-[12px]">{nhom.name}</span>
                     </button>
                     {gopen && groupDevices.map(dev => (
                       <DeviceRow key={dev.id} device={dev} checked={filters.deviceIds.includes(dev.id)} onToggle={toggleDevice} indent="pl-6" />
@@ -195,11 +247,12 @@ function DeviceRow({ device, checked, onToggle, indent }: {
   indent: string
 }) {
   return (
-    <div className={`flex h-[22px] items-center desktop:h-[26px] ${indent}`}>
+    <div className={`flex h-[22px] items-center desktop:h-[26px] ${indent}`} title={device.name}>
       <Checkbox
         checked={checked}
         onChange={() => onToggle(device.id)}
-        label={<span className="text-[10.5px] text-ink-3 desktop:text-[11.5px]">{device.name}</span>}
+        className="w-full min-w-0"
+        label={<span className="block min-w-0 flex-1 truncate text-[10.5px] text-ink-3 desktop:text-[11.5px]">{device.name}</span>}
       />
     </div>
   )

@@ -27,7 +27,7 @@ test integration của backend (dùng Testcontainers MySQL) không chạy đư�
 Muốn kiểm thật vào backend:
 
 ```bash
-VITE_API_MODE=live VITE_API_BASE_URL=http://localhost:8080/api/v1 npm run test:e2e
+VITE_API_MODE=live VITE_API_BASE_URL=http://localhost:8081/api/v1 npm run test:e2e
 ```
 
 ## Cấu trúc
@@ -42,7 +42,7 @@ VITE_API_MODE=live VITE_API_BASE_URL=http://localhost:8080/api/v1 npm run test:e
 | `fixtures/` | Tài khoản seed, hàm đăng nhập, hàm chụp ảnh | commit |
 | `reports/` | **Báo cáo lỗi + ảnh chụp + kết quả chạy** | **gitignore** |
 
-### ⚠️ Về `reports/`
+### [LƯU Ý] Về `reports/`
 
 Thư mục này **không được git theo dõi** (theo yêu cầu: tài liệu lỗi không vào repo chung).
 Hệ quả: **nội dung trong đó sẽ mất khi container/máy bị dọn.** Đã từng mất một báo cáo QA đầy

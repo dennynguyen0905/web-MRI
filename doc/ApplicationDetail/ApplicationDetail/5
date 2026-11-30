@@ -1,0 +1,162 @@
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.inn.symworld.devportal.model.ApplicationDetail;
+import com.inn.symworld.devportal.wrapper.AppDetailListWrapper;
+import com.inn.symworld.devportal.wrapper.ApplicationListWrapper;
+import com.inn.symworld.devportal.wrapper.ApplicationVersionWrapper;
+import com.inn.symworld.devportal.wrapper.ApplicationWrapper;
+import com.inn.symworld.devportal.wrapper.ReviewListWrapper;
+
+import io.swagger.annotations.Api;
+import io.swagger.annotations.ApiOperation;
+import io.swagger.annotations.ApiParam;
+import io.swagger.annotations.ApiResponse;
+import io.swagger.annotations.ApiResponses;
+import io.swagger.annotations.Authorization;
+import io.swagger.annotations.AuthorizationScope;
+import io.swagger.annotations.SwaggerDefinition;
+import io.swagger.annotations.Tag;
+
+/**
+ * @author abhishek.maharishi
+ *
+ */
+@ResponseBody
+@Api(tags = { "ApplicationDetailRest" })
+@SwaggerDefinition(tags = {
+		@Tag(name = "ApplicationDetailRest", description = "REST APIs for Application Details module") })
+@FeignClient(name = "ApplicationDetailRest", url = "${dev-portal-service.url}", path = "/applicationDetail")
+public interface ApplicationDetailRest {
+
+	@PostMapping(path = "create", consumes = MediaType.APPLICATION_JSON_VALUE)
+	@ApiOperation(value = "create new application.", response = ResponseEntity.class, tags = {
+			"create" }, authorizations = { @Authorization(value = "default", scopes = {
+					@AuthorizationScope(scope = "ROLE_FEAT_SYMWORLD_DEV_PORTAL_view", description = "create application data") }) })
+	@ApiResponses(value = { @ApiResponse(code = 200, message = "Success|OK"),
+			@ApiResponse(code = 403, message = "Access is denied"),
+			@ApiResponse(code = 404, message = "Not Found!!!") })
+	ApplicationWrapper create(@RequestBody ApplicationWrapper detailWrapper);
+
+	@PostMapping(path = "deleteApplication", consumes = MediaType.APPLICATION_JSON_VALUE)
+	@ApiOperation(value = "delete applicationDetail.", response = ResponseEntity.class, tags = {
+			"DeleteApplication" }, authorizations = { @Authorization(value = "default", scopes = {
+					@AuthorizationScope(scope = "ROLE_FEAT_SYMWORLD_DEV_PORTAL_view", description = "delete application data") }) })
+	@ApiResponses(value = { @ApiResponse(code = 200, message = "Success|OK"),
+			@ApiResponse(code = 403, message = "Access is denied"),
+			@ApiResponse(code = 404, message = "Not Found!!!") })
+	String deleteApplication(@RequestBody ApplicationWrapper detailWrapper);
+
+	@GetMapping(path = "getApplicationById")
+	@ApiOperation(value = "get application detail by id.", response = ResponseEntity.class, tags = {
+			"getApplicationById" }, authorizations = { @Authorization(value = "default", scopes = {
+					@AuthorizationScope(scope = "ROLE_FEAT_SYMWORLD_DEV_PORTAL_view", description = "get application detail by id") }) })
+	@ApiResponses(value = { @ApiResponse(code = 200, message = "Success|OK"),
+			@ApiResponse(code = 403, message = "Access is denied"),
+			@ApiResponse(code = 404, message = "Not Found!!0!") })
+	ApplicationDetail getApplicationById(
+			@ApiParam(value = "appId", required = true) @RequestParam(required = true, name = "appId") String appId);
+
+	@PostMapping(path = "update", consumes = MediaType.APPLICATION_JSON_VALUE)
+	@ApiOperation(value = "update an application .", response = ResponseEntity.class, tags = {
+			"update" }, authorizations = { @Authorization(value = "default", scopes = {
+					@AuthorizationScope(scope = "ROLE_FEAT_SYMWORLD_DEV_PORTAL_view", description = "update an application") }) })
+	@ApiResponses(value = { @ApiResponse(code = 200, message = "Success|OK"),
+			@ApiResponse(code = 403, message = "Access is denied"),
+			@ApiResponse(code = 404, message = "Not Found!!!") })
+	ApplicationDetail update(@RequestBody ApplicationWrapper detailWrapper);
+
+	@PostMapping(path = "upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	@ApiOperation(value = "save file and also store the file", response = ResponseEntity.class, tags = {
+			"Upload" }, authorizations = { @Authorization(value = "default", scopes = {
+					@AuthorizationScope(scope = "ROLE_FEAT_SYMWORLD_DEV_PORTAL_ALL_CANVIEW", description = "view Devportal data") }) })
+	@ApiResponses(value = { @ApiResponse(code = 200, message = "Success|OK"),
+			@ApiResponse(code = 403, message = "Access is denied"),
+			@ApiResponse(code = 404, message = "Not Found!!!") })
+	Map<String, String> upload(@RequestParam(required = true, name = "files") List<MultipartFile> files,
+			@ApiParam(value = "type", required = false) @RequestParam(required = false, name = "type") String type)
+			throws IOException;
+
+	@GetMapping({ "getApplicationCount" })
+	@ApiOperation(value = "Get Count of Application.", response = ResponseEntity.class, tags = {
+			"GetApplicationCounts" }, authorizations = { @Authorization(value = "default", scopes = {
+					@AuthorizationScope(scope = "ROLE_FEAT_SYMWORLD_DEV_PORTAL_DEVELOPER_CANVIEW", description = "view Devportal data") }) })
+	@ApiResponses(value = { @ApiResponse(code = 200, message = "Success|OK"),
+			@ApiResponse(code = 403, message = "Access is denied"),
+			@ApiResponse(code = 404, message = "Not Found!!!") })
+	Integer getApplicationCount(
+			@ApiParam(value = "_s", required = false) @RequestParam(name = "_s", required = false) String query);
+
+	@GetMapping({ "getAppList" })
+	@ApiOperation(value = "Get list of application", response = ResponseEntity.class, tags = {
+			"Get list of application" }, authorizations = { @Authorization(value = "default", scopes = {
+					@AuthorizationScope(scope = "ROLE_FEAT_SYMWORLD_DEV_PORTAL_DEVELOPER_CANVIEW", description = "view Devportal data") }) })
+	@ApiResponses(value = { @ApiResponse(code = 200, message = "Success|OK"),
+			@ApiResponse(code = 403, message = "Access is denied"),
+			@ApiResponse(code = 404, message = "Not Found!!!") })
+	List<ApplicationListWrapper> getAppList(
+			@ApiParam(value = "status", required = false) @RequestParam(required = false, name = "status") String status,
+			@ApiParam(value = "llimit", required = false) @RequestParam(required = false, name = "llimit") Integer lowerLimit,
+			@ApiParam(value = "ulimit", required = false) @RequestParam(required = false, name = "ulimit") Integer upperLimit,
+			@ApiParam(value = "orderBy", required = false) @RequestParam(required = false, name = "orderBy") String orderBy,
+			@ApiParam(value = "orderType", required = false) @RequestParam(required = false, name = "orderType") String orderType,
+			@ApiParam(vame = "orderType") String orderType);
+	@GetMapping(path = "getProgressDevList")
+	@ApiOperation(value = "get application detail by id.", response = ResponseEntity.class, tags = {
+			"getProgressDevList" }, authorizations = { @Authorization(value = "default", scopes = {
+					@AuthorizationScope(scope = "ROLE_FEAT_SYMWORLD_DEV_PORTAL_DEV_REVIEWER_CANVIEW", description = "get dev progress list") }) })
+	@ApiResponses(value = { @ApiResponse(code = 200, message = "Success|OK"),
+			@ApiResponse(code = 403, message = "Access is denied"),
+			@ApiResponse(code = 404, message = "Not Found!!0!") })
+	List<ReviewListWrapper> getProgressDevList(
+			@ApiParam(value = "llimit", required = false) @RequestParam(required = false, name = "llimit") Integer llimit,
+			@ApiParam(value = "ulimit", required = false) @RequestParam(required = false, name = "ulimit") Integer ulimit);
+
+	@GetMapping(path = "getProgressDevListCount")
+	@ApiOperation(value = "get application detail by id.", response = ResponseEntity.class, tags = {
+			"getProgressDevListCount" }, authorizations = { @Authorization(value = "default", scopes = {
+					@AuthorizationScope(scope = "ROLE_FEAT_SYMWORLD_DEV_PORTAL_DEV_REVIEWER_CANVIEW", description = "get dev progress list") }) })
+	@ApiResponses(value = { @ApiResponse(code = 200, message = "Success|OK"),
+			@ApiResponse(code = 403, message = "Access is denied"),
+			@ApiResponse(code = 404, message = "Not Found!!0!") })
+	Long getProgressDevListCount();
+
+	@GetMapping(path = "getStatusWiseCount")
+	@ApiOperation(value = "get status wise count.", response = ResponseEntity.class, tags = {
+			"getStatusWiseCount" }, authorizations = { @Authorization(value = "default", scopes = {
+					@AuthorizationScope(scope = "ROLE_FEAT_SYMWORLD_DEV_PORTAL_ALL_CANEDIT", description = "get dev progress list") }) })
+	@ApiResponses(value = { @ApiResponse(code = 200, message = "Success|OK"),
+			@ApiResponse(code = 403, message = "Access is denied"),
+			@ApiResponse(code = 404, message = "Not Found!!0!") })
+	Map<String, Integer> getStatusWiseCount();
+
+	@GetMapping(path = "getAppName")
+	@ApiOperation(value = "get App Name List", response = ResponseEntity.class, tags = {
+			"getAppName" }, authorizations = { @Authorization(value = "default", scopes = {
+					@AuthorizationScope(scope = "ROLE_FEAT_SYMWORLD_DEV_PORTAL_ALL_CANEDIT", description = "get app name") }) })
+	@ApiResponses(value = { @ApiResponse(code = 200, message = "Success|OK"),
+			@ApiResponse(code = 403, message = "Access is denied"),
+			@ApiResponse(code = 404, message = "Not Found!!0!") })
+	List<String> getAppName(
+			@ApiParam(value = "appName", required = true) @RequestParam(required = true, name = "appName") String appName);
+
+	@PostMapping(path = "createAppOnClient", consumes = MediaType.APPLICATION_JSON_VALUE)
+	@ApiOperation(value = "create new application.", response = ResponseEntity.class, tags = {
+			"CreateAppOnClient" }, authorizations = { @Authorization(value = "default", scopes = {
+					@AuthorizationScope(scope = "ROLE_FEAT_SYMWORLD_DEV_PORTAL_view", description = "create application data") }) })
+	@ApiResponses(value = { @ApiResponse(code = 200, message = "Success|OK"),
+			@ApiResponse(code = 403, message = "Access is denied"),
+			@ApiResponse(code = 404, message = "Not Found!!!") })
+	String createAppOnClient(@RequestBody List<AppDetailListWrapper> appDetailsListWrapper);
+}

@@ -2,7 +2,7 @@
 
 | Phiên bản | 0.9 (nháp — đối chiếu lại ngày 2026-10-31, chưa nâng lên v1.0) |
 |---|---|
-| Điều kiện lên v1.0 | (1) Nhóm xác nhận câu 8 và câu 9 ở mục 8; (2) nhóm quyết định các dòng ❓ ở bảng thay đổi phạm vi (mục 9); (3) điền tên người vào bảng phân công (mục 7) |
+| Điều kiện lên v1.0 | (1) Nhóm xác nhận câu 8 và câu 9 ở mục 8; (2) nhóm quyết định các dòng [CHƯA CHỐT] ở bảng thay đổi phạm vi (mục 9); (3) điền tên người vào bảng phân công (mục 7) |
 | Tài liệu liên quan | `02-erd.md` (ERD v0.9), `03-state-machine.md`, **`07-pacs-dicom.md` (đặc tả PACS/DICOM, nháp v0.1)**, `04-his-ris-reconciliation.md`, `05-luong-ngoai-le.md`, `06-rbac-matrix.md`, **`09-bao-mat-toan-ven-du-lieu.md` (nháp v0.1)**, `api/openapi.yaml` — tất cả là bản nháp chờ nhóm xác nhận. Mục lục đầy đủ và thứ tự đọc: **README mục 6.0** |
 
 ## 1. Định nghĩa thành công
@@ -22,7 +22,7 @@ Hết tuần 8, dự án được coi là **đạt** khi cả bốn điều sau 
 
 Sơ đồ nguồn: `diagrams/01-ranh-gioi-he-thong.mmd` — mở draw.io, **Arrange → Insert → Mermaid**, dán nội dung file để có sơ đồ chỉnh sửa được.
 
-> ⚠️ **2026-11-05 — `diagrams/01-ranh-gioi-he-thong.png` đã lỗi thời, cần xuất lại.** Bản `.mmd` vừa được sửa lỗi hiển thị: nhãn cạnh không đặt trong dấu ngoặc kép nên Mermaid đọc dấu `-` trong `C-STORE` và `deep-link` như cú pháp cạnh, tách thành các node rời (`C`, `STORE`) và làm node `deep-link` chồng lên `AI Backend + AI Panel`. Đã bọc mọi nhãn cạnh bằng `"…"` và đưa `CLI` vào đúng subgraph. **PNG trong repo vẫn là ảnh cũ bị lỗi** — xem ghi chú ở mục 10.
+> [LƯU Ý] **2026-11-05 — `diagrams/01-ranh-gioi-he-thong.png` đã lỗi thời, cần xuất lại.** Bản `.mmd` vừa được sửa lỗi hiển thị: nhãn cạnh không đặt trong dấu ngoặc kép nên Mermaid đọc dấu `-` trong `C-STORE` và `deep-link` như cú pháp cạnh, tách thành các node rời (`C`, `STORE`) và làm node `deep-link` chồng lên `AI Backend + AI Panel`. Đã bọc mọi nhãn cạnh bằng `"…"` và đưa `CLI` vào đúng subgraph. **PNG trong repo vẫn là ảnh cũ bị lỗi** — xem ghi chú ở mục 10.
 
 ```mermaid
 flowchart TB
@@ -73,7 +73,7 @@ flowchart TB
 | IN-10 | Báo cáo kết quả: kỹ thuật, mô tả, chẩn đoán, kết luận, khuyến nghị; nháp → chính thức → duyệt | Đầy đủ | 5–6 |
 | IN-11 | Modal thông tin lâm sàng | **Rút gọn** — xem 3.3 | 6 |
 | IN-24 | Kiến trúc phân tầng backend + ArchUnit + Testcontainers + test theo tầng (R-05, `03-architecture.md` → `15-kien-truc-backend.md`) | Áp dụng xuyên suốt, không phải một màn hình riêng | 2–3 |
-| IN-25 | Xuất / tải file danh sách bệnh nhân và danh sách ca chụp (CSV UTF-8 kèm BOM) + in danh sách trên giao diện, kèm ghi `audit_log` `EXPORT` (`09-…` mục 2.2) | **Đề xuất ❓** — tách từ H-05, xem bảng thay đổi phạm vi (mục 9) | 6 |
+| IN-25 | Xuất / tải file danh sách bệnh nhân và danh sách ca chụp (CSV UTF-8 kèm BOM) + in danh sách trên giao diện, kèm ghi `audit_log` `EXPORT` (`09-…` mục 2.2) | **Đề xuất [CHƯA CHỐT]** — tách từ H-05, xem bảng thay đổi phạm vi (mục 9) | 6 |
 
 ### 3.2. Bộ lọc — cắt gọn có chủ ý
 
@@ -130,7 +130,7 @@ README mục 3.2 liệt kê ~15 nhóm lọc. Trong 8 tuần chỉ làm nhóm có
 
 1. **Hai cửa vào viewer.** Một study mở được từ (a) **worklist RIS** — bác sĩ CĐHA / bác sĩ duyệt, và (b) **màn hình kết quả / hồ sơ** — bác sĩ lâm sàng, qua tab 3 modal lâm sàng. Cả hai chỉ cần `study_instance_uid` và mở **cùng một OHIF**; PACS không biết ai gọi, nên kiểm soát truy cập nằm ở RIS. Mô tả đầy đủ: **README mục 2.7**.
 2. **Base URL OHIF đặt trong ConfigMap**, không hard-code trong image và **không lưu URL trong DB**. DB chỉ giữ `study.study_instance_uid`; URL đủ được **ghép theo mẫu cấu hình** tại thời điểm render (xem `02-erd.md` mục 4.4). Lý do: đổi host/port OHIF thì sửa ConfigMap, không phải chạy migration sửa dữ liệu.
-3. **OHIF không mở công khai** — chỉ truy cập được trong cụm Kubernetes local, hoặc qua RIS đã đăng nhập. Đây là **nguyên tắc bất biến** (README mục 0) và phải được **ghi rõ trong báo cáo như một điểm bảo mật**: một deep-link chứa `StudyInstanceUID` là đủ để xem ảnh nếu viewer mở ra Internet — đúng kiểu lỗ hổng mà PACS bệnh viện thật hay gặp. Cách làm cụ thể (chặn ở Ingress, token ngắn hạn, hay chỉ dựa vào mạng nội bộ) ❓ **chưa chốt** — xem `07-pacs-dicom.md` mục 6.
+3. **OHIF không mở công khai** — chỉ truy cập được trong cụm Kubernetes local, hoặc qua RIS đã đăng nhập. Đây là **nguyên tắc bất biến** (README mục 0) và phải được **ghi rõ trong báo cáo như một điểm bảo mật**: một deep-link chứa `StudyInstanceUID` là đủ để xem ảnh nếu viewer mở ra Internet — đúng kiểu lỗ hổng mà PACS bệnh viện thật hay gặp. Cách làm cụ thể (chặn ở Ingress, token ngắn hạn, hay chỉ dựa vào mạng nội bộ) [CHƯA CHỐT] **chưa chốt** — xem `07-pacs-dicom.md` mục 6.
 
 ### 3.5. Deliverable AI (tài liệu, không code)
 
@@ -211,9 +211,9 @@ Bước 9 và 10 là bắt buộc: đó là known issue duy nhất đã quan sá
 - G-02 — Máy của mọi thành viên chạy được Docker và một bản Kubernetes local.
 - G-03 — Tải được bộ DICOM công khai đã ẩn danh (TCIA hoặc tương đương) trong tuần 4–5.
 - G-04 — Không có bác sĩ CĐHA duyệt nghiệp vụ; mọi quy tắc nghiệp vụ là suy luận từ UI tham chiếu và phải ghi rõ là suy luận.
-- G-05 — Nhóm 3–4 người, làm song song theo phân công dưới đây. Nếu rút xuống 2 người làm thật thì lịch 7.2 README không còn khả thi và phải cắt IN-11, IN-12. **IN-24 (kiến trúc phân tầng, R-05) không nằm trong danh sách có thể cắt** — đây là cách viết mọi tính năng backend, không phải một tính năng riêng, nên cắt nó nghĩa là bỏ luôn ràng buộc R-05 (❓ cần nhóm xác nhận nếu muốn cắt khi chỉ còn 2 người).
+- G-05 — Nhóm 3–4 người, làm song song theo phân công dưới đây. Nếu rút xuống 2 người làm thật thì lịch 7.2 README không còn khả thi và phải cắt IN-11, IN-12. **IN-24 (kiến trúc phân tầng, R-05) không nằm trong danh sách có thể cắt** — đây là cách viết mọi tính năng backend, không phải một tính năng riêng, nên cắt nó nghĩa là bỏ luôn ràng buộc R-05 ([CHƯA CHỐT] cần nhóm xác nhận nếu muốn cắt khi chỉ còn 2 người).
 
-**Phân công đề xuất (4 người, vai A–D).** Tên người để trống vì **chưa được nhóm xác nhận** (❓).
+**Phân công đề xuất (4 người, vai A–D).** Tên người để trống vì **chưa được nhóm xác nhận** ([CHƯA CHỐT]).
 
 | Vai | Trách nhiệm chính | Người | Tuần nặng nhất |
 |---|---|---|---|
@@ -222,7 +222,7 @@ Bước 9 và 10 là bắt buộc: đó là known issue duy nhất đã quan sá
 | **C — Frontend** | Nối API, form thật, bộ lọc, modal lâm sàng, kiểm thử | (chưa điền) | 5–7 |
 | **D — DevOps + tài liệu + AI** | Docker/k8s, Orthanc/OHIF, đặc tả DICOM + HL7, báo cáo, wireframe AI Panel (Figma) | (chưa điền) | 2–3 (Figma) và 7–8 |
 
-Phân công khi nhóm chỉ có 3 người chưa chốt ❓. Bản cũ (ghép Figma vào Frontend) giữ ở phần lịch sử bên dưới.
+Phân công khi nhóm chỉ có 3 người chưa chốt [CHƯA CHỐT]. Bản cũ (ghép Figma vào Frontend) giữ ở phần lịch sử bên dưới.
 
 <details>
 <summary>Lịch sử: bảng phân công cũ (trước 2026-10-31)</summary>
@@ -250,21 +250,21 @@ Nếu chỉ có 3 người: việc Figma ghép vào vai Frontend, và tuần 2�
 
 ## 8. Trả lời Phần 9 README (nhóm Phạm vi & Tích hợp)
 
-✅ = chốt · ❓ = **cần người dùng quyết định**, kèm đề xuất
+[OK] = chốt · [CHƯA CHỐT] = **cần người dùng quyết định**, kèm đề xuất
 
 | Câu | Nội dung | Kết luận |
 |---|---|---|
-| 14 | Viết lại hay nâng cấp? | ✅ **Xây mới.** Hệ thống hiện tại chỉ là tham chiếu giao diện và nghiệp vụ, không tái sử dụng code/DB |
-| 15 | Migrate dữ liệu cũ? | ✅ Không |
-| 16 | Deadline | ✅ 8 tuần |
-| 10 | PACS | ✅ Orthanc (image chính thức, có DICOMweb + MWL plugin) |
-| 7 | Mock HIS theo chuẩn nào? | ✅ **HL7 v2** — `ORM^O01` cho chỉ định, `ORU^R01` cho kết quả, truyền qua MLLP. RIS vẫn bọc sau interface `HisGateway`. Hệ quả: xem 4.1 |
-| 19 | Phần AI có bắt buộc không? | ✅ **Chỉ cần thiết kế + trình bày.** Không code AI trong và sau 8 tuần (phạm vi đồ án). Deliverable: IN-21, IN-22 |
-| 17 | Nhóm mấy người? | ✅ **3–4 người**, phân công ở mục 7 |
-| 8 | Một hay nhiều bệnh viện? | ❓ **Mặc định áp dụng: một bệnh viện, nhiều khoa.** Không thêm `facility_id` vào schema. Nói nếu sai |
-| 9 | Demo modality nào? | ❓ **Mặc định áp dụng: CR (X-quang ngực) + CT.** CR nhẹ, mở nhanh trong OHIF; CT chứng minh viewer xử lý được series nhiều lát. Chốt muộn nhất tuần 4 khi tải bộ DICOM mẫu |
+| 14 | Viết lại hay nâng cấp? | [OK] **Xây mới.** Hệ thống hiện tại chỉ là tham chiếu giao diện và nghiệp vụ, không tái sử dụng code/DB |
+| 15 | Migrate dữ liệu cũ? | [OK] Không |
+| 16 | Deadline | [OK] 8 tuần |
+| 10 | PACS | [OK] Orthanc (image chính thức, có DICOMweb + MWL plugin) |
+| 7 | Mock HIS theo chuẩn nào? | [OK] **HL7 v2** — `ORM^O01` cho chỉ định, `ORU^R01` cho kết quả, truyền qua MLLP. RIS vẫn bọc sau interface `HisGateway`. Hệ quả: xem 4.1 |
+| 19 | Phần AI có bắt buộc không? | [OK] **Chỉ cần thiết kế + trình bày.** Không code AI trong và sau 8 tuần (phạm vi đồ án). Deliverable: IN-21, IN-22 |
+| 17 | Nhóm mấy người? | [OK] **3–4 người**, phân công ở mục 7 |
+| 8 | Một hay nhiều bệnh viện? | [CHƯA CHỐT] **Mặc định áp dụng: một bệnh viện, nhiều khoa.** Không thêm `facility_id` vào schema. Nói nếu sai |
+| 9 | Demo modality nào? | [CHƯA CHỐT] **Mặc định áp dụng: CR (X-quang ngực) + CT.** CR nhẹ, mở nhanh trong OHIF; CT chứng minh viewer xử lý được series nhiều lát. Chốt muộn nhất tuần 4 khi tải bộ DICOM mẫu |
 
-Ngày 2026-10-31: **câu 8 và câu 9 chưa được nhóm xác nhận**, nên giữ nguyên là mặc định (❓).
+Ngày 2026-10-31: **câu 8 và câu 9 chưa được nhóm xác nhận**, nên giữ nguyên là mặc định ([CHƯA CHỐT]).
 
 **Các câu còn lại (1–6, 11–13, 18) không thuộc scope doc** — xem README Phần 9, giải quyết ở đặc tả state machine và giai đoạn AI.
 
@@ -274,37 +274,37 @@ Ngày 2026-10-31: **câu 8 và câu 9 chưa được nhóm xác nhận**, nên g
 - Muốn thêm một hạng mục vào IN → phải chỉ ra hạng mục IN khác bị đẩy sang HOÃN để bù thời gian.
 - Thay đổi được ghi vào bảng dưới và cập nhật checkbox Phần 6 README.
 
-Cột "Quyết định" lấy từ nhóm; **trống hoặc ❓ nghĩa là nhóm chưa quyết định**. Cột "Đổi lấy gì" để trống cho nhóm điền (theo nguyên tắc: thêm một mục vào IN thì phải chỉ ra mục IN khác bị đẩy sang HOÃN). Các dòng dưới đây ghi lại chỗ Frontend hiện có **lệch** scope (đối chiếu code ngày 2026-10-31).
+Cột "Quyết định" lấy từ nhóm; **trống hoặc [CHƯA CHỐT] nghĩa là nhóm chưa quyết định**. Cột "Đổi lấy gì" để trống cho nhóm điền (theo nguyên tắc: thêm một mục vào IN thì phải chỉ ra mục IN khác bị đẩy sang HOÃN). Các dòng dưới đây ghi lại chỗ Frontend hiện có **lệch** scope (đối chiếu code ngày 2026-10-31).
 
 | Ngày | Thay đổi | Đổi lấy gì | Quyết định | Người quyết |
 |---|---|---|---|---|
-| 2026-10-31 | **Frontend làm thừa so với scope.** Bộ lọc “Trạng thái đồng bộ HIS” và “Vi phạm BHYT” (mục 3.2 để HOÃN) | | ❓ giữ hay cắt | |
-| 2026-10-31 | **Thừa.** Nút “Danh sách ca chụp quá hạn” (mục 3.2 HOÃN, chưa định nghĩa “quá hạn”) | | ❓ giữ hay cắt | |
-| 2026-10-31 | **Thừa.** Nút “Duyệt toàn bộ danh sách” (H-05); ngoài ra có nút “In danh sách”, “Tải danh sách” chưa có chức năng | Xem dòng `2026-11-07` (`IN-25`) bên dưới | Đề xuất tách: giữ “In danh sách” + “Tải danh sách” (`IN-25`), đẩy hẳn “Duyệt toàn bộ danh sách” sang HOÃN ❓ | |
-| 2026-10-31 | **Thừa.** Tab lâm sàng 3 và 4 hiển thị dữ liệu giả; mục 3.3 yêu cầu bảng rỗng + ghi chú “chờ tích hợp HIS” | | ❓ giữ hay cắt | |
-| 2026-10-31 | **Thừa.** Cột mã đoàn khám, tên đoàn khám, mã hồ sơ, mã bệnh phẩm, mã lưu trữ nằm trong tập cột mặc định (mục 3.2 HOÃN) | | ❓ giữ hay cắt | |
-| 2026-10-31 | **Thừa.** Popover “Cấu hình hệ thống” (README 3.5) không thuộc danh mục IN | | ❓ giữ hay cắt | |
+| 2026-10-31 | **Frontend làm thừa so với scope.** Bộ lọc “Trạng thái đồng bộ HIS” và “Vi phạm BHYT” (mục 3.2 để HOÃN) | | [CHƯA CHỐT] giữ hay cắt | |
+| 2026-10-31 | **Thừa.** Nút “Danh sách ca chụp quá hạn” (mục 3.2 HOÃN, chưa định nghĩa “quá hạn”) | | [CHƯA CHỐT] giữ hay cắt | |
+| 2026-10-31 | **Thừa.** Nút “Duyệt toàn bộ danh sách” (H-05); ngoài ra có nút “In danh sách”, “Tải danh sách” chưa có chức năng | Xem dòng `2026-11-07` (`IN-25`) bên dưới | Đề xuất tách: giữ “In danh sách” + “Tải danh sách” (`IN-25`), đẩy hẳn “Duyệt toàn bộ danh sách” sang HOÃN [CHƯA CHỐT] | |
+| 2026-10-31 | **Thừa.** Tab lâm sàng 3 và 4 hiển thị dữ liệu giả; mục 3.3 yêu cầu bảng rỗng + ghi chú “chờ tích hợp HIS” | | [CHƯA CHỐT] giữ hay cắt | |
+| 2026-10-31 | **Thừa.** Cột mã đoàn khám, tên đoàn khám, mã hồ sơ, mã bệnh phẩm, mã lưu trữ nằm trong tập cột mặc định (mục 3.2 HOÃN) | | [CHƯA CHỐT] giữ hay cắt | |
+| 2026-10-31 | **Thừa.** Popover “Cấu hình hệ thống” (README 3.5) không thuộc danh mục IN | | [CHƯA CHỐT] giữ hay cắt | |
 | 2026-10-31 | **Thiếu so với IN-12.** Khoảng thời gian chưa có “−30 ngày” (có Hôm nay, Hôm qua, −3, −7, Tất cả); ô tìm kiếm chưa có “mã phiếu” (chỉ lọc theo cột) | | — không phải đổi phạm vi, là việc còn thiếu | |
 | 2026-10-31 | **Thiếu so với IN-12.** Khoảng thời gian, loại thời gian lọc và cây máy có trên giao diện nhưng trang worklist chưa áp dụng vào lọc dữ liệu | | — không phải đổi phạm vi, là việc còn thiếu | |
-| 2026-11-05 | **Thêm vào IN: IN-24** — kiến trúc phân tầng backend (R-05): package-by-layer, ArchUnit, Testcontainers, test theo tầng. Áp dụng xuyên suốt từ tuần 2 | **Đẩy sang HOÃN:** bộ lọc "Tùy chỉnh cột hiển thị" (mục 3.2, trước đây nằm trong IN-12) | ❓ chờ nhóm xác nhận | |
-| 2026-11-05 | **Thêm vào IN: IN-23** — nút “Xem ảnh” mở OHIF bằng `study_instance_uid` ở hàng worklist và ở tab 3 modal lâm sàng; ẩn/disable khi study chưa có `study_instance_uid` (tuần 6–7). Kéo theo: mục 3.3 tab 3 đổi từ “bảng rỗng” sang hiển thị tên dịch vụ + kết luận từ dữ liệu RIS | **Chuyển hẳn sang HOÃN:** bộ lọc “Lọc theo Bác sĩ chỉ định / Chỉ định / Bộ phận chụp / Kết luận” (mục 3.2) — trước đây là “làm nếu tuần 6 còn thời gian”, giờ **không làm trong 8 tuần** | ❓ chờ nhóm xác nhận | |
-| 2026-11-07 | **Thêm vào IN: IN-25** — Xuất/tải file danh sách bệnh nhân (`GET /patients/export`), danh sách ca chụp worklist (`GET /studies/export`) dạng CSV UTF-8 kèm BOM và in danh sách trên UI (`POST /patients/export-events`), bắt buộc ghi `audit_log` action `EXPORT` (`patient_id` có nếu 1 bệnh nhân, `NULL` nếu nhiều — `09-…` mục 2.2) | **Đẩy hẳn sang HOÃN:** nút “Duyệt toàn bộ danh sách” (H-05), các tùy chọn cấu hình phụ trong popover “Cấu hình hệ thống” (Loại màn, Màn hình, Tổng hợp, Giải mã tải về) và 5 nút khoảng thời gian nhanh trên thanh lọc (giữ lọc `date_from`/`date_to`) | ❓ chờ nhóm xác nhận | |
+| 2026-11-05 | **Thêm vào IN: IN-24** — kiến trúc phân tầng backend (R-05): package-by-layer, ArchUnit, Testcontainers, test theo tầng. Áp dụng xuyên suốt từ tuần 2 | **Đẩy sang HOÃN:** bộ lọc "Tùy chỉnh cột hiển thị" (mục 3.2, trước đây nằm trong IN-12) | [CHƯA CHỐT] chờ nhóm xác nhận | |
+| 2026-11-05 | **Thêm vào IN: IN-23** — nút “Xem ảnh” mở OHIF bằng `study_instance_uid` ở hàng worklist và ở tab 3 modal lâm sàng; ẩn/disable khi study chưa có `study_instance_uid` (tuần 6–7). Kéo theo: mục 3.3 tab 3 đổi từ “bảng rỗng” sang hiển thị tên dịch vụ + kết luận từ dữ liệu RIS | **Chuyển hẳn sang HOÃN:** bộ lọc “Lọc theo Bác sĩ chỉ định / Chỉ định / Bộ phận chụp / Kết luận” (mục 3.2) — trước đây là “làm nếu tuần 6 còn thời gian”, giờ **không làm trong 8 tuần** | [CHƯA CHỐT] chờ nhóm xác nhận | |
+| 2026-11-07 | **Thêm vào IN: IN-25** — Xuất/tải file danh sách bệnh nhân (`GET /patients/export`), danh sách ca chụp worklist (`GET /studies/export`) dạng CSV UTF-8 kèm BOM và in danh sách trên UI (`POST /patients/export-events`), bắt buộc ghi `audit_log` action `EXPORT` (`patient_id` có nếu 1 bệnh nhân, `NULL` nếu nhiều — `09-…` mục 2.2) | **Đẩy hẳn sang HOÃN:** nút “Duyệt toàn bộ danh sách” (H-05), các tùy chọn cấu hình phụ trong popover “Cấu hình hệ thống” (Loại màn, Màn hình, Tổng hợp, Giải mã tải về) và 5 nút khoảng thời gian nhanh trên thanh lọc (giữ lọc `date_from`/`date_to`) | [CHƯA CHỐT] chờ nhóm xác nhận | |
 
 ## 10. Việc tiếp theo
 
 Trạng thái ngày 2026-11-05: scope doc vẫn ở **v0.9**. Các bản nháp mới đã có trong repo nhưng **chưa được nhóm xác nhận**, nên các ô dưới đây vẫn để trống.
 
 - [ ] Xác nhận 2 mặc định còn lại ở mục 8 (câu 8, 9) → nâng scope doc lên v1.0 — **danh sách đầy đủ điều kiện và file phụ thuộc ở mục 10.1**
-- [ ] Xác nhận `02-erd.md` (hiện v0.9, còn 7 ô ❓ ở mục 9 của file đó — thêm 2 ô ngày 2026-11-05)
+- [ ] Xác nhận `02-erd.md` (hiện v0.9, còn 7 ô [CHƯA CHỐT] ở mục 9 của file đó — thêm 2 ô ngày 2026-11-05)
 - [ ] **Xác nhận `15-kien-truc-backend.md`** (R-05, nháp v0.1, thêm 2026-11-05) — gồm cả **kế hoạch refactor `Backend/` hiện có** (chưa commit, đang package-by-feature + Spring Data JPA) sang kiến trúc phân tầng, trước khi động vào code ở Pha 2
-- [x] Cập nhật README: mục 8.2 dòng “Mock HIS” từ ❓ sang ✅ HL7 v2; Phần 9 câu 7, 17, 19 đánh dấu đã chốt — **đã làm** (bản nháp 2026-10-31, đối chiếu lại 2026-11-05). Việc *nhóm xác nhận nội dung đã chốt* là dòng “Xác nhận …” riêng bên dưới
-- [ ] Nhóm xác nhận các kết luận ở README Phần 9 câu 7, 17, 19 và mục 8.2 (đã viết là ✅ nhưng là ✅ do tài liệu đề xuất, chưa có biên bản nhóm)
-- [ ] **Viết `07-pacs-dicom.md`** (README 6B, tuần 4–5) — *(khung v0.1 đã có trong repo ngày 2026-11-05: 10 mục, phần lớn còn ❓; cần điền AE Title, port, quy tắc khi header DICOM lệch dữ liệu RIS)*
+- [x] Cập nhật README: mục 8.2 dòng “Mock HIS” từ [CHƯA CHỐT] sang [OK] HL7 v2; Phần 9 câu 7, 17, 19 đánh dấu đã chốt — **đã làm** (bản nháp 2026-10-31, đối chiếu lại 2026-11-05). Việc *nhóm xác nhận nội dung đã chốt* là dòng “Xác nhận …” riêng bên dưới
+- [ ] Nhóm xác nhận các kết luận ở README Phần 9 câu 7, 17, 19 và mục 8.2 (đã viết là [OK] nhưng là [OK] do tài liệu đề xuất, chưa có biên bản nhóm)
+- [ ] **Viết `07-pacs-dicom.md`** (README 6B, tuần 4–5) — *(khung v0.1 đã có trong repo ngày 2026-11-05: 10 mục, phần lớn còn [CHƯA CHỐT]; cần điền AE Title, port, quy tắc khi header DICOM lệch dữ liệu RIS)*
 - [x] Đổi tên file đặc tả PACS/DICOM từ `03-pacs-dicom.md` sang **`07-pacs-dicom.md`** để hết trùng số với `03-state-machine.md` — **đã làm 2026-11-05**
 - [ ] Đặc tả state machine (README 6A) — phụ thuộc câu hỏi 1, 2 Phần 9 — *(bản nháp `03-state-machine.md`, chờ nhóm xác nhận)*
 - [ ] Quy tắc đối chiếu HIS ↔ RIS (README 2.5) — 5 checkbox chưa tick — *(bản nháp `04-his-ris-reconciliation.md` trả lời cả 5, chờ nhóm xác nhận)*
 - [ ] Sơ đồ luồng ngoại lệ (README 6E) — *(bản nháp `05-luong-ngoai-le.md`, chờ nhóm xác nhận)*
-- [ ] Quyết định các dòng ❓ ở bảng thay đổi phạm vi (mục 9) — **gồm dòng IN-23 thêm ngày 2026-11-05** — và điền tên phân công (mục 7)
+- [ ] Quyết định các dòng [CHƯA CHỐT] ở bảng thay đổi phạm vi (mục 9) — **gồm dòng IN-23 thêm ngày 2026-11-05** — và điền tên phân công (mục 7)
 - [ ] Chốt cách chặn truy cập OHIF (Ingress / token / chỉ mạng nội bộ) — IN-19 điểm 3, `07-pacs-dicom.md` mục 6
 - [ ] **Chốt 15 câu hỏi mở ở `09-bao-mat-toan-ven-du-lieu.md` mục 9** — ba câu gấp nhất: **S-05** (cách ghi `READ` cho worklist, chặn IN-15 tuần 3), **S-14** (kiểm tra git history còn giữ tên/mã bệnh nhân thật ở bản README cũ không — **nguyên tắc bất biến**), **S-11** (`UNIQUE(his_order_id)`, thêm muộn thì không thêm được)
 - [ ] **Xử lý 4 nguyên tắc bất biến chưa được bảo đảm đầy đủ** — liệt kê ở `09-bao-mat-toan-ven-du-lieu.md` mục 8
@@ -312,9 +312,9 @@ Trạng thái ngày 2026-11-05: scope doc vẫn ở **v0.9**. Các bản nháp m
 
 ### 10.1. Cần xác nhận trước khi nâng lên v1.0
 
-Scope doc **không lên v1.0** cho tới khi 3 nhóm dưới đây được nhóm quyết định. Hai câu 8 và 9 ở mục 8 **vẫn là ❓** ngày 2026-11-05 — tài liệu **không tự chốt** (nguyên tắc README mục 0 điểm 3).
+Scope doc **không lên v1.0** cho tới khi 3 nhóm dưới đây được nhóm quyết định. Hai câu 8 và 9 ở mục 8 **vẫn là [CHƯA CHỐT]** ngày 2026-11-05 — tài liệu **không tự chốt** (nguyên tắc README mục 0 điểm 3).
 
-**Nhóm 1 — hai câu còn ❓ ở mục 8:**
+**Nhóm 1 — hai câu còn [CHƯA CHỐT] ở mục 8:**
 
 | Câu | Mặc định đang áp dụng | Ai phải quyết | Hạn |
 |---|---|---|---|
@@ -333,11 +333,11 @@ Scope doc **không lên v1.0** cho tới khi 3 nhóm dưới đây được nhó
 
 > **Vì sao câu 9 phải chốt trước câu 8:** câu 9 có hạn cứng tuần 4 (phải tải bộ DICOM mẫu, README 7.4 ghi rủi ro "ảnh DICOM mẫu không tương thích Orthanc/OHIF"). Câu 8 chỉ chặn khi bắt đầu viết migration mới — muộn hơn. Nhưng **câu 8 đắt hơn nhiều nếu đổi muộn**: thêm `facility_id` sau khi đã có dữ liệu nghĩa là sửa khóa duy nhất của 6 bảng.
 
-**Nhóm 2 — các ô ❓ trong bảng thay đổi phạm vi (mục 9):** 9 dòng, gồm 6 dòng "Frontend làm thừa so với scope" (giữ hay cắt), 2 dòng "thiếu so với IN-12", và dòng **IN-23** thêm ngày 2026-11-05.
+**Nhóm 2 — các ô [CHƯA CHỐT] trong bảng thay đổi phạm vi (mục 9):** 9 dòng, gồm 6 dòng "Frontend làm thừa so với scope" (giữ hay cắt), 2 dòng "thiếu so với IN-12", và dòng **IN-23** thêm ngày 2026-11-05.
 
 **Nhóm 3 — điền tên người vào bảng phân công (mục 7):** 4 vai A–D còn trống, và chưa có phương án khi nhóm chỉ có 3 người.
 
-**Ngoài ra, scope doc còn phụ thuộc các file khác được xác nhận** (không chặn v1.0 của riêng scope doc, nhưng chặn việc code): `02-erd.md` (7 ô ❓), `03-state-machine.md`, `04-his-ris-reconciliation.md`, `06-rbac-matrix.md`, `07-pacs-dicom.md` (17 câu hỏi mở), `09-bao-mat-toan-ven-du-lieu.md`.
+**Ngoài ra, scope doc còn phụ thuộc các file khác được xác nhận** (không chặn v1.0 của riêng scope doc, nhưng chặn việc code): `02-erd.md` (7 ô [CHƯA CHỐT]), `03-state-machine.md`, `04-his-ris-reconciliation.md`, `06-rbac-matrix.md`, `07-pacs-dicom.md` (17 câu hỏi mở), `09-bao-mat-toan-ven-du-lieu.md`.
 
 ## 11. Ghi chú về Frontend hiện có
 

@@ -70,12 +70,12 @@ Bệnh nhân mẫu mã `TEST0001`…`TEST0008`, tên có hậu tố "Giả", là
 | `V6__clinical_snapshot.sql` | `clinical_snapshot` |
 | `V7__seed_demo_data.sql` | chỉ có dữ liệu giả, không tạo bảng |
 | `V8__rbac_and_demo_extras.sql` | chỉ bổ sung dữ liệu giả còn thiếu (tài khoản demo thứ hai, `his_order_id` khớp `his-mock/orders.json`, một ca `CANCELLED`) — không tạo bảng. Xem `doc/12-seed-data-va-kich-ban-demo.md` mục 3.2 |
-| `V9__optimistic_lock_and_daily_sequence.sql` | thêm cột `row_version` (khóa lạc quan) cho `study`, `report`, `imaging_order`; tạo bảng `daily_sequence` sinh `accession_number`/`order_code` nguyên tử, khởi tạo từ dữ liệu đang có. Xem `doc/02-erd.md` mục 4.12. 🟡 Mới chạy trên MySQL 8.0.36 (Testcontainers), **chưa chạy trên MySQL 8.4.9 của `docker compose`** |
-| `V10__normalize_audit_entity_type.sql` | chỉ `UPDATE`: đổi `audit_log.entity_type`/`action` viết thường cũ (ví dụ `'study'` do bản cũ của `PrintServiceImpl` ghi) thành chữ hoa, vì model nay map hai cột này sang enum Java (phân biệt hoa/thường). Không tạo bảng/cột. 🟡 Mới chạy trên MySQL 8.0.36 (Testcontainers) |
+| `V9__optimistic_lock_and_daily_sequence.sql` | thêm cột `row_version` (khóa lạc quan) cho `study`, `report`, `imaging_order`; tạo bảng `daily_sequence` sinh `accession_number`/`order_code` nguyên tử, khởi tạo từ dữ liệu đang có. Xem `doc/02-erd.md` mục 4.12. [NHÁP] Mới chạy trên MySQL 8.0.36 (Testcontainers), **chưa chạy trên MySQL 8.4.9 của `docker compose`** |
+| `V10__normalize_audit_entity_type.sql` | chỉ `UPDATE`: đổi `audit_log.entity_type`/`action` viết thường cũ (ví dụ `'study'` do bản cũ của `PrintServiceImpl` ghi) thành chữ hoa, vì model nay map hai cột này sang enum Java (phân biệt hoa/thường). Không tạo bảng/cột. [NHÁP] Mới chạy trên MySQL 8.0.36 (Testcontainers) |
 
 Ngoài 14 bảng trên, Flyway tự tạo thêm bảng `flyway_schema_history` để ghi nhớ đã chạy file nào. Đừng sửa bảng này.
 
-Mã trạng thái ca chụp lưu dạng chữ: `SCHEDULED`, `UNREAD`, `READING`, `READ`, `APPROVING`, `APPROVED`, và `CANCELLED` (đang ❓ chờ nhóm xác nhận). Mã này khác mã tiếng Việt trong Frontend hiện tại; xem `doc/02-erd.md` mục 4.5 và 10.
+Mã trạng thái ca chụp lưu dạng chữ: `SCHEDULED`, `UNREAD`, `READING`, `READ`, `APPROVING`, `APPROVED`, và `CANCELLED` (đang [CHƯA CHỐT] chờ nhóm xác nhận). Mã này khác mã tiếng Việt trong Frontend hiện tại; xem `doc/02-erd.md` mục 4.5 và 10.
 
 ## Quy tắc làm việc nhóm (quan trọng)
 
@@ -91,12 +91,12 @@ Mã trạng thái ca chụp lưu dạng chữ: `SCHEDULED`, `UNREAD`, `READING`,
 - **Charset/collation:** `utf8mb4` / `utf8mb4_0900_ai_ci`, theo ERD. `ai_ci` là không phân biệt dấu và hoa thường: tìm "nguyen" sẽ ra "Nguyễn". Cột `patient_code` cũng không phân biệt hoa thường (`TEST0001` và `test0001` là cùng một mã).
 - **Múi giờ:** mọi `DATETIME` lưu UTC (ERD 4.7); server được đặt `+00:00`. Quy đổi sang giờ Việt Nam ở tầng hiển thị.
 - **Không có cột tuổi.** Tuổi luôn tính từ `date_of_birth` + `dob_precision` (ERD 4.1, 4.2). Dữ liệu mẫu cố ý có đủ 4 trường hợp: đủ ngày, chỉ tháng, chỉ năm, không có ngày sinh.
-- **`study_status_history` và `audit_log` là append-only**, nhưng hiện chỉ backend tự giữ quy ước (chỉ `INSERT`). Chưa có trigger hay phân quyền ở mức database ❓.
+- **`study_status_history` và `audit_log` là append-only**, nhưng hiện chỉ backend tự giữ quy ước (chỉ `INSERT`). Chưa có trigger hay phân quyền ở mức database [CHƯA CHỐT].
 - **Chưa thêm** `UNIQUE(his_order_id)`, cờ "đã sửa tay", chỗ giữ chỉ định chờ xử lý conflict: các điểm này mới nằm ở dạng đề xuất trong `doc/04-his-ris-reconciliation.md` mục 10, chờ nhóm xác nhận ERD.
 
 ## Khi có backend Spring Boot
 
-Backend nối vào `jdbc:mysql://localhost:3307/vr_ris` bằng user `ris`. **Cập nhật 2026-11-05 — câu hỏi "chạy Flyway ở đâu" không còn là một lựa chọn duy nhất, mà theo môi trường** (đề xuất ở `doc/14-devops-trien-khai.md` mục 5, 🟡 chờ nhóm xác nhận):
+Backend nối vào `jdbc:mysql://localhost:3307/vr_ris` bằng user `ris`. **Cập nhật 2026-11-05 — câu hỏi "chạy Flyway ở đâu" không còn là một lựa chọn duy nhất, mà theo môi trường** (đề xuất ở `doc/14-devops-trien-khai.md` mục 5, [NHÁP] chờ nhóm xác nhận):
 
 | Môi trường | Ai chạy Flyway | Cấu hình backend |
 |---|---|---|

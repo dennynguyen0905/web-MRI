@@ -1,0 +1,141 @@
+@Repository
+public class ApplicationDetailDaoImpl extends HibernateGenericDao<String, ApplicationDetail>
+		implements IApplicationDetailDao, DevPortalUtility {
+
+	@Autowired
+	TaskDetailDaoImpl taskDetailDao;
+	private static Logger logger = LogManager.getLogger(ApplicationDetailDaoImpl.class);
+
+	public ApplicationDetailDaoImpl(final EntityManager entityManager) {
+		super(ApplicationDetail.class, entityManager);
+	}
+
+	@Override
+	public ApplicationDetail getapplicationName(String name) {
+		logger.info("applicationName :{}", name);
+		try {
+			TypedQuery<ApplicationDetail> query = this.getEntityManager()
+					.createNamedQuery("getAppsByName", ApplicationDetail.class).setParameter(CoreConstants.NAME, name);
+			return query.getSingleResult();
+		} catch (NoResultException e) {
+			return null;
+		}
+	}
+
+	@Override
+	public Integer getApplicationCount(String query) {
+		logger.info("query inside getApplicationCount is :{} ", query);
+		filterDeletedRecords();
+		return getSearchRecordsCount(query);
+	}
+
+	private void filterDeletedRecords() {
+		Session session = (Session) getEntityManager().getDelegate();
+		session.enableFilter("filterDeletedAndLatestRecords").setParameter("deleted", 0).setParameter("latest", 1);
+	}
+
+	@Override
+	public List<ApplicationListWrapper> getAppListByStatus(String status, Integer lowerLimit, Integer upperLimit,
+			String orderBy, String orderType, String name, String softwareType, String vendor, String creator,
+			String type) {
+		try {
+			logger.info("application status is :{}", status);
+			String dynamicQuery = "select new com.inn.symworld.devportal.wrapper.ApplicationListWrapper(ap.id,ap.name,ap.status,ap.iconPath,ap.modificationTime,ap.lastCompletedTask,ap.completedTask,ap.version,count(dl.id) as clusterCount,ap.softwareType,ap.vendor,ap.creator,ap.type) from ApplicationDetail ap left outer join DeploymentCluster dl on ap.id=dl.appDetailId where ap.status= :status and ap.deleted=false and ap.latest=true and dl.userAppId is null group by ap.id,ap.name,ap.status,ap.iconPath,ap.modificationTime,ap.lastCompletedTask,ap.completedTask order by ap.modificationTime ";
+			if (orderType.equalsIgnoreCase("desc")) {
+				dynamicQuery = dynamicQuery + orderType;
+				return getApplicationListByStatus(status, lowerLimit, upperLimit, dynamicQuery, name, softwareType,
+						vendor, creator, type);
+			} else {
+				return getApplicationListByStatus(status, lowerLimit, upperLimit, dynamicQuery, name, softwareType,
+						vendor, creator, type);
+			}
+
+		} catch (IllegalStateException e) {
+			return Collections.emptyList();
+		}
+	}
+
+	private List<ApplicationListWrapper> getApplicationListByStatus(String status, Integer lowerLimit,
+			Integer upperLimit, String dynamicQuery, String name, String softwareType, String vendor, String creator,
+			String type) {
+		TypedQuery<ApplicationListWrapper> query = getEntityManager()
+				.createQuery(dynamicQuery, ApplicationListWrapper.class).setParameter(STATUS, status);
+		setLimits(lowerLimit, upperLimit, query);
+		filterRecords(name, softwareType, vendor, creator, type);
+		return query.getResultList();
+	}
+
+	private void setLimits(Integer lowerLimit, Integer upperLimit, TypedQuery<ApplicationListWrapper> query) {
+		if (upperLimit != null && lowerLimit != null && upperLimit >= 0 && lowerLimit < upperLimit) {
+			query.setFirstResult(lowerLimit);
+			query.setMaxResults(upperLimit - lowerLimit + 1);
+		}
+	}
+
+	@Override
+	public List<ApplicationListWrapper> getAppList(Integer llimit, Integer ulimit, String orderBy, String orderType,
+			String name, String softwareType, String vendor, String creator, String type) {
+		try {
+			String dynamicQuery = "select new com.inn.symworld.devportal.wrapper.ApplicationListWrapper(ap.id,ap.name,ap.status,ap.iconPath,ap.modificationTime,ap.lastCompletedTask,ap.completedTask,ap.version,count(dl.id) as clusterCount,ap.softwareType,ap.vendor,ap.creator,ap.type) from ApplicationDetail ap left outer join DeploymentCluster dl on ap.id=dl.appDetailId where ap.deleted=false and ap.latest=true and dl.userAppId is null group by ap.id,ap.name,ap.status,ap.iconPath,ap.modificationTime,ap.lastCompletedTask,ap.completedTask order by ap.modificationTime ";
+			if (orderType.equalsIgnoreCase("desc")) {
+				dynamicQuery = dynamicQuery + orderType;
+				return getApplicationList(llimit, ulimit, dynamicQuery, name, softwareType, vendor, creator, type);
+			} else {
+				return getApplicationList(llimit, ulimit, dynamicQuery, name, softwareType, vendor, creator, type);
+			}
+		} catch (IllegalStateException e) {
+			return Collections.emptyList();
+		}
+	}
+
+	private List<ApplicationListWrapper> getApplicationList(Integer llimit, Integer ulimit, String dynamicQuery,
+			String name, String softwareType, String vendor, String creator, String type) {
+		TypedQuery<ApplicationListWrapper> query = getEntityManager().createQuery(dynamicQuery,
+				ApplicationListWrapper.class);
+		setLimits(llimit, ulimit, query);
+		filterRecords(name, softwareType, vendor, creator, type);
+		return query.getResultList();
+	}
+
+	private void filterRecords(String name, String softwareType, String vendor, String creator, String type) {
+		Session session = (Session) getEntityManager().getDelegate();
+		if (StringUtils.isNotEmpty(name)) {
+			session.enableFilter("filterName").setParameter("name", name);
+		} else if (StringUtils.isNotEmpty(softwareType)) {
+			session.enableFilter("filterCategory").setParameter("softwareType", softwareType);
+		} else if (StringUtils.isNotEmpty(vendor)) {
+			session.enableFilter("filterVendor").setParameter("vendor", vendor);
+		} else if (StringUtils.isNotEmpty(creator)) {
+			session.enableFilter("filterCreator").setParameter("creator", creator);
+		} else if (StringUtils.isNotEmpty(type)) {
+			session.enableFilter("filterType").setParameter("type", type);
+		}
+	}
+
+	private void enableFilter(String name, String type, String creator) {
+		Session session = (Session) getEntityManager().getDelegate();
+		if (StringUtils.isNotEmpty(name) || name != null) {
+			logger.info("-----");
+			session.enableFilter("filterName").setParameter("name", name);
+		}
+		if (StringUtils.isNotEmpty(type) || type != null) {
+			session.enableFilter("filterType").setParameter("type", type);
+		}
+		if (StringUtils.isNotEmpty(creator) || creator != null) {
+			session.enableFilter("filterCreator").setParameter("creator", creator);
+		}
+	}
+
+	@Override
+	public List<ApplicationVersionWrapper> getVersionByAppNameDomainCategory(String appName, String domain,
+			String softwareType, List<String> statusList) {
+		try {
+			TypedQuery<ApplicationVersionWrapper> query = getEntityManager()
+					.createNamedQuery("getVersionByAppNameDomainCategory", ApplicationVersionWrapper.class)
+					.setParameter(NAME, appName).setParameter(APP_DOMAIN, domain)
+					.setParameter(SOFTWARE_TYPE, softwareType).setParameter(STATUS, statusList);
+			logger.info("The versions that are returned are :{}", query);
+			return query.getResultList();
+		} catch (IllegalStateException e) {
+			return Collections.emptyList();
+        }

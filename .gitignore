@@ -3,3 +3,7 @@ process/
 
 # Dữ liệu ảnh test tay (NIfTI gốc, ~146MB) dùng để tự kiểm luồng OHIF — không phải code, không đưa
 # vào git (xem doc/07-pacs-dicom.md mục 9.1). Giữ cục bộ, không xoá.
+
+# Model AI (332 MB) va bo ma nguon NeuroView: gui rieng cho nguoi can, KHONG commit.
+Bo_ma_nguon_NeuroView/
+*.pt
