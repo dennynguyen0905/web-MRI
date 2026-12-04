@@ -1,0 +1,111 @@
+package com.vrris.qa.support;
+
+import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.Page;
+import com.microsoft.playwright.options.AriaRole;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.regex.Pattern;
+
+/**
+ * Cac thao tac dung chung tren man worklist — ban Java cua {@code fixtures/login.ts} cu.
+ */
+public final class Worklist {
+
+    /** Cac nut chuyen trang thai T2-T10 co the hien trong PatientPanel. */
+    public static final List<String> TRANSITION_BUTTONS = List.of(
+            "Đánh dấu đã có ảnh", "Hủy ca", "Mở ca để đọc", "Chốt đọc", "Bỏ dở",
+            "Giải phóng khóa", "Mở ca để duyệt", "Duyệt", "Trả lại để sửa", "Mở lại ca");
+
+    private static final List<String> DONE_TAB_STATUSES = List.of(
+            "Chưa đọc", "Đang đọc", "Đọc xong", "Đang duyệt", "Duyệt xong", "Đã hủy");
+
+    private Worklist() {}
+
+    /**
+     * Dang nhap qua form that (khong tiem token) de di dung luong {@code RequireAuth}.
+     *
+     * <p>Hai o nhap o {@code LoginPage.tsx} khong co {@code id}/{@code name}/{@code aria-label},
+     * chi co {@code placeholder} — nen o day dung placeholder. Diem yeu a11y nay da ghi trong
+     * bao cao loi.
+     */
+    public static void login(Page page, String username) {
+        page.navigate("/");
+        page.getByPlaceholder("Nhập tên đăng nhập").fill(username);
+        page.getByPlaceholder("Nhập mật khẩu").fill(Accounts.DEMO_PASSWORD);
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Đăng nhập").setExact(true)).click();
+        page.getByPlaceholder("Nhập tên đăng nhập").waitFor(
+                new Locator.WaitForOptions().setState(com.microsoft.playwright.options.WaitForSelectorState.DETACHED));
+    }
+
+    /**
+     * Bang worklist CHINH.
+     *
+     * <p>Trang co 2 bang: bang chinh va bang "phieu lien quan" trong panel ben phai. Hai bang
+     * dung trung nhieu tieu de ({@code Họ tên}, {@code Trạng thái}), nen moi assert ve cot phai
+     * khoanh vung bang chinh, neu khong se dinh loi strict mode.
+     */
+    public static Locator mainTable(Page page) {
+        return page.getByRole(AriaRole.TABLE).first();
+    }
+
+    /** Tieu de cot cua bang chinh. */
+    public static Locator column(Page page, String name) {
+        return mainTable(page).getByRole(AriaRole.COLUMNHEADER,
+                new Locator.GetByRoleOptions().setName(name).setExact(true));
+    }
+
+    public static Locator rows(Page page) {
+        return mainTable(page).locator("tbody tr");
+    }
+
+    /**
+     * Chon mot hang dung trang thai can kiem roi mo PatientPanel.
+     *
+     * <p>{@code SCHEDULED} nam o tab "Chờ"; 6 trang thai con lai nam o tab "Đã thực hiện" va phai
+     * tick checkbox trang thai tuong ung tren thanh loc.
+     *
+     * @return {@code false} khi khong co hang nao o trang thai do — test goi tu quyet dinh bo qua.
+     */
+    public static boolean selectRowWithStatus(Page page, String statusLabel) {
+        if ("Chờ thực hiện".equals(statusLabel)) {
+            page.getByRole(AriaRole.TAB, new Page.GetByRoleOptions().setName(Pattern.compile("^Chờ \\("))).click();
+        } else {
+            page.getByRole(AriaRole.TAB,
+                    new Page.GetByRoleOptions().setName("Đã thực hiện").setExact(true)).click();
+            for (String other : DONE_TAB_STATUSES) {
+                // KHONG dung Pattern.quote() o day. Playwright chuyen java.util.regex.Pattern sang
+                // RegExp cua JavaScript bang cach gui nguyen chuoi mau sang trinh duyet, ma JS
+                // KHONG hieu cu phap \Q...\E cua Java -> mau tro thanh "QChua docE" va khong bao
+                // gio khop, test cho den het gio. Nhan trang thai khong co ky tu dac biet cua
+                // bieu thuc chinh quy nen ghep thang la an toan.
+                Locator cb = page.getByRole(AriaRole.CHECKBOX,
+                        new Page.GetByRoleOptions().setName(Pattern.compile("^" + other)));
+                boolean want = other.equals(statusLabel);
+                if (cb.isChecked() != want) {
+                    cb.setChecked(want);
+                }
+            }
+        }
+        page.waitForTimeout(400);
+        if (rows(page).count() == 0) {
+            return false;
+        }
+        rows(page).first().click();
+        return true;
+    }
+
+    /** Cac nut chuyen trang thai dang hien trong PatientPanel, da sap xep. */
+    public static List<String> visibleTransitionButtons(Page page) {
+        List<String> found = new ArrayList<>();
+        for (String name : TRANSITION_BUTTONS) {
+            if (page.getByRole(AriaRole.BUTTON,
+                    new Page.GetByRoleOptions().setName(name).setExact(true)).count() > 0) {
+                found.add(name);
+            }
+        }
+        Collections.sort(found);
+        return found;
+    }
+}
