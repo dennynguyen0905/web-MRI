@@ -72,8 +72,10 @@ Bệnh nhân mẫu mã `TEST0001`…`TEST0008`, tên có hậu tố "Giả", là
 | `V8__rbac_and_demo_extras.sql` | chỉ bổ sung dữ liệu giả còn thiếu (tài khoản demo thứ hai, `his_order_id` khớp `his-mock/orders.json`, một ca `CANCELLED`) — không tạo bảng. Xem `doc/12-seed-data-va-kich-ban-demo.md` mục 3.2 |
 | `V9__optimistic_lock_and_daily_sequence.sql` | thêm cột `row_version` (khóa lạc quan) cho `study`, `report`, `imaging_order`; tạo bảng `daily_sequence` sinh `accession_number`/`order_code` nguyên tử, khởi tạo từ dữ liệu đang có. Xem `doc/02-erd.md` mục 4.12. [NHÁP] Mới chạy trên MySQL 8.0.36 (Testcontainers), **chưa chạy trên MySQL 8.4.9 của `docker compose`** |
 | `V10__normalize_audit_entity_type.sql` | chỉ `UPDATE`: đổi `audit_log.entity_type`/`action` viết thường cũ (ví dụ `'study'` do bản cũ của `PrintServiceImpl` ghi) thành chữ hoa, vì model nay map hai cột này sang enum Java (phân biệt hoa/thường). Không tạo bảng/cột. [NHÁP] Mới chạy trên MySQL 8.0.36 (Testcontainers) |
+| `V11__room_bed_catalog.sql` | `room`, `bed`, `bed_assignment` — danh mục buồng/giường, hai cờ `is_full`/`is_occupied`, ràng buộc `CHECK` quy tắc mã (`103`, `103.2`) và `UNIQUE` trên cột sinh `open_bed_id`/`open_patient_id` (một giường một bệnh nhân đang nằm). Xem `doc/17-quan-ly-buong-giuong.md` |
+| `V12__seed_room_bed.sql` | chỉ dữ liệu giả: 10 buồng (tầng 1 Cấp cứu, tầng 2 Nội, tầng 3 Ngoại), 40 giường, `UPDATE` hai chỉ định nội trú cũ từ `P101`/`3`, `P102`/`1` sang `201`/`201.3`, `202`/`202.1`, hai bản ghi `bed_assignment` mở. Bị bỏ qua trong test (`SchemaMigrationsAfterSeedConfig`) như V7/V8 |
 
-Ngoài 14 bảng trên, Flyway tự tạo thêm bảng `flyway_schema_history` để ghi nhớ đã chạy file nào. Đừng sửa bảng này.
+Ngoài 14 bảng trên (và `daily_sequence` từ V9, `room`/`bed`/`bed_assignment` từ V11), Flyway tự tạo thêm bảng `flyway_schema_history` để ghi nhớ đã chạy file nào. Đừng sửa bảng này.
 
 Mã trạng thái ca chụp lưu dạng chữ: `SCHEDULED`, `UNREAD`, `READING`, `READ`, `APPROVING`, `APPROVED`, và `CANCELLED` (đang [CHƯA CHỐT] chờ nhóm xác nhận). Mã này khác mã tiếng Việt trong Frontend hiện tại; xem `doc/02-erd.md` mục 4.5 và 10.
 

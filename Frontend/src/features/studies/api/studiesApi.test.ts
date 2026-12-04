@@ -350,3 +350,214 @@ describe('mock: PATCH khớp luật định danh của backend', () => {
     await expectApiError(client.request({ method: 'GET', path: '/studies' }), 401, 'UNAUTHORIZED')
   })
 })
+
+/**
+ * Mock buồng / giường khớp backend (`doc/17-quan-ly-buong-giuong.md`): cùng mã lỗi, cùng thứ tự kiểm
+ * với `BedAssignmentServiceImpl` — khi mock lệch backend thì giao diện chạy được ở mock nhưng hỏng khi
+ * nối thật. Backend có bộ test tương ứng ở `BedControllerTest` và `ImagingOrderBedLocationTest`.
+ */
+describe('mock: buồng / giường khớp backend', () => {
+  let client: Client
+
+  type RoomRow = { id: number; code: string; floor_no: number; department_id: number; is_full: boolean }
+  type BedRow = { id: number; room_id: number; code: string; bed_no: number; is_occupied: boolean }
+
+  beforeEach(() => {
+    resetMockState()
+    client = createMockClient()
+  })
+
+  const rooms = (query: Record<string, string | number | boolean> = {}) =>
+    client.request<RoomRow[]>({ method: 'GET', path: '/rooms', query })
+
+  async function bedsOf(roomCode: string, availableOnly = false) {
+    const room = (await rooms()).find(r => r.code === roomCode)!
+    return client.request<BedRow[]>({
+      method: 'GET', path: `/rooms/${room.id}/beds`, query: availableOnly ? { available_only: true } : {},
+    })
+  }
+
+  async function bedId(code: string) {
+    return (await bedsOf(code.split('.')[0])).find(b => b.code === code)!.id
+  }
+
+  const assign = async (code: string, patientId: number) =>
+    client.request<{ bed_code: string; room_code: string; released_at: string | null }>({
+      method: 'POST', path: `/beds/${await bedId(code)}/assignments`, body: { patient_id: patientId },
+    })
+
+  const release = async (code: string) =>
+    client.request<{ released_at: string | null }>({ method: 'POST', path: `/beds/${await bedId(code)}/release` })
+
+  const order = (
+    over: Record<string, unknown>,
+  ) => client.request<{ id: number; room: string | null; bed: string | null }>({
+    method: 'POST',
+    path: '/imaging-orders',
+    body: {
+      patient_id: 1,
+      ordering_department_id: 7,
+      ordering_doctor_name: 'BS. Lâm Sàng (demo)',
+      patient_class: 'INPATIENT',
+      studies: [{ service_item_id: 1, scheduled_at: '2026-12-10T08:00:00' }],
+      ...over,
+    },
+  })
+
+  it('seed khớp V12: 10 buồng theo tầng, mỗi buồng 4 giường, hai ca nội trú cũ đã đổi mã theo quy tắc mới', async () => {
+    await loginAs(client, 'bslamsang')
+    const all = await rooms()
+    expect(all.map(r => r.code)).toEqual(['101', '102', '103', '201', '202', '203', '204', '301', '302', '303'])
+    expect(all.every(r => !r.is_full)).toBe(true)
+    expect((await rooms({ department_id: 7 })).map(r => r.code)).toEqual(['201', '202', '203', '204'])
+
+    const beds = await bedsOf('201')
+    expect(beds.map(b => b.code)).toEqual(['201.1', '201.2', '201.3', '201.4'])
+    expect(beds.find(b => b.code === '201.3')!.is_occupied).toBe(true)
+    expect((await bedsOf('202')).find(b => b.code === '202.1')!.is_occupied).toBe(true)
+    expect((await bedsOf('201', true)).map(b => b.code)).toEqual(['201.1', '201.2', '201.4'])
+
+    // Chỉ định 2 và 3 (hai ca nội trú V7) đã đổi từ 'P101'/'3' và 'P102'/'1' sang mã theo quy tắc mới.
+    const orders = await client.request<{ items: { id: number; room: string | null; bed: string | null }[] }>({
+      method: 'GET', path: '/imaging-orders',
+    })
+    const byId = (id: number) => orders.items.find(o => o.id === id)!
+    expect([byId(2).room, byId(2).bed]).toEqual(['201', '201.3'])
+    expect([byId(3).room, byId(3).bed]).toEqual(['202', '202.1'])
+  })
+
+  it('GET /rooms/{id}/beds trả 404 ROOM_NOT_FOUND khi buồng không tồn tại', async () => {
+    await loginAs(client, 'bslamsang')
+    await expectApiError(client.request({ method: 'GET', path: '/rooms/999/beds' }), 404, 'ROOM_NOT_FOUND')
+  })
+
+  it('tạo chỉ định nội trú chọn giường hợp lệ thì giường có người', async () => {
+    await loginAs(client, 'bslamsang')
+    const created = await order({ room: ' 201 ', bed: '201.1' })
+    expect([created.room, created.bed]).toEqual(['201', '201.1'])
+    expect((await bedsOf('201')).find(b => b.code === '201.1')!.is_occupied).toBe(true)
+  })
+
+  it('nội trú không chọn giường vẫn tạo được; chuỗi rỗng coi như không chọn', async () => {
+    await loginAs(client, 'bslamsang')
+    expect((await order({})).room).toBeNull()
+    expect((await order({ patient_id: 4, patient_class: 'OUTPATIENT', room: '', bed: '  ' })).bed).toBeNull()
+  })
+
+  it('luật kiểm: ngoại trú, thiếu một nửa, sai quy tắc, ngoài danh mục, khác khoa, giường có người', async () => {
+    await loginAs(client, 'bslamsang')
+    await expectApiError(order({ patient_class: 'OUTPATIENT', room: '201', bed: '201.1' }), 422, 'ORDER_LOCATION_ONLY_INPATIENT')
+    await expectApiError(order({ room: '201' }), 422, 'ORDER_LOCATION_INCOMPLETE')
+    await expectApiError(order({ bed: '201.1' }), 422, 'ORDER_LOCATION_INCOMPLETE')
+    await expectApiError(order({ room: 'P101', bed: '3' }), 422, 'ROOM_CODE_INVALID')
+    await expectApiError(order({ room: '201', bed: '3' }), 422, 'BED_CODE_INVALID')
+    await expectApiError(order({ room: '201', bed: '202.1' }), 422, 'BED_NOT_IN_ROOM')
+    await expectApiError(order({ room: '299', bed: '299.1' }), 422, 'ROOM_NOT_FOUND')
+    await expectApiError(order({ room: '201', bed: '201.9' }), 422, 'BED_NOT_FOUND')
+    await expectApiError(order({ room: '301', bed: '301.1' }), 422, 'ROOM_NOT_IN_DEPARTMENT')
+    await expectApiError(order({ room: '201', bed: '201.3' }), 409, 'BED_OCCUPIED')
+  })
+
+  it('KTV không được chọn giường (403) nhưng tạo chỉ định không giường vẫn được', async () => {
+    await loginAs(client, 'ktv')
+    await expectApiError(order({ room: '201', bed: '201.1' }), 403, 'FORBIDDEN')
+    expect((await order({})).room).toBeNull()
+  })
+
+  it('lấp đầy buồng thì is_full bật và buồng biến khỏi available_only; trả giường thì hết đầy', async () => {
+    await loginAs(client, 'bslamsang')
+    const patients = [1, 4, 5, 6]
+    const targets = ['203.1', '203.2', '203.3', '203.4']
+    for (let i = 0; i < 4; i++) await assign(targets[i], patients[i])
+
+    expect((await rooms()).find(r => r.code === '203')!.is_full).toBe(true)
+    expect((await rooms({ department_id: 7, available_only: true })).map(r => r.code)).toEqual(['201', '202', '204'])
+
+    await release('203.2')
+    expect((await rooms()).find(r => r.code === '203')!.is_full).toBe(false)
+    expect((await rooms({ available_only: true })).map(r => r.code)).toContain('203')
+  })
+
+  it('chuyển giường: giường cũ trống, buồng cũ hết đầy, giường đang có người khác trả 409', async () => {
+    await loginAs(client, 'bslamsang')
+    await assign('203.1', 1)
+    await assign('203.2', 4)
+    await assign('203.3', 5)
+    await assign('203.4', 6)
+    expect((await rooms()).find(r => r.code === '203')!.is_full).toBe(true)
+
+    // Bệnh nhân 2 đang ở 201.3 sang 204.1: 201.3 trống ra.
+    const moved = await assign('204.1', 2)
+    expect([moved.bed_code, moved.room_code]).toEqual(['204.1', '204'])
+    expect((await bedsOf('201')).find(b => b.code === '201.3')!.is_occupied).toBe(false)
+
+    await expectApiError(assign('203.1', 2), 409, 'BED_OCCUPIED')
+    expect((await bedsOf('204')).find(b => b.code === '204.1')!.is_occupied).toBe(true)
+  })
+
+  it('xếp lại đúng giường đang nằm là idempotent; trả giường trống trả 409 BED_NOT_OCCUPIED', async () => {
+    await loginAs(client, 'bslamsang')
+    const first = await assign('201.3', 2)
+    expect(first.released_at).toBeNull()
+    await expectApiError(release('201.1'), 409, 'BED_NOT_OCCUPIED')
+    expect((await release('201.3')).released_at).not.toBeNull()
+  })
+
+  it('chỉ ADMIN và CLINICIAN được xếp / trả giường', async () => {
+    await loginAs(client, 'ktv')
+    await expectApiError(assign('201.1', 1), 403, 'FORBIDDEN')
+    await expectApiError(release('201.3'), 403, 'FORBIDDEN')
+    await loginAs(client, 'bscdha')
+    await expectApiError(assign('201.1', 1), 403, 'FORBIDDEN')
+    await loginAs(client, 'admin')
+    await assign('201.1', 1)
+  })
+
+  it('PATCH chỉ định: gửi giường mới là chuyển giường; chỉ gửi buồng thì 422', async () => {
+    await loginAs(client, 'bslamsang')
+    const patch = (body: Record<string, unknown>) => client.request<{ room: string; bed: string }>({
+      method: 'PATCH', path: '/imaging-orders/2', body,
+    })
+
+    const moved = await patch({ bed: '201.4' })
+    expect([moved.room, moved.bed]).toEqual(['201', '201.4'])
+    const beds = await bedsOf('201')
+    expect(beds.find(b => b.code === '201.3')!.is_occupied).toBe(false)
+    expect(beds.find(b => b.code === '201.4')!.is_occupied).toBe(true)
+
+    await expectApiError(patch({ room: '202' }), 422, 'ORDER_LOCATION_INCOMPLETE')
+    await expectApiError(patch({ bed: '202.1' }), 422, 'BED_NOT_IN_ROOM')
+    // Giường 202.1 đang có bệnh nhân 3: đổi buồng + giường sang đó bị 409.
+    await expectApiError(patch({ room: '202', bed: '202.1' }), 409, 'BED_OCCUPIED')
+    expect((await patch({ room: '202', bed: '202.2' })).bed).toBe('202.2')
+  })
+
+  it('PATCH chuyển sang ngoại trú tự trả giường, xóa buồng/giường, buồng hết đầy', async () => {
+    await loginAs(client, 'bslamsang')
+    const patch = (id: number, body: Record<string, unknown>) =>
+      client.request<{ patient_class: string; room: string | null; bed: string | null }>({
+        method: 'PATCH', path: `/imaging-orders/${id}`, body,
+      })
+
+    const res = await patch(2, { patient_class: 'OUTPATIENT' })
+    expect([res.patient_class, res.room, res.bed]).toEqual(['OUTPATIENT', null, null])
+    expect((await bedsOf('201')).find(b => b.code === '201.3')!.is_occupied).toBe(false)
+    // Giường 202.1 của chỉ định 3 không bị đụng tới.
+    expect((await bedsOf('202')).find(b => b.code === '202.1')!.is_occupied).toBe(true)
+  })
+
+  it('KTV chuyển sang ngoại trú vẫn trả giường (hệ quả giữ dữ liệu nhất quán, không cần bed.assign)', async () => {
+    await loginAs(client, 'ktv')
+    await client.request({ method: 'PATCH', path: '/imaging-orders/3', body: { patient_class: 'OUTPATIENT' } })
+    await loginAs(client, 'bslamsang')
+    expect((await bedsOf('202')).find(b => b.code === '202.1')!.is_occupied).toBe(false)
+  })
+
+  it('PATCH gán giường cho chỉ định ngoại trú trả 422; đổi sang nội trú cùng lúc thì được', async () => {
+    await loginAs(client, 'bslamsang')
+    const patch = (body: Record<string, unknown>) => client.request({ method: 'PATCH', path: '/imaging-orders/4', body })
+    await expectApiError(patch({ room: '301', bed: '301.1' }), 422, 'ORDER_LOCATION_ONLY_INPATIENT')
+    await patch({ patient_class: 'INPATIENT', room: '301', bed: '301.1' })
+    expect((await bedsOf('301')).find(b => b.code === '301.1')!.is_occupied).toBe(true)
+  })
+})

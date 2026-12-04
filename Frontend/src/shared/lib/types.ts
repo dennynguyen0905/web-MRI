@@ -55,6 +55,25 @@ export interface Department {
   sortOrder: number
 }
 
+/** Buồng (`GET /rooms`). `code` theo quy tắc `doc/17` mục 2: tầng + số phòng 2 chữ số, ví dụ `103`. */
+export interface Room {
+  id: number
+  code: string
+  floorNo: number
+  departmentId: number
+  /** Hết chỗ: mọi giường đang dùng đều có người (`rule.RoomOccupancyRule`). */
+  isFull: boolean
+}
+
+/** Giường (`GET /rooms/{id}/beds`). `code` = `<mã buồng>.<số giường>`, ví dụ `103.2`. */
+export interface Bed {
+  id: number
+  roomId: number
+  code: string
+  bedNo: number
+  isOccupied: boolean
+}
+
 export interface Device {
   id: number
   code: string

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useReferenceData } from '@/features/worklist/hooks/useWorklist'
+import { useBeds, useReferenceData, useRooms } from '@/features/worklist/hooks/useWorklist'
 import { ApiError } from '@/shared/api/http'
 import { can, deniedReason } from '@/shared/lib/auth'
 import { genderLabel, todayInput } from '@/shared/lib/format'
+import { bedOptions, findRoom, roomOptions, withCurrent } from '@/shared/lib/roomBed'
 import type { AppUser, Gender, WorklistRow } from '@/shared/lib/types'
 import { Button, Input, Modal, Select } from '@/shared/ui/controls'
 import { Download, Warning } from '@/shared/ui/Icon'
@@ -56,6 +57,16 @@ export function UpdateStudyModal({ open, onClose, row, user, onSaved }: {
 
   const initial = useMemo(() => (row ? formOf(row) : emptyForm()), [row])
   const [form, setForm] = useState<FormState>(initial)
+
+  // Buồng/giường chọn trong danh mục của khoa chỉ định (`doc/17`); chỉ nội trú, chỉ vai trò `bed.assign`.
+  // Khoa của chỉ định không đổi được ở màn này nên lấy thẳng từ `row`.
+  const canPickBed = can(user, 'bed.assign')
+  const isInpatient = form.patientClass === 'INPATIENT'
+  const pickEnabled = open && canPickBed && isInpatient
+  const reloadKey = open ? 1 : 0
+  const rooms = useRooms(row?.order.orderingDepartmentId ?? null, pickEnabled, reloadKey)
+  const selectedRoom = findRoom(rooms.data ?? [], form.room)
+  const beds = useBeds(selectedRoom?.id ?? null, pickEnabled, reloadKey)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -98,8 +109,10 @@ export function UpdateStudyModal({ open, onClose, row, user, onSaved }: {
       options: [{ value: 'OUTPATIENT', label: 'Ngoại trú' }, { value: 'INPATIENT', label: 'Nội trú' }],
       display: v => (v === 'INPATIENT' ? 'Nội trú' : 'Ngoại trú'),
     },
-    { key: 'room', label: 'Buồng', target: 'order' },
-    { key: 'bed', label: 'Giường', target: 'order' },
+    // Hai ô này là ô chọn từ danh mục; danh sách lựa chọn dựng lúc hiển thị (`optionsOf`) vì phụ thuộc
+    // khoa, buồng đang chọn và dữ liệu tải bất đồng bộ.
+    { key: 'room', label: 'Buồng', target: 'order', type: 'select' },
+    { key: 'bed', label: 'Giường', target: 'order', type: 'select' },
     { key: 'clinicalDiagnosis', label: 'Chẩn đoán ban đầu', target: 'order' },
     {
       // Task 11: ô đổi máy chụp, nguồn dữ liệu từ GET /devices.
@@ -119,11 +132,30 @@ export function UpdateStudyModal({ open, onClose, row, user, onSaved }: {
 
   if (!open || !row) return null
 
+  const isLocation = (f: FieldDef) => f.key === 'room' || f.key === 'bed'
+
   const isLocked = (f: FieldDef) =>
     ((f.identityField || f.techOnly) && lockIdentityFields) || f.key === 'patientCode' || !allowed
+    || (isLocation(f) && (!canPickBed || !isInpatient || (f.key === 'bed' && !selectedRoom)))
+
+  /** Lựa chọn của ô select: buồng/giường lấy từ danh mục, ô khác dùng `options` khai báo sẵn. */
+  const optionsOf = (f: FieldDef) => {
+    if (f.key === 'room') return withCurrent(roomOptions(rooms.data ?? [], initial.room), form.room)
+    if (f.key === 'bed') return withCurrent(bedOptions(beds.data ?? [], initial.bed), form.bed)
+    return f.options ?? []
+  }
+
+  const placeholderOf = (f: FieldDef) => {
+    if (f.key === 'deviceId') return 'Chưa gán máy'
+    if (f.key === 'room') return rooms.loading ? 'Đang tải…' : 'Chọn buồng'
+    if (f.key === 'bed') return !form.room ? 'Chọn buồng trước' : beds.loading ? 'Đang tải…' : 'Chọn giường'
+    return undefined
+  }
 
   const lockReason = (f: FieldDef) => {
     if (!allowed) return deniedReason('patient.update')
+    if (isLocation(f) && !canPickBed) return deniedReason('bed.assign')
+    if (isLocation(f) && !isInpatient) return 'Chỉ bệnh nhân nội trú mới có buồng/giường'
     if (f.key === 'patientCode') return 'Mã bệnh nhân là khóa đối chiếu, không đổi được sau khi tạo'
     if ((f.identityField || f.techOnly) && lockIdentityFields) return IDENTITY_LOCK_TOOLTIP
     return undefined
@@ -135,6 +167,11 @@ export function UpdateStudyModal({ open, onClose, row, user, onSaved }: {
   }
 
   const save = async () => {
+    // Đổi buồng thì giường cũ không còn thuộc buồng mới: bắt buộc chọn lại giường (backend cũng chặn, 422).
+    if (isInpatient && form.room !== initial.room && !form.bed) {
+      setError('Đã đổi buồng nên phải chọn giường trong buồng mới.')
+      return
+    }
     setBusy(true)
     setError(null)
     setNotice(null)
@@ -167,6 +204,11 @@ export function UpdateStudyModal({ open, onClose, row, user, onSaved }: {
       onClose()
     } catch (err) {
       setError(err instanceof ApiError ? messageFor(err) : 'Không gọi được máy chủ, thử lại.')
+      if (err instanceof ApiError && err.status === 409) {
+        // Giường vừa bị người khác xếp: lấy lại danh sách để ô chọn hiện đúng.
+        rooms.reload()
+        beds.reload()
+      }
     } finally {
       setBusy(false)
     }
@@ -227,9 +269,21 @@ export function UpdateStudyModal({ open, onClose, row, user, onSaved }: {
                       value={form[f.key]}
                       disabled={locked}
                       title={lockReason(f) ?? (f.target === 'study' ? STUDY_FIELD_TOOLTIP : undefined)}
-                      onChange={e => setForm(s => ({ ...s, [f.key]: e.target.value }))}
-                      options={f.options ?? []}
-                      placeholder={f.key === 'deviceId' ? 'Chưa gán máy' : undefined}
+                      onChange={e => setForm(s => ({
+                        ...s,
+                        [f.key]: e.target.value,
+                        // Đổi buồng thì bỏ giường đang chọn (giường thuộc buồng cũ).
+                        ...(f.key === 'room' ? { bed: '' } : {}),
+                        // Ngoại trú không có buồng/giường (backend tự trả giường khi lưu): bỏ chọn. Quay lại
+                        // nội trú trước khi lưu thì khôi phục vị trí ban đầu.
+                        ...(f.key === 'patientClass'
+                          ? (e.target.value === 'OUTPATIENT'
+                            ? { room: '', bed: '' }
+                            : { room: initial.room, bed: initial.bed })
+                          : {}),
+                      }))}
+                      options={optionsOf(f)}
+                      placeholder={placeholderOf(f)}
                     />
                   ) : (
                     <Input

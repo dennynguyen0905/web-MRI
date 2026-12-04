@@ -1,11 +1,13 @@
 import { api } from '@/shared/api/client'
 import type {
-  DepartmentDto, DeviceDto, PageDto, ServiceItemDto, StatusCountsDto, WorklistQueryDto,
+  BedDto, DepartmentDto, DeviceDto, PageDto, RoomDto, ServiceItemDto, StatusCountsDto, WorklistQueryDto,
   WorklistRowDto,
 } from '@/shared/api/dto'
-import { toDepartment, toDevice, toPage, toServiceItem, toStatusCounts, toWorklistRow } from '@/shared/api/mappers'
+import {
+  toBed, toDepartment, toDevice, toPage, toRoom, toServiceItem, toStatusCounts, toWorklistRow,
+} from '@/shared/api/mappers'
 import type {
-  Department, Device, Modality, Page, PatientClass, ServiceItem, StatusCounts, StudyStatus,
+  Bed, Department, Device, Modality, Page, PatientClass, Room, ServiceItem, StatusCounts, StudyStatus,
   TimeField, WorklistRow, WorklistTab,
 } from '@/shared/lib/types'
 
@@ -77,6 +79,26 @@ export async function fetchStudy(studyId: number, signal?: AbortSignal): Promise
 export async function fetchDepartments(signal?: AbortSignal): Promise<Department[]> {
   const dto = await api.request<DepartmentDto[]>({ method: 'GET', path: '/departments', signal })
   return dto.map(toDepartment)
+}
+
+/**
+ * `GET /rooms` — buồng đang dùng (kèm cờ `is_full`), lọc theo khoa khi có `departmentId`.
+ * Dùng cho ô chọn Khoa → Buồng → Giường (`doc/17-quan-ly-buong-giuong.md`).
+ */
+export async function fetchRooms(departmentId: number | null, signal?: AbortSignal): Promise<Room[]> {
+  const dto = await api.request<RoomDto[]>({
+    method: 'GET',
+    path: '/rooms',
+    query: departmentId == null ? undefined : { department_id: departmentId },
+    signal,
+  })
+  return dto.map(toRoom)
+}
+
+/** `GET /rooms/{id}/beds` — giường đang dùng của một buồng (kèm cờ `is_occupied`). */
+export async function fetchBeds(roomId: number, signal?: AbortSignal): Promise<Bed[]> {
+  const dto = await api.request<BedDto[]>({ method: 'GET', path: `/rooms/${roomId}/beds`, signal })
+  return dto.map(toBed)
 }
 
 export async function fetchDevices(signal?: AbortSignal): Promise<Device[]> {

@@ -128,7 +128,7 @@ Field không liệt kê (2, 4, 6, 9, 12, 14, 15, 17, 19, 20, 21, 23+): deprecate
 |---|---|---|---|---|---|---|---|
 | 1 | Set ID | SI | O | `1` | — | — | |
 | 2 | **Patient Class** | IS | R | `O` | `imaging_order.patient_class` | [OK] | `I`→`INPATIENT`, `O`→`OUTPATIENT` (mục 7) |
-| 3 | Assigned Patient Location | PL | O | `^A305^12^BV_FAKE` | `imaging_order.room`, `imaging_order.bed` | [OK] | Component 2 = phòng (`room`), component 3 = giường (`bed`). Component 1 (point of care) → `ordering_department_id` [CHƯA CHỐT] chưa chốt cách ánh xạ về `department.code` |
+| 3 | Assigned Patient Location | PL | O | `NOI^202^202.1^BV_FAKE` | `imaging_order.room`, `imaging_order.bed` | [OK] | Component 1 (point of care) = **mã khoa** (`department.code`), component 2 = phòng (`room.code`), component 3 = giường (`bed.code`), tra theo danh mục, mã theo quy tắc `17-quan-ly-buong-giuong.md` mục 2 (ví dụ `NOI^202^202.1`). Cách ánh xạ và các cảnh báo: `17` mục 6 (đã cài ở `HisLocationMappingService`, chưa có đường gọi vì `HisGateway` mới là bản giả lập). Chuyển giường/xuất viện từ HIS (`ADT^A02`/`A03`) là [HOÃN] (H-08) |
 | 4 | Admission Type | IS | O | — | — | — | Không dùng |
 | 7 | Attending Doctor | XCN (lặp) | O | — | — | — | RIS chỉ có một "bác sĩ chỉ định", không phân biệt attending/referring — dùng field 8 |
 | 8 | **Referring Doctor** | XCN (lặp) | O (RIS coi là nên có) | `BS^Chỉ Định A (giả)` | `imaging_order.ordering_doctor_name` | [OK] | Tên tự do trong 8 tuần (`02-erd.md` mục 9) — RIS chỉ lấy phần tên hiển thị, không tách thành `app_user` |
@@ -216,7 +216,7 @@ Ký tự phân cách: `|^~\&` (mục 0 MSH-2). **Mỗi segment dưới đây k�
 ```text
 MSH|^~\&|MOCK_HIS|BV_GIA_DINH_FAKE|VRRIS|VRRIS_RIS|20261105103000||ORM^O01|HISMSG00001234|T|2.5.1|||AL|AL|VN|UNICODE UTF-8
 PID|1|TEST0001^^^VRRIS^PI~GIA0000000001^^^BHXH^BHXH|TEST0001^^^VRRIS^PI|Nguyễn^Văn^Giả A|19580315|M|||Địa chỉ giả 1^^^^|||0900000001
-PV1|1|O|^A305^12^BV_GIA_DINH_FAKE|||BS^Chỉ Định A (giả)||||||||||||VV0001
+PV1|1|O|^^^BV_GIA_DINH_FAKE|||BS^Chỉ Định A (giả)||||||||||||VV0001
 ORC|NW|HISO2026110500007|PH20261105001||||||20261105103000
 OBR|1|HISO2026110500007|PH20261105001|CT-NGUC^Chụp CT ngực^VRRIS||20261106080000|||||||||||||||Đau đầu đột ngột (dữ liệu giả)
 ```
@@ -235,7 +235,7 @@ MSA|AA|HISMSG00001234|Đã nhận chỉ định, tạo imaging_order PH202611050
 ```text
 MSH|^~\&|VRRIS|VRRIS_RIS|MOCK_HIS|BV_GIA_DINH_FAKE|20261106094500||ORU^R01|RISMSG00005566|T|2.5.1
 PID|1|TEST0001^^^VRRIS^PI|Nguyễn^Văn^Giả A|19580315|M
-PV1|1|O|^A305^12^BV_GIA_DINH_FAKE
+PV1|1|O|^^^BV_GIA_DINH_FAKE
 ORC|NW|HISO2026110500007|PH20261105001
 OBR|1|HISO2026110500007|PH20261105001|CT-NGUC^Chụp CT ngực^VRRIS|||20261106080000||||||||||||||F
 OBX|1|TX|TECHNIQUE^Kỹ thuật^VRRIS||CT ngực không tiêm thuốc cản quang, lát cắt 5mm (dữ liệu giả)||||||F|||20261106093000
@@ -338,6 +338,7 @@ public interface HisGateway {
         String phone,               // PID-13, nullable
         String visitCode,           // PV1-19, nullable — đề xuất mục 3.3
         String patientClass,        // PV1-2, đã chuẩn hóa INPATIENT|OUTPATIENT
+        String pointOfCare,         // PV1-3 component 1 — mã khoa (department.code), nullable
         String room,                // PV1-3 component 2, nullable
         String bed,                 // PV1-3 component 3, nullable
         String orderingDoctorName,  // PV1-8
@@ -380,8 +381,9 @@ public interface HisGateway {
   "phone": "string hoặc null",
   "visitCode": "string hoặc null — PV1-19",
   "patientClass": "INPATIENT | OUTPATIENT — PV1-2 đã chuẩn hóa",
-  "room": "string hoặc null",
-  "bed": "string hoặc null",
+  "pointOfCare": "string hoặc null — PV1-3 thành phần 1, mã khoa (department.code)",
+  "room": "string hoặc null — PV1-3 thành phần 2, mã buồng (103)",
+  "bed": "string hoặc null — PV1-3 thành phần 3, mã giường (103.2)",
   "orderingDoctorName": "string — PV1-8",
   "clinicalDiagnosis": "string hoặc null — OBR-31",
   "serviceItemCode": "string — OBR-4, phải khớp service_item.code đã seed ở V1__ref_data.sql",
@@ -446,8 +448,9 @@ public interface HisGateway {
     "phone": null,
     "visitCode": "VV0009",
     "patientClass": "INPATIENT",
-    "room": "A305",
-    "bed": "12",
+    "pointOfCare": "NGOAI",
+    "room": "301",
+    "bed": "301.2",
     "orderingDoctorName": "BS. Chỉ Định C (giả)",
     "clinicalDiagnosis": null,
     "serviceItemCode": "XQ-NGUC",
@@ -473,7 +476,8 @@ public interface HisGateway {
 | `phone` | PID-13 | `patient.phone` |
 | `visitCode` | PV1-19 | `imaging_order.visit_code` |
 | `patientClass` | PV1-2 | `imaging_order.patient_class` |
-| `room` / `bed` | PV1-3 | `imaging_order.room` / `imaging_order.bed` |
+| `pointOfCare` | PV1-3 thành phần 1 | `imaging_order.ordering_department_id` (tra `department.code`, `17` mục 6) |
+| `room` / `bed` | PV1-3 thành phần 2 / 3 | `imaging_order.room` / `imaging_order.bed` (tra danh mục) |
 | `orderingDoctorName` | PV1-8 | `imaging_order.ordering_doctor_name` |
 | `clinicalDiagnosis` | OBR-31 | `imaging_order.clinical_diagnosis` |
 | `serviceItemCode` | OBR-4 | `study.service_item_id` (tra theo `service_item.code`) |

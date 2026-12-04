@@ -6,14 +6,17 @@
  */
 import { ApiError, type HttpClient, type HttpRequest, type QueryValue } from '../http'
 import type {
-  ClinicalSnapshotDto, LoginResponseDto, PageDto, ReportDto, ReportWriteDto, StatusCountsDto,
+  BedAssignmentDto, BedDto, ClinicalSnapshotDto, LoginResponseDto, PageDto, ReportDto, ReportWriteDto, RoomDto,
+  StatusCountsDto,
   StatusHistoryEntryDto, StudyDto, TransitionRequestDto, TransitionResultDto, WorklistRowDto,
 } from '../dto'
+import { bedBelongsToRoom, isValidBedCode, isValidRoomCode } from '@/shared/lib/roomBed'
 import { TRANSITIONS } from '@/shared/lib/stateMachine'
 import type { RoleCode, StudyStatus } from '@/shared/lib/types'
 import {
-  CLINICAL_SNAPSHOTS, DEMO_PASSWORD, DEPARTMENTS, DEVICES, IMAGING_ORDERS, PATIENTS, REPORTS,
-  SERVICE_ITEMS, STATUS_HISTORY, STUDIES, USERS, userRef,
+  BED_ASSIGNMENTS, BEDS, CLINICAL_SNAPSHOTS, DEMO_PASSWORD, DEPARTMENTS, DEVICES, IMAGING_ORDERS, PATIENTS,
+  REPORTS, ROOMS, SERVICE_ITEMS, STATUS_HISTORY, STUDIES, USERS, userRef,
+  type MockBed, type MockRoom,
 } from './seed'
 
 /** Độ trễ giả để giao diện lộ ra trạng thái đang tải, giống gọi mạng thật. */
@@ -29,6 +32,10 @@ const orders = IMAGING_ORDERS.map(o => ({ ...o }))
 const studies = STUDIES.map(s => ({ ...s }))
 const reports = REPORTS.map(r => ({ ...r }))
 const history = STATUS_HISTORY.map(h => ({ ...h }))
+const rooms: MockRoom[] = ROOMS.map(r => ({ ...r }))
+const beds: MockBed[] = BEDS.map(b => ({ ...b }))
+const bedAssignments: BedAssignmentDto[] = BED_ASSIGNMENTS.map(a => ({ ...a }))
+let bedAssignmentSeq = bedAssignments.length + 1
 let historySeq = history.length + 1
 let reportSeq = reports.length + 1
 let patientSeq = patients.length + 1
@@ -51,6 +58,10 @@ export function resetMockState(): void {
   refill(studies, STUDIES)
   refill(reports, REPORTS)
   refill(history, STATUS_HISTORY)
+  refill(rooms, ROOMS)
+  refill(beds, BEDS)
+  refill(bedAssignments, BED_ASSIGNMENTS)
+  bedAssignmentSeq = bedAssignments.length + 1
   historySeq = history.length + 1
   reportSeq = reports.length + 1
   patientSeq = patients.length + 1
@@ -64,7 +75,7 @@ export function resetMockState(): void {
  * (ví dụ ca APPROVING mất báo cáo do dữ liệu lệch — backend vẫn phải chặn T7). Gọi
  * `resetMockState()` sau đó để trả lại seed.
  */
-export const mockDbForTests = { studies, reports }
+export const mockDbForTests = { studies, reports, rooms, beds, bedAssignments }
 
 /* ------------------------------------------------------------------ Tiện ích */
 
@@ -574,6 +585,167 @@ function buildStudy(orderId: number, body: Record<string, unknown>): StudyDto {
   return study
 }
 
+/* ------------------------------------------------- Buồng / giường (bản mock) */
+
+/**
+ * Bản mock của `BedAssignmentServiceImpl` + `RoomServiceImpl`: cùng mã lỗi, cùng thứ tự kiểm
+ * (vai trò 403 → định dạng/nghiệp vụ 422 → tranh chấp 409). Không có khóa vì mock chạy một luồng.
+ */
+
+function requireBedPermission() {
+  if (!hasRole('ADMIN') && !hasRole('CLINICIAN')) {
+    throw new ApiError(403, 'FORBIDDEN', 'Chỉ ADMIN hoặc CLINICIAN được chọn/chuyển giường.')
+  }
+}
+
+// API không trả `is_active` (chỉ dùng để lọc), nên dựng DTO từng trường thay vì trả nguyên hàng mock.
+const toRoomDto = (r: MockRoom): RoomDto => ({
+  id: r.id, code: r.code, floor_no: r.floor_no, department_id: r.department_id, is_full: r.is_full,
+})
+const toBedDto = (b: MockBed): BedDto => ({
+  id: b.id, room_id: b.room_id, code: b.code, bed_no: b.bed_no, is_occupied: b.is_occupied,
+})
+
+function listRooms(query: Record<string, QueryValue>) {
+  const departmentId = query.department_id != null ? Number(query.department_id) : null
+  const availableOnly = query.available_only === true || query.available_only === 'true'
+  return rooms
+    .filter(r => r.is_active
+      && (departmentId == null || r.department_id === departmentId)
+      && (!availableOnly || !r.is_full))
+    .sort((a, b) => a.floor_no - b.floor_no || a.code.localeCompare(b.code))
+    .map(toRoomDto)
+}
+
+function listBeds(roomId: number, query: Record<string, QueryValue>) {
+  const room = rooms.find(r => r.id === roomId && r.is_active)
+  if (!room) throw new ApiError(404, 'ROOM_NOT_FOUND', `Không tìm thấy buồng id=${roomId}`)
+  const availableOnly = query.available_only === true || query.available_only === 'true'
+  return beds
+    .filter(b => b.room_id === roomId && b.is_active && (!availableOnly || !b.is_occupied))
+    .sort((a, b) => a.bed_no - b.bed_no)
+    .map(toBedDto)
+}
+
+/** Cờ lưu nhanh `room.is_full`: tính lại từ số giường thật, giống `rule.RoomOccupancyRule`. */
+function recomputeRoomFull(roomId: number) {
+  const room = rooms.find(r => r.id === roomId)!
+  const active = beds.filter(b => b.room_id === roomId && b.is_active)
+  room.is_full = active.length > 0 && active.every(b => b.is_occupied)
+}
+
+const openAssignmentOfBed = (bedId: number) =>
+  bedAssignments.find(a => a.bed_id === bedId && a.released_at == null)
+const openAssignmentOfPatient = (patientId: number) =>
+  bedAssignments.find(a => a.patient_id === patientId && a.released_at == null)
+
+function unprocessable(code: string, message: string): never {
+  throw new ApiError(422, code, message)
+}
+
+/** Xếp / chuyển giường (`BedAssignmentServiceImpl.placeInBed`). */
+function placeInBed(patientId: number, visitCode: string | null, bed: MockBed): BedAssignmentDto {
+  const room = rooms.find(r => r.id === bed.room_id)!
+  if (!room.is_active || !bed.is_active) unprocessable('BED_INACTIVE', `Giường ${bed.code} đã ngừng sử dụng.`)
+
+  const mine = openAssignmentOfPatient(patientId)
+  if (mine && mine.bed_id === bed.id) return mine
+  if (openAssignmentOfBed(bed.id)) {
+    throw new ApiError(409, 'BED_OCCUPIED', `Giường ${bed.code} đang có bệnh nhân khác.`)
+  }
+
+  const touchedRooms = new Set<number>([room.id])
+  if (mine) {
+    mine.released_at = new Date().toISOString()
+    const from = beds.find(b => b.id === mine.bed_id)!
+    from.is_occupied = false
+    touchedRooms.add(from.room_id)
+  }
+  const created: BedAssignmentDto = {
+    id: bedAssignmentSeq++,
+    bed_id: bed.id,
+    bed_code: bed.code,
+    room_code: room.code,
+    patient_id: patientId,
+    visit_code: visitCode,
+    assigned_at: new Date().toISOString(),
+    released_at: null,
+  }
+  bedAssignments.push(created)
+  bed.is_occupied = true
+  touchedRooms.forEach(recomputeRoomFull)
+  return created
+}
+
+/** `POST /beds/{id}/assignments`. */
+function assignBed(bedId: number, body: Record<string, unknown>): BedAssignmentDto {
+  requireFields(body, ['patient_id'])
+  const bed = beds.find(b => b.id === bedId)
+  if (!bed) throw new ApiError(404, 'BED_NOT_FOUND', `Không tìm thấy giường id=${bedId}`)
+  const patientId = Number(body.patient_id)
+  if (!patients.some(p => p.id === patientId)) {
+    unprocessable('BED_ASSIGNMENT_PATIENT_NOT_FOUND', `Không tìm thấy bệnh nhân id=${patientId}`)
+  }
+  return placeInBed(patientId, str(body.visit_code), bed)
+}
+
+/** `POST /beds/{id}/release`. */
+function releaseBed(bedId: number): BedAssignmentDto {
+  const bed = beds.find(b => b.id === bedId)
+  if (!bed) throw new ApiError(404, 'BED_NOT_FOUND', `Không tìm thấy giường id=${bedId}`)
+  const open = openAssignmentOfBed(bedId)
+  if (!open) throw new ApiError(409, 'BED_NOT_OCCUPIED', `Giường ${bed.code} hiện không có bệnh nhân.`)
+  open.released_at = new Date().toISOString()
+  bed.is_occupied = false
+  recomputeRoomFull(bed.room_id)
+  return open
+}
+
+/**
+ * Trả giường khi chỉ định chuyển sang ngoại trú, chỉ nếu bệnh nhân đang nằm đúng giường ghi trên chỉ định
+ * (giường đó có thể thuộc chỉ định khác). Không đòi quyền `bed.assign` (`BedAssignmentServiceImpl.releaseIfPatientAt`).
+ */
+function releaseIfPatientAt(patientId: number, bedCode: string | null) {
+  const open = openAssignmentOfPatient(patientId)
+  const bed = open && beds.find(b => b.id === open.bed_id)
+  if (!open || !bed || bed.code !== bedCode) return
+  open.released_at = new Date().toISOString()
+  bed.is_occupied = false
+  recomputeRoomFull(bed.room_id)
+}
+
+/** Kiểm tra cặp (buồng, giường) của chỉ định rồi xếp bệnh nhân (`placePatientForOrder`). */
+function placePatientForOrder(
+  patientId: number, visitCode: string | null, departmentId: number,
+  patientClass: 'INPATIENT' | 'OUTPATIENT', roomCode: string | null, bedCode: string | null,
+) {
+  requireBedPermission()
+  if (patientClass !== 'INPATIENT') {
+    unprocessable('ORDER_LOCATION_ONLY_INPATIENT', 'Chỉ bệnh nhân nội trú mới được chọn buồng/giường.')
+  }
+  if (roomCode == null || bedCode == null) {
+    unprocessable('ORDER_LOCATION_INCOMPLETE', 'Phải chọn đủ cả buồng và giường (hoặc bỏ trống cả hai).')
+  }
+  if (!isValidRoomCode(roomCode)) {
+    unprocessable('ROOM_CODE_INVALID', `Mã buồng '${roomCode}' sai quy tắc (tầng + số phòng 2 chữ số, ví dụ 103).`)
+  }
+  if (!isValidBedCode(bedCode)) {
+    unprocessable('BED_CODE_INVALID', `Mã giường '${bedCode}' sai quy tắc (mã buồng.số giường, ví dụ 103.2).`)
+  }
+  if (!bedBelongsToRoom(bedCode, roomCode)) {
+    unprocessable('BED_NOT_IN_ROOM', `Giường ${bedCode} không thuộc buồng ${roomCode}.`)
+  }
+  const room = rooms.find(r => r.code === roomCode && r.is_active)
+  if (!room) unprocessable('ROOM_NOT_FOUND', `Không có buồng '${roomCode}' trong danh mục.`)
+  if (room.department_id !== departmentId) {
+    unprocessable('ROOM_NOT_IN_DEPARTMENT', `Buồng ${roomCode} không thuộc khoa chỉ định.`)
+  }
+  const bed = beds.find(b => b.code === bedCode)
+  if (!bed) unprocessable('BED_NOT_FOUND', `Không có giường '${bedCode}' trong danh mục.`)
+  if (bed.room_id !== room.id) unprocessable('BED_NOT_IN_ROOM', `Giường ${bedCode} không thuộc buồng ${roomCode}.`)
+  placeInBed(patientId, visitCode, bed)
+}
+
 function createImagingOrder(body: Record<string, unknown>) {
   requireFields(body, ['patient_id', 'ordering_department_id', 'ordering_doctor_name', 'patient_class'])
   const patientId = Number(body.patient_id)
@@ -591,6 +763,14 @@ function createImagingOrder(body: Record<string, unknown>) {
       [{ field: 'studies', issue: 'không được rỗng' }])
   }
 
+  // Buồng/giường: cùng luật với `BedAssignmentServiceImpl.placePatientForOrder` (doc/17 mục 3-4).
+  const room = str(body.room)
+  const bed = str(body.bed)
+  const patientClass = (str(body.patient_class) ?? 'OUTPATIENT') as 'INPATIENT' | 'OUTPATIENT'
+  if (room != null || bed != null) {
+    placePatientForOrder(patientId, str(body.visit_code), departmentId, patientClass, room, bed)
+  }
+
   const now = new Date()
   const order = {
     id: orderSeq++,
@@ -602,9 +782,9 @@ function createImagingOrder(body: Record<string, unknown>) {
     sync_status: 'NOT_SYNCED' as const,
     ordering_department_id: departmentId,
     ordering_doctor_name: str(body.ordering_doctor_name)!,
-    patient_class: (str(body.patient_class) ?? 'OUTPATIENT') as 'INPATIENT' | 'OUTPATIENT',
-    room: str(body.room),
-    bed: str(body.bed),
+    patient_class: patientClass,
+    room,
+    bed,
     clinical_diagnosis: str(body.clinical_diagnosis),
     ordered_at: str(body.ordered_at) ?? now.toISOString(),
   }
@@ -616,6 +796,24 @@ function createImagingOrder(body: Record<string, unknown>) {
 function updateImagingOrder(orderId: number, body: Record<string, unknown>) {
   const order = orders.find(o => o.id === orderId)
   if (!order) throw new ApiError(404, 'IMAGING_ORDER_NOT_FOUND', 'Không tìm thấy chỉ định.')
+
+  // Khớp `ImagingOrderServiceImpl.update`: PATCH bỏ qua trường null nên KHÔNG xóa được buồng/giường
+  // qua đây (trả giường dùng POST /beds/{id}/release). Gửi giường mới = chuyển giường; chỉ gửi
+  // giường (không gửi buồng) = đổi giường trong buồng hiện tại. Chuyển sang NGOẠI TRÚ thì giường được
+  // trả và buồng/giường trên chỉ định bị xóa (doc/17 mục 4.1).
+  const newRoom = str(body.room)
+  const newBed = str(body.bed)
+  if (newRoom != null || newBed != null) {
+    placePatientForOrder(
+      order.patient_id,
+      'visit_code' in body && body.visit_code != null ? str(body.visit_code) : (order.visit_code ?? null),
+      body.ordering_department_id != null ? Number(body.ordering_department_id) : order.ordering_department_id,
+      (str(body.patient_class) ?? order.patient_class) as 'INPATIENT' | 'OUTPATIENT',
+      newRoom ?? order.room ?? null, newBed)
+  }
+
+  const toOutpatient = str(body.patient_class) === 'OUTPATIENT' && (order.room != null || order.bed != null)
+  if (toOutpatient) releaseIfPatientAt(order.patient_id, order.bed ?? null)
 
   if ('visit_code' in body) order.visit_code = str(body.visit_code)
   if ('ordering_doctor_name' in body && str(body.ordering_doctor_name)) {
@@ -631,8 +829,12 @@ function updateImagingOrder(orderId: number, body: Record<string, unknown>) {
   if ('patient_class' in body && str(body.patient_class)) {
     order.patient_class = str(body.patient_class) as 'INPATIENT' | 'OUTPATIENT'
   }
-  if ('room' in body) order.room = str(body.room)
-  if ('bed' in body) order.bed = str(body.bed)
+  if (newRoom != null) order.room = newRoom
+  if (newBed != null) order.bed = newBed
+  if (toOutpatient) {
+    order.room = null
+    order.bed = null
+  }
   if ('clinical_diagnosis' in body) order.clinical_diagnosis = str(body.clinical_diagnosis)
   return order
 }
@@ -771,6 +973,24 @@ export function createMockClient(): HttpClient {
     if (method === 'GET' && path === '/departments') return DEPARTMENTS
     if (method === 'GET' && path === '/devices') return DEVICES
     if (method === 'GET' && path === '/service-items') return SERVICE_ITEMS
+
+    /* --------------------------- Buồng / giường (doc/17-quan-ly-buong-giuong.md) */
+
+    if (method === 'GET' && path === '/rooms') return listRooms(query)
+
+    if ((m = matchPath('/rooms/:id/beds', path)) && method === 'GET') {
+      return listBeds(Number(m.id), query)
+    }
+
+    if ((m = matchPath('/beds/:id/assignments', path)) && method === 'POST') {
+      requireBedPermission()
+      return assignBed(Number(m.id), req.body as Record<string, unknown>)
+    }
+
+    if ((m = matchPath('/beds/:id/release', path)) && method === 'POST') {
+      requireBedPermission()
+      return releaseBed(Number(m.id))
+    }
 
     /* ------------------------------- Ghi dữ liệu: bệnh nhân và chỉ định (Task 7) */
 

@@ -17,5 +17,6 @@ public enum AuditEntityType {
     CLINICAL_SNAPSHOT,  // 4
     IDENTITY_CONFLICT,  // 5
     APP_USER,           // 6
-    AUDIT_LOG           // 7
+    AUDIT_LOG,          // 7
+    BED_ASSIGNMENT      // 8 - xep/chuyen/tra giuong (doc/17-quan-ly-buong-giuong.md)
 }

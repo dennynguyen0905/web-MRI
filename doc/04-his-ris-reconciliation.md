@@ -122,7 +122,7 @@ Chi tiết hơn bảng ở `02-erd.md` 4.9. Cột cuối nói điều gì xảy 
 | **ORC-2** | `imaging_order.his_order_id` | Giữ nguyên, bỏ khoảng trắng | Bản tin lặp cùng ORC-2 → **cập nhật**, không tạo phiếu mới (idempotent). Cùng ORC-2 nhưng PID-3 khác → conflict mức cao |
 | **ORC-3** | `imaging_order.order_code` | Do RIS sinh. HIS không gửi ORC-3 trong ORM^O01; RIS điền khi trả ORU^R01 | Nếu HIS gửi giá trị khác `order_code` đã có → từ chối |
 | **PV1-2** | `imaging_order.patient_class` | `I`→`INPATIENT`, `O`→`OUTPATIENT`; `E` (cấp cứu)→`OUTPATIENT` [CHƯA CHỐT] | Giá trị khác → từ chối trường |
-| **PV1-3** (PL) | `imaging_order.room`, `imaging_order.bed` | Thành phần 2 (phòng) → `room`, thành phần 3 (giường) → `bed`; thành phần 1 (point of care) → ánh xạ `ordering_department_id` theo `department.code` [CHƯA CHỐT] | Không ánh xạ được khoa → ghi cảnh báo, để `ordering_department_id` do người dùng chọn |
+| **PV1-3** (PL) | `imaging_order.room`, `imaging_order.bed` | Thành phần 2 (phòng) → `room`, thành phần 3 (giường) → `bed`, **tra theo danh mục** `room.code` / `bed.code` (quy tắc mã ở `17-quan-ly-buong-giuong.md` mục 2); thành phần 1 (point of care) → ánh xạ `ordering_department_id` theo `department.code`, nếu không khớp thì suy khoa từ `room.department_id` ([NHÁP] đã cài ở `HisLocationMappingService` 2026-12-04, `17` mục 6; chưa có đường gọi vì `HisGateway` là bản giả lập; còn [CHƯA CHỐT] chờ nhóm xác nhận) | Không ánh xạ được khoa → ghi cảnh báo, để `ordering_department_id` do người dùng chọn. Mã buồng/giường không có trong danh mục hoặc sai quy tắc → **không** tự tạo mới, để trống vị trí cho bác sĩ chọn lại bằng dropdown |
 
 ### 6.2. Chuẩn hóa
 

@@ -77,6 +77,8 @@ tags:
     description: In phiếu kết quả của một bệnh nhân (Task 5 — đề xuất, chưa được nhóm chốt)
   - name: reference-data
     description: Khoa, máy, danh mục dịch vụ
+  - name: rooms-beds
+    description: Danh mục buồng/giường, xếp và trả giường (`17-quan-ly-buong-giuong.md`) — [NHÁP] thêm 2026-12-04
   - name: future
     description: Chỗ để cho tích hợp HIS/PACS, [HOÃN] (H-01, H-02, H-03). Chưa làm trong 8 tuần, trả 501
 security:
@@ -380,6 +382,12 @@ paths:
         Tạo `imaging_order` (`source = MANUAL`) và ít nhất một `study` trạng thái `SCHEDULED` kèm `accession_number` sinh tự động
         (quy ước `YYYYMMDD` + 5 chữ số, ERD 4.3). Nếu bệnh nhân có `identity_conflict` ở trạng thái `PENDING`,
         chỉ định bị chặn tạo `study` ❓ (`04-his-ris-reconciliation.md` mục 2.1).
+
+        **Buồng/giường** (`room` + `bed`, tùy chọn): chỉ khi `patient_class = INPATIENT`, phải gửi đủ cả hai, và giường được xếp
+        cho bệnh nhân trong cùng transaction. Lỗi: 403 `FORBIDDEN` (không phải ADMIN/CLINICIAN), 422 `ORDER_LOCATION_ONLY_INPATIENT`,
+        `ORDER_LOCATION_INCOMPLETE`, `ROOM_CODE_INVALID`, `BED_CODE_INVALID`, `BED_NOT_IN_ROOM`, `ROOM_NOT_FOUND`,
+        `ROOM_NOT_IN_DEPARTMENT`, `BED_NOT_FOUND`, `BED_INACTIVE`; 409 `BED_OCCUPIED`, `BED_ASSIGNMENT_CONFLICT`
+        (`17-quan-ly-buong-giuong.md` mục 4.1).
       x-allowed-roles: [ADMIN, CLINICIAN, TECHNICIAN]
       x-audit: CREATE
       requestBody:
@@ -431,6 +439,12 @@ paths:
       tags: [imaging-orders]
       operationId: updateImagingOrder
       summary: Sửa chỉ định
+      description: |
+        Trường `null` bị bỏ qua (không xóa được trường bằng cách gửi `null`). Gửi `room`/`bed` (mục Buồng/giường của
+        `createImagingOrder`) = chuyển giường; chỉ gửi `bed` = đổi giường trong buồng hiện tại; gửi `room` mà thiếu `bed`
+        thì 422 `ORDER_LOCATION_INCOMPLETE`. Gửi `patient_class = OUTPATIENT` cho chỉ định đang có buồng/giường thì
+        giường được **trả** (nếu bệnh nhân đang nằm đúng giường đó) và `room`/`bed` trên chỉ định bị xóa; việc trả giường
+        này không đòi quyền chọn giường (`17-quan-ly-buong-giuong.md` mục 4.1).
       x-allowed-roles: [ADMIN, CLINICIAN, TECHNICIAN]
       x-audit: UPDATE
       requestBody:
@@ -1298,6 +1312,145 @@ paths:
                   $ref: '#/components/schemas/Department'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /rooms:
+    get:
+      tags: [rooms-beds]
+      operationId: listRooms
+      summary: Danh sách buồng
+      description: |
+        Buồng đang dùng, sắp theo tầng rồi mã. `available_only=true` loại buồng `is_full`.
+        Dùng cho ô chọn Buồng sau khi chọn khoa (`17-quan-ly-buong-giuong.md` mục 5).
+      x-allowed-roles: [ADMIN, CLINICIAN, TECHNICIAN, RADIOLOGIST, APPROVER]
+      parameters:
+        - name: department_id
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - name: available_only
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Danh sách buồng
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Room'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /rooms/{roomId}/beds:
+    get:
+      tags: [rooms-beds]
+      operationId: listBeds
+      summary: Danh sách giường của một buồng
+      description: Giường đang dùng, sắp theo số giường. `available_only=true` loại giường đang có người.
+      x-allowed-roles: [ADMIN, CLINICIAN, TECHNICIAN, RADIOLOGIST, APPROVER]
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: available_only
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Danh sách giường
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Bed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /beds/{bedId}/assignments:
+    post:
+      tags: [rooms-beds]
+      operationId: assignBed
+      summary: Xếp bệnh nhân vào giường (hoặc chuyển giường)
+      description: |
+        Nếu bệnh nhân đang nằm giường khác thì bản ghi cũ được đóng (giường cũ trống) và mở bản ghi mới, cùng transaction.
+        Xếp lại đúng giường đang nằm là idempotent. Cờ `bed.is_occupied` và `room.is_full` được tính lại.
+        Lỗi: 404 `BED_NOT_FOUND`; 422 `BED_ASSIGNMENT_PATIENT_NOT_FOUND`, `BED_INACTIVE`; 409 `BED_OCCUPIED`,
+        `BED_ASSIGNMENT_CONFLICT`.
+      x-allowed-roles: [ADMIN, CLINICIAN]
+      x-audit: CREATE
+      parameters:
+        - name: bedId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BedAssignRequest'
+      responses:
+        '201':
+          description: Đã xếp giường
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BedAssignment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /beds/{bedId}/release:
+    post:
+      tags: [rooms-beds]
+      operationId: releaseBed
+      summary: Trả giường
+      description: |
+        Đóng bản ghi nằm giường đang mở, giường trống, tính lại cờ buồng. Lỗi: 404 `BED_NOT_FOUND`;
+        409 `BED_NOT_OCCUPIED` (giường đang trống).
+      x-allowed-roles: [ADMIN, CLINICIAN]
+      x-audit: UPDATE
+      parameters:
+        - name: bedId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Đã trả giường (bản ghi đã đóng)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BedAssignment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /devices:
     get:
       tags: [reference-data]
@@ -1833,9 +1986,11 @@ components:
         room:
           type: string
           nullable: true
+          description: Mã buồng theo danh mục (`103`, quy tắc `17` mục 2). Chỉ nội trú. Phải gửi cùng `bed`.
         bed:
           type: string
           nullable: true
+          description: Mã giường theo danh mục (`103.2`), thuộc buồng `room`. Chỉ ADMIN/CLINICIAN được gửi.
         clinical_diagnosis:
           type: string
           nullable: true
@@ -1875,9 +2030,11 @@ components:
         room:
           type: string
           nullable: true
+          description: Mã buồng theo danh mục (`103`, quy tắc `17` mục 2). Chỉ nội trú. Phải gửi cùng `bed`.
         bed:
           type: string
           nullable: true
+          description: Mã giường theo danh mục (`103.2`), thuộc buồng `room`. Chỉ ADMIN/CLINICIAN được gửi.
         clinical_diagnosis:
           type: string
           nullable: true
@@ -1906,9 +2063,11 @@ components:
         room:
           type: string
           nullable: true
+          description: Mã buồng theo danh mục (`103`, quy tắc `17` mục 2). Chỉ nội trú. Phải gửi cùng `bed`.
         bed:
           type: string
           nullable: true
+          description: Mã giường theo danh mục (`103.2`), thuộc buồng `room`. Chỉ ADMIN/CLINICIAN được gửi.
         clinical_diagnosis:
           type: string
           nullable: true
@@ -2392,6 +2551,77 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/AuditLog'
+    Room:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        code:
+          type: string
+          example: '103'
+          description: Tầng + số buồng 2 chữ số (`17` mục 2)
+        floor_no:
+          type: integer
+        department_id:
+          type: integer
+          format: int64
+        is_full:
+          type: boolean
+          description: Mọi giường đang dùng đều có người
+    Bed:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        room_id:
+          type: integer
+          format: int64
+        code:
+          type: string
+          example: '103.2'
+        bed_no:
+          type: integer
+        is_occupied:
+          type: boolean
+    BedAssignRequest:
+      type: object
+      required: [patient_id]
+      properties:
+        patient_id:
+          type: integer
+          format: int64
+        visit_code:
+          type: string
+          maxLength: 50
+          nullable: true
+    BedAssignment:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        bed_id:
+          type: integer
+          format: int64
+        bed_code:
+          type: string
+        room_code:
+          type: string
+        patient_id:
+          type: integer
+          format: int64
+        visit_code:
+          type: string
+          nullable: true
+        assigned_at:
+          type: string
+          format: date-time
+        released_at:
+          type: string
+          format: date-time
+          nullable: true
     Department:
       type: object
       properties:

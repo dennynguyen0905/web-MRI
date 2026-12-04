@@ -43,7 +43,7 @@ import java.util.stream.Stream;
 public class SchemaMigrationsAfterSeedConfig {
 
     /** Migration chi chua du lieu demo - bo qua trong test. */
-    static final Set<Integer> SEED_VERSIONS = Set.of(7, 8);
+    static final Set<Integer> SEED_VERSIONS = Set.of(7, 8, 12);
 
     private static final Pattern VERSIONED_FILE = Pattern.compile("^V(\\d+)__.+\\.sql$");
     private static final Path MIGRATIONS_DIR = Path.of("..", "database", "migrations");

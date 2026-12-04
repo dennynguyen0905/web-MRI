@@ -14,8 +14,8 @@
  * R-03: toàn bộ là dữ liệu giả.
  */
 import type {
-  CurrentUserDto, DepartmentDto, DeviceDto, ImagingOrderDto, PatientDto, ReportDto,
-  ServiceItemDto, StatusHistoryEntryDto, StudyDto, UserRefDto,
+  BedAssignmentDto, BedDto, CurrentUserDto, DepartmentDto, DeviceDto, ImagingOrderDto, PatientDto, ReportDto,
+  RoomDto, ServiceItemDto, StatusHistoryEntryDto, StudyDto, UserRefDto,
 } from '../dto'
 
 /** Mật khẩu chung của 7 tài khoản demo (`doc/12` mục 3.2). Chỉ dùng cho dev. */
@@ -81,8 +81,8 @@ export const PATIENTS: PatientDto[] = [
 /** `ordering_doctor_name` của đơn 4 và `his_order_id` 5 đơn đã áp đúng V8. */
 export const IMAGING_ORDERS: ImagingOrderDto[] = [
   { id: 1, order_code: 'PH20261029001', patient_id: 1, visit_code: 'VV0001', source: 'MANUAL', his_order_id: 'HISO2026110500007', sync_status: 'NOT_SYNCED', ordering_department_id: 6, ordering_doctor_name: 'BS. Chỉ Định A (giả)', patient_class: 'OUTPATIENT', room: null, bed: null, clinical_diagnosis: 'Đau đầu đột ngột (dữ liệu giả)', ordered_at: '2026-10-29T02:10:00Z' },
-  { id: 2, order_code: 'PH20261030001', patient_id: 2, visit_code: 'VV0002', source: 'MANUAL', his_order_id: 'HISO2026110500008', sync_status: 'NOT_SYNCED', ordering_department_id: 7, ordering_doctor_name: 'BS. Chỉ Định B (giả)', patient_class: 'INPATIENT', room: 'P101', bed: '3', clinical_diagnosis: 'Ho kéo dài (dữ liệu giả)', ordered_at: '2026-10-30T00:40:00Z' },
-  { id: 3, order_code: 'PH20261030002', patient_id: 3, visit_code: 'VV0003', source: 'MANUAL', his_order_id: 'HISO2026110500011', sync_status: 'NOT_SYNCED', ordering_department_id: 7, ordering_doctor_name: 'BS. Chỉ Định B (giả)', patient_class: 'INPATIENT', room: 'P102', bed: '1', clinical_diagnosis: 'Chóng mặt (dữ liệu giả)', ordered_at: '2026-10-30T01:30:00Z' },
+  { id: 2, order_code: 'PH20261030001', patient_id: 2, visit_code: 'VV0002', source: 'MANUAL', his_order_id: 'HISO2026110500008', sync_status: 'NOT_SYNCED', ordering_department_id: 7, ordering_doctor_name: 'BS. Chỉ Định B (giả)', patient_class: 'INPATIENT', room: '201', bed: '201.3', clinical_diagnosis: 'Ho kéo dài (dữ liệu giả)', ordered_at: '2026-10-30T00:40:00Z' },
+  { id: 3, order_code: 'PH20261030002', patient_id: 3, visit_code: 'VV0003', source: 'MANUAL', his_order_id: 'HISO2026110500011', sync_status: 'NOT_SYNCED', ordering_department_id: 7, ordering_doctor_name: 'BS. Chỉ Định B (giả)', patient_class: 'INPATIENT', room: '202', bed: '202.1', clinical_diagnosis: 'Chóng mặt (dữ liệu giả)', ordered_at: '2026-10-30T01:30:00Z' },
   { id: 4, order_code: 'PH20261030003', patient_id: 4, visit_code: 'VV0004', source: 'MANUAL', his_order_id: null, sync_status: 'NOT_SYNCED', ordering_department_id: 8, ordering_doctor_name: 'BS. Lâm Sàng (demo)', patient_class: 'OUTPATIENT', room: null, bed: null, clinical_diagnosis: 'Đau bụng (dữ liệu giả)', ordered_at: '2026-10-30T02:40:00Z' },
   { id: 5, order_code: 'PH20261031001', patient_id: 8, visit_code: 'VV0005', source: 'MANUAL', his_order_id: null, sync_status: 'NOT_SYNCED', ordering_department_id: 6, ordering_doctor_name: 'BS. Chỉ Định A (giả)', patient_class: 'OUTPATIENT', room: null, bed: null, clinical_diagnosis: 'Ngã, chấn thương đầu (dữ liệu giả)', ordered_at: '2026-10-31T01:10:00Z' },
   { id: 6, order_code: 'PH20261031002', patient_id: 5, visit_code: 'VV0006', source: 'MANUAL', his_order_id: null, sync_status: 'NOT_SYNCED', ordering_department_id: 8, ordering_doctor_name: 'BS. Chỉ Định C (giả)', patient_class: 'OUTPATIENT', room: null, bed: null, clinical_diagnosis: 'Đau lưng (dữ liệu giả)', ordered_at: '2026-10-31T04:30:00Z' },
@@ -173,4 +173,47 @@ export const CLINICAL_SNAPSHOTS: Record<number, ClinicalPayload> = {
     drugs: [],
     surgery: [],
   },
+}
+
+/* ------------------------------------------------------- Buồng / giường (V11 + V12) */
+
+/** Hàng của bảng `room` / `bed` trong mock: thêm `is_active` (API không trả cột này, chỉ lọc theo nó). */
+export type MockRoom = RoomDto & { is_active: boolean }
+export type MockBed = BedDto & { is_active: boolean }
+
+/**
+ * Chép đúng `database/migrations/V12__seed_room_bed.sql`: mỗi khoa chỉ định một dải tầng riêng
+ * (mã buồng duy nhất toàn viện — quy tắc ở `doc/17` mục 2), mỗi buồng 4 giường `<mã buồng>.1…4`.
+ * Cấp cứu (id 6) tầng 1, Nội (id 7) tầng 2, Ngoại (id 8) tầng 3.
+ */
+const ROOM_LAYOUT: ReadonlyArray<readonly [code: string, floorNo: number, departmentId: number]> = [
+  ['101', 1, 6], ['102', 1, 6], ['103', 1, 6],
+  ['201', 2, 7], ['202', 2, 7], ['203', 2, 7], ['204', 2, 7],
+  ['301', 3, 8], ['302', 3, 8], ['303', 3, 8],
+]
+
+const BEDS_PER_ROOM = 4
+
+export const ROOMS: MockRoom[] = ROOM_LAYOUT.map(([code, floorNo, departmentId], i) => ({
+  id: i + 1, code, floor_no: floorNo, department_id: departmentId, is_full: false, is_active: true,
+}))
+
+export const BEDS: MockBed[] = ROOMS.flatMap((room, roomIndex) =>
+  Array.from({ length: BEDS_PER_ROOM }, (_, n) => ({
+    id: roomIndex * BEDS_PER_ROOM + n + 1,
+    room_id: room.id,
+    code: `${room.code}.${n + 1}`,
+    bed_no: n + 1,
+    is_occupied: false,
+    is_active: true,
+  })))
+
+/** Hai bệnh nhân nội trú seed (chỉ định 2 và 3) đang nằm đúng giường ghi trong chỉ định. */
+export const BED_ASSIGNMENTS: BedAssignmentDto[] = [
+  { id: 1, bed_id: BEDS.find(b => b.code === '201.3')!.id, bed_code: '201.3', room_code: '201', patient_id: 2, visit_code: 'VV0002', assigned_at: '2026-10-30T00:40:00Z', released_at: null },
+  { id: 2, bed_id: BEDS.find(b => b.code === '202.1')!.id, bed_code: '202.1', room_code: '202', patient_id: 3, visit_code: 'VV0003', assigned_at: '2026-10-30T01:30:00Z', released_at: null },
+]
+
+for (const a of BED_ASSIGNMENTS) {
+  BEDS.find(b => b.id === a.bed_id)!.is_occupied = true
 }

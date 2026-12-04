@@ -235,14 +235,14 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
         Long orderId = ((Number) objectMapper.readValue(response, Map.class).get("id")).longValue();
 
         Map<String, Object> updateBody = new LinkedHashMap<>();
-        updateBody.put("room", "P302");
+        updateBody.put("clinical_diagnosis", "Chan doan cap nhat");
 
         mockMvc.perform(patch("/imaging-orders/" + orderId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(updateBody)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.room").value("P302"))
+                .andExpect(jsonPath("$.clinical_diagnosis").value("Chan doan cap nhat"))
                 .andExpect(jsonPath("$.ordering_doctor_name").value("BS Nguyen Van A"));
     }
 

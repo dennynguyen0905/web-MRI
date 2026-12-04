@@ -42,6 +42,10 @@ Sơ đồ nguồn: `diagrams/02-erd.mmd` — mở draw.io, Arrange → Insert �
 erDiagram
     DEPARTMENT ||--o{ DEPARTMENT : "khoa -> nhom"
     DEPARTMENT ||--o{ DEVICE : "so huu"
+    DEPARTMENT ||--o{ ROOM : "co buong"
+    ROOM ||--o{ BED : "co giuong"
+    BED ||--o{ BED_ASSIGNMENT : "lich su nam"
+    PATIENT ||--o{ BED_ASSIGNMENT : "nam giuong"
     DEPARTMENT ||--o{ IMAGING_ORDER : "khoa chi dinh"
 
     PATIENT ||--o{ IMAGING_ORDER : "co"
@@ -232,6 +236,35 @@ erDiagram
         varchar ip_address
         datetime occurred_at
     }
+
+    ROOM {
+        bigint id PK
+        varchar code UK "103 = tang 1 buong 03"
+        int floor_no
+        bigint department_id FK
+        boolean is_active
+        boolean is_full "co: moi giuong dang dung deu co nguoi"
+    }
+
+    BED {
+        bigint id PK
+        bigint room_id FK
+        varchar code UK "103.2"
+        int bed_no "UK cung room_id"
+        boolean is_active
+        boolean is_occupied "co: dang co benh nhan"
+    }
+
+    BED_ASSIGNMENT {
+        bigint id PK
+        bigint bed_id FK
+        bigint patient_id FK
+        varchar visit_code "nullable"
+        datetime assigned_at
+        bigint assigned_by FK
+        datetime released_at "NULL = dang nam"
+        bigint released_by FK "nullable"
+    }
 ```
 
 ## 2. Giải thích từng bảng
@@ -250,6 +283,7 @@ erDiagram
 | clinical_snapshot | Dữ liệu lâm sàng từ HIS, lưu nguyên khối JSON | Xem mục 5 |
 | app_user / role / user_role | Người dùng & vai trò | 5 vai trò theo README mục 5 |
 | audit_log | Nhật ký truy vết | Append-only, không UPDATE/DELETE |
+| room / bed / bed_assignment | Danh mục buồng, giường và lịch sử nằm giường (thêm 2026-12-04) | Mục 4.13, `17-quan-ly-buong-giuong.md` |
 
 ## 3. Bốn bảng thêm ngoài danh sách README — lý do
 
@@ -302,7 +336,7 @@ erDiagram
 | imaging_order.his_order_id | ORC-2 Placer Order Number | Bên HIS đặt |
 | imaging_order.order_code | ORC-3 Filler Order Number | Bên RIS đặt |
 | imaging_order.patient_class | PV1-2 | I / O |
-| imaging_order.room / bed | PV1-3 |  |
+| imaging_order.room / bed | PV1-3 | Thành phần 2 / 3; tra theo danh mục `room.code` / `bed.code` (`17-quan-ly-buong-giuong.md` mục 6) |
 | study.accession_number | OBR-18 | Đồng thời là DICOM tag (0008,0050) — khóa nối ba chiều HIS ↔ RIS ↔ PACS |
 | report.* | OBX lặp lại trong ORU^R01 | Mỗi mục (kỹ thuật, mô tả, kết luận…) là một OBX |
 
@@ -340,6 +374,14 @@ Hai điều này không làm bây giờ nhưng đã biết trước: his_message
 - Bảng `daily_sequence (seq_key VARCHAR(32) PK, seq_value INT)`: cấp số tăng dần trong ngày cho `accession_number` (khóa `ACC:<YYYYMMDD>`, mục 4.3) và `order_code` (khóa `ORD:PH<YYYYMMDD>`) bằng `INSERT … ON DUPLICATE KEY UPDATE seq_value = LAST_INSERT_ID(seq_value + 1)`. Cách cũ "đếm số bản ghi trong ngày + 1" sinh trùng số khi hai yêu cầu chạy cùng lúc. Migration khởi tạo bảng từ số lớn nhất đang có để không cấp lại số của dữ liệu seed.
 - Đây là bảng thứ 15 (ngoài 14 bảng ở mục 2), chỉ phục vụ kỹ thuật, không mang dữ liệu bệnh nhân.
 
+4.13. Danh mục buồng / giường (`V11__room_bed_catalog.sql`, dữ liệu giả `V12__seed_room_bed.sql`, [NHÁP] thêm 2026-12-04). Nguồn nghiệp vụ: `17-quan-ly-buong-giuong.md`; file này chỉ ghi cột.
+- `room (id, code UNIQUE, floor_no, department_id FK→department, is_active, is_full)`. `code` theo quy tắc tầng + 2 chữ số buồng (`103`); `CHECK ck_room_code` (regex) và `CHECK ck_room_floor` (`CAST(code AS UNSIGNED) DIV 100 = floor_no`).
+- `bed (id, room_id FK, code UNIQUE, bed_no, is_active, is_occupied)` với `UNIQUE (room_id, bed_no)`; `code` = mã buồng + `.` + `bed_no` (`103.2`), có `CHECK` tương ứng.
+- `bed_assignment (id, bed_id FK, patient_id FK, visit_code, assigned_at, assigned_by FK→app_user, released_at, released_by FK)` — lịch sử; `released_at IS NULL` là đang nằm. Hai cột sinh `open_bed_id`, `open_patient_id` (`STORED`, bằng `bed_id`/`patient_id` khi còn mở, ngược lại NULL) mỗi cột `UNIQUE` → một giường một bệnh nhân đang nằm, một bệnh nhân một giường, ngay cả khi hai yêu cầu đồng thời lọt qua kiểm tra ở service.
+- `is_occupied`, `is_full` là **cờ lưu nhanh** do backend ghi cùng transaction; nguồn sự thật là `bed_assignment` mở.
+- `imaging_order.room` / `bed` giữ nguyên `VARCHAR`, **không** thêm khóa ngoại (HIS gửi chuỗi; tránh phá dữ liệu cũ). Backend kiểm giá trị khi ghi theo danh mục. Seed cũ `P101`/`3` đổi thành `201`/`201.3` bằng `UPDATE` trong V12 vì V1–V7 không được sửa.
+- Đây là các bảng thứ 16–18 (ngoài 14 bảng ở mục 2 và `daily_sequence` ở 4.12).
+
 ## 5. Vì sao thông tin lâm sàng là JSON chứ không phải 15 bảng
 
 5 tab ở README 3.3 (sinh hiệu, xét nghiệm, chẩn đoán chức năng, đơn thuốc/vật tư, phẫu thuật thủ thuật) là dữ liệu của HIS, RIS chỉ đọc và hiển thị. Mô hình hóa đầy đủ sẽ tốn khoảng 15 bảng, không bảng nào RIS được quyền ghi, và gần như chắc chắn sai so với cấu trúc HIS thật.
@@ -373,6 +415,9 @@ Các file này đã được viết thật ở `database/migrations/` (chạy b�
 | V5__audit_and_conflict.sql | audit_log, identity_conflict |
 | V6__clinical_snapshot.sql | clinical_snapshot |
 | V7__seed_demo_data.sql | Dữ liệu giả — không có tên/mã bệnh nhân thật |
+| V8–V10 | Bổ sung dữ liệu giả/RBAC, khóa lạc quan + `daily_sequence`, chuẩn hóa `audit_log.entity_type` (xem `database/README.md`) |
+| V11__room_bed_catalog.sql | room, bed, bed_assignment (mục 4.13) |
+| V12__seed_room_bed.sql | Dữ liệu giả: 10 buồng, 40 giường, đổi mã `room`/`bed` của 2 chỉ định nội trú cũ, 2 bản ghi nằm giường |
 
 ## 8. Ngoài phạm vi ERD này
 

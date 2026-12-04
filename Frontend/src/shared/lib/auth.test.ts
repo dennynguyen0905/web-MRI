@@ -30,6 +30,8 @@ const MATRIX: Record<Permission, [boolean, boolean, boolean, boolean, boolean]> 
   'list.print': [true, true, true, true, true],
   'report.print': [true, true, true, true, true],
   'study.viewImage': [true, true, true, true, true],
+  'bed.assign': [true, true, false, false, false],
+  'bed.release': [true, true, false, false, false],
   'config.system': [true, false, false, false, false],
 }
 
@@ -53,7 +55,7 @@ describe('ma trận quyền khớp doc/06b mục 1', () => {
   it('không có permission nào thiếu trong bảng đối chiếu', () => {
     // Nếu ai thêm permission mới vào auth.ts thì phải thêm cả vào bảng trên và vào tài liệu.
     const declared = Object.keys(MATRIX).length
-    expect(declared).toBe(16)
+    expect(declared).toBe(18)
   })
 })
 
