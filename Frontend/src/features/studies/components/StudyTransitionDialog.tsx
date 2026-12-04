@@ -6,6 +6,8 @@ import type { Transition } from '@/shared/lib/stateMachine'
 import type { WorklistRow } from '@/shared/lib/types'
 import { StatusChip } from '@/shared/ui/StatusChip'
 import { Button, Modal, Textarea } from '@/shared/ui/controls'
+import { useConfirmClose } from '@/shared/ui/ConfirmDialog'
+import { useToast } from '@/shared/ui/Toast'
 import { Check, Warning } from '@/shared/ui/Icon'
 import { type TransitionResult, transitionStudy } from '../api/studiesApi'
 
@@ -46,6 +48,15 @@ export function StudyTransitionDialog({ open, onClose, row, transition, onDone }
     setReasonTouched(false)
   }, [open, row?.study.id, transition?.code])
 
+  const toast = useToast()
+  // Đã gõ lý do mà bấm thoát thì hỏi lại, tránh mất lý do vừa viết (nhất là với bước ngoại lệ).
+  const guard = useConfirmClose(open, reason.trim() !== '' && !busy, onClose, {
+    title: 'Bỏ thao tác này?',
+    message: 'Lý do bạn đã nhập sẽ mất và trạng thái ca chụp không thay đổi.',
+    confirmLabel: 'Bỏ thao tác',
+    cancelLabel: 'Quay lại',
+  })
+
   if (!open || !row || !transition) return null
 
   const needsReason = Boolean(transition.exceptional)
@@ -60,24 +71,30 @@ export function StudyTransitionDialog({ open, onClose, row, transition, onDone }
     try {
       const result = await transitionStudy(row.study.id, transition.to, needsReason ? reason.trim() : null)
       onDone(result)
+      toast.success(`${transition.label}: thành công`, [
+        `Ca ${row.study.accessionNumber} — ${row.patient.fullName}`,
+        `Trạng thái mới: ${STATUS_META[result.study.status].label}`,
+      ])
       onClose()
     } catch (err) {
+      let message = 'Không gọi được máy chủ, thử lại.'
       if (err instanceof ApiError) {
-        setError(err.isForbidden
+        message = err.isForbidden
           ? `Bạn không đủ quyền thực hiện thao tác này. ${err.message}`
-          : err.message)
-      } else {
-        setError('Không gọi được máy chủ, thử lại.')
+          : err.message
       }
+      setError(message)
+      toast.error(`${transition.label}: không thực hiện được`, [message])
     } finally {
       setBusy(false)
     }
   }
 
   return (
+    <>
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={guard.requestClose}
       title={transition.label}
       icon={transition.exceptional
         ? <Warning size={14} className="text-[#b45309]" />
@@ -85,7 +102,7 @@ export function StudyTransitionDialog({ open, onClose, row, transition, onDone }
       width={520}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>Hủy bỏ</Button>
+          <Button variant="ghost" onClick={guard.requestClose} disabled={busy}>Hủy bỏ</Button>
           <Button
             variant={transition.exceptional ? 'danger' : 'primary'}
             icon={transition.exceptional ? <Warning size={12} /> : <Check size={12} />}
@@ -243,6 +260,8 @@ export function StudyTransitionDialog({ open, onClose, row, transition, onDone }
         </div>
       )}
     </Modal>
+    {guard.dialog}
+    </>
   )
 }
 

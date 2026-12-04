@@ -122,6 +122,33 @@ Mã lỗi backend được dịch sang câu người dùng đọc được trong
 (`messageFor`): `409 PATIENT_DUPLICATE_CODE`, `409 PATIENT_SUSPECTED_DUPLICATE`, `400 VALIDATION_ERROR`,
 `403`. Không có quyền thì **không gọi API** — nút bị khóa từ trước.
 
+## Thông báo và thoát khi đang sửa (quy ước chung cho mọi thao tác lớn)
+
+Áp dụng cho mọi thao tác **ghi** hoặc **mang dữ liệu ra ngoài**: tạo/sửa bệnh nhân và chỉ định, chuyển
+trạng thái ca (T2…T10), lưu nháp / chốt / duyệt báo cáo, in phiếu, tải PDF, tải/in danh sách, đăng xuất.
+
+1. **Xong thì báo.** Thành công: thông báo xanh ở **góc trên bên phải**, **tự tắt sau 4 giây** (`shared/ui/Toast`,
+   `toast.success(tiêu đề, [dòng chi tiết])`). Thất bại: thông báo đỏ cùng vị trí, để lâu hơn (8 giây) vì phải
+   đọc được lý do; lỗi vẫn hiện thêm ngay trong hộp thoại. Cảnh báo (vàng) cho trường hợp lưu một phần hoặc bị
+   chặn. Không dùng `alert()` của trình duyệt.
+2. **Đang sửa mà thoát thì hỏi.** Đóng hộp thoại bằng nút X, phím Esc, bấm ra ngoài hoặc nút "Hủy"/"Đóng" khi đã
+   có thay đổi chưa lưu → hiện hộp "Thoát mà không lưu?" (`shared/ui/ConfirmDialog`, hook `useConfirmClose`) với
+   hai nút: **Thoát** và **Tiếp tục sửa** (nút an toàn, được focus sẵn). Chưa sửa gì thì đóng ngay, không hỏi.
+   Sau khi **lưu thành công** thì đóng thẳng, không hỏi lại.
+
+| Hộp thoại | Khi nào coi là "đang sửa" |
+|---|---|
+| `AddStudyModal` | Có trường nào khác bản nguyên trạng lúc mở (khoa/bác sĩ mặc định không tính) |
+| `UpdateStudyModal` | Có ít nhất một trường trong bảng so sánh đã đổi |
+| `ReportModal` | Đã gõ nội dung báo cáo chưa "Lưu nháp" (cờ `dirty`) |
+| `StudyTransitionDialog` | Đã gõ lý do |
+| `ClinicalModal`, `PrintModal`, `UpdateFromHisModal` | Chỉ xem/tra cứu — không hỏi |
+
+Cách dùng cho hộp thoại mới: `const guard = useConfirmClose(open, dirty, onClose)`; truyền `guard.requestClose`
+cho `Modal.onClose` và nút "Hủy"; đặt `{guard.dialog}` cạnh `<Modal>`; sau khi lưu xong gọi thẳng `onClose`.
+Kiểm bằng `Test_cases/.../ConfirmExitAndToastTest.java` (Playwright): vị trí góc trên phải, tự tắt trong ~4 giây,
+Esc/X/bấm ra ngoài đều hỏi, hộp thoại chưa sửa đóng ngay.
+
 ## Quyền hiển thị nút
 
 `src/shared/lib/auth.ts` là nguồn duy nhất, khớp `doc/06b-ui-permission-spec.md` mục 1.

@@ -30,7 +30,7 @@ interface ToastItem extends Required<Omit<ToastInput, 'lines'>> {
   lines: string[]
 }
 
-interface ToastApi {
+export interface ToastApi {
   show: (t: ToastInput) => void
   error: (title: string, lines?: string[]) => void
   warning: (title: string, lines?: string[]) => void

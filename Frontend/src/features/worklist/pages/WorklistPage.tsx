@@ -18,6 +18,7 @@ import { DONE_STATUSES, STATUS_META } from '@/shared/lib/status'
 import { TRANSITIONS, type Transition } from '@/shared/lib/stateMachine'
 import type { StatusCounts, StudyStatus, TimeField, WorklistRow, WorklistTab } from '@/shared/lib/types'
 import { StatusGlyph } from '@/shared/ui/StatusChip'
+import { useToast } from '@/shared/ui/Toast'
 import { Button, Checkbox, Select, cx } from '@/shared/ui/controls'
 import { Download, Printer, Warning } from '@/shared/ui/Icon'
 import { DEFAULT_SIDEBAR_FILTERS, Sidebar, type SidebarFilters } from '../components/Sidebar'
@@ -79,6 +80,7 @@ const EXPORT_ALL_FILTERS: WorklistFilters = {
 export function WorklistPage() {
   const user = useCurrentUser()
   const { signOut, forbiddenMessage, reportForbidden, clearForbidden } = useAuth()
+  const toast = useToast()
 
   const [tab, setTab] = useState<WorklistTab>('PENDING')
   const [topbar, setTopbar] = useState<TopBarState>(DEFAULT_TOPBAR)
@@ -280,9 +282,11 @@ export function WorklistPage() {
       const targetFilters = all ? EXPORT_ALL_FILTERS : worklistFilters
       const { blob, filename } = await downloadStudiesCsv(targetFilters)
       saveBlob(blob, filename)
+      toast.success('Đã tải danh sách ca chụp', [filename])
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Không tải được danh sách.'
       setActionError(msg)
+      toast.error('Không tải được danh sách', [msg])
     } finally {
       setBusyExport(false)
     }
@@ -315,9 +319,11 @@ export function WorklistPage() {
         tab: all ? 'ALL' : tab,
         printedBy: user.fullName,
       }))
+      toast.success('Đã mở hộp thoại in danh sách', [`${targetRows.length} ca chụp`])
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Không in được danh sách.'
       setActionError(msg)
+      toast.error('Không in được danh sách', [msg])
     } finally {
       setBusyExport(false)
     }
@@ -336,7 +342,10 @@ export function WorklistPage() {
         onExportAll={() => void handleExportList(true)}
         onPrintAll={() => void handlePrintList(true)}
         user={user}
-        onLogout={signOut}
+        onLogout={async () => {
+          await signOut()
+          toast.info('Đã đăng xuất')
+        }}
       />
 
       {(apiError || forbiddenMessage || actionError) && (
@@ -494,7 +503,7 @@ export function WorklistPage() {
             onUpdateFromHis={() => setModal('HIS')}
             onAddOrder={() => setModal('ADD_FOR_PATIENT')}
             onClinical={() => openGated('clinical.view', 'CLINICAL')}
-            onViewImage={() => openStudyViewer(selected.study.id)}
+            onViewImage={() => void openStudyViewer(selected.study.id, toast)}
             onReport={() => setModal('REPORT')}
             onPrint={() => openGated('report.print', 'PRINT')}
             onMarkReceived={() => openTransition('T2', 'study.markReceived')}

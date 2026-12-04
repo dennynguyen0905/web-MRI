@@ -7,6 +7,7 @@ import { bedOptions, findRoom, roomOptions } from '@/shared/lib/roomBed'
 import type { AppUser, DobPrecision, Gender, Patient, PatientClass } from '@/shared/lib/types'
 import { Button, Input, Modal, Radio, Select, cx } from '@/shared/ui/controls'
 import { Edit, Lock, Plus, Search, User, Warning } from '@/shared/ui/Icon'
+import { useConfirmClose } from '@/shared/ui/ConfirmDialog'
 import { useToast } from '@/shared/ui/Toast'
 import { createImagingOrder, createPatient, searchPatients, updatePatient } from '../api/studiesApi'
 
@@ -56,6 +57,8 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
   const [mode, setMode] = useState<PatientMode>('NEW')
   const [known, setKnown] = useState<Patient | null>(null)
   const [form, setForm] = useState(() => emptyForm())
+  // Bản form "nguyên trạng" lúc mở: so với `form` để biết người dùng đã nhập gì chưa (để hỏi khi thoát).
+  const [pristine, setPristine] = useState(form)
   const [searchResults, setSearchResults] = useState<Patient[] | null>(null)
   const [searching, setSearching] = useState(false)
   const [savingPatient, setSavingPatient] = useState(false)
@@ -68,7 +71,9 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
     if (!open) return
     setMode(patient ? 'LOCKED' : 'NEW')
     setKnown(patient)
-    setForm(patient ? formFromPatient(patient, user) : emptyForm(user))
+    const initialForm = patient ? formFromPatient(patient, user) : emptyForm(user)
+    setForm(initialForm)
+    setPristine(initialForm)
     setSearchResults(null)
     setEditDoctor(false)
     setError(null)
@@ -83,7 +88,9 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
     if (!open || !user.departmentId || departments.length === 0) return
     const mine = departments.find(d => d.id === user.departmentId)
     if (!mine) return
+    // Khoa mặc định không phải do người dùng nhập: cập nhật cả bản nguyên trạng để không tính là thay đổi.
     setForm(f => (f.departmentId ? f : { ...f, departmentId: String(mine.id) }))
+    setPristine(p => (p.departmentId ? p : { ...p, departmentId: String(mine.id) }))
   }, [open, user.departmentId, departments])
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
@@ -115,6 +122,12 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
     if (!form.scheduledAt) out.push('Thời gian chụp dự kiến')
     return out
   }, [mode, known, form])
+
+  const dirty = (Object.keys(form) as (keyof typeof form)[]).some(k => form[k] !== pristine[k])
+  const guard = useConfirmClose(open, dirty && !busy, onClose, {
+    title: 'Thoát mà không tạo chỉ định?',
+    message: 'Thông tin bạn đã nhập chưa được lưu. Thoát bây giờ thì sẽ mất.',
+  })
 
   if (!open) return null
 
@@ -261,14 +274,15 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
   }
 
   return (
+    <>
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={guard.requestClose}
       title="THÊM CA CHỤP"
       width={620}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>Hủy</Button>
+          <Button variant="ghost" onClick={guard.requestClose} disabled={busy}>Hủy</Button>
           <Button
             icon={<Plus size={12} />}
             // Chỉ khóa khi đang gửi hoặc không đủ quyền. Thiếu trường **không** khóa nút nữa —
@@ -568,6 +582,8 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
         </div>
       )}
     </Modal>
+    {guard.dialog}
+    </>
   )
 }
 

@@ -7,6 +7,7 @@ import { Eye, FileText, Stethoscope, X } from '@/shared/ui/Icon'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { can, deniedReason } from '@/shared/lib/auth'
 import { openStudyViewer } from '@/features/studies/api/viewerApi'
+import { useToast } from '@/shared/ui/Toast'
 import { fetchClinicalSnapshot } from '../api/clinicalApi'
 
 /** 5 tab lâm sàng. Thứ tự và tên đúng bản thiết kế. */
@@ -33,6 +34,7 @@ export function ClinicalModal({ open, onClose, row }: {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
   const [tab, setTab] = useState(0)
+  const toast = useToast()
   const { user } = useAuth()
   const canViewImage = can(user, 'study.viewImage')
 
@@ -223,7 +225,7 @@ export function ClinicalModal({ open, onClose, row }: {
                                     size="sm"
                                     icon={<Eye size={12} />}
                                     title="Xem ảnh trong OHIF"
-                                    onClick={() => openStudyViewer(row.study.id)}
+                                    onClick={() => void openStudyViewer(row.study.id, toast)}
                                   >
                                     Xem ảnh
                                   </Button>
