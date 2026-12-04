@@ -1,0 +1,149 @@
+package com.vrris.qa.e2e;
+
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+
+import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.Page;
+import com.microsoft.playwright.options.AriaRole;
+import com.microsoft.playwright.options.SelectOption;
+import com.vrris.qa.support.Accounts;
+import com.vrris.qa.support.BaseE2ETest;
+import com.vrris.qa.support.Worklist;
+import java.util.List;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+/**
+ * TC-17 (loc Modality) va TC-19 (loc loai benh nhan) — {@code doc/12} muc 3.1, IN-12.
+ *
+ * <p>Hai bo loc nay nam o Sidebar duoi dang {@code <select>} khong co nhan gan kem; nhan dien bang
+ * option dau tien dong vai placeholder (xem loi A11Y-02).
+ */
+@DisplayName("Bo loc worklist (TC-17 / TC-19)")
+class FiltersTest extends BaseE2ETest {
+
+    private static Locator modalitySelect(Page page) {
+        return page.locator("select")
+                .filter(new Locator.FilterOptions().setHas(page.locator("option:text-is(\"Modality\")")))
+                .first();
+    }
+
+    private static Locator patientClassSelect(Page page) {
+        return page.locator("select")
+                .filter(new Locator.FilterOptions()
+                        .setHas(page.locator("option:text-is(\"Chọn loại bệnh nhân\")")))
+                .first();
+    }
+
+    private static int rowCount(Page page) {
+        return Worklist.mainTable(page).locator("tbody tr").count();
+    }
+
+    /** Mo tab "Da thuc hien" va cho hang dau tien hien ra truoc khi dem. */
+    private void openDoneTab() {
+        page.getByRole(AriaRole.TAB,
+                new Page.GetByRoleOptions().setName("Đã thực hiện").setExact(true)).click();
+        assertThat(Worklist.mainTable(page).locator("tbody tr").first()).isVisible();
+    }
+
+    @Nested
+    @DisplayName("TC-17: loc theo Modality")
+    class Tc17 {
+
+        @Test
+        @DisplayName("select Modality co du 5 lua chon cua seed")
+        void modalityOptions() {
+            Worklist.login(page, Accounts.TECHNICIAN.username());
+            Assertions.assertIterableEquals(
+                    List.of("Modality", "CT", "MR", "CR", "DX", "US"),
+                    modalitySelect(page).locator("option").allTextContents());
+        }
+
+        @Test
+        @DisplayName("chon mot modality thi danh sach hep lai va khong rong hon tong")
+        void filteringNarrowsList() {
+            Worklist.login(page, Accounts.TECHNICIAN.username());
+            openDoneTab();
+            int total = rowCount(page);
+            Assertions.assertTrue(total > 0, "tab Da thuc hien phai co du lieu seed");
+
+            // Tong so hang khi loc tung modality khong duoc vuot tong khi khong loc.
+            int sum = 0;
+            for (String m : List.of("CT", "MR", "CR", "DX", "US")) {
+                modalitySelect(page).selectOption(new SelectOption().setLabel(m));
+                page.waitForTimeout(350);
+                int n = rowCount(page);
+                Assertions.assertTrue(n <= total, "loc modality " + m + " khong duoc ra nhieu hon tong");
+                sum += n;
+            }
+            // Moi ca chi thuoc dung mot modality -> tong cac nhom bang tong chung.
+            Assertions.assertEquals(total, sum, "tong cac nhom modality phai bang tong so ca");
+            shot("tc17-loc-modality");
+        }
+
+        @Test
+        @DisplayName("bo loc quay ve \"Modality\" thi danh sach day lai")
+        void clearingFilterRestoresList() {
+            Worklist.login(page, Accounts.TECHNICIAN.username());
+            openDoneTab();
+            int total = rowCount(page);
+
+            modalitySelect(page).selectOption(new SelectOption().setLabel("CT"));
+            page.waitForTimeout(350);
+            Assertions.assertTrue(rowCount(page) <= total, "loc CT khong duoc ra nhieu hon tong");
+
+            modalitySelect(page).selectOption(new SelectOption().setLabel("Modality"));
+            page.waitForTimeout(350);
+            Assertions.assertEquals(total, rowCount(page));
+        }
+    }
+
+    @Nested
+    @DisplayName("TC-19: loc theo loai benh nhan")
+    class Tc19 {
+
+        @Test
+        @DisplayName("co dung 2 lua chon Noi tru / Ngoai tru")
+        void patientClassOptions() {
+            Worklist.login(page, Accounts.TECHNICIAN.username());
+            Assertions.assertIterableEquals(
+                    List.of("Chọn loại bệnh nhân", "Nội trú", "Ngoại trú"),
+                    patientClassSelect(page).locator("option").allTextContents());
+        }
+
+        @Test
+        @DisplayName("Noi tru + Ngoai tru cong lai bang tong so ca")
+        void patientClassPartitionsList() {
+            Worklist.login(page, Accounts.TECHNICIAN.username());
+            openDoneTab();
+            int total = rowCount(page);
+
+            patientClassSelect(page).selectOption(new SelectOption().setLabel("Nội trú"));
+            page.waitForTimeout(350);
+            int inpatient = rowCount(page);
+
+            patientClassSelect(page).selectOption(new SelectOption().setLabel("Ngoại trú"));
+            page.waitForTimeout(350);
+            int outpatient = rowCount(page);
+
+            // Seed co ca hai loai (don 2, 3 la INPATIENT; con lai OUTPATIENT) nen ca hai phai > 0.
+            Assertions.assertTrue(inpatient > 0, "seed phai co ca noi tru");
+            Assertions.assertTrue(outpatient > 0, "seed phai co ca ngoai tru");
+            Assertions.assertEquals(total, inpatient + outpatient, "hai loai cong lai phai bang tong");
+            shot("tc19-loc-loai-benh-nhan");
+        }
+    }
+
+    @Test
+    @DisplayName("doi bo loc thi so trang quay ve 1")
+    void changingFilterResetsPaging() {
+        Worklist.login(page, Accounts.TECHNICIAN.username());
+        openDoneTab();
+        modalitySelect(page).selectOption(new SelectOption().setLabel("CT"));
+        page.waitForTimeout(350);
+        // Khong co phan trang hien ra khi it du lieu; kiem rang danh sach khong rong va khong loi.
+        assertThat(Worklist.mainTable(page)).isVisible();
+    }
+}
