@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.vrris</groupId>
+  <artifactId>ris-test-cases</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>jar</packaging>
+  <name>VR-RIS PACS — bo kiem thu chot cuoi</name>
+
+  <description>
+    Bo kiem thu chot cuoi truoc deploy, viet bang Java (JUnit 5 + Playwright for Java).
+
+    Chay tren MOCK MODE cua Frontend (VITE_API_MODE khong dat -> mac dinh 'mock', xem
+    Frontend/src/shared/api/client.ts). Nho vay toan bo luong nghiep vu kiem duoc ma KHONG can
+    backend, MySQL hay Docker — quan trong vi moi truong CI/container thuong khong co Docker.
+
+    Muon chay that vao backend: dat VITE_API_MODE=live va tro VITE_API_BASE_URL sang backend
+    truoc khi chay, khi do cac test phu thuoc du lieu seed V7/V8 moi dung.
+  </description>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <maven.compiler.release>21</maven.compiler.release>
+
+    <!--
+      1.63.0 la ban KHOP voi chromium-1243 da cai san trong container/CI image. Doi version thi
+      phai doi ca trinh duyet, neu khong Playwright se tu tai ban khac ve.
+    -->
+    <playwright.version>1.63.0</playwright.version>
+    <junit.version>5.11.4</junit.version>
+    <surefire.version>3.5.2</surefire.version>
+
+    <!--
+      Duong dan trinh duyet co san. De TRONG (mvn test -Dqa.chromium=) thi Playwright tim trinh
+      duyet trong PLAYWRIGHT_BROWSERS_PATH ben duoi; con muon no TU TAI ve thi phai bo luon bien
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD.
+    -->
+    <qa.chromium>/opt/pw-browsers/chromium</qa.chromium>
+    <qa.browsersPath>/opt/pw-browsers</qa.browsersPath>
+    <qa.port>5174</qa.port>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.microsoft.playwright</groupId>
+      <artifactId>playwright</artifactId>
+      <version>${playwright.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>${surefire.version}</version>
+        <configuration>
+          <!--
+            Mot JVM, mot trinh duyet, mot dev server cho ca lan chay. Chay song song se lam cac
+            test chuyen trang thai dam nhau vi chung dung chung du lieu mock trong localStorage.
+          -->
+          <forkCount>1</forkCount>
+          <reuseForks>true</reuseForks>
+          <systemPropertyVariables>
+            <qa.chromium>${qa.chromium}</qa.chromium>
+            <qa.port>${qa.port}</qa.port>
+          </systemPropertyVariables>
+          <environmentVariables>
+            <!-- Da co trinh duyet san; khong tai them ban thu hai. -->
+            <PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD>1</PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD>
+            <PLAYWRIGHT_BROWSERS_PATH>${qa.browsersPath}</PLAYWRIGHT_BROWSERS_PATH>
+            <!--
+              Container chay voi locale POSIX. Thieu dong nay thi tieng Viet trong LOI BAO
+              THAT BAI in ra thanh "Ch?a ??c" — viec khop van dung, chi la khong doc noi.
+            -->
+            <LANG>C.UTF-8</LANG>
+            <LC_ALL>C.UTF-8</LC_ALL>
+          </environmentVariables>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

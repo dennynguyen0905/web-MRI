@@ -92,7 +92,7 @@ export function WorklistPage() {
 
   const { visible: optionalCols, toggle: toggleOptional } = useOptionalColumns()
   const [columnFilterMode, setColumnFilterMode] = useState(false)
-  const [modal, setModal] = useState<null | 'ADD' | 'UPDATE' | 'HIS' | 'CLINICAL' | 'REPORT' | 'PRINT'>(null)
+  const [modal, setModal] = useState<null | 'ADD' | 'ADD_FOR_PATIENT' | 'UPDATE' | 'HIS' | 'CLINICAL' | 'REPORT' | 'PRINT'>(null)
   const [pendingTransition, setPendingTransition] = useState<Transition | null>(null)
   const [busyExport, setBusyExport] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -492,7 +492,7 @@ export function WorklistPage() {
             onClose={() => setSelectedId(null)}
             onUpdate={() => setModal('UPDATE')}
             onUpdateFromHis={() => setModal('HIS')}
-            onAddOrder={() => setModal('ADD')}
+            onAddOrder={() => setModal('ADD_FOR_PATIENT')}
             onClinical={() => openGated('clinical.view', 'CLINICAL')}
             onViewImage={() => openStudyViewer(selected.study.id)}
             onReport={() => setModal('REPORT')}
@@ -514,9 +514,11 @@ export function WorklistPage() {
       </div>
 
       <AddStudyModal
-        open={modal === 'ADD'}
+        open={modal === 'ADD' || modal === 'ADD_FOR_PATIENT'}
         onClose={() => setModal(null)}
         user={user}
+        // Mở từ panel bên phải thì đã biết bệnh nhân -> hiện thẳng hồ sơ, không bắt gõ lại.
+        patient={modal === 'ADD_FOR_PATIENT' ? (selected?.patient ?? null) : null}
         onCreated={refresh}
       />
       <UpdateStudyModal

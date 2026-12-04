@@ -3,10 +3,8 @@
 # Hay tai ve may sau moi phien lam viec.
 reports/
 
-# Phu thuoc va ket qua chay test
+# Ket qua build cua Maven
+target/
+
+# Con sot lai tu thoi bo test con viet bang TypeScript (da chuyen sang Java 2026-12-03)
 node_modules/
-test-results/
-playwright-report/
-blob-report/
-.playwright/
-coverage/
