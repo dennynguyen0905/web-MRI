@@ -1,6 +1,6 @@
 package com.vrris.pacs.dto.request;
 
-import com.vrris.pacs.enu.ConflictResolution;
+import com.vrris.pacs.enums.ConflictResolution;
 import jakarta.validation.constraints.NotNull;
 
 /**

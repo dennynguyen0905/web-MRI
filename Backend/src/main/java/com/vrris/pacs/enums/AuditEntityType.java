@@ -1,4 +1,4 @@
-package com.vrris.pacs.enu;
+package com.vrris.pacs.enums;
 
 /**
  * Loai doi tuong bi tac dong trong mot dong audit_log (cot "audit_log.entity_type", doc/02-erd.md

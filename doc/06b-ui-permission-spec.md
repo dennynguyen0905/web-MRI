@@ -64,7 +64,7 @@ dùng tới** — không tự tạo giao diện mới ngoài phạm vi được 
 
 | Permission | Vai trò | Màn hình còn thiếu | Story liên quan (`13-user-stories.md`) |
 |---|---|---|---|
-| ~~`study.cancel`~~ | `ADMIN`, `TECHNICIAN` | [OK] **Đã làm 2026-11-12** — nút "Hủy ca" ở `PatientPanel` (chỉ hiện khi ca `SCHEDULED`), mở `StudyTransitionDialog` bắt nhập lý do. `CANCELLED` đã vào `StudyStatus` Frontend và `T10` đã vào `stateMachine.ts` (backend `enu.StudyStatus` đã có `CANCELLED`) | US-KTV-08 |
+| ~~`study.cancel`~~ | `ADMIN`, `TECHNICIAN` | [OK] **Đã làm 2026-11-12** — nút "Hủy ca" ở `PatientPanel` (chỉ hiện khi ca `SCHEDULED`), mở `StudyTransitionDialog` bắt nhập lý do. `CANCELLED` đã vào `StudyStatus` Frontend và `T10` đã vào `stateMachine.ts` (backend `enums.StudyStatus` đã có `CANCELLED`) | US-KTV-08 |
 | `study.release` | `ADMIN` | Nút "Giải phóng khóa mềm" khi `ADMIN` muốn thực hiện T4 thay người đang đọc — Frontend hiện **không có khóa mềm** (`reading_user_id`/`approving_user_id`), nút T4 trong `ReportModal` hiện dùng chung `report.write` (chỉ `RADIOLOGIST`), không phân biệt được trường hợp `ADMIN` giải phóng khóa | US-ADMIN-06 |
 | `conflict.resolve` | `ADMIN`, `TECHNICIAN` | Màn "Danh sách lệch dữ liệu" (`identity_conflict`, ba lựa chọn `KEEP_RIS`/`TAKE_HIS`/`MANUAL_EDIT`) — `UpdateFromHisModal` hiện có **không phải** màn này | US-KTV-07, US-ADMIN-02, US-ADMIN-03 |
 | `bed.release` | `ADMIN`, `CLINICIAN` | Nút "Trả giường" (ra viện / bỏ vị trí) — API `POST /beds/{id}/release` và quyền đã có, chưa có nút nào gọi (`17-quan-ly-buong-giuong.md` mục 1, [HOÃN]) | — |

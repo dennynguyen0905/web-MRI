@@ -73,7 +73,7 @@ src/
 
 - **Mã trạng thái** dùng mã DB/API (`SCHEDULED/UNREAD/READING/READ/APPROVING/APPROVED`),
   nhãn tiếng Việt nằm trong `shared/lib/status.ts`. `CANCELLED` **chưa có** — còn [CHƯA CHỐT], khớp
-  `enu.StudyStatus` của backend (nợ kỹ thuật, `doc/12` TC-16).
+  `enums.StudyStatus` của backend (nợ kỹ thuật, `doc/12` TC-16).
 - **Tuổi** lấy `age` + `age_approximate` từ API: `~68` khi ngày sinh chỉ có năm/tháng, `—` khi
   không có ngày sinh. Không bao giờ ra `0` (`01-scope.md` mục 6 bước 10, TC-09).
 - **Chuyển trạng thái** sinh từ `shared/lib/stateMachine.ts` (T2–T9 theo `doc/03`), lọc tiếp theo

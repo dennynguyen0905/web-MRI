@@ -14,4 +14,3 @@ public record ExportDocumentResponse(
         Long patientId
 ) {
 }
-

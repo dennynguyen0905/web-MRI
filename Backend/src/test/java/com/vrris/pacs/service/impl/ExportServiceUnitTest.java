@@ -8,13 +8,13 @@ import com.vrris.pacs.dao.StudyDao;
 import com.vrris.pacs.dao.StudyLookupDao;
 import com.vrris.pacs.dto.request.ListExportEventRequest;
 import com.vrris.pacs.dto.response.ExportDocumentResponse;
-import com.vrris.pacs.enu.AuditAction;
-import com.vrris.pacs.enu.AuditEntityType;
-import com.vrris.pacs.enu.DobPrecision;
-import com.vrris.pacs.enu.Gender;
-import com.vrris.pacs.enu.Modality;
-import com.vrris.pacs.enu.PatientClass;
-import com.vrris.pacs.enu.StudyStatus;
+import com.vrris.pacs.enums.AuditAction;
+import com.vrris.pacs.enums.AuditEntityType;
+import com.vrris.pacs.enums.DobPrecision;
+import com.vrris.pacs.enums.Gender;
+import com.vrris.pacs.enums.Modality;
+import com.vrris.pacs.enums.PatientClass;
+import com.vrris.pacs.enums.StudyStatus;
 import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.mapper.PatientMapper;
 import com.vrris.pacs.model.AuditLog;
@@ -42,9 +42,13 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -69,6 +73,10 @@ class ExportServiceUnitTest {
     private PatientController patientController;
     private StudyController studyController;
 
+    /** Moc thoi gian co dinh: ten file CSV theo ngay khong con doi theo gio chay test. */
+    private static final Clock FIXED_CLOCK =
+            Clock.fixed(Instant.parse("2026-12-05T08:30:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"));
+
     @BeforeEach
     void setUp() {
         auditLogDao = mock(AuditLogDao.class);
@@ -79,14 +87,14 @@ class ExportServiceUnitTest {
         // Khong co transaction that trong unit test -> aspect ghi qua TransactionTemplate (REQUIRES_NEW)
         // tren transaction manager gia; auditLogDao.save van duoc goi dong bo nhu truoc.
         AuditLogAspect aspect = new AuditLogAspect(auditLogDao, new ObjectMapper(),
-                mock(org.springframework.transaction.PlatformTransactionManager.class));
+                mock(org.springframework.transaction.PlatformTransactionManager.class), FIXED_CLOCK);
 
-        PatientServiceImpl rawPatientService = new PatientServiceImpl(patientDao, mock(PatientMapper.class));
+        PatientServiceImpl rawPatientService = new PatientServiceImpl(patientDao, mock(PatientMapper.class), FIXED_CLOCK);
         AspectJProxyFactory patientProxyFactory = new AspectJProxyFactory(rawPatientService);
         patientProxyFactory.addAspect(aspect);
         proxiedPatientService = patientProxyFactory.getProxy();
 
-        StudyExportServiceImpl rawStudyExportService = new StudyExportServiceImpl(studyDao, studyLookupDao);
+        StudyExportServiceImpl rawStudyExportService = new StudyExportServiceImpl(studyDao, studyLookupDao, FIXED_CLOCK);
         AspectJProxyFactory studyProxyFactory = new AspectJProxyFactory(rawStudyExportService);
         studyProxyFactory.addAspect(aspect);
         StudyExportService proxiedStudyExportService = studyProxyFactory.getProxy();
@@ -158,6 +166,48 @@ class ExportServiceUnitTest {
         AuditLog log = captor.getValue();
         assertThat(log.getAction()).isEqualTo(AuditAction.EXPORT);
         assertThat(log.getPatientId()).isNull();
+    }
+
+    /**
+     * Duong nay truoc 2026-12-05 chay nho AuditLogAspect QUET cac tham so method de tim thuoc tinh
+     * "patientId" (ListExportEventRequest.patientId). Da bo nhanh suy luan do - service tu goi
+     * AuditContext.recordPatientId(...). Test giu lai hanh vi: in/xuat danh sach cua dung mot benh
+     * nhan thi audit_log phai co patient_id do.
+     */
+    @Test
+    void export_events_cua_mot_benh_nhan_ghi_audit_EXPORT_kem_patient_id() {
+        Patient p = fakePatient(101L, "BN-FAKE-201", "Nguyễn Văn Giả Một", LocalDate.of(1958, 1, 1), DobPrecision.YEAR);
+        when(patientDao.findById(101L)).thenReturn(Optional.of(p));
+
+        patientController.recordExportEvent(new ListExportEventRequest("PATIENTS", "EXPORT", 1, 101L));
+
+        ArgumentCaptor<AuditLog> captor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(auditLogDao).save(captor.capture());
+        AuditLog log = captor.getValue();
+        assertThat(log.getAction()).isEqualTo(AuditAction.EXPORT);
+        assertThat(log.getEntityType()).isEqualTo(AuditEntityType.PATIENT);
+        assertThat(log.getPatientId()).isEqualTo(101L);
+    }
+
+    /**
+     * Khoa viec tiem Clock (config.TimeConfig): truoc 2026-12-05 service goi LocalDate.now() truc
+     * tiep nen ten file va cot Tuoi doi theo ngay chay test - khong the khang dinh gia tri cu the.
+     * Voi FIXED_CLOCK = 2026-12-05 thi hai gia tri nay la xac dinh: ten file mang 20261205 va benh
+     * nhan sinh nam 1958 (dob_precision = YEAR) co tuoi "~68".
+     */
+    @Test
+    void clock_co_dinh_quyet_dinh_ten_file_va_cot_tuoi_khong_phu_thuoc_ngay_chay_test() {
+        Patient p = fakePatient(101L, "BN-FAKE-201", "Nguyễn Văn Giả Một", LocalDate.of(1958, 1, 1), DobPrecision.YEAR);
+        when(patientDao.search(any())).thenReturn(new PatientDao.SearchResult(List.of(p), 1));
+
+        ResponseEntity<org.springframework.core.io.Resource> response =
+                patientController.exportPatients(null, null, null, null);
+
+        assertThat(response.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION))
+                .contains("danh-sach-benh-nhan_20261205");
+        byte[] bytes = ((org.springframework.core.io.ByteArrayResource) response.getBody()).getByteArray();
+        String csv = new String(bytes, StandardCharsets.UTF_8);
+        assertThat(csv).contains("BN-FAKE-201,,Nguyễn Văn Giả Một,1958,YEAR,~68");
     }
 
     @Test

@@ -1,6 +1,6 @@
 package com.vrris.pacs.rule;
 
-import com.vrris.pacs.enu.DobPrecision;
+import com.vrris.pacs.enums.DobPrecision;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;

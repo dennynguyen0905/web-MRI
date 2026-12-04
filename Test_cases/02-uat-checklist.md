@@ -101,17 +101,17 @@ Bỏ qua vì: ______________________________________________
 ### Bước 8 — Xem danh sách lệch dữ liệu HIS↔RIS · **TC-08**
 > [CHƯA] **Frontend chưa có màn này** (`doc/01-scope` mục 11). Thay thế: xem bảng `identity_conflict`
 > bằng DBeaver.
-- [ ] `TEST0002`: thấy dòng `PENDING`, năm sinh RIS `1958` ≠ HIS `1952`
+- [ ] `BN2608473`: thấy dòng `PENDING`, năm sinh RIS `1958` ≠ HIS `1952`
 - [ ] Hệ thống **không** tự động ghi đè
 
 Bỏ qua vì: ______________________________________________
 
 ### Bước 9 — Kiểm cột Tuổi · **TC-09** quan trọng
 - [ ] Mở tab **Chờ** (cột "Tuổi" chỉ có ở tab này)
-- [ ] `TEST0001` (đủ ngày sinh) → tuổi **chính xác**, không có dấu `~`
-- [ ] `TEST0003` (chỉ tháng) → tuổi **xấp xỉ**, có dấu `~`
-- [ ] `TEST0002`, `TEST0008` (chỉ năm) → tuổi **xấp xỉ**, có dấu `~`
-- [ ] `TEST0005` (không có ngày sinh) → hiển thị `—`
+- [ ] `BN2608436` (đủ ngày sinh) → tuổi **chính xác**, không có dấu `~`
+- [ ] `BN2608484` (chỉ tháng) → tuổi **xấp xỉ**, có dấu `~`
+- [ ] `BN2608473`, `BN2608618` (chỉ năm) → tuổi **xấp xỉ**, có dấu `~`
+- [ ] `BN2608553` (không có ngày sinh) → hiển thị `—`
 - [ ] **KHÔNG ô nào hiển thị "0"**
 - [ ] Trỏ chuột vào tuổi xấp xỉ → tooltip "Tuổi xấp xỉ vì ngày sinh chỉ có năm hoặc tháng"
 

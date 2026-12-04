@@ -2,8 +2,8 @@ package com.vrris.pacs.rest;
 
 import com.vrris.pacs.dao.DepartmentDao;
 import com.vrris.pacs.dao.DeviceDao;
-import com.vrris.pacs.enu.DepartmentType;
-import com.vrris.pacs.enu.Modality;
+import com.vrris.pacs.enums.DepartmentType;
+import com.vrris.pacs.enums.Modality;
 import com.vrris.pacs.model.Department;
 import com.vrris.pacs.model.Device;
 import com.vrris.pacs.security.JwtService;

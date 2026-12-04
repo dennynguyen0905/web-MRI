@@ -1,6 +1,6 @@
 package com.vrris.pacs.integration;
 
-import com.vrris.pacs.enu.PatientClass;
+import com.vrris.pacs.enums.PatientClass;
 import com.vrris.pacs.integration.HisGateway.HisOrderSnapshot;
 import com.vrris.pacs.integration.impl.JsonFileHisGateway;
 import com.vrris.pacs.rule.RoomBedNamingRule;
@@ -44,10 +44,10 @@ class HisMockDataTest {
 
     @Test
     void ca_noi_tru_cua_his_khop_dung_vi_tri_trong_seed_ris() {
-        // TEST0003 co san chi dinh noi tru o RIS (V7 + V12: buong 202, giuong 202.1, khoa Noi): HIS va RIS phai
+        // BN2608484 co san chi dinh noi tru o RIS (V7 + V12: buong 202, giuong 202.1, khoa Noi): HIS va RIS phai
         // cung noi, neu khong ca "cap nhat tu HIS" luon bao lech vi tri.
         HisOrderSnapshot order = gateway.findOrder("HISO2026110500011").orElseThrow();
-        assertThat(order.patientCode()).isEqualTo("TEST0003");
+        assertThat(order.patientCode()).isEqualTo("BN2608484");
         assertThat(order.pointOfCare()).isEqualTo("NOI");
         assertThat(order.room()).isEqualTo("202");
         assertThat(order.bed()).isEqualTo("202.1");

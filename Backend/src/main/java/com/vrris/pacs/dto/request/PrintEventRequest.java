@@ -1,6 +1,6 @@
 package com.vrris.pacs.dto.request;
 
-import com.vrris.pacs.enu.PrintSection;
+import com.vrris.pacs.enums.PrintSection;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 

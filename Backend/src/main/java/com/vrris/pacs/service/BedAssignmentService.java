@@ -2,7 +2,7 @@ package com.vrris.pacs.service;
 
 import com.vrris.pacs.dto.request.BedAssignRequest;
 import com.vrris.pacs.dto.response.BedAssignmentResponse;
-import com.vrris.pacs.enu.PatientClass;
+import com.vrris.pacs.enums.PatientClass;
 
 import java.util.Optional;
 

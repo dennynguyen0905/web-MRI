@@ -63,15 +63,15 @@ class AgeDisplayTest extends BaseE2ETest {
     @DisplayName("tuoi xap xi co tien to ~ va tooltip giai thich (qua panel)")
     void approximateAgeHasTildeAndTooltip() {
         // Cot "Tuổi" chi co o tab "Chờ", nhung 3 ca SCHEDULED cua seed deu thuoc benh nhan co ngay
-        // sinh DAY. Cac benh nhan xap xi (TEST0002/TEST0003 = YEAR/MONTH, TEST0008 = YEAR) nam o
+        // sinh DAY. Cac benh nhan xap xi (BN2608473/BN2608484 = YEAR/MONTH, BN2608618 = YEAR) nam o
         // tab "Đã thực hiện". Panel ben phai cung dung `formatAge` nen kiem o day la kiem dung
         // ham do.
         Worklist.login(page, Accounts.TECHNICIAN.username());
         page.getByRole(AriaRole.TAB,
                 new Page.GetByRoleOptions().setName("Đã thực hiện").setExact(true)).click();
 
-        // Tim benh nhan TEST0008 (dob_precision = YEAR) bang o tim kiem tren thanh tren.
-        page.getByPlaceholder("Mã bệnh nhân").first().fill("TEST0008");
+        // Tim benh nhan BN2608618 (dob_precision = YEAR) bang o tim kiem tren thanh tren.
+        page.getByPlaceholder("Mã bệnh nhân").first().fill("BN2608618");
         page.keyboard().press("Enter");
         assertThat(Worklist.rows(page).first()).isVisible();
         Worklist.rows(page).first().click();
@@ -90,7 +90,7 @@ class AgeDisplayTest extends BaseE2ETest {
         Worklist.login(page, Accounts.TECHNICIAN.username());
         page.getByRole(AriaRole.TAB,
                 new Page.GetByRoleOptions().setName("Đã thực hiện").setExact(true)).click();
-        page.getByPlaceholder("Mã bệnh nhân").first().fill("TEST0001");
+        page.getByPlaceholder("Mã bệnh nhân").first().fill("BN2608436");
         page.keyboard().press("Enter");
         assertThat(Worklist.rows(page).first()).isVisible();
         Worklist.rows(page).first().click();

@@ -109,13 +109,13 @@ Field không liệt kê (8, 13, 14, 16, 19, 20, 21): không dùng trong 8 tuần
 | # | Tên field | Kiểu | R/O | Ví dụ (giả) | Cột RIS | RIS dùng 8 tuần? | Ghi chú |
 |---|---|---|---|---|---|---|---|
 | 1 | Set ID | SI | O | `1` | — | — | |
-| 3 | **Patient Identifier List** | CX (lặp) | R | `TEST0001^^^VRRIS^PI~GIA0000000001^^^BHXH^BHXH` | `patient.patient_code`, `patient.social_insurance_no` | [OK] | **Khóa đối chiếu chính** — chỉ lấy repetition có type code `PI`; `BHXH` là khóa phụ. Chi tiết: `04-his-ris-reconciliation.md` mục 1 |
-| 5 | **Patient Name** | XPN (lặp) | R | `Nguyễn^Văn^Giả A` | `patient.full_name` | [OK] | Family^Given^Middle. Quy tắc ghép: mục 7 |
+| 3 | **Patient Identifier List** | CX (lặp) | R | `BN2608436^^^VRRIS^PI~HT4011213593422^^^BHXH^BHXH` | `patient.patient_code`, `patient.social_insurance_no` | [OK] | **Khóa đối chiếu chính** — chỉ lấy repetition có type code `PI`; `BHXH` là khóa phụ. Chi tiết: `04-his-ris-reconciliation.md` mục 1 |
+| 5 | **Patient Name** | XPN (lặp) | R | `Nguyễn^Văn^Hùng` | `patient.full_name` | [OK] | Family^Given^Middle. Quy tắc ghép: mục 7 |
 | 7 | **Date/Time of Birth** | TS | R (RIS yêu cầu, HL7 chuẩn là O) | `19580315` | `patient.date_of_birth` + `dob_precision` | [OK] | Độ dài biến đổi (4/6/8 ký tự) → `dob_precision` (mục 7) |
 | 8 | **Administrative Sex** | IS | R (RIS yêu cầu) | `M` | `patient.gender` | [OK] | `M`/`F`/`O`/`U` — chuẩn hóa ở mục 7 |
 | 10 | Race | CE (lặp) | O | — | — | — | RIS không có cột tương ứng, bỏ qua |
-| 11 | Patient Address | XAD (lặp) | O | `Địa chỉ giả 1^^^^` | `patient.address` | [OK] (mức thấp) | Tự đồng bộ, không chặn (`04-…` mục 2.1) |
-| 13 | Phone Number – Home | XTN (lặp) | O | `0900000001` | `patient.phone` | [OK] (mức thấp) | Như trên |
+| 11 | Patient Address | XAD (lặp) | O | `Số 14 ngõ 68 đường Cầu Giấy, phường Quan Hoa, quận Cầu Giấy, Hà Nội^^^^` | `patient.address` | [OK] (mức thấp) | Tự đồng bộ, không chặn (`04-…` mục 2.1) |
+| 13 | Phone Number – Home | XTN (lặp) | O | `0335356056` | `patient.phone` | [OK] (mức thấp) | Như trên |
 | 16 | Marital Status | CE | O | — | — | — | Không dùng |
 | 18 | Patient Account Number | CX | O | — | — | — | Không dùng — RIS không có khái niệm "account number" riêng ngoài `patient_code` |
 | 22 | Ethnic Group | CE (lặp) | O | — | — | — | Không dùng |
@@ -133,7 +133,7 @@ Field không liệt kê (2, 4, 6, 9, 12, 14, 15, 17, 19, 20, 21, 23+): deprecate
 | 7 | Attending Doctor | XCN (lặp) | O | — | — | — | RIS chỉ có một "bác sĩ chỉ định", không phân biệt attending/referring — dùng field 8 |
 | 8 | **Referring Doctor** | XCN (lặp) | O (RIS coi là nên có) | `BS^Chỉ Định A (giả)` | `imaging_order.ordering_doctor_name` | [OK] | Tên tự do trong 8 tuần (`02-erd.md` mục 9) — RIS chỉ lấy phần tên hiển thị, không tách thành `app_user` |
 | 10 | Hospital Service | IS | O | — | — | — | Không dùng |
-| **19** | **Visit Number** | CX | O | `VV0001` | `imaging_order.visit_code` | [OK] | **Đề xuất mới của tài liệu này** — `02-erd.md` mục 4.9 chưa ánh xạ `visit_code` sang field HL7 nào; đây là chỗ hợp lý nhất (mã LSVV = một lần vào viện). [CHƯA CHỐT] Chưa xác nhận |
+| **19** | **Visit Number** | CX | O | `VV261029001` | `imaging_order.visit_code` | [OK] | **Đề xuất mới của tài liệu này** — `02-erd.md` mục 4.9 chưa ánh xạ `visit_code` sang field HL7 nào; đây là chỗ hợp lý nhất (mã LSVV = một lần vào viện). [CHƯA CHỐT] Chưa xác nhận |
 | 44 | Admit Date/Time | TS | O | — | — | — | Không dùng |
 
 ### 3.4. `ORC` — Common Order
@@ -209,19 +209,19 @@ Chưa dùng trong 8 tuần. Giữ chỗ cho ghi chú tự do (ví dụ lý do h�
 
 ## 5. Message mẫu nguyên văn
 
-Ký tự phân cách: `|^~\&` (mục 0 MSH-2). **Mỗi segment dưới đây kết thúc bằng `\r` (0x0D, carriage return), không phải `\n`** — đây là quy ước bắt buộc của khung MLLP (mục 10.1), lỗi hay gặp nhất khi tự tay ghép message là dùng nhầm `\n`. Trong khối code dưới đây, mỗi segment được viết trên một dòng để dễ đọc; khi gửi qua MLLP thật phải nối bằng `\r`, dòng cuối cũng có `\r`. Dữ liệu bệnh nhân dùng mã giả `TEST0010`/`TEST0001`, không phải dữ liệu thật.
+Ký tự phân cách: `|^~\&` (mục 0 MSH-2). **Mỗi segment dưới đây kết thúc bằng `\r` (0x0D, carriage return), không phải `\n`** — đây là quy ước bắt buộc của khung MLLP (mục 10.1), lỗi hay gặp nhất khi tự tay ghép message là dùng nhầm `\n`. Trong khối code dưới đây, mỗi segment được viết trên một dòng để dễ đọc; khi gửi qua MLLP thật phải nối bằng `\r`, dòng cuối cũng có `\r`. Dữ liệu bệnh nhân dùng mã giả `BN2609135`/`BN2608436`, không phải dữ liệu thật.
 
-### 5.1. `ORM^O01` — chỉ định mới (`NW`), khớp seed `TEST0001`
+### 5.1. `ORM^O01` — chỉ định mới (`NW`), khớp seed `BN2608436`
 
 ```text
 MSH|^~\&|MOCK_HIS|BV_GIA_DINH_FAKE|VRRIS|VRRIS_RIS|20261105103000||ORM^O01|HISMSG00001234|T|2.5.1|||AL|AL|VN|UNICODE UTF-8
-PID|1|TEST0001^^^VRRIS^PI~GIA0000000001^^^BHXH^BHXH|TEST0001^^^VRRIS^PI|Nguyễn^Văn^Giả A|19580315|M|||Địa chỉ giả 1^^^^|||0900000001
-PV1|1|O|^^^BV_GIA_DINH_FAKE|||BS^Chỉ Định A (giả)||||||||||||VV0001
+PID|1|BN2608436^^^VRRIS^PI~HT4011213593422^^^BHXH^BHXH|BN2608436^^^VRRIS^PI|Nguyễn^Văn^Hùng|19580315|M|||Số 14 ngõ 68 đường Cầu Giấy, phường Quan Hoa, quận Cầu Giấy, Hà Nội^^^^|||0335356056
+PV1|1|O|^^^BV_GIA_DINH_FAKE|||BS^Chỉ Định A (giả)||||||||||||VV261029001
 ORC|NW|HISO2026110500007|PH20261105001||||||20261105103000
 OBR|1|HISO2026110500007|PH20261105001|CT-NGUC^Chụp CT ngực^VRRIS||20261106080000|||||||||||||||Đau đầu đột ngột (dữ liệu giả)
 ```
 
-> Field `PID-5` dùng dấu `^` để tách Family^Given^Middle: `Nguyễn^Văn^Giả A` (Family = "Nguyễn", Given = "Văn", Middle = "Giả A") — xem quy tắc ghép ngược lại ở mục 7. `PID-3` có hai repetition (ngăn cách bằng `~`): identifier `PI` (khóa chính) và `BHXH` (khóa phụ).
+> Field `PID-5` dùng dấu `^` để tách Family^Given^Middle: `Nguyễn^Văn^Hùng` (Family = "Nguyễn", Given = "Văn", Middle = "Hùng") — xem quy tắc ghép ngược lại ở mục 7. `PID-3` có hai repetition (ngăn cách bằng `~`): identifier `PI` (khóa chính) và `BHXH` (khóa phụ).
 
 ### 5.2. `ACK` (`AA`) cho `ORM^O01` ở trên
 
@@ -234,7 +234,7 @@ MSA|AA|HISMSG00001234|Đã nhận chỉ định, tạo imaging_order PH202611050
 
 ```text
 MSH|^~\&|VRRIS|VRRIS_RIS|MOCK_HIS|BV_GIA_DINH_FAKE|20261106094500||ORU^R01|RISMSG00005566|T|2.5.1
-PID|1|TEST0001^^^VRRIS^PI|Nguyễn^Văn^Giả A|19580315|M
+PID|1|BN2608436^^^VRRIS^PI|Nguyễn^Văn^Hùng|19580315|M
 PV1|1|O|^^^BV_GIA_DINH_FAKE
 ORC|NW|HISO2026110500007|PH20261105001
 OBR|1|HISO2026110500007|PH20261105001|CT-NGUC^Chụp CT ngực^VRRIS|||20261106080000||||||||||||||F
@@ -332,7 +332,7 @@ public interface HisGateway {
         String socialInsuranceNo,   // PID-3 (BHXH), nullable
         String fullName,            // PID-5, đã ghép
         LocalDate dateOfBirth,      // PID-7, nullable
-        DobPrecision dobPrecision,  // suy từ độ dài PID-7 — enu.DobPrecision đã có sẵn
+        DobPrecision dobPrecision,  // suy từ độ dài PID-7 — enums.DobPrecision đã có sẵn
         String gender,              // PID-8, đã chuẩn hóa M|F|O|U
         String address,             // PID-11, nullable
         String phone,               // PID-13, nullable
@@ -398,15 +398,15 @@ public interface HisGateway {
 [
   {
     "hisOrderId": "HISO2026110500007",
-    "patientCode": "TEST0001",
-    "socialInsuranceNo": "GIA0000000001",
-    "fullName": "Nguyễn Văn Giả A",
+    "patientCode": "BN2608436",
+    "socialInsuranceNo": "HT4011213593422",
+    "fullName": "Nguyễn Văn Hùng",
     "dateOfBirth": "1958-03-15",
     "dobPrecision": "DAY",
     "gender": "M",
-    "address": "Địa chỉ giả 1",
-    "phone": "0900000001",
-    "visitCode": "VV0001",
+    "address": "Số 14 ngõ 68 đường Cầu Giấy, phường Quan Hoa, quận Cầu Giấy, Hà Nội",
+    "phone": "0335356056",
+    "visitCode": "VV261029001",
     "patientClass": "OUTPATIENT",
     "room": null,
     "bed": null,
@@ -418,15 +418,15 @@ public interface HisGateway {
   },
   {
     "hisOrderId": "HISO2026110500008",
-    "patientCode": "TEST0002",
-    "socialInsuranceNo": "GIA0000000002",
-    "fullName": "Lê Thị Giả B",
+    "patientCode": "BN2608473",
+    "socialInsuranceNo": "GD3302870614638",
+    "fullName": "Lê Thị Hương",
     "dateOfBirth": "1952-01-01",
     "dobPrecision": "YEAR",
     "gender": "F",
-    "address": "Địa chỉ giả 2 (đã đổi, dữ liệu giả)",
-    "phone": "0900000002",
-    "visitCode": "VV0002",
+    "address": "Tổ 7, phường Thanh Bình, thành phố Hải Dương, tỉnh Hải Dương (đã đổi, dữ liệu giả)",
+    "phone": "0331777036",
+    "visitCode": "VV261030001",
     "patientClass": "OUTPATIENT",
     "room": null,
     "bed": null,
@@ -438,15 +438,15 @@ public interface HisGateway {
   },
   {
     "hisOrderId": "HISO2026110500009",
-    "patientCode": "TEST0009",
+    "patientCode": "BN2609124",
     "socialInsuranceNo": null,
-    "fullName": "Phan Văn Giả I",
+    "fullName": "Phan Văn Dũng",
     "dateOfBirth": null,
     "dobPrecision": "DAY",
     "gender": "U",
     "address": null,
     "phone": null,
-    "visitCode": "VV0009",
+    "visitCode": "VV261106001",
     "patientClass": "INPATIENT",
     "pointOfCare": "NGOAI",
     "room": "301",
@@ -460,7 +460,7 @@ public interface HisGateway {
 ]
 ```
 
-> Bản ghi thứ hai (`TEST0002`, năm sinh HIS = `1952`) **cố ý** tái hiện known issue ở README mục 2.5 (so với seed `TEST0002` thật trong `V7__seed_demo_data.sql` là `1958-01-01 YEAR`) — dùng để test ngay quy tắc `04-his-ris-reconciliation.md` RC-02 mà không cần chờ HIS thật. Bản ghi thứ ba (`TEST0009`, ngày sinh `null`) tái hiện RC-03 (bệnh nhân mới, thiếu ngày sinh). Agent 2 có thể thêm bản ghi để phủ các RC-xx còn lại khi sinh file thật.
+> Bản ghi thứ hai (`BN2608473`, năm sinh HIS = `1952`) **cố ý** tái hiện known issue ở README mục 2.5 (so với seed `BN2608473` thật trong `V7__seed_demo_data.sql` là `1958-01-01 YEAR`) — dùng để test ngay quy tắc `04-his-ris-reconciliation.md` RC-02 mà không cần chờ HIS thật. Bản ghi thứ ba (`BN2609124`, ngày sinh `null`) tái hiện RC-03 (bệnh nhân mới, thiếu ngày sinh). Agent 2 có thể thêm bản ghi để phủ các RC-xx còn lại khi sinh file thật.
 
 ### 9.3. Mapping JSON ↔ HL7 ↔ RIS
 
@@ -589,7 +589,7 @@ sequenceDiagram
 - [ ] Nhóm xác nhận bốn giá trị `ORC-1` và hệ quả (mục 1, 4), đặc biệt nhánh `DC` còn thiếu chuyển trạng thái tương ứng.
 - [ ] Chốt cách xử lý `OBR-18`/`accession_number` ở mục 6 (hướng (a) hay (b)).
 - [x] Sửa `HisGateway`/`HisOrderSnapshot` trong `Backend/.../integration/` theo đề xuất mục 8.3 — **đã làm (Agent 2, 2026-11-05)**: record 17 field đúng như đề xuất, `JsonFileHisGateway` đọc thật từ `his-orders.json` (ObjectMapper riêng, không dùng bean Jackson SNAKE_CASE của Spring — xem mục 8.3 cập nhật). `rule/IdentityReconciler` (đối chiếu thật) **chưa làm** — nằm ngoài phạm vi `doc/12-seed-data-va-kich-ban-demo.md`.
-- [x] Agent 2 sinh file `his-orders.json` thật theo schema mục 9 — **đã làm**: 7 bản ghi tại `Backend/src/main/resources/his-mock/his-orders.json`, phủ khớp hoàn toàn (TEST0001, TEST0006), lệch ngày sinh (TEST0002, đúng known issue README 2.5), lệch họ tên (TEST0003, kiểu RC-01), lệch giới tính (TEST0007, kiểu RC-12), bệnh nhân mới (TEST0009, kiểu case B mục 1.1 của `04-his-ris-reconciliation.md`), trùng BHXH khác người (TEST0010, kiểu RC-07/case C). Năm `imaging_order` nối `his_order_id` tương ứng ở `database/migrations/V8__rbac_and_demo_extras.sql`. Chi tiết: `doc/12-seed-data-va-kich-ban-demo.md` mục 3.2. Chưa phủ hết RC-01…RC-19 (ví dụ RC-05, RC-06 cần `his_patient_id` — field không có trong `HisOrderSnapshot` — và các ca thuần đối chiếu sau khi đã khớp khóa như RC-09/RC-10/RC-11/RC-13/RC-14 không cần đi qua `HisGateway`) — xem `doc/12-seed-data-va-kich-ban-demo.md` mục 3.1 để biết test case nào dùng nguồn nào.
+- [x] Agent 2 sinh file `his-orders.json` thật theo schema mục 9 — **đã làm**: 7 bản ghi tại `Backend/src/main/resources/his-mock/his-orders.json`, phủ khớp hoàn toàn (BN2608436, BN2608575), lệch ngày sinh (BN2608473, đúng known issue README 2.5), lệch họ tên (BN2608484, kiểu RC-01), lệch giới tính (BN2608587, kiểu RC-12), bệnh nhân mới (BN2609124, kiểu case B mục 1.1 của `04-his-ris-reconciliation.md`), trùng BHXH khác người (BN2609135, kiểu RC-07/case C). Năm `imaging_order` nối `his_order_id` tương ứng ở `database/migrations/V8__rbac_and_demo_extras.sql`. Chi tiết: `doc/12-seed-data-va-kich-ban-demo.md` mục 3.2. Chưa phủ hết RC-01…RC-19 (ví dụ RC-05, RC-06 cần `his_patient_id` — field không có trong `HisOrderSnapshot` — và các ca thuần đối chiếu sau khi đã khớp khóa như RC-09/RC-10/RC-11/RC-13/RC-14 không cần đi qua `HisGateway`) — xem `doc/12-seed-data-va-kich-ban-demo.md` mục 3.1 để biết test case nào dùng nguồn nào.
 - [ ] Xuất `diagrams/08-hl7-message-spec.png` khớp `.mmd` (mục 11).
 
 ## 13. Câu hỏi còn mở

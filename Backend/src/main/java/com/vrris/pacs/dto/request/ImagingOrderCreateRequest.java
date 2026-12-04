@@ -1,6 +1,6 @@
 package com.vrris.pacs.dto.request;
 
-import com.vrris.pacs.enu.PatientClass;
+import com.vrris.pacs.enums.PatientClass;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;

@@ -1,6 +1,6 @@
 package com.vrris.pacs.dto.response;
 
-import com.vrris.pacs.enu.StudyStatus;
+import com.vrris.pacs.enums.StudyStatus;
 
 import java.time.LocalDateTime;
 

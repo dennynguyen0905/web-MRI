@@ -2,13 +2,13 @@ package com.vrris.pacs.service;
 
 import com.vrris.pacs.dto.request.StudyCreateRequest;
 import com.vrris.pacs.dto.request.StudyUpdateRequest;
+import com.vrris.pacs.dto.request.WorklistFilterRequest;
 import com.vrris.pacs.dto.response.StatusCountsResponse;
 import com.vrris.pacs.dto.response.StudyDetailResponse;
 import com.vrris.pacs.dto.response.StudyPageResponse;
 import com.vrris.pacs.dto.response.StudyResponse;
 import com.vrris.pacs.dto.response.ViewerLinkResponse;
 
-import java.time.LocalDate;
 import java.util.List;
 
 public interface StudyService {
@@ -16,34 +16,29 @@ public interface StudyService {
     /**
      * Worklist IN-07 (GET /studies, ban rut gon - response van la StudyResponse, chua ghep
      * patient/order/service_item/device/report nhu WorklistRow day du cua doc/api/openapi.yaml,
-     * xem Javadoc StudyController). Moi tham so null/rong (hoac danh sach rong) = khong loc theo
-     * dieu kien do.
+     * xem Javadoc StudyController). Moi truong null/rong cua filter (hoac danh sach rong) = khong
+     * loc theo dieu kien do - xem Javadoc dto.request.WorklistFilterRequest.
      *
-     * tab: "PENDING" (chi SCHEDULED) | "DONE" (cac trang thai con lai) | null (ca hai, dung cho
-     * "cac ca khac cua cung benh nhan"). Ket hop AND voi status neu ca hai cung duoc truyen.
-     * timeField: "SCHEDULED" | "ORDERED" | "COMPLETED" (mac dinh SCHEDULED khi rong), quyet dinh
-     * cot nao dung voi dateFrom/dateTo (ca hai gom luon ngay bien, theo gio dia phuong).
-     * departmentId: id khoa/nhom, tu dong gom nhanh con (rule.DepartmentTreeExpander).
+     * filter.tab: "PENDING" (chi SCHEDULED) | "DONE" (cac trang thai con lai) | null (ca hai, dung
+     * cho "cac ca khac cua cung benh nhan"). Ket hop AND voi filter.status neu ca hai cung co.
+     * filter.timeField: "SCHEDULED" | "ORDERED" | "COMPLETED" (mac dinh SCHEDULED khi rong), quyet
+     * dinh cot nao dung voi dateFrom/dateTo (ca hai gom luon ngay bien, theo gio dia phuong).
+     * filter.departmentId: id khoa/nhom, tu dong gom nhanh con (rule.DepartmentTreeExpander).
      * Gia tri enum sai (tab/status/modality/patientClass/timeField) -> ApiException
      * (VALIDATION_ERROR, 400), giong cach da lam voi status o ban rut gon truoc day.
      */
-    StudyPageResponse search(String tab, List<String> status, List<Long> departmentId, List<Long> deviceId,
-                              String modality, String patientClass, String timeField, LocalDate dateFrom,
-                              LocalDate dateTo, String patientCode, String fullName, String visitCode,
-                              String orderCode, Integer page, Integer pageSize, String sort);
+    StudyPageResponse search(WorklistFilterRequest filter, Integer page, Integer pageSize, String sort);
 
     /**
-     * IN-09 (GET /studies/status-counts): dem so ca theo 7 nhom trang thai cua enu.StudyStatus, ap
+     * IN-09 (GET /studies/status-counts): dem so ca theo 7 nhom trang thai cua enums.StudyStatus, ap
      * dung CUNG bo dieu kien loc voi search() TRU tab/status/page/pageSize/sort (khop doc/api/openapi.yaml
      * operationId getStudyStatusCounts: "ap dung cung bo filter voi GET /studies, tru status va
-     * tab"). Tham so con lai giong het search() va duoc chuan hoa theo cach giong nhau (department
-     * gom nhanh con, modality/patientClass/timeField validate theo enum). Trang thai khong co ca
-     * nao van tra 0 (khong bi thieu key trong by_status).
+     * tab"). Nhan cung WorklistFilterRequest voi search() va chuan hoa theo cach giong nhau
+     * (department gom nhanh con, modality/patientClass/timeField validate theo enum); hai truong
+     * filter.tab/filter.status bi BO QUA o day. Trang thai khong co ca nao van tra 0 (khong bi
+     * thieu key trong by_status).
      */
-    StatusCountsResponse getStatusCounts(List<Long> departmentId, List<Long> deviceId, String modality,
-                                          String patientClass, String timeField, LocalDate dateFrom,
-                                          LocalDate dateTo, String patientCode, String fullName,
-                                          String visitCode, String orderCode);
+    StatusCountsResponse getStatusCounts(WorklistFilterRequest filter);
 
     /**
      * Chi tiet mot ca chup (IN-08, GET /studies/{id}), khop schema "StudyDetail" doc/api/openapi.yaml:

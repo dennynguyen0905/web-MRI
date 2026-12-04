@@ -9,12 +9,12 @@ import com.vrris.pacs.dto.request.ConflictResolutionRequest;
 import com.vrris.pacs.dto.response.IdentityConflictPageResponse;
 import com.vrris.pacs.dto.response.IdentityConflictResponse;
 import com.vrris.pacs.dto.response.UserRef;
-import com.vrris.pacs.enu.AuditAction;
-import com.vrris.pacs.enu.AuditEntityType;
-import com.vrris.pacs.enu.ConflictResolution;
-import com.vrris.pacs.enu.ConflictSource;
-import com.vrris.pacs.enu.DobPrecision;
-import com.vrris.pacs.enu.Gender;
+import com.vrris.pacs.enums.AuditAction;
+import com.vrris.pacs.enums.AuditEntityType;
+import com.vrris.pacs.enums.ConflictResolution;
+import com.vrris.pacs.enums.ConflictSource;
+import com.vrris.pacs.enums.DobPrecision;
+import com.vrris.pacs.enums.Gender;
 import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.mapper.IdentityConflictMapper;
 import com.vrris.pacs.model.AppUser;
@@ -25,6 +25,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -54,14 +55,16 @@ public class IdentityConflictServiceImpl implements IdentityConflictService {
     private final PatientDao patientDao;
     private final AppUserDao appUserDao;
     private final IdentityConflictMapper identityConflictMapper;
+    private final Clock clock;
 
     // Khởi tạo service với các DAO liên quan (lệch dữ liệu, bệnh nhân, người dùng) và mapper.
     public IdentityConflictServiceImpl(IdentityConflictDao identityConflictDao, PatientDao patientDao,
-                                        AppUserDao appUserDao, IdentityConflictMapper identityConflictMapper) {
+                                        AppUserDao appUserDao, IdentityConflictMapper identityConflictMapper, Clock clock) {
         this.identityConflictDao = identityConflictDao;
         this.patientDao = patientDao;
         this.appUserDao = appUserDao;
         this.identityConflictMapper = identityConflictMapper;
+        this.clock = clock;
     }
 
     // Tra cứu danh sách lệch dữ liệu HIS/RIS theo điều kiện lọc (trạng thái, nguồn, trường, bệnh nhân, thời gian), có phân trang và sắp xếp.
@@ -132,7 +135,7 @@ public class IdentityConflictServiceImpl implements IdentityConflictService {
 
         conflict.setResolution(request.resolution());
         conflict.setResolvedByUserId(appUserDao.findByUsername(currentUsername()).map(AppUser::getId).orElse(null));
-        conflict.setResolvedAt(LocalDateTime.now());
+        conflict.setResolvedAt(LocalDateTime.now(clock));
         return toResponse(identityConflictDao.save(conflict));
     }
 
@@ -151,7 +154,6 @@ public class IdentityConflictServiceImpl implements IdentityConflictService {
         rejectDuplicateIdentity(patient, fieldName, newValue);
         applyFieldValue(patient, fieldName, newValue);
 
-        patient.setUpdatedAt(LocalDateTime.now());
         patient.setUpdatedBy(currentUsername());
         patientDao.save(patient);
 
@@ -268,7 +270,7 @@ public class IdentityConflictServiceImpl implements IdentityConflictService {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "IDENTITY_CONFLICT_VALUE_INVALID",
                     "Ngay sinh '" + rawValue + "' khong ton tai");
         }
-        if (dob.isAfter(LocalDate.now()) || dob.getYear() < MIN_BIRTH_YEAR) {
+        if (dob.isAfter(LocalDate.now(clock)) || dob.getYear() < MIN_BIRTH_YEAR) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "IDENTITY_CONFLICT_VALUE_INVALID",
                     "Ngay sinh '" + rawValue + "' nam ngoai khoang hop le (" + MIN_BIRTH_YEAR + " den hom nay)");
         }

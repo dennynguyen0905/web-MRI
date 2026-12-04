@@ -9,4 +9,3 @@ public record UserRefResponse(
         String fullName
 ) {
 }
-

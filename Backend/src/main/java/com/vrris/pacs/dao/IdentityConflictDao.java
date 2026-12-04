@@ -1,7 +1,7 @@
 package com.vrris.pacs.dao;
 
-import com.vrris.pacs.enu.ConflictResolution;
-import com.vrris.pacs.enu.ConflictSource;
+import com.vrris.pacs.enums.ConflictResolution;
+import com.vrris.pacs.enums.ConflictSource;
 import com.vrris.pacs.model.IdentityConflict;
 
 import java.time.LocalDateTime;

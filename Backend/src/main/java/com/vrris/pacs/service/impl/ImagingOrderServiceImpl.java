@@ -3,6 +3,7 @@ package com.vrris.pacs.service.impl;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.vrris.pacs.audit.AuditContext;
 import com.vrris.pacs.audit.Audited;
 import com.vrris.pacs.dao.AppUserDao;
 import com.vrris.pacs.dao.ClinicalSnapshotDao;
@@ -16,12 +17,12 @@ import com.vrris.pacs.dto.response.ClinicalSnapshotResponse;
 import com.vrris.pacs.dto.response.ImagingOrderPageResponse;
 import com.vrris.pacs.dto.response.ImagingOrderResponse;
 import com.vrris.pacs.dto.response.StudyResponse;
-import com.vrris.pacs.enu.AuditAction;
-import com.vrris.pacs.enu.AuditEntityType;
-import com.vrris.pacs.enu.OrderSource;
-import com.vrris.pacs.enu.PatientClass;
-import com.vrris.pacs.enu.SyncStatus;
-import com.vrris.pacs.enu.UserRole;
+import com.vrris.pacs.enums.AuditAction;
+import com.vrris.pacs.enums.AuditEntityType;
+import com.vrris.pacs.enums.OrderSource;
+import com.vrris.pacs.enums.PatientClass;
+import com.vrris.pacs.enums.SyncStatus;
+import com.vrris.pacs.enums.UserRole;
 import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.mapper.ImagingOrderMapper;
 import com.vrris.pacs.model.AppUser;
@@ -35,6 +36,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -68,6 +70,7 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
     private final ObjectMapper objectMapper;
     private final DailySequenceDao dailySequenceDao;
     private final BedAssignmentService bedAssignmentService;
+    private final Clock clock;
 
     // Khởi tạo service với các DAO/mapper/service liên quan đến chỉ định chụp.
     public ImagingOrderServiceImpl(ImagingOrderDao imagingOrderDao, PatientDao patientDao,
@@ -75,7 +78,7 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
                                     StudyService studyService, ClinicalSnapshotDao clinicalSnapshotDao,
                                     AppUserDao appUserDao, ObjectMapper objectMapper,
                                     DailySequenceDao dailySequenceDao,
-                                    BedAssignmentService bedAssignmentService) {
+                                    BedAssignmentService bedAssignmentService, Clock clock) {
         this.imagingOrderDao = imagingOrderDao;
         this.patientDao = patientDao;
         this.departmentDao = departmentDao;
@@ -86,6 +89,7 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
         this.objectMapper = objectMapper;
         this.dailySequenceDao = dailySequenceDao;
         this.bedAssignmentService = bedAssignmentService;
+        this.clock = clock;
     }
 
     // Tra cứu danh sách chỉ định chụp theo bệnh nhân/mã phiếu/mã LSVV, có phân trang và sắp xếp.
@@ -112,7 +116,10 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
     @Transactional(readOnly = true)
     @Audited(action = AuditAction.READ, entityType = AuditEntityType.IMAGING_ORDER)
     public ImagingOrderResponse getById(Long id) {
-        return toResponseWithStudies(findOrThrow(id));
+        ImagingOrder order = findOrThrow(id);
+        // audit_log.patient_id: khai bao ro, khong de AuditLogAspect suy ra tu DTO tra ve.
+        AuditContext.recordPatientId(order.getPatientId());
+        return toResponseWithStudies(order);
     }
 
     // Tạo chỉ định chụp mới (sinh order_code nguyên tử qua daily_sequence), đồng thời tạo các ca chụp con kèm theo.
@@ -125,6 +132,7 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
                     "Khong tim thay benh nhan id=" + request.patientId());
         }
         validateDepartment(request.orderingDepartmentId());
+        AuditContext.recordPatientId(request.patientId());
 
         // Buồng/giường phải nằm trong danh mục (doc/17): kiểm đúng quy tắc đặt tên, thuộc khoa chỉ định,
         // rồi xếp bệnh nhân vào giường. Bỏ trống cả hai thì không đụng tới bed_assignment.
@@ -135,7 +143,7 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
                     request.orderingDepartmentId(), request.patientClass(), room, bed);
         }
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(clock);
 
         ImagingOrder entity = imagingOrderMapper.toEntity(request);
         entity.setRoom(room);
@@ -144,8 +152,6 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
         entity.setSource(OrderSource.MANUAL);
         entity.setSyncStatus(SyncStatus.NOT_SYNCED);
         entity.setOrderedAt(request.orderedAt() != null ? request.orderedAt() : now);
-        entity.setCreatedAt(now);
-        entity.setUpdatedAt(now);
 
         ImagingOrder saved = imagingOrderDao.save(entity);
         List<StudyResponse> studies = request.studies().stream()
@@ -160,6 +166,7 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
     @Audited(action = AuditAction.UPDATE, entityType = AuditEntityType.IMAGING_ORDER)
     public ImagingOrderResponse update(Long id, ImagingOrderUpdateRequest request) {
         ImagingOrder order = findOrThrow(id);
+        AuditContext.recordPatientId(order.getPatientId());
         if (request.orderingDepartmentId() != null) {
             validateDepartment(request.orderingDepartmentId());
         }
@@ -195,7 +202,6 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
             order.setRoom(null);
             order.setBed(null);
         }
-        order.setUpdatedAt(LocalDateTime.now());
         return toResponseWithStudies(imagingOrderDao.save(order));
     }
 
@@ -205,6 +211,8 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
     @Audited(action = AuditAction.READ, entityType = AuditEntityType.CLINICAL_SNAPSHOT, entityIdArg = 0)
     public ClinicalSnapshotResponse getClinicalSnapshot(Long orderId) {
         ImagingOrder order = findOrThrow(orderId);
+        // Doc thong tin lam sang cua benh nhan -> audit_log.patient_id phai co (nguyen tac bat bien).
+        AuditContext.recordPatientId(order.getPatientId());
         enforceClinicianScope(order);
 
         ClinicalSnapshot snapshot = clinicalSnapshotDao.findByOrderId(orderId)

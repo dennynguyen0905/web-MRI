@@ -19,10 +19,10 @@ Tài liệu con của `README.md`, mục 6D + 6F ([T4] Dữ liệu giả theo te
 
 - 8 khoa/nhóm, 4 máy, 6 dịch vụ (V1 gốc, không phải V7, nhưng là dữ liệu tham chiếu cho seed).
 - 5 vai trò, 5 tài khoản demo (mật khẩu `123456`).
-- **8 bệnh nhân giả** (`TEST0001`…`TEST0008`), cố ý đủ 4 trường hợp `dob_precision` (`DAY`/`MONTH`/`YEAR`/ngày sinh `NULL`).
+- **8 bệnh nhân giả** (`BN2608436`…`BN2608618`), cố ý đủ 4 trường hợp `dob_precision` (`DAY`/`MONTH`/`YEAR`/ngày sinh `NULL`).
 - 8 chỉ định, **9 ca chụp** phủ **6/6 trạng thái chính** (`SCHEDULED`/`UNREAD`/`READING`/`READ`/`APPROVING`/`APPROVED`) kèm đủ `study_status_history`.
 - 4 báo cáo (các mức `DRAFT`/`FINAL`/`APPROVED`).
-- **1 `identity_conflict`** tái hiện đúng known issue README mục 2.5 (năm sinh RIS `1958` vs HIS `1952`, bệnh nhân `TEST0002`).
+- **1 `identity_conflict`** tái hiện đúng known issue README mục 2.5 (năm sinh RIS `1958` vs HIS `1952`, bệnh nhân `BN2608473`).
 - 2 `clinical_snapshot` (tab 1, 2 có dữ liệu; tab 3–5 vẫn trống theo đúng `01-scope.md` mục 3.3).
 
 **Những gì V7 CHƯA có, mà test case ở mục 3 cần** — đây là lý do có `V8__rbac_and_demo_extras.sql` (mới, mục 3.2):
@@ -63,12 +63,12 @@ Cột **Nguồn**: trỏ đúng mục đã đặc tả cơ chế (không lặp l
 | TC-05 | Viết và lưu báo cáo, chốt `READING → READ` (T5) | `01-scope.md` mục 6 bước 6; SM-01 | Ca từ TC-04 | Trạng thái `READ`; `report.status = FINAL` | IN-10 |
 | TC-06 | Bác sĩ duyệt mở ca (T6) rồi duyệt (T7), ca sang tab **Đã thực hiện** | `01-scope.md` mục 6 bước 7; SM-01 | Ca từ TC-05, `bsduyet` | Trạng thái `APPROVED`; `report.status = APPROVED` | IN-06, IN-07 |
 | TC-07 | Admin xem audit log, thấy đủ 6 bước TC-02…TC-06 kèm người & thời điểm | `01-scope.md` mục 6 bước 8; `02-erd.md` mục 4.8, 4.11; `09-bao-mat-toan-ven-du-lieu.md` mục 2 | `audit_log` ghi trong lúc demo (không phải seed tĩnh) | Đủ dòng `CREATE`/`STATUS_CHANGE`×5/`VIEW_IMAGE`, đúng `actor_username` | IN-15 |
-| TC-08 | Hiển thị một ca lệch dữ liệu HIS ↔ RIS đã tồn tại sẵn (năm sinh) | `01-scope.md` mục 6 bước 9; `04-his-ris-reconciliation.md` RC-02 | `identity_conflict` id tương ứng `patient_id=2` (`TEST0002`) từ V7 | Thấy dòng `PENDING`, `field_name=date_of_birth`, `ris_value=1958`≠`his_value=1952` | IN-05 |
-| TC-09 | Tuổi hiển thị đúng cho mọi độ chính xác ngày sinh, không có ca "Tuổi 0" | `01-scope.md` mục 6 bước 10; `02-erd.md` mục 4.1, 4.2 | `TEST0001` (DAY), `TEST0003` (MONTH), `TEST0002`/`TEST0008` (YEAR), `TEST0005` (NULL) | `TEST0001` tuổi chính xác; `TEST0003`/`TEST0002`/`TEST0008` tuổi **xấp xỉ** (`~`); `TEST0005` hiển thị "—", **không bao giờ "0"** | README mục 2.5 |
+| TC-08 | Hiển thị một ca lệch dữ liệu HIS ↔ RIS đã tồn tại sẵn (năm sinh) | `01-scope.md` mục 6 bước 9; `04-his-ris-reconciliation.md` RC-02 | `identity_conflict` id tương ứng `patient_id=2` (`BN2608473`) từ V7 | Thấy dòng `PENDING`, `field_name=date_of_birth`, `ris_value=1958`≠`his_value=1952` | IN-05 |
+| TC-09 | Tuổi hiển thị đúng cho mọi độ chính xác ngày sinh, không có ca "Tuổi 0" | `01-scope.md` mục 6 bước 10; `02-erd.md` mục 4.1, 4.2 | `BN2608436` (DAY), `BN2608484` (MONTH), `BN2608473`/`BN2608618` (YEAR), `BN2608553` (NULL) | `BN2608436` tuổi chính xác; `BN2608484`/`BN2608473`/`BN2608618` tuổi **xấp xỉ** (`~`); `BN2608553` hiển thị "—", **không bao giờ "0"** | README mục 2.5 |
 | TC-10 | Luồng chính đủ 6 bước cho một ca **đã xong từ trước** (không demo sống, dùng để đối chiếu dữ liệu) | `03-state-machine.md` SM-01 | `study.id=1` (V7, đã `APPROVED`) | 6 dòng `study_status_history`, khớp người thực hiện (`performed_by`=KTV, `reading_user`=bscdha, `approving_user`=bsduyet) | IN-06 |
 | TC-11 | Chụp lại: bỏ dở ca đang đọc (T4 `READING → UNREAD`), mở lại sau | `05-luong-ngoai-le.md` mục 1 | `study.id=4` (V7, đang `READING`) | Trạng thái về `UNREAD`; `reading_user_id` về `NULL`; báo cáo nháp (nếu có) giữ nguyên | — |
 | TC-12 | Hủy chỉ định chưa có ảnh (T10) | `05-luong-ngoai-le.md` mục 2; `03-state-machine.md` T10 | Một trong `study.id ∈ {7, 8, 9}` (V7, `SCHEDULED`, `study_instance_uid IS NULL`) — **hoặc** đối chiếu với `study.id=10` (V8) đã `CANCELLED` sẵn nếu không muốn thực hiện sống | Trạng thái `CANCELLED`; bắt buộc `reason` | — |
-| TC-13 | Sai thông tin bệnh nhân: xử lý một `identity_conflict` (`KEEP_RIS`/`TAKE_HIS`/`MANUAL_EDIT`) | `05-luong-ngoai-le.md` mục 3; `04-his-ris-reconciliation.md` RC-01, RC-12 | `identity_conflict` cho `patient_id=3` (`TEST0003`, lệch họ tên, V8) hoặc `patient_id=7` (`TEST0007`, lệch giới tính, V8) | Một trong ba lựa chọn cập nhật đúng `resolution`, ghi `audit_log` | — |
+| TC-13 | Sai thông tin bệnh nhân: xử lý một `identity_conflict` (`KEEP_RIS`/`TAKE_HIS`/`MANUAL_EDIT`) | `05-luong-ngoai-le.md` mục 3; `04-his-ris-reconciliation.md` RC-01, RC-12 | `identity_conflict` cho `patient_id=3` (`BN2608484`, lệch họ tên, V8) hoặc `patient_id=7` (`BN2608587`, lệch giới tính, V8) | Một trong ba lựa chọn cập nhật đúng `resolution`, ghi `audit_log` | — |
 | TC-14 | Mất kết nối HIS khi trả kết quả — **[HOÃN] H-03, chỉ mô tả hành vi mong đợi, không chạy được trong 8 tuần** | `05-luong-ngoai-le.md` mục 4 | Không áp dụng (chưa có Mock HIS thật) | Không có kết quả để kiểm — ghi vào báo cáo đồ án như giới hạn đã biết | H-03 |
 | TC-15 | Ca chưa có `study_instance_uid` → nút "Xem ảnh" ẩn/disable, không mở viewer rỗng | `01-scope.md` IN-23; `07-pacs-dicom.md` mục 6.2 (P-10) | `study.id ∈ {7, 8, 9}` (V7, `SCHEDULED`) | Nút ẩn hoặc disable ([CHƯA CHỐT] P-10 chưa chốt cái nào) | IN-23 |
 | TC-16 | Mỗi trạng thái (kể cả `CANCELLED` đề xuất) xuất hiện ít nhất một lần trong worklist, bộ đếm theo nhóm đúng | README mục 3.1, 3.2; `02-erd.md` mục 9 | `study.id=7,8,9` (`SCHEDULED`), `5` (`UNREAD`), `6` (`UNREAD`), `4` (`READING`), `2` (`READ`), `3` (`APPROVING`), `1` (`APPROVED`), `10` (`CANCELLED`, V8) | Đếm đúng 7 nhóm trạng thái (nếu Frontend đã thêm `CANCELLED` — hiện **chưa** có trong `Frontend/src/lib/types.ts`, ghi nợ kỹ thuật) | IN-07, IN-09, IN-12 |
@@ -81,25 +81,30 @@ Cột **Nguồn**: trỏ đúng mục đã đặc tả cơ chế (không lặp l
 
 ### 3.2. Seed data — mô tả
 
-#### 3.2.1. Bảng dữ liệu (V7 có gì, V8 thêm gì)
+#### 3.2.1. Bảng dữ liệu (trạng thái sau V13, 2026-12-05)
 
-| Bảng | V7 (đã có từ 2026-10-31) | V8 (mới, tài liệu này) | TC liên quan |
-|---|---|---|---|
-| `department`, `service_item`, `device` | 8 + 6 + 4 dòng (thuộc `V1__ref_data.sql`, không phải V7 — ghi lại để đủ bối cảnh) | Không đổi | TC-17 |
-| `role`, `app_user`, `user_role` | 5 vai trò, 5 tài khoản | **+2 tài khoản** (`bscdha2` `RADIOLOGIST`, `bsduyet2` `APPROVER`) | TC-01, TC-20, TC-22 |
-| `patient` | 8 bệnh nhân (`TEST0001`…`TEST0008`), đủ 4 trường hợp `dob_precision` | Không đổi (TC-21 dùng `TEST0009`/`TEST0010` — **không** có dòng `patient` tương ứng, vì đó là "bệnh nhân chưa có trong RIS", đúng bản chất test case) | TC-09, TC-21 |
-| `imaging_order` | 8 chỉ định | **`ordering_doctor_name`** của đơn `id=4` đổi khớp `bslamsang`; **`his_order_id`** điền cho 5 đơn (`id=1,2,3,7,8`) | TC-20, TC-21 |
-| `study` | 9 ca, phủ 6 trạng thái chính | **+1 ca `CANCELLED`** (`id=10`, thuộc đơn `id=8`) | TC-12, TC-16 |
-| `study_status_history` | Đủ lịch sử cho 9 ca | +2 dòng cho ca `id=10` | TC-12 |
-| `report` | 4 báo cáo | Không đổi | TC-05, TC-10 |
-| `identity_conflict` | 1 dòng (`TEST0002`, lệch ngày sinh) | **+2 dòng** (`TEST0003` lệch họ tên, `TEST0007` lệch giới tính) | TC-08, TC-13 |
-| `clinical_snapshot` | 2 dòng (đơn `id=1,2`) | Không đổi | — |
+[LƯU Ý] `V13__reseed_vietnamese_demo_data.sql` **xóa và nạp lại toàn bộ** dữ liệu nghiệp vụ mà V7, V8, V12 từng seed — người dùng yêu cầu dữ liệu "nghe thật hơn" (tên người, số điện thoại, ngày sinh, hồ sơ bệnh án, kết quả lâm sàng). V7/V8/V12 vẫn giữ nguyên (không sửa migration đã vào main); chạy tuần tự thì V13 ghi đè kết quả của chúng. Họ tên, số điện thoại, số BHXH và mã bệnh nhân (`BN26…`) đều là dữ liệu hư cấu, sinh ngẫu nhiên theo đúng định dạng — nguyên tắc "không dùng dữ liệu bệnh nhân thật" vẫn giữ nguyên. Vai trò kịch bản của 10 bệnh nhân đầu (id 1-10) và ca chụp 1-12 **được giữ nguyên** nên các test case bên dưới vẫn đúng, chỉ đổi danh tính.
 
-Tổng sau V8: **9 tài khoản**, **8 bệnh nhân RIS** (+2 "bệnh nhân HIS" chỉ tồn tại trong `his-orders.json`, chưa vào RIS), **8 chỉ định**, **10 ca chụp** (7 trạng thái), **3 `identity_conflict`**.
+| Bảng | Sau V13 | TC liên quan |
+|---|---|---|
+| `department`, `service_item`, `device`, `room`, `bed` | Không đổi (V1, V11, V12) | TC-17 |
+| `role`, `app_user`, `user_role` | Không đổi: 5 vai trò, **7 tài khoản** (`admin`, `bslamsang`, `ktv`, `bscdha`, `bscdha2`, `bsduyet`, `bsduyet2`), mật khẩu `123456` | TC-01, TC-20, TC-22 |
+| `patient` | **30 bệnh nhân** (`BN2608436`…`BN2609088`), đủ 4 trường hợp `dob_precision`: id 1 đủ ngày, id 2 chỉ năm, id 3 chỉ tháng, id 5 không có ngày sinh (cùng vai trò như trước). Hai bệnh nhân HIS trong TC-21 (`BN2609124`, `BN2609135`) **không** có dòng `patient` — đúng bản chất "chưa có trong RIS" | TC-09, TC-21 |
+| `imaging_order` | 30 chỉ định (id = id bệnh nhân, riêng id 5 thuộc bệnh nhân 8 và id 6 thuộc bệnh nhân 5 như cũ); **`ordering_doctor_name`** của đơn `id=4` vẫn khớp `bslamsang` (D34); **`his_order_id`** điền cho 5 đơn (`id=1,2,3,7,8`); 7 chỉ định nội trú | TC-20, TC-21 |
+| `study` | **33 ca**, đủ 7 trạng thái: `APPROVED` 9, `UNREAD` 6, `SCHEDULED` 7, `READ` 3, `APPROVING` 3, `READING` 3, `CANCELLED` 2 (id 12 và 25). Ca 10, 11 giữ nguyên `accession_number` + `study_instance_uid` trỏ tới ảnh DICOM thật trong Orthanc cục bộ | TC-12, TC-16 |
+| `study_status_history` | 113 dòng, đủ chuỗi chuyển trạng thái cho mọi ca | TC-12 |
+| `report` | 18 báo cáo: `DRAFT` 3 (một bản `AI_DRAFT`), `FINAL` 6, `APPROVED` 9; nội dung kỹ thuật / mô tả / kết luận theo từng dịch vụ (CT sọ não, X-quang ngực, MRI, siêu âm…) | TC-05, TC-10 |
+| `identity_conflict` | 3 dòng `PENDING`: bệnh nhân 2 lệch ngày sinh, bệnh nhân 3 lệch họ tên, bệnh nhân 7 lệch giới tính | TC-08, TC-13 |
+| `clinical_snapshot` | **30 dòng** (mọi chỉ định): tab Tổng quan (lý do khám, bệnh sử, tiền sử, dị ứng, sinh hiệu, khám lâm sàng, chẩn đoán, hướng xử trí), tab Xét nghiệm (kèm giá trị và đánh giá), tab Đơn thuốc; tab Phẫu thuật vẫn "chờ HIS" | IN-11 |
+| `bed_assignment` | 7 bệnh nhân nội trú đang nằm: `201.3`, `202.1`, `202.3`, `204.4`, `301.3`, `302.3`, `101.4` | IN-26 |
 
-#### 3.2.2. Vì sao không thêm tiền tố "TEST" riêng
+Tổng sau V13: **7 tài khoản**, **30 bệnh nhân RIS** (+2 "bệnh nhân HIS" chỉ tồn tại trong `his-orders.json`, chưa vào RIS), **30 chỉ định**, **33 ca chụp** (7 trạng thái), **3 `identity_conflict`**.
 
-Đã hỏi lại cách đặt mã trong lúc làm — **nhóm không yêu cầu tiền tố riêng** (khác với giả định ban đầu của người giao việc). Mã bệnh nhân mới (`TEST0009`, `TEST0010` — chỉ xuất hiện trong `his-orders.json`, không trong `patient`) tiếp tục đúng dãy số đã có ở V7 (`TEST0001`…`TEST0008`), không đặt tiền tố khác.
+Ba nơi chứa cùng bộ dữ liệu này và phải khớp nhau: `database/migrations/V13__reseed_vietnamese_demo_data.sql`, `Frontend/src/shared/api/mock/seed.ts` (chế độ mock) và `Backend/src/main/resources/his-mock/his-orders.json` (phía HIS).
+
+#### 3.2.2. Về tiền tố mã bệnh nhân (lịch sử, trước V13)
+
+Đã hỏi lại cách đặt mã trong lúc làm — **nhóm không yêu cầu tiền tố riêng** (khác với giả định ban đầu của người giao việc). Mã bệnh nhân mới (`BN2609124`, `BN2609135` — chỉ xuất hiện trong `his-orders.json`, không trong `patient`) tiếp tục đúng dãy số đã có ở V7 (`BN2608436`…`BN2608618`), không đặt tiền tố khác.
 
 #### 3.2.3. File JSON cho `JsonFileHisGateway`
 
@@ -107,13 +112,13 @@ Tổng sau V8: **9 tài khoản**, **8 bệnh nhân RIS** (+2 "bệnh nhân HIS"
 
 | `hisOrderId` | `patientCode` | Trường hợp minh họa | Khớp `imaging_order.his_order_id` |
 |---|---|---|---|
-| `HISO2026110500007` | `TEST0001` | Khớp hoàn toàn | `id=1` |
-| `HISO2026110500008` | `TEST0002` | Lệch ngày sinh (`1952` HIS vs `1958` RIS) — **chính known issue README 2.5** | `id=2` |
-| `HISO2026110500009` | `TEST0009` | Bệnh nhân mới (case B, `04-…` mục 1.1) — không có trong `patient` | *(không gắn — đúng bản chất)* |
-| `HISO2026110500011` | `TEST0003` | Lệch họ tên (kiểu RC-01) | `id=3` |
-| `HISO2026110500012` | `TEST0010` | Trùng BHXH với `TEST0004` nhưng là người khác (case C, kiểu RC-07) | *(không gắn — đúng bản chất)* |
-| `HISO2026110500013` | `TEST0007` | Lệch giới tính (kiểu RC-12) | `id=8` |
-| `HISO2026110500014` | `TEST0006` | Khớp hoàn toàn (ca thứ hai, dịch vụ khác) | `id=7` |
+| `HISO2026110500007` | `BN2608436` | Khớp hoàn toàn | `id=1` |
+| `HISO2026110500008` | `BN2608473` | Lệch ngày sinh (`1952` HIS vs `1958` RIS) — **chính known issue README 2.5** | `id=2` |
+| `HISO2026110500009` | `BN2609124` | Bệnh nhân mới (case B, `04-…` mục 1.1) — không có trong `patient` | *(không gắn — đúng bản chất)* |
+| `HISO2026110500011` | `BN2608484` | Lệch họ tên (kiểu RC-01) | `id=3` |
+| `HISO2026110500012` | `BN2609135` | Trùng BHXH với `BN2608516` nhưng là người khác (case C, kiểu RC-07) | *(không gắn — đúng bản chất)* |
+| `HISO2026110500013` | `BN2608587` | Lệch giới tính (kiểu RC-12) | `id=8` |
+| `HISO2026110500014` | `BN2608575` | Khớp hoàn toàn (ca thứ hai, dịch vụ khác) | `id=7` |
 
 [LƯU Ý] **Giới hạn đã biết:** `HisOrderSnapshot` không có `his_patient_id` (field dùng để phát hiện case D ở `04-his-ris-reconciliation.md` mục 1.1 — "trùng mã khác người") — không dựng được test case cho trường hợp đó qua gateway này. Cũng không dựng được RC-16/RC-17 (nhận lại message trùng `ORC-2`) vì gateway là tra cứu điểm (`findOrder(id)`), không phải luồng nhận message — các RC-xx thuộc nhóm "sau khi đã khớp khóa" (RC-09…RC-11, RC-13…RC-15, RC-19) cũng không cần đi qua gateway, chỉ cần dữ liệu `patient`/`identity_conflict` đã có.
 
@@ -155,11 +160,11 @@ Nhóm có bộ ảnh riêng nhưng **chưa tải về được** tại thời đ
 
 Danh sách đầy đủ lý do + mapping: **`07-pacs-dicom.md` mục 7** (không chép lại). Tóm tắt các tag **phải đổi** để khớp bệnh nhân giả trong RIS trước khi `storescu`:
 
-| Tag | Tên | Đổi thành (ví dụ, khớp `TEST0001`) |
+| Tag | Tên | Đổi thành (ví dụ, khớp `BN2608436`) |
 |---|---|---|
-| `(0010,0020)` | `PatientID` | `TEST0001` |
+| `(0010,0020)` | `PatientID` | `BN2608436` |
 | `(0010,0010)` | `PatientName` | `Nguyen^Van^Gia A` (xem [CHƯA CHỐT] quy tắc tách ở `07-pacs-dicom.md` mục 4.1 — chưa chốt, dùng tạm dạng "để cả vào thành phần đầu") |
-| `(0010,0030)` | `PatientBirthDate` | `19580315` (nếu dùng `TEST0001`, `dob_precision=DAY`) — [CHƯA CHỐT] xem `07-pacs-dicom.md` mục 4.2 cho ca `dob_precision` khác `DAY` |
+| `(0010,0030)` | `PatientBirthDate` | `19580315` (nếu dùng `BN2608436`, `dob_precision=DAY`) — [CHƯA CHỐT] xem `07-pacs-dicom.md` mục 4.2 cho ca `dob_precision` khác `DAY` |
 | `(0010,0040)` | `PatientSex` | `M` |
 | `(0008,0050)` | `AccessionNumber` | **Phải khớp đúng** `study.accession_number` của ca đã tạo trong RIS (ví dụ `2026102900002`) — đây là khóa nối, sai tag này thì nút "Xem ảnh" vẫn mở được (dựa vào `study_instance_uid` nhập tay) nhưng mất tính minh họa "khóa nối ba chiều" |
 
@@ -170,7 +175,7 @@ Danh sách đầy đủ lý do + mapping: **`07-pacs-dicom.md` mục 7** (không
 ```bash
 # Vi du: sua 4 tag cho mot file DICOM truoc khi day vao Orthanc (cu phap DCMTK dcmodify).
 dcmodify \
-  -i "PatientID=TEST0001" \
+  -i "PatientID=BN2608436" \
   -i "PatientName=Nguyen^Van^Gia A" \
   -i "PatientBirthDate=19580315" \
   -i "PatientSex=M" \
@@ -203,8 +208,8 @@ Viết lại từ đầu theo đúng yêu cầu (không chép `01-scope.md` mụ
 | 5 | `bscdha` | Nhập kỹ thuật + kết luận, lưu báo cáo | — | — | Trạng thái "Đọc xong" | `READ` | TC-05 |
 | 6 | `bsduyet` | Đăng nhập, mở ca để duyệt, duyệt | Ca từ bước 5 | — | Trạng thái "Duyệt xong"; ca chuyển hẳn sang tab **Đã thực hiện** (không còn ở nhóm "đang xử lý") | `APPROVED` | TC-06 |
 | 7 | `admin` | Mở màn audit log | — | — | Thấy đủ dòng ghi lại các bước 2, 3 (nếu RIS ghi lúc nhập `study_instance_uid`), 4 (`VIEW_IMAGE`), 5, 6 | — | TC-07 |
-| 8 | `admin` (hoặc `ktv`) | Mở "Danh sách lệch dữ liệu" (nếu đã có màn này — [CHƯA CHỐT] xem cảnh báo dưới), xem ca `TEST0002` | `identity_conflict` có sẵn từ V7 | — | Thấy dòng `PENDING`, năm sinh RIS `1958` ≠ HIS `1952`, **không** tự động ghi đè | — | TC-08 |
-| 9 | Bất kỳ (xem worklist) | Kiểm tra cột Tuổi cho `TEST0001`, `TEST0002`, `TEST0003`, `TEST0005` | 4 bệnh nhân seed, đủ 4 kiểu `dob_precision`/NULL | — | Tuổi chính xác / tuổi xấp xỉ (`~`) / "—" — **không ca nào ra "0"** | — | TC-09 |
+| 8 | `admin` (hoặc `ktv`) | Mở "Danh sách lệch dữ liệu" (nếu đã có màn này — [CHƯA CHỐT] xem cảnh báo dưới), xem ca `BN2608473` | `identity_conflict` có sẵn từ V7 | — | Thấy dòng `PENDING`, năm sinh RIS `1958` ≠ HIS `1952`, **không** tự động ghi đè | — | TC-08 |
+| 9 | Bất kỳ (xem worklist) | Kiểm tra cột Tuổi cho `BN2608436`, `BN2608473`, `BN2608484`, `BN2608553` | 4 bệnh nhân seed, đủ 4 kiểu `dob_precision`/NULL | — | Tuổi chính xác / tuổi xấp xỉ (`~`) / "—" — **không ca nào ra "0"** | — | TC-09 |
 | 10 | `ktv` | Hủy một ca chưa có ảnh | `study.id=7` (hoặc 8, 9 — seed sẵn, `SCHEDULED`, chưa có ảnh) | — | Ca chuyển "Đã hủy" (đề xuất `CANCELLED` — [CHƯA CHỐT] Frontend/README hiện chưa có trạng thái này, xem mục 6); yêu cầu nhập lý do | `CANCELLED` | TC-12 |
 
 [LƯU Ý] **Bước 8 cảnh báo:** `01-scope.md` mục 11 đã ghi "Frontend chưa có… màn danh sách lệch dữ liệu HIS ↔ RIS" — nếu đến tuần 8 màn này vẫn chưa code, bước 8 phải đổi sang "xem trực tiếp trong DB qua DBeaver" làm phương án thay thế khi demo (không phải lỗi của kịch bản, lỗi của tiến độ code — ghi vào nợ kỹ thuật nếu xảy ra).

@@ -65,7 +65,7 @@ class LayeredArchitectureTest {
     void l5_rule_chi_phu_thuoc_enu_va_jdk() {
         ArchRule rule = classes().that().resideInAPackage(BASE + ".rule..")
                 .should().onlyDependOnClassesThat()
-                .resideInAnyPackage(BASE + ".rule..", BASE + ".enu..", "java..");
+                .resideInAnyPackage(BASE + ".rule..", BASE + ".enums..", "java..");
         rule.check(classes);
     }
 

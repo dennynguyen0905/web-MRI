@@ -1,6 +1,6 @@
 package com.vrris.pacs.integration;
 
-import com.vrris.pacs.enu.DobPrecision;
+import com.vrris.pacs.enums.DobPrecision;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;

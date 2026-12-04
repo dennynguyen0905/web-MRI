@@ -2,7 +2,6 @@ package com.vrris.pacs.service.impl;
 
 import com.vrris.pacs.dao.AppUserDao;
 import com.vrris.pacs.dto.response.PatientResponse;
-import com.vrris.pacs.enu.DobPrecision;
 import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.mapper.PatientMapper;
 import com.vrris.pacs.model.AppUser;
@@ -133,14 +132,18 @@ final class ServiceSupport {
         return false;
     }
 
-    // Chuyển entity Patient sang DTO PatientResponse và tính kèm tuổi dựa trên ngày sinh/độ chính xác.
-    static PatientResponse toPatientResponseWithAge(Patient patient, PatientMapper patientMapper) {
+    /**
+     * Chuyen entity Patient sang DTO PatientResponse va tinh kem tuoi theo ngay sinh/do chinh xac.
+     * `today` do noi goi truyen vao (LocalDate.now(clock)) - khong goi LocalDate.now() o day de
+     * test dat duoc "hom nay la ngay X" (xem config.TimeConfig).
+     */
+    static PatientResponse toPatientResponseWithAge(Patient patient, PatientMapper patientMapper, LocalDate today) {
         PatientResponse base = patientMapper.toResponse(patient);
         if (patient.getDateOfBirth() == null) {
             return base;
         }
         AgeCalculator.Result result = AgeCalculator.calculate(
-                patient.getDateOfBirth(), patient.getDobPrecision(), LocalDate.now());
+                patient.getDateOfBirth(), patient.getDobPrecision(), today);
         return new PatientResponse(base.id(), base.patientCode(), base.hisPatientId(), base.fullName(),
                 base.dateOfBirth(), base.dobPrecision(), result.years(), result.approximate(),
                 base.gender(), base.socialInsuranceNo(), base.phone(), base.address(),

@@ -52,7 +52,7 @@ info:
     | `GET /audit-logs` | ✔ | — | — | — | — |
     | `GET /departments`, `/devices`, `/service-items` | ✔ | ✔ | ✔ | ✔ | ✔ |
 
-    Dữ liệu ví dụ chỉ là dữ liệu giả (mã `TEST…`, tên có hậu tố “Giả”).
+    Dữ liệu ví dụ chỉ là dữ liệu giả (mã `BN26…`, họ tên hư cấu theo kiểu tên phổ biến ở Việt Nam, không thuộc người thật nào).
   contact:
     name: Nhóm VR-RIS PACS
 servers:
@@ -1832,13 +1832,13 @@ components:
         patient_code:
           type: string
           description: Khóa đối chiếu chính, ↔ PID-3 loại PI
-          example: TEST0001
+          example: BN2608436
         his_patient_id:
           type: string
           nullable: true
         full_name:
           type: string
-          example: Nguyễn Văn Giả A
+          example: Nguyễn Văn Hùng
         date_of_birth:
           type: string
           format: date
@@ -1862,7 +1862,7 @@ components:
         social_insurance_no:
           type: string
           nullable: true
-          example: GIA0000000001
+          example: HT4011213593422
         phone:
           type: string
           nullable: true
@@ -1884,10 +1884,10 @@ components:
       properties:
         patient_code:
           type: string
-          example: TEST0001
+          example: BN2608436
         full_name:
           type: string
-          example: Nguyễn Văn Giả A
+          example: Nguyễn Văn Hùng
         date_of_birth:
           type: string
           format: date

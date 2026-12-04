@@ -1,6 +1,6 @@
 package com.vrris.pacs.model;
 
-import com.vrris.pacs.enu.StudyStatus;
+import com.vrris.pacs.enums.StudyStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

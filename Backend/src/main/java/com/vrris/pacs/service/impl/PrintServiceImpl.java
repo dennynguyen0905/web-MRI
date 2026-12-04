@@ -11,10 +11,9 @@ import com.vrris.pacs.dao.ReportDao;
 import com.vrris.pacs.dao.ServiceItemDao;
 import com.vrris.pacs.dao.StudyDao;
 import com.vrris.pacs.dto.response.PrintDocumentResponse;
-import com.vrris.pacs.enu.AuditAction;
-import com.vrris.pacs.enu.AuditEntityType;
-import com.vrris.pacs.enu.DobPrecision;
-import com.vrris.pacs.enu.PrintSection;
+import com.vrris.pacs.enums.AuditAction;
+import com.vrris.pacs.enums.AuditEntityType;
+import com.vrris.pacs.enums.PrintSection;
 import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.model.ClinicalSnapshot;
 import com.vrris.pacs.model.Device;
@@ -32,6 +31,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -56,12 +56,13 @@ public class PrintServiceImpl implements PrintService {
     private final ClinicalSnapshotDao clinicalSnapshotDao;
     private final PdfPrintRenderer renderer;
     private final ObjectMapper objectMapper;
+    private final Clock clock;
 
     // Khởi tạo service với các DAO cần để gom dữ liệu phiếu in và renderer PDF.
     public PrintServiceImpl(PatientDao patientDao, StudyDao studyDao, ImagingOrderDao imagingOrderDao,
                             ServiceItemDao serviceItemDao, DeviceDao deviceDao, ReportDao reportDao,
                             ClinicalSnapshotDao clinicalSnapshotDao, PdfPrintRenderer renderer,
-                            ObjectMapper objectMapper) {
+                            ObjectMapper objectMapper, Clock clock) {
         this.patientDao = patientDao;
         this.studyDao = studyDao;
         this.imagingOrderDao = imagingOrderDao;
@@ -71,6 +72,7 @@ public class PrintServiceImpl implements PrintService {
         this.clinicalSnapshotDao = clinicalSnapshotDao;
         this.renderer = renderer;
         this.objectMapper = objectMapper;
+        this.clock = clock;
     }
 
     // Gom dữ liệu bệnh nhân/ca chụp/báo cáo/clinical_snapshot theo từng phần (FUNCTIONAL/OVERVIEW/LABS/DRUGS/SURGERY) và render ra PDF.
@@ -118,7 +120,7 @@ public class PrintServiceImpl implements PrintService {
         }
 
         String footer = "Nguoi in: %s · In luc %s · Ma ho so %s · Ma benh nhan %s".formatted(
-                currentUsername(), STAMP.format(LocalDateTime.now()),
+                currentUsername(), STAMP.format(LocalDateTime.now(clock)),
                 ctx.study().getAccessionNumber(), ctx.patient().getPatientCode());
 
         byte[] pdf = renderer.render(
@@ -126,7 +128,7 @@ public class PrintServiceImpl implements PrintService {
 
         return new PrintDocumentResponse(
                 PrintDocumentNaming.fileName(
-                        ctx.patient().getPatientCode(), ctx.study().getAccessionNumber(), section, LocalDate.now()),
+                        ctx.patient().getPatientCode(), ctx.study().getAccessionNumber(), section, LocalDate.now(clock)),
                 "application/pdf",
                 pdf);
     }
@@ -179,7 +181,7 @@ public class PrintServiceImpl implements PrintService {
         String ageText = p.getDateOfBirth() == null
                 ? "—"
                 : AgeCalculator.calculate(
-                        p.getDateOfBirth(), p.getDobPrecision(), LocalDate.now()).format();
+                        p.getDateOfBirth(), p.getDobPrecision(), LocalDate.now(clock)).format();
 
         return List.of(
                 new PdfPrintRenderer.Line("Ho ten", p.getFullName()),

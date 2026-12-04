@@ -399,7 +399,7 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
           <Row>
             <Field label="Mã bệnh nhân *" error={fieldErrors.patient_code}>
               <Input
-                placeholder="Ví dụ: TEST0009"
+                placeholder="Ví dụ: BN2608650"
                 value={form.patientCode}
                 // `PATCH /patients/{id}` không đổi được `patient_code` — khóa lại khi sửa hồ sơ cũ.
                 disabled={mode === 'EDIT'}

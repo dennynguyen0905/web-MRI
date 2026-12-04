@@ -3,8 +3,8 @@ package com.vrris.pacs.audit;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vrris.pacs.dao.AuditLogDao;
-import com.vrris.pacs.enu.AuditAction;
-import com.vrris.pacs.enu.AuditEntityType;
+import com.vrris.pacs.enums.AuditAction;
+import com.vrris.pacs.enums.AuditEntityType;
 import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.model.AuditLog;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,6 +30,7 @@ import java.lang.reflect.Method;
 import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -59,8 +60,10 @@ import java.util.Map;
  * khac (404, 409, 422...) khong ghi, giu hanh vi cu. Tu choi boi @PreAuthorize o controller xay ra
  * TRUOC khi vao service nen khong di qua aspect nay (chua ghi - no ky thuat).
  *
- * patient_id / entity_id: lay theo thu tu tham so method (Audited.patientIdArg/entityIdArg) ->
- * audit.AuditContext -> thuoc tinh cua ket qua. before_value / after_value (IN-10): lay tu
+ * patient_id: CHI tu tham so method (Audited.patientIdArg) hoac AuditContext.recordPatientId(...) -
+ * khong suy luan bang reflection (xem Javadoc resolvePatientId).
+ * entity_id: tham so (Audited.entityIdArg) -> AuditContext.recordEntityId(...) -> thuoc tinh cua
+ * gia tri tra ve. before_value / after_value (IN-10): lay tu
  * AuditContext.recordBefore/recordAfter, serialize JSON bang ObjectMapper cua Spring Boot.
  */
 @Aspect
@@ -76,13 +79,15 @@ public class AuditLogAspect {
     private final AuditLogDao auditLogDao;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate requiresNew;
+    private final Clock clock;
 
     public AuditLogAspect(AuditLogDao auditLogDao, ObjectMapper objectMapper,
-                          PlatformTransactionManager transactionManager) {
+                          PlatformTransactionManager transactionManager, Clock clock) {
         this.auditLogDao = auditLogDao;
         this.objectMapper = objectMapper;
         this.requiresNew = new TransactionTemplate(transactionManager);
         this.requiresNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.clock = clock;
     }
 
     @Around("@annotation(audited)")
@@ -98,7 +103,7 @@ public class AuditLogAspect {
             }
 
             AuditLog entry = baseEntry(audited.action(), audited.entityType());
-            entry.setPatientId(resolvePatientId(joinPoint, audited, result));
+            entry.setPatientId(resolvePatientId(joinPoint, audited));
             entry.setEntityId(resolveEntityId(joinPoint, audited, result));
             entry.setBeforeValue(toJson(AuditContext.before()));
             entry.setAfterValue(toJson(AuditContext.after()));
@@ -161,7 +166,7 @@ public class AuditLogAspect {
         entry.setAction(action);
         entry.setEntityType(entityType);
         entry.setIpAddress(truncate(currentIpAddress(), MAX_IP_LENGTH));
-        entry.setOccurredAt(LocalDateTime.now());
+        entry.setOccurredAt(LocalDateTime.now(clock));
         return entry;
     }
 
@@ -177,27 +182,27 @@ public class AuditLogAspect {
         }
     }
 
-    private Long resolvePatientId(ProceedingJoinPoint joinPoint, Audited audited, Object result) {
+    /**
+     * patient_id chi den tu hai nguon TUONG MINH: tham so method (Audited.patientIdArg) hoac
+     * AuditContext.recordPatientId(...) do service goi.
+     *
+     * Truoc 2026-12-05 con hai nguon suy luan bang reflection: doc thuoc tinh "patientId" cua gia
+     * tri TRA VE, va quet moi THAM SO tim thuoc tinh cung ten. Da bo: nhu vay noi dung audit_log
+     * phu thuoc vao ten truong cua DTO - them mot truong patientId vao mot DTO khong lien quan la
+     * du doi gia tri ghi vao audit_log cua method khac, khong ai sua gi trong audit/ va khong test
+     * nao do. Voi du lieu benh nhan (nguyen tac bat bien) thi phai doc code la biet, khong doan.
+     */
+    private Long resolvePatientId(ProceedingJoinPoint joinPoint, Audited audited) {
         Long id = longArg(joinPoint, audited.patientIdArg());
-        if (id != null) {
-            return id;
-        }
-        if (AuditContext.patientId() != null) {
-            return AuditContext.patientId();
-        }
-        Long fromResult = extractLongProperty(result, "patientId");
-        if (fromResult != null) {
-            return fromResult;
-        }
-        for (Object arg : joinPoint.getArgs()) {
-            Long fromArg = extractLongProperty(arg, "patientId");
-            if (fromArg != null) {
-                return fromArg;
-            }
-        }
-        return null;
+        return id != null ? id : AuditContext.patientId();
     }
 
+    /**
+     * entity_id: tham so (Audited.entityIdArg) -> AuditContext.recordEntityId(...) -> thuoc tinh
+     * cua chinh gia tri TRA VE cua method. Nhanh cuoi van la reflection nhung bo hep o gia tri tra
+     * ve cua dung method do (khong quet cac tham so nhu patient_id truoc day) va id cua resource
+     * vua tao/doc la khong nhap nhang - vi du StudyResponse.id sau khi POST.
+     */
     private Long resolveEntityId(ProceedingJoinPoint joinPoint, Audited audited, Object result) {
         Long id = longArg(joinPoint, audited.entityIdArg());
         if (id != null) {

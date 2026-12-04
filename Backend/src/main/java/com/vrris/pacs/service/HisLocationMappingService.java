@@ -1,6 +1,6 @@
 package com.vrris.pacs.service;
 
-import com.vrris.pacs.enu.HisLocationWarning;
+import com.vrris.pacs.enums.HisLocationWarning;
 
 import java.util.List;
 

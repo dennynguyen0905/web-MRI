@@ -1,7 +1,7 @@
 package com.vrris.pacs.audit;
 
-import com.vrris.pacs.enu.AuditAction;
-import com.vrris.pacs.enu.AuditEntityType;
+import com.vrris.pacs.enums.AuditAction;
+import com.vrris.pacs.enums.AuditEntityType;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -14,9 +14,16 @@ import java.lang.annotation.Target;
  * AOP, dong bo (da xac nhan 2026-11-05, doc/15-kien-truc-backend.md muc 10) - khong goi tay trong
  * service.
  *
- * patientIdArg/entityIdArg tra loi mot phan no ky thuat da ghi o AuditLogAspect: patient_id va
- * entity_id duoc lay tu THAM SO cua method (theo chi so, dem tu 0). Dat -1 (mac dinh) khi method
- * khong co tham so tuong ung. before_value/after_value van chua trich - con no.
+ * patientIdArg/entityIdArg: chi so tham so (dem tu 0) chua patient_id/entity_id. Dat -1 (mac dinh)
+ * khi method khong co tham so tuong ung - khi do:
+ * <ul>
+ *   <li>patient_id: service PHAI goi {@code AuditContext.recordPatientId(...)}; neu khong goi thi
+ *       cot nay la NULL. Tu 2026-12-05 AuditLogAspect khong con suy luan patient_id bang reflection
+ *       (doc thuoc tinh "patientId" cua gia tri tra ve / cua cac tham so) - xem Javadoc
+ *       AuditLogAspect.resolvePatientId de biet vi sao.</li>
+ *   <li>entity_id: aspect con lay tu {@code AuditContext.recordEntityId(...)} hoac thuoc tinh
+ *       entityId/studyId/id cua gia tri tra ve.</li>
+ * </ul>
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
@@ -26,7 +33,7 @@ public @interface Audited {
 
     AuditEntityType entityType();
 
-    /** Chi so tham so chua patient_id (kieu Long/Number); -1 = khong co. */
+    /** Chi so tham so chua patient_id (kieu Long/Number); -1 = khong co -> dung AuditContext. */
     int patientIdArg() default -1;
 
     /** Chi so tham so chua entity_id (kieu Long/Number); -1 = khong co. */

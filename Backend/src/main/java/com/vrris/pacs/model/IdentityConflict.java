@@ -1,7 +1,7 @@
 package com.vrris.pacs.model;
 
-import com.vrris.pacs.enu.ConflictResolution;
-import com.vrris.pacs.enu.ConflictSource;
+import com.vrris.pacs.enums.ConflictResolution;
+import com.vrris.pacs.enums.ConflictSource;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -18,7 +18,7 @@ import java.time.LocalDateTime;
  * (IN-05, doc/04-his-ris-reconciliation.md). KHONG doi ten cot / them cot o day - muon doi schema
  * phai them migration V9+ (database/README.md).
  *
- * source/resolution la enu.ConflictSource/enu.ConflictResolution, luu ten (name()) vao cot VARCHAR qua @Enumerated(EnumType.STRING) - CSDL khong doi, khong can migration.
+ * source/resolution la enums.ConflictSource/enums.ConflictResolution, luu ten (name()) vao cot VARCHAR qua @Enumerated(EnumType.STRING) - CSDL khong doi, khong can migration.
  *
  * Pipeline phat hien/tao dong identity_conflict (doi chieu HIS <-> RIS luc dong bo chi dinh) CHUA
  * co trong pham vi nay (xem comment o ImagingOrderServiceImpl) - entity nay chi phuc vu doc/xu ly

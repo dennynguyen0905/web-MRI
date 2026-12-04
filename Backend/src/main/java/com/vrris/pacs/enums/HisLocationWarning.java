@@ -1,4 +1,4 @@
-package com.vrris.pacs.enu;
+package com.vrris.pacs.enums;
 
 /**
  * Canh bao khi anh xa vi tri HIS (PV1-3) sang danh muc RIS (doc/17-quan-ly-buong-giuong.md muc 6).

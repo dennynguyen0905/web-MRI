@@ -1,5 +1,6 @@
 package com.vrris.pacs.service.impl;
 
+import com.vrris.pacs.audit.AuditContext;
 import com.vrris.pacs.audit.Audited;
 import com.vrris.pacs.dao.AppUserDao;
 import com.vrris.pacs.dao.BedAssignmentDao;
@@ -8,10 +9,10 @@ import com.vrris.pacs.dao.PatientDao;
 import com.vrris.pacs.dao.RoomDao;
 import com.vrris.pacs.dto.request.BedAssignRequest;
 import com.vrris.pacs.dto.response.BedAssignmentResponse;
-import com.vrris.pacs.enu.AuditAction;
-import com.vrris.pacs.enu.AuditEntityType;
-import com.vrris.pacs.enu.PatientClass;
-import com.vrris.pacs.enu.UserRole;
+import com.vrris.pacs.enums.AuditAction;
+import com.vrris.pacs.enums.AuditEntityType;
+import com.vrris.pacs.enums.PatientClass;
+import com.vrris.pacs.enums.UserRole;
 import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.mapper.BedAssignmentMapper;
 import com.vrris.pacs.model.AppUser;
@@ -25,6 +26,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -59,17 +61,19 @@ public class BedAssignmentServiceImpl implements BedAssignmentService {
     private final PatientDao patientDao;
     private final AppUserDao appUserDao;
     private final BedAssignmentMapper bedAssignmentMapper;
+    private final Clock clock;
 
     // Khoi tao service voi cac DAO/mapper lien quan den buong, giuong va dot nam.
     public BedAssignmentServiceImpl(BedDao bedDao, RoomDao roomDao, BedAssignmentDao bedAssignmentDao,
                                     PatientDao patientDao, AppUserDao appUserDao,
-                                    BedAssignmentMapper bedAssignmentMapper) {
+                                    BedAssignmentMapper bedAssignmentMapper, Clock clock) {
         this.bedDao = bedDao;
         this.roomDao = roomDao;
         this.bedAssignmentDao = bedAssignmentDao;
         this.patientDao = patientDao;
         this.appUserDao = appUserDao;
         this.bedAssignmentMapper = bedAssignmentMapper;
+        this.clock = clock;
     }
 
     // Xep benh nhan vao giuong (hoac chuyen giuong neu dang nam giuong khac); 409 khi giuong co nguoi khac.
@@ -81,6 +85,8 @@ public class BedAssignmentServiceImpl implements BedAssignmentService {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "BED_ASSIGNMENT_PATIENT_NOT_FOUND",
                     "Khong tim thay benh nhan id=" + request.patientId());
         }
+        // audit_log.patient_id: khai bao ro, khong de AuditLogAspect suy ra tu DTO tra ve.
+        AuditContext.recordPatientId(request.patientId());
         return placeInBed(request.patientId(), blankToNull(request.visitCode()), bedId);
     }
 
@@ -89,7 +95,9 @@ public class BedAssignmentServiceImpl implements BedAssignmentService {
     @Transactional
     @Audited(action = AuditAction.UPDATE, entityType = AuditEntityType.BED_ASSIGNMENT)
     public BedAssignmentResponse release(Long bedId) {
-        return doRelease(bedId);
+        BedAssignmentResponse released = doRelease(bedId);
+        AuditContext.recordPatientId(released.patientId());
+        return released;
     }
 
     // Tra giuong cho benh nhan khi chi dinh chuyen sang ngoai tru, chi khi ho dang nam dung giuong do.
@@ -130,7 +138,7 @@ public class BedAssignmentServiceImpl implements BedAssignmentService {
                 .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, "BED_NOT_OCCUPIED",
                         "Giuong " + bed.getCode() + " hien khong co benh nhan."));
 
-        open.setReleasedAt(LocalDateTime.now());
+        open.setReleasedAt(LocalDateTime.now(clock));
         open.setReleasedBy(currentUserId());
         bedAssignmentDao.save(open);
         bed.setIsOccupied(false);
@@ -231,7 +239,7 @@ public class BedAssignmentServiceImpl implements BedAssignmentService {
                     "Giuong " + bed.getCode() + " dang co benh nhan khac.");
         }
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(clock);
         Long userId = currentUserId();
         if (mine.isPresent()) {
             // Chuyen giuong: dong dot cu va FLUSH truoc khi them dot moi (xem BedAssignmentDao.flush).

@@ -1,4 +1,4 @@
-package com.vrris.pacs.enu;
+package com.vrris.pacs.enums;
 
 /**
  * Khop cot "imaging_order.sync_status" (doc/02-erd.md, database/migrations/V3__patient_order_study.sql).

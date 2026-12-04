@@ -9,7 +9,6 @@ import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.support.EncodedResource;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 
-import javax.sql.DataSource;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -26,6 +25,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import javax.sql.DataSource;
 
 /**
  * Test chay Flyway tren database/migrations nhung DUNG o target (src/test/resources/application.yml,
@@ -43,7 +43,7 @@ import java.util.stream.Stream;
 public class SchemaMigrationsAfterSeedConfig {
 
     /** Migration chi chua du lieu demo - bo qua trong test. */
-    static final Set<Integer> SEED_VERSIONS = Set.of(7, 8, 12);
+    static final Set<Integer> SEED_VERSIONS = Set.of(7, 8, 12, 13);
 
     private static final Pattern VERSIONED_FILE = Pattern.compile("^V(\\d+)__.+\\.sql$");
     private static final Path MIGRATIONS_DIR = Path.of("..", "database", "migrations");

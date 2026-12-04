@@ -20,7 +20,7 @@ Ký hiệu trạng thái:
 | TC-06 | Duyệt (T6 → T7) | `bsduyet` | `e2e/03-transitions.spec.ts`, `Frontend/.../studiesApi.test.ts` | [OK] tự động |
 | TC-07 | Admin xem audit log đủ 6 bước | audit ghi khi demo | — | [CHƯA] chưa phủ — frontend **chưa có màn xem audit log** (`doc/13` mục 5.2) |
 | TC-08 | Hiển thị ca lệch dữ liệu HIS↔RIS | `identity_conflict` `patient_id=2` | — | [CHƯA] chưa phủ — frontend **chưa có màn "Danh sách lệch dữ liệu"** (`doc/01-scope` mục 11) |
-| TC-09 | Tuổi đúng theo `dob_precision`, không bao giờ "0" | `TEST0001/0002/0003/0005/0008` | `unit/format.spec.ts` (13 case), `e2e/02-age-display.spec.ts` | [OK] tự động |
+| TC-09 | Tuổi đúng theo `dob_precision`, không bao giờ "0" | `BN2608436/0002/0003/0005/0008` | `unit/format.spec.ts` (13 case), `e2e/02-age-display.spec.ts` | [OK] tự động |
 | TC-10 | Luồng chính 6 bước cho ca đã xong | `study.id=1` | `e2e/03-transitions.spec.ts` | [THỦ CÔNG] thủ công (phần đối chiếu `study_status_history` cần DB) |
 | TC-11 | Bỏ dở ca đang đọc (T4), nháp giữ nguyên | `study.id=4` | `e2e/03-transitions.spec.ts`, `Frontend/.../studiesApi.test.ts` | [OK] tự động |
 | TC-12 | Hủy chỉ định chưa có ảnh (T10) | `study.id ∈ {7,8,9}` | `e2e/03-transitions.spec.ts`, `unit/stateMachine.spec.ts` | [OK] tự động |

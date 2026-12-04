@@ -1,10 +1,10 @@
 package com.vrris.pacs.rule;
 
-import com.vrris.pacs.enu.DobPrecision;
-import com.vrris.pacs.enu.Gender;
-import com.vrris.pacs.enu.Modality;
-import com.vrris.pacs.enu.PatientClass;
-import com.vrris.pacs.enu.StudyStatus;
+import com.vrris.pacs.enums.DobPrecision;
+import com.vrris.pacs.enums.Gender;
+import com.vrris.pacs.enums.Modality;
+import com.vrris.pacs.enums.PatientClass;
+import com.vrris.pacs.enums.StudyStatus;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;

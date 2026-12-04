@@ -6,15 +6,15 @@ import com.vrris.pacs.dao.ImagingOrderDao;
 import com.vrris.pacs.dao.PatientDao;
 import com.vrris.pacs.dao.ServiceItemDao;
 import com.vrris.pacs.dao.StudyDao;
-import com.vrris.pacs.enu.DepartmentType;
-import com.vrris.pacs.enu.DobPrecision;
-import com.vrris.pacs.enu.Gender;
-import com.vrris.pacs.enu.Modality;
-import com.vrris.pacs.enu.OrderSource;
-import com.vrris.pacs.enu.PatientClass;
-import com.vrris.pacs.enu.StudyStatus;
-import com.vrris.pacs.enu.SyncStatus;
-import com.vrris.pacs.enu.WorklistTimeField;
+import com.vrris.pacs.enums.DepartmentType;
+import com.vrris.pacs.enums.DobPrecision;
+import com.vrris.pacs.enums.Gender;
+import com.vrris.pacs.enums.Modality;
+import com.vrris.pacs.enums.OrderSource;
+import com.vrris.pacs.enums.PatientClass;
+import com.vrris.pacs.enums.StudyStatus;
+import com.vrris.pacs.enums.SyncStatus;
+import com.vrris.pacs.enums.WorklistTimeField;
 import com.vrris.pacs.model.Department;
 import com.vrris.pacs.model.Device;
 import com.vrris.pacs.model.ImagingOrder;
@@ -160,8 +160,9 @@ class StudyDaoTest extends AbstractIntegrationTest {
         Long orderId = saveOrder("PH20261109002", patientId, departmentId, PatientClass.OUTPATIENT).getId();
         saveStudy("2026110900003", orderId, serviceItemId, null, StudyStatus.SCHEDULED);
 
-        StudyDao.SearchCriteria c = new StudyDao.SearchCriteria(null, Set.of(), null, null, null,
-                null, "nguyen van", null, null, WorklistTimeField.SCHEDULED, null, null, 1, 20, "accessionNumber", true);
+        StudyDao.SearchCriteria c = new StudyDao.SearchCriteria(
+                filterCriteria(Set.of(), null, null, null, null, "nguyen van"),
+                null, 1, 20, "accessionNumber", true);
         StudyDao.SearchResult result = studyDao.search(c);
         assertThat(result.total()).isEqualTo(1);
         assertThat(result.items()).extracting(Study::getAccessionNumber).containsExactly("2026110900003");
@@ -207,24 +208,29 @@ class StudyDaoTest extends AbstractIntegrationTest {
         assertThat(counts).isEmpty();
     }
 
-    private StudyDao.StatusCountCriteria statusCountCriteria(List<Long> deviceIds, Modality modality, PatientClass patientClass) {
-        return new StudyDao.StatusCountCriteria(Set.of(), deviceIds, modality, patientClass,
-                null, null, null, null, WorklistTimeField.SCHEDULED, null, null);
+    private StudyDao.FilterCriteria filterCriteria(Set<Long> departmentIds, List<Long> deviceIds, Modality modality,
+                                                   PatientClass patientClass, String patientCode, String fullName) {
+        return new StudyDao.FilterCriteria(departmentIds, deviceIds, modality, patientClass,
+                patientCode, fullName, null, null, WorklistTimeField.SCHEDULED, null, null);
+    }
+
+    private StudyDao.FilterCriteria statusCountCriteria(List<Long> deviceIds, Modality modality, PatientClass patientClass) {
+        return filterCriteria(Set.of(), deviceIds, modality, patientClass, null, null);
     }
 
     private StudyDao.SearchCriteria criteria(List<StudyStatus> statuses, List<Long> deviceIds, Modality modality, PatientClass patientClass) {
-        return new StudyDao.SearchCriteria(statuses, Set.of(), deviceIds, modality, patientClass,
-                null, null, null, null, WorklistTimeField.SCHEDULED, null, null, 1, 20, "accessionNumber", true);
+        return new StudyDao.SearchCriteria(filterCriteria(Set.of(), deviceIds, modality, patientClass, null, null),
+                statuses, 1, 20, "accessionNumber", true);
     }
 
     private StudyDao.SearchCriteria criteriaWithDepartments(Set<Long> departmentIds) {
-        return new StudyDao.SearchCriteria(null, departmentIds, null, null, null,
-                null, null, null, null, WorklistTimeField.SCHEDULED, null, null, 1, 20, "accessionNumber", true);
+        return new StudyDao.SearchCriteria(filterCriteria(departmentIds, null, null, null, null, null),
+                null, 1, 20, "accessionNumber", true);
     }
 
     private StudyDao.SearchCriteria pagedCriteria(int page, int pageSize) {
-        return new StudyDao.SearchCriteria(null, Set.of(), null, null, null,
-                null, null, null, null, WorklistTimeField.SCHEDULED, null, null, page, pageSize, "accessionNumber", true);
+        return new StudyDao.SearchCriteria(filterCriteria(Set.of(), null, null, null, null, null),
+                null, page, pageSize, "accessionNumber", true);
     }
 
     private Study saveStudy(String accessionNumber, Long orderId, Long serviceItemId, Long deviceId, StudyStatus status) {

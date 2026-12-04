@@ -1,4 +1,4 @@
-package com.vrris.pacs.enu;
+package com.vrris.pacs.enums;
 
 /** Khop cot "clinical_snapshot.source" (database/migrations/V6__clinical_snapshot.sql: 'SEED|HIS'). */
 public enum SnapshotSource {

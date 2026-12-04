@@ -14,7 +14,7 @@ import org.mapstruct.NullValuePropertyMappingStrategy;
 import java.util.List;
 
 /**
- * source/sync_status/patient_class o model va dto deu la enum (enu.OrderSource/SyncStatus/PatientClass)
+ * source/sync_status/patient_class o model va dto deu la enum (enums.OrderSource/SyncStatus/PatientClass)
  * - MapStruct map enum -> enum theo ten.
  */
 @Mapper(componentModel = "spring")

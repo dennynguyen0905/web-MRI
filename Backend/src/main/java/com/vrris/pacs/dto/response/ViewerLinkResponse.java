@@ -10,4 +10,3 @@ public record ViewerLinkResponse(
         String viewerUrl
 ) {
 }
-

@@ -1,4 +1,4 @@
-package com.vrris.pacs.enu;
+package com.vrris.pacs.enums;
 
 /**
  * Khop cot "identity_conflict.resolution" (doc/04-his-ris-reconciliation.md muc 2,

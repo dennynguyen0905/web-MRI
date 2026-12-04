@@ -400,7 +400,7 @@ Khác với mục 9 ở trên (vẫn [CHƯA CHỐT] chưa tải TCIA chính th�
 |---|---|
 | Nguồn ảnh | Bộ nghiên cứu công khai **TopCoW** (MRA sọ não, định dạng `.nii`/NIfTI), lấy từ `Frontend/dataTesting` |
 | Chuyển đổi | NIfTI → DICOM bằng `nibabel` + `pydicom` (script tạm, không nằm trong repo) — **không dùng** file mask phân đoạn kèm theo (`topcow_mr_027.nii`), chỉ dùng ảnh gốc (`topcow_mr_027_0000.nii`) |
-| Bệnh nhân giả | `Nguyễn Hải Linh` (TEST0009, `study_instance_uid` kết thúc `...10000007`) và `Nguyễn Khánh` (TEST0010, `...10000008`) — cùng một ảnh nguồn, hai UID khác nhau |
+| Bệnh nhân giả | `Nguyễn Thị Ngọc Ánh` (BN2608650, `study_instance_uid` kết thúc `...10000007`) và `Trần Minh Khang` (BN2608680, `...10000008`) — cùng một ảnh nguồn, hai UID khác nhau |
 | Seed | `Frontend/src/shared/api/mock/seed.ts` — thêm `PATIENTS`/`IMAGING_ORDERS`/`STUDIES` id 9–11, trạng thái `UNREAD` |
 | Nạp vào Orthanc | `storescu`/`dcmsend` thủ công từ các file DICOM đã sinh, vào `vr-ris-full-orthanc-1` |
 

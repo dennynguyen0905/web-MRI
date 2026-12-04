@@ -2,6 +2,7 @@ package com.vrris.pacs.rest;
 
 import com.vrris.pacs.dto.request.StudyUpdateRequest;
 import com.vrris.pacs.dto.request.TransitionRequest;
+import com.vrris.pacs.dto.request.WorklistFilterRequest;
 import com.vrris.pacs.dto.response.ExportDocumentResponse;
 import com.vrris.pacs.dto.response.StatusCountsResponse;
 import com.vrris.pacs.dto.response.StatusHistoryEntry;
@@ -78,8 +79,9 @@ public class StudyController {
             @Parameter(description = "So dong moi trang") @RequestParam(name = "page_size", required = false) Integer pageSize,
             @Parameter(description = "<field>,<asc|desc>") @RequestParam(required = false) String sort
     ) {
-        return studyService.search(tab, status, departmentId, deviceId, modality, patientClass, timeField,
-                dateFrom, dateTo, patientCode, fullName, visitCode, orderCode, page, pageSize, sort);
+        WorklistFilterRequest filter = new WorklistFilterRequest(tab, status, departmentId, deviceId, modality,
+                patientClass, timeField, dateFrom, dateTo, patientCode, fullName, visitCode, orderCode);
+        return studyService.search(filter, page, pageSize, sort);
     }
 
     @GetMapping(path = "/status-counts", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -99,8 +101,10 @@ public class StudyController {
             @Parameter(description = "Tim theo ma LSVV") @RequestParam(name = "visit_code", required = false) String visitCode,
             @Parameter(description = "Tim theo ma phieu chi dinh") @RequestParam(name = "order_code", required = false) String orderCode
     ) {
-        return studyService.getStatusCounts(departmentId, deviceId, modality, patientClass, timeField,
-                dateFrom, dateTo, patientCode, fullName, visitCode, orderCode);
+        // tab/status khong co o endpoint nay (openapi: "tru status va tab") -> truyen null.
+        WorklistFilterRequest filter = new WorklistFilterRequest(null, null, departmentId, deviceId, modality,
+                patientClass, timeField, dateFrom, dateTo, patientCode, fullName, visitCode, orderCode);
+        return studyService.getStatusCounts(filter);
     }
 
     @GetMapping(path = "/export", produces = "text/csv;charset=UTF-8")

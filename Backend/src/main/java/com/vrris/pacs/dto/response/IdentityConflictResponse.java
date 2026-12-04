@@ -1,7 +1,7 @@
 package com.vrris.pacs.dto.response;
 
-import com.vrris.pacs.enu.ConflictResolution;
-import com.vrris.pacs.enu.ConflictSource;
+import com.vrris.pacs.enums.ConflictResolution;
+import com.vrris.pacs.enums.ConflictSource;
 
 import java.time.LocalDateTime;
 

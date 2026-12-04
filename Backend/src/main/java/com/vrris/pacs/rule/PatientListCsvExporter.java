@@ -1,10 +1,10 @@
 package com.vrris.pacs.rule;
 
-import com.vrris.pacs.enu.DobPrecision;
-import com.vrris.pacs.enu.Gender;
-import com.vrris.pacs.enu.Modality;
-import com.vrris.pacs.enu.PatientClass;
-import com.vrris.pacs.enu.StudyStatus;
+import com.vrris.pacs.enums.DobPrecision;
+import com.vrris.pacs.enums.Gender;
+import com.vrris.pacs.enums.Modality;
+import com.vrris.pacs.enums.PatientClass;
+import com.vrris.pacs.enums.StudyStatus;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -15,7 +15,7 @@ import java.util.List;
 /**
  * Sinh file CSV (UTF-8 kem BOM) cho chuc nang "Tai danh sach" benh nhan va ca chup (IN-25).
  *
- * Thuan Java (luat ArchUnit L5: rule/ chi phu thuoc rule, enu va JDK):
+ * Thuan Java (luat ArchUnit L5: rule/ chi phu thuoc rule, enums va JDK):
  * - Them UTF-8 BOM (\uFEFF) o dau file de Microsoft Excel tren Windows mo tieng Viet khong loi dau.
  * - Cot Tuoi luon tinh qua AgeCalculator: "~68" khi dob_precision != DAY, "—" khi chua co ngay sinh,
  *   tuyet doi khong bao gio tra "0" vi thieu du lieu (doc/01-scope.md muc 6 buoc 10).
@@ -234,4 +234,3 @@ public final class PatientListCsvExporter {
         return "\"" + value.replace("\"", "\"\"") + "\"";
     }
 }
-

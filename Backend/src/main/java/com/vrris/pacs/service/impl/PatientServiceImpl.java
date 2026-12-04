@@ -9,10 +9,10 @@ import com.vrris.pacs.dto.request.PatientUpdateRequest;
 import com.vrris.pacs.dto.response.ExportDocumentResponse;
 import com.vrris.pacs.dto.response.PatientPageResponse;
 import com.vrris.pacs.dto.response.PatientResponse;
-import com.vrris.pacs.enu.AuditAction;
-import com.vrris.pacs.enu.AuditEntityType;
-import com.vrris.pacs.enu.DobPrecision;
-import com.vrris.pacs.enu.UserRole;
+import com.vrris.pacs.enums.AuditAction;
+import com.vrris.pacs.enums.AuditEntityType;
+import com.vrris.pacs.enums.DobPrecision;
+import com.vrris.pacs.enums.UserRole;
 import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.mapper.PatientMapper;
 import com.vrris.pacs.model.Patient;
@@ -22,8 +22,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -50,11 +50,13 @@ public class PatientServiceImpl implements PatientService {
 
     private final PatientDao patientDao;
     private final PatientMapper patientMapper;
+    private final Clock clock;
 
     // Khởi tạo service với DAO và mapper của bệnh nhân.
-    public PatientServiceImpl(PatientDao patientDao, PatientMapper patientMapper) {
+    public PatientServiceImpl(PatientDao patientDao, PatientMapper patientMapper, Clock clock) {
         this.patientDao = patientDao;
         this.patientMapper = patientMapper;
+        this.clock = clock;
     }
 
     // Tra cứu danh sách bệnh nhân theo từ khóa/mã/tên, có phân trang và sắp xếp, kèm tính tuổi.
@@ -73,7 +75,7 @@ public class PatientServiceImpl implements PatientService {
         PatientDao.SearchResult result = patientDao.search(criteria);
 
         List<PatientResponse> items = result.items().stream()
-                .map(p -> toPatientResponseWithAge(p, patientMapper))
+                .map(p -> toPatientResponseWithAge(p, patientMapper, LocalDate.now(clock)))
                 .toList();
         return new PatientPageResponse(resolvedPage, resolvedPageSize, result.total(), items);
     }
@@ -83,7 +85,7 @@ public class PatientServiceImpl implements PatientService {
     @Transactional(readOnly = true)
     @Audited(action = AuditAction.READ, entityType = AuditEntityType.PATIENT, patientIdArg = 0, entityIdArg = 0)
     public PatientResponse getById(Long id) {
-        return toPatientResponseWithAge(findOrThrow(id), patientMapper);
+        return toPatientResponseWithAge(findOrThrow(id), patientMapper, LocalDate.now(clock));
     }
 
     // Tạo bệnh nhân mới; chặn trùng mã bệnh nhân và nghi trùng người qua số BHXH.
@@ -99,15 +101,12 @@ public class PatientServiceImpl implements PatientService {
 
         Patient entity = patientMapper.toEntity(request);
         String actor = currentUsername();
-        LocalDateTime now = LocalDateTime.now();
-        entity.setCreatedAt(now);
-        entity.setUpdatedAt(now);
         entity.setCreatedBy(actor);
         entity.setUpdatedBy(actor);
 
         Patient saved = patientDao.save(entity);
         AuditContext.recordPatientId(saved.getId());
-        return toPatientResponseWithAge(saved, patientMapper);
+        return toPatientResponseWithAge(saved, patientMapper, LocalDate.now(clock));
     }
 
     // Cập nhật thông tin bệnh nhân; chặn CLINICIAN sửa trường định danh thực sự thay đổi (D24) và chặn nghi trùng BHXH.
@@ -125,10 +124,9 @@ public class PatientServiceImpl implements PatientService {
         rejectSuspectedDuplicateBhxh(request.socialInsuranceNo(), id);
 
         patientMapper.updateEntityFromRequest(request, patient);
-        patient.setUpdatedAt(LocalDateTime.now());
         patient.setUpdatedBy(currentUsername());
 
-        return toPatientResponseWithAge(patientDao.save(patient), patientMapper);
+        return toPatientResponseWithAge(patientDao.save(patient), patientMapper, LocalDate.now(clock));
     }
 
     // Xuất danh sách bệnh nhân (theo điều kiện lọc hiện tại) ra file CSV.
@@ -157,8 +155,11 @@ public class PatientServiceImpl implements PatientService {
                 ))
                 .toList();
 
+        // Xuat danh sach cua DUNG MOT benh nhan thi audit_log.patient_id la benh nhan do; 0 hoac
+        // nhieu benh nhan thi de null. Khai bao ro o day, khong de AuditLogAspect suy ra tu DTO.
         Long singlePatientId = result.items().size() == 1 ? result.items().get(0).getId() : null;
-        LocalDate today = LocalDate.now();
+        AuditContext.recordPatientId(singlePatientId);
+        LocalDate today = LocalDate.now(clock);
         return new ExportDocumentResponse(
                 PatientListCsvExporter.patientListFileName(today),
                 "text/csv;charset=UTF-8",
@@ -175,6 +176,7 @@ public class PatientServiceImpl implements PatientService {
         if (request.patientId() != null) {
             findOrThrow(request.patientId());
         }
+        AuditContext.recordPatientId(request.patientId());
     }
 
     /**

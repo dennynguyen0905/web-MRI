@@ -1,7 +1,7 @@
 package com.vrris.pacs.dto.response;
 
-import com.vrris.pacs.enu.ReportOrigin;
-import com.vrris.pacs.enu.ReportStatus;
+import com.vrris.pacs.enums.ReportOrigin;
+import com.vrris.pacs.enums.ReportStatus;
 
 import java.time.LocalDateTime;
 

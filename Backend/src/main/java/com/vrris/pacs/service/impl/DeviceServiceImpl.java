@@ -2,7 +2,7 @@ package com.vrris.pacs.service.impl;
 
 import com.vrris.pacs.dao.DeviceDao;
 import com.vrris.pacs.dto.response.DeviceResponse;
-import com.vrris.pacs.enu.Modality;
+import com.vrris.pacs.enums.Modality;
 import com.vrris.pacs.mapper.DeviceMapper;
 import com.vrris.pacs.service.DeviceService;
 import org.springframework.stereotype.Service;

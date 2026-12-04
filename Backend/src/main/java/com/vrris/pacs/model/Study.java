@@ -1,6 +1,6 @@
 package com.vrris.pacs.model;
 
-import com.vrris.pacs.enu.StudyStatus;
+import com.vrris.pacs.enums.StudyStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -8,6 +8,8 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
@@ -17,7 +19,7 @@ import java.time.LocalDateTime;
  * Mapping dung bang "study" trong database/migrations/V3__patient_order_study.sql.
  * KHONG doi ten cot / them cot o day - muon doi schema phai them migration V8+ (database/README.md).
  *
- * status la enu.StudyStatus, luu ten (name()) vao cot VARCHAR qua @Enumerated(EnumType.STRING) - CSDL khong doi, khong can migration.
+ * status la enums.StudyStatus, luu ten (name()) vao cot VARCHAR qua @Enumerated(EnumType.STRING) - CSDL khong doi, khong can migration.
  *
  * performed_by_user_id/reading_user_id/approving_user_id la FK toi app_user - bang/entity do CHUA
  * co trong codebase nay (chi moi patient/imaging_order/study theo pham vi lan nay). Giu nguyen la
@@ -83,6 +85,28 @@ public class Study {
     @Version
     @Column(name = "row_version", nullable = false)
     private Long rowVersion;
+
+
+    /**
+     * created_at/updated_at la cot ky thuat - de JPA tu dien thay vi moi service tu goi
+     * setCreatedAt/setUpdatedAt (quen mot cho la du lieu thieu). Chi dien created_at khi con null
+     * nen test/seed van dat duoc moc thoi gian rieng de kiem sap xep theo created_at.
+     */
+    @PrePersist
+    void onPersist() {
+        LocalDateTime now = LocalDateTime.now();
+        if (createdAt == null) {
+            createdAt = now;
+        }
+        if (updatedAt == null) {
+            updatedAt = now;
+        }
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        updatedAt = LocalDateTime.now();
+    }
 
     public Long getId() {
         return id;

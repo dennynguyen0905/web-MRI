@@ -1,7 +1,7 @@
 package com.vrris.pacs.hibernateDao;
 
 import com.vrris.pacs.dao.ServiceItemDao;
-import com.vrris.pacs.enu.Modality;
+import com.vrris.pacs.enums.Modality;
 import com.vrris.pacs.model.ServiceItem;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.criteria.CriteriaBuilder;

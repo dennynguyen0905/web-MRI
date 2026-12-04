@@ -1,6 +1,6 @@
 package com.vrris.pacs.dto.request;
 
-import com.vrris.pacs.enu.PatientClass;
+import com.vrris.pacs.enums.PatientClass;
 
 /**
  * Khop schema "ImagingOrderUpdate" trong doc/api/openapi.yaml: cap nhat tung phan, khong doi duoc

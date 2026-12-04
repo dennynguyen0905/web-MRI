@@ -1,8 +1,8 @@
 package com.vrris.pacs.model;
 
-import com.vrris.pacs.enu.OrderSource;
-import com.vrris.pacs.enu.PatientClass;
-import com.vrris.pacs.enu.SyncStatus;
+import com.vrris.pacs.enums.OrderSource;
+import com.vrris.pacs.enums.PatientClass;
+import com.vrris.pacs.enums.SyncStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -10,6 +10,8 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
@@ -19,7 +21,7 @@ import java.time.LocalDateTime;
  * Mapping dung bang "imaging_order" trong database/migrations/V3__patient_order_study.sql.
  * KHONG doi ten cot / them cot o day - muon doi schema phai them migration V8+ (database/README.md).
  *
- * source/sync_status/patient_class la enu.OrderSource/SyncStatus/PatientClass, luu ten (name()) vao cot VARCHAR qua @Enumerated(EnumType.STRING) - CSDL khong doi, khong can migration.
+ * source/sync_status/patient_class la enums.OrderSource/SyncStatus/PatientClass, luu ten (name()) vao cot VARCHAR qua @Enumerated(EnumType.STRING) - CSDL khong doi, khong can migration.
  *
  * Bang nay khong co created_by/updated_by (khac patient) - dung theo dung cot trong V3, khong them.
  */
@@ -83,6 +85,28 @@ public class ImagingOrder {
     @Version
     @Column(name = "row_version", nullable = false)
     private Long rowVersion;
+
+
+    /**
+     * created_at/updated_at la cot ky thuat - de JPA tu dien thay vi moi service tu goi
+     * setCreatedAt/setUpdatedAt (quen mot cho la du lieu thieu). Chi dien created_at khi con null
+     * nen test/seed van dat duoc moc thoi gian rieng de kiem sap xep theo created_at.
+     */
+    @PrePersist
+    void onPersist() {
+        LocalDateTime now = LocalDateTime.now();
+        if (createdAt == null) {
+            createdAt = now;
+        }
+        if (updatedAt == null) {
+            updatedAt = now;
+        }
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        updatedAt = LocalDateTime.now();
+    }
 
     public Long getId() {
         return id;

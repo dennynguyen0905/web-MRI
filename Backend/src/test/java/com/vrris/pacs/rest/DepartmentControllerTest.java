@@ -1,7 +1,7 @@
 package com.vrris.pacs.rest;
 
 import com.vrris.pacs.dao.DepartmentDao;
-import com.vrris.pacs.enu.DepartmentType;
+import com.vrris.pacs.enums.DepartmentType;
 import com.vrris.pacs.model.Department;
 import com.vrris.pacs.security.JwtService;
 import com.vrris.pacs.support.AbstractIntegrationTest;

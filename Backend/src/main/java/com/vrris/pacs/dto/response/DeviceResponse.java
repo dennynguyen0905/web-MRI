@@ -1,6 +1,6 @@
 package com.vrris.pacs.dto.response;
 
-import com.vrris.pacs.enu.Modality;
+import com.vrris.pacs.enums.Modality;
 
 /**
  * Khop dung schema "Device" trong doc/api/openapi.yaml: id, code, name, modality, department_id, ae_title.

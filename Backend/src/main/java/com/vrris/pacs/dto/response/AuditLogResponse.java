@@ -1,7 +1,7 @@
 package com.vrris.pacs.dto.response;
 
-import com.vrris.pacs.enu.AuditAction;
-import com.vrris.pacs.enu.AuditEntityType;
+import com.vrris.pacs.enums.AuditAction;
+import com.vrris.pacs.enums.AuditEntityType;
 
 import java.time.LocalDateTime;
 

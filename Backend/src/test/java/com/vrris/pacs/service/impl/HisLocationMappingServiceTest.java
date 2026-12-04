@@ -1,7 +1,7 @@
 package com.vrris.pacs.service.impl;
 
-import com.vrris.pacs.enu.DepartmentType;
-import com.vrris.pacs.enu.HisLocationWarning;
+import com.vrris.pacs.enums.DepartmentType;
+import com.vrris.pacs.enums.HisLocationWarning;
 import com.vrris.pacs.model.Department;
 import com.vrris.pacs.model.Room;
 import com.vrris.pacs.service.HisLocationMappingService;

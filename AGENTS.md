@@ -49,7 +49,7 @@ Nguồn đầy đủ: **README mục 0**. Danh sách không được phá nếu 
 
 **Backend** (nguồn đầy đủ: `doc/15-kien-truc-backend.md`):
 
-- Package-by-layer dưới `com.vrris.pacs`: `rest/ → service/ → service/impl/ → dao/ → hibernateDao/ → model/`, cắt ngang có `dto/`, `mapper/`, `enu/`, `exception/`, `rule/`, `integration/` (+`integration/impl/`), `audit/`, `security/`, `config/`. Hướng phụ thuộc một chiều — không đi ngược từ `model`/`dao` lên `service`/`rest`.
+- Package-by-layer dưới `com.vrris.pacs`: `rest/ → service/ → service/impl/ → dao/ → hibernateDao/ → model/`, cắt ngang có `dto/`, `mapper/`, `enums/`, `exception/`, `rule/`, `integration/` (+`integration/impl/`), `audit/`, `security/`, `config/`. Hướng phụ thuộc một chiều — không đi ngược từ `model`/`dao` lên `service`/`rest`.
 - **Hibernate DAO tự viết** bằng `EntityManager` + Criteria API (`BaseDao`/`AbstractHibernateDao`) — **không** dùng Spring Data JPA repository (chặn bởi luật ArchUnit L9).
 - Mapping entity ↔ DTO bằng **MapStruct**. `rest` không bao giờ thấy `model` trực tiếp.
 - Test tầng DAO bằng **Testcontainers (MySQL 8)**, không dùng H2 — khớp đúng dialect `database/migrations/`.
@@ -63,7 +63,7 @@ Nguồn đầy đủ: **README mục 0**. Danh sách không được phá nếu 
 
 - React 19 + TypeScript + Vite 7 + Tailwind CSS 4. **Không dùng thư viện UI ngoài** — mọi control (nút, input, select, modal, popover…) tự viết, không thêm Ant Design/TanStack Query/Axios dù README mục 8.2 từng gợi ý vậy (đã ghi nhận lệch ở mục 8.3, giữ nguyên code thực tế, không ép về gợi ý cũ).
 - Cấu trúc: `features/<tên>/{api,hooks,components,pages}` + `shared/{api,lib,ui,hooks}` (`doc/15` mục 7). Component **không** gọi thẳng `fetch`/Axios — chỉ qua hook → tầng `api` của feature → `shared/api`. Alias `@/` trỏ tới `src/`.
-- Kiểu dữ liệu (`src/shared/lib/types.ts`) dùng mã trạng thái **DB/API** ở `doc/02-erd.md` mục 4.5, đủ **7 giá trị kể cả `CANCELLED`** (khớp `enu.StudyStatus` backend, từ 2026-11-12). Điều kiện của T10 vẫn còn [CHƯA CHỐT] ở `doc/03` mục 2.2 — Frontend chỉ ẩn/khóa nút.
+- Kiểu dữ liệu (`src/shared/lib/types.ts`) dùng mã trạng thái **DB/API** ở `doc/02-erd.md` mục 4.5, đủ **7 giá trị kể cả `CANCELLED`** (khớp `enums.StudyStatus` backend, từ 2026-11-12). Điều kiện của T10 vẫn còn [CHƯA CHỐT] ở `doc/03` mục 2.2 — Frontend chỉ ẩn/khóa nút.
 - Quyền hiển thị nút: `src/shared/lib/auth.ts` là nguồn duy nhất, **được `src/shared/lib/auth.test.ts` khóa vào `doc/06b-ui-permission-spec.md` mục 1** — sửa một bên mà quên bên kia là test đỏ.
 - Hai chế độ chạy: `VITE_API_MODE=mock` (mặc định, mock server trong trình duyệt chép đúng seed V7+V8) và `live` (gọi backend thật). Xem `Frontend/README.md`.
 - Frontend **không phải lớp bảo vệ** quyền/điều kiện chuyển trạng thái — backend luôn phải kiểm tra lại, kể cả khi UI đã khóa nút.

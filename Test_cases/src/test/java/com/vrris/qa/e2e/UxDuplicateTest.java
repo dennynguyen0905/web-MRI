@@ -59,7 +59,7 @@ class UxDuplicateTest extends BaseE2ETest {
         @Test
         @DisplayName("DUP-01 [LOI CON MO]: tao duoc ho so trung nguoi ma khong canh bao")
         void duplicatePersonCreatedWithoutWarning() {
-            // Cung ho ten + ngay sinh + gioi tinh voi TEST0004, khac ma, KHONG nhap BHXH.
+            // Cung ho ten + ngay sinh + gioi tinh voi BN2608516, khac ma, KHONG nhap BHXH.
             // Backend chi chan trung `patient_code` va trung `social_insurance_no`
             // (`PatientServiceImpl.create` + `rejectSuspectedDuplicateBhxh`), khong co luat nao
             // cho "cung ten + cung ngay sinh". Test nay GHI NHAN hanh vi hien tai; khi backend
@@ -67,7 +67,7 @@ class UxDuplicateTest extends BaseE2ETest {
             Worklist.login(page, Accounts.TECHNICIAN.username());
             Locator dlg = openAdd();
             dlg.getByLabel("Mã bệnh nhân *").fill("TEST8101");
-            dlg.getByLabel("Họ tên *").fill("Phạm Thị Giả D");
+            dlg.getByLabel("Họ tên *").fill("Phạm Thị Thu Hà");
             dlg.getByLabel("Ngày sinh", new Locator.GetByLabelOptions().setExact(true)).fill("1990-11-20");
             dlg.getByLabel("Giới tính").selectOption(new SelectOption().setLabel("Nữ"));
             fillOrder(dlg);
@@ -84,8 +84,8 @@ class UxDuplicateTest extends BaseE2ETest {
             Worklist.login(page, Accounts.TECHNICIAN.username());
             Locator dlg = openAdd();
             switchToSearch(dlg);
-            search(dlg, "Phạm Thị Giả D");
-            assertThat(dlg.getByText("Phạm Thị Giả D").first()).isVisible();
+            search(dlg, "Phạm Thị Thu Hà");
+            assertThat(dlg.getByText("Phạm Thị Thu Hà").first()).isVisible();
         }
 
         @Test
@@ -94,8 +94,8 @@ class UxDuplicateTest extends BaseE2ETest {
             Worklist.login(page, Accounts.TECHNICIAN.username());
             Locator dlg = openAdd();
             switchToSearch(dlg);
-            search(dlg, "GIA0000000001");
-            assertThat(dlg.getByText("Nguyễn Văn Giả A").first()).isVisible();
+            search(dlg, "HT4011213593422");
+            assertThat(dlg.getByText("Nguyễn Văn Hùng").first()).isVisible();
         }
 
         @Test
@@ -104,8 +104,8 @@ class UxDuplicateTest extends BaseE2ETest {
             Worklist.login(page, Accounts.TECHNICIAN.username());
             Locator dlg = openAdd();
             switchToSearch(dlg);
-            search(dlg, "TEST0001");
-            assertThat(dlg.getByText("Nguyễn Văn Giả A").first()).isVisible();
+            search(dlg, "BN2608436");
+            assertThat(dlg.getByText("Nguyễn Văn Hùng").first()).isVisible();
         }
 
         @Test
@@ -114,10 +114,10 @@ class UxDuplicateTest extends BaseE2ETest {
             Worklist.login(page, Accounts.TECHNICIAN.username());
             Locator dlg = openAdd();
             switchToSearch(dlg);
-            search(dlg, "TEST0001");
-            dlg.getByText("Nguyễn Văn Giả A").first().click();
+            search(dlg, "BN2608436");
+            dlg.getByText("Nguyễn Văn Hùng").first().click();
             assertThat(dlg.getByTestId("patient-card")).isVisible();
-            assertThat(dlg.getByTestId("patient-card")).containsText("TEST0001");
+            assertThat(dlg.getByTestId("patient-card")).containsText("BN2608436");
         }
 
         @Test
@@ -125,7 +125,7 @@ class UxDuplicateTest extends BaseE2ETest {
         void duplicateCodeReportsError() {
             Worklist.login(page, Accounts.TECHNICIAN.username());
             Locator dlg = openAdd();
-            dlg.getByLabel("Mã bệnh nhân *").fill("TEST0001");
+            dlg.getByLabel("Mã bệnh nhân *").fill("BN2608436");
             dlg.getByLabel("Họ tên *").fill("Nguoi Khac Hoan Toan");
             fillOrder(dlg);
             dlg.getByRole(AriaRole.BUTTON,
@@ -142,7 +142,7 @@ class UxDuplicateTest extends BaseE2ETest {
             Locator dlg = openAdd();
             dlg.getByLabel("Mã bệnh nhân *").fill("TEST8102");
             dlg.getByLabel("Họ tên *").fill("Nguoi Khac Trung BHXH");
-            dlg.getByLabel("Mã BHXH").fill("GIA0000000001");
+            dlg.getByLabel("Mã BHXH").fill("HT4011213593422");
             fillOrder(dlg);
             dlg.getByRole(AriaRole.BUTTON,
                     new Locator.GetByRoleOptions().setName("Tạo mới").setExact(true)).click();

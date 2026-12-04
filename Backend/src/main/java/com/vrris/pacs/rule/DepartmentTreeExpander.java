@@ -7,7 +7,7 @@ import java.util.Set;
 /**
  * Mo rong danh sach department_id duoc loc theo cay khoa -> nhom thanh "gom ca nhanh con"
  * (GET /studies?department_id=..., doc/api/openapi.yaml). Nhan vao cap (id, parent_id) thuan -
- * khong phu thuoc model.Department (ArchUnit L5: rule/ chi duoc phu thuoc enu/ va JDK) - service
+ * khong phu thuoc model.Department (ArchUnit L5: rule/ chi duoc phu thuoc enums/ va JDK) - service
  * tu chuyen doi List<Department> sang Node truoc khi goi.
  */
 public final class DepartmentTreeExpander {

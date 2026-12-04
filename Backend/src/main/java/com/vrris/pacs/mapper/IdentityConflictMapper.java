@@ -6,7 +6,7 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
 /**
- * source/resolution o model va dto deu la enu.ConflictSource/enu.ConflictResolution - MapStruct map
+ * source/resolution o model va dto deu la enums.ConflictSource/enums.ConflictResolution - MapStruct map
  * enum -> enum theo ten.
  */
 @Mapper(componentModel = "spring")

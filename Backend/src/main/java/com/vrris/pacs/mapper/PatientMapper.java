@@ -11,7 +11,7 @@ import org.mapstruct.MappingTarget;
 import org.mapstruct.NullValuePropertyMappingStrategy;
 
 /**
- * dob_precision/gender o model va dto deu la enu.DobPrecision/enu.Gender - MapStruct map enum -> enum
+ * dob_precision/gender o model va dto deu la enums.DobPrecision/enums.Gender - MapStruct map enum -> enum
  * theo ten.
  */
 @Mapper(componentModel = "spring")

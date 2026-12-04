@@ -1,8 +1,8 @@
 package com.vrris.pacs.rest;
 
-import com.vrris.pacs.enu.AuditAction;
-import com.vrris.pacs.enu.AuditEntityType;
 import com.vrris.pacs.dao.AuditLogDao;
+import com.vrris.pacs.enums.AuditAction;
+import com.vrris.pacs.enums.AuditEntityType;
 import com.vrris.pacs.model.Department;
 import com.vrris.pacs.model.Patient;
 import com.vrris.pacs.model.Room;
