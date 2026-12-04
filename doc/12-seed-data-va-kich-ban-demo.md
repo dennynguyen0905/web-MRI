@@ -30,7 +30,7 @@ Tài liệu con của `README.md`, mục 6D + 6F ([T4] Dữ liệu giả theo te
 1. Không có cách thử "người duyệt ≠ người đọc" hay khóa mềm giữa hai bác sĩ cùng vai trò — chỉ có 1 tài khoản `RADIOLOGIST`, 1 tài khoản `APPROVER` (`doc/06-rbac-matrix.md` mục 7 đã ghi rõ thiếu này).
 2. Không có chỉ định nào có `ordering_doctor_name` khớp đúng `full_name` của tài khoản `CLINICIAN` nào — đề xuất row-level D34 không có dữ liệu để thử.
 3. Không có `imaging_order.his_order_id` nào được điền — không thử được `JsonFileHisGateway.findOrder()` (interface tồn tại từ trước, bản thân file JSON mẫu **cũng chưa tồn tại trước tài liệu này** — xem mục 3.2).
-4. Không có ca `CANCELLED` — trạng thái này còn ❓ ở `02-erd.md` mục 9 nhưng `03-state-machine.md` đã đặc tả T10, nên cần ít nhất một dữ liệu minh họa.
+4. Không có ca `CANCELLED` — trạng thái này còn [CHƯA CHỐT] ở `02-erd.md` mục 9 nhưng `03-state-machine.md` đã đặc tả T10, nên cần ít nhất một dữ liệu minh họa.
 
 ---
 
@@ -38,12 +38,12 @@ Tài liệu con của `README.md`, mục 6D + 6F ([T4] Dữ liệu giả theo te
 
 | Việc | File | Đã chạy thử? |
 |---|---|---|
-| Migration bổ sung (4 việc ở mục 1) | `database/migrations/V8__rbac_and_demo_extras.sql` | ✅ Chạy thật qua `docker compose run --rm flyway migrate` trên MySQL 8.4 — xem log ở mục 3.2.4 |
-| Mở rộng `HisGateway.HisOrderSnapshot` (3 → 17 field, theo đề xuất `08-hl7-message-spec.md` mục 8.3) | `Backend/src/main/java/com/vrris/pacs/integration/HisGateway.java` | ✅ `mvn verify` xanh (35/35 test) sau khi sửa |
-| `JsonFileHisGateway` đọc file JSON thật (trước đây luôn trả rỗng) | `Backend/src/main/java/com/vrris/pacs/integration/impl/JsonFileHisGateway.java` | ✅ Log khởi động xác nhận "nạp 7 bản ghi giả lập" |
-| File JSON giả lập HIS (7 bản ghi, đúng schema + đường dẫn `08-hl7-message-spec.md` mục 9) | `Backend/src/main/resources/his-mock/his-orders.json` | ✅ Đọc thành công lúc khởi động backend (local và trong Docker) |
+| Migration bổ sung (4 việc ở mục 1) | `database/migrations/V8__rbac_and_demo_extras.sql` | [OK] Chạy thật qua `docker compose run --rm flyway migrate` trên MySQL 8.4 — xem log ở mục 3.2.4 |
+| Mở rộng `HisGateway.HisOrderSnapshot` (3 → 17 field, theo đề xuất `08-hl7-message-spec.md` mục 8.3) | `Backend/src/main/java/com/vrris/pacs/integration/HisGateway.java` | [OK] `mvn verify` xanh (35/35 test) sau khi sửa |
+| `JsonFileHisGateway` đọc file JSON thật (trước đây luôn trả rỗng) | `Backend/src/main/java/com/vrris/pacs/integration/impl/JsonFileHisGateway.java` | [OK] Log khởi động xác nhận "nạp 7 bản ghi giả lập" |
+| File JSON giả lập HIS (7 bản ghi, đúng schema + đường dẫn `08-hl7-message-spec.md` mục 9) | `Backend/src/main/resources/his-mock/his-orders.json` | [OK] Đọc thành công lúc khởi động backend (local và trong Docker) |
 | 22 test case demo/tích hợp | Mục 3.1 tài liệu này | Chưa có code test tự động — đây là bảng đặc tả, chưa viết JUnit/Playwright |
-| Bộ tiêu chí chọn ảnh DICOM (chưa tải được bộ thật) | Mục 3.3 | ❓ Chưa chọn bộ cụ thể |
+| Bộ tiêu chí chọn ảnh DICOM (chưa tải được bộ thật) | Mục 3.3 | [CHƯA CHỐT] Chưa chọn bộ cụ thể |
 | Kịch bản demo 10 bước | Mục 4 | Chưa diễn tập trên cụm k8s thật (Docker Desktop Kubernetes chưa bật trên máy viết tài liệu — xem `doc/14-devops-trien-khai.md` mục 8.1) |
 
 ---
@@ -70,14 +70,14 @@ Cột **Nguồn**: trỏ đúng mục đã đặc tả cơ chế (không lặp l
 | TC-12 | Hủy chỉ định chưa có ảnh (T10) | `05-luong-ngoai-le.md` mục 2; `03-state-machine.md` T10 | Một trong `study.id ∈ {7, 8, 9}` (V7, `SCHEDULED`, `study_instance_uid IS NULL`) — **hoặc** đối chiếu với `study.id=10` (V8) đã `CANCELLED` sẵn nếu không muốn thực hiện sống | Trạng thái `CANCELLED`; bắt buộc `reason` | — |
 | TC-13 | Sai thông tin bệnh nhân: xử lý một `identity_conflict` (`KEEP_RIS`/`TAKE_HIS`/`MANUAL_EDIT`) | `05-luong-ngoai-le.md` mục 3; `04-his-ris-reconciliation.md` RC-01, RC-12 | `identity_conflict` cho `patient_id=3` (`TEST0003`, lệch họ tên, V8) hoặc `patient_id=7` (`TEST0007`, lệch giới tính, V8) | Một trong ba lựa chọn cập nhật đúng `resolution`, ghi `audit_log` | — |
 | TC-14 | Mất kết nối HIS khi trả kết quả — **[HOÃN] H-03, chỉ mô tả hành vi mong đợi, không chạy được trong 8 tuần** | `05-luong-ngoai-le.md` mục 4 | Không áp dụng (chưa có Mock HIS thật) | Không có kết quả để kiểm — ghi vào báo cáo đồ án như giới hạn đã biết | H-03 |
-| TC-15 | Ca chưa có `study_instance_uid` → nút "Xem ảnh" ẩn/disable, không mở viewer rỗng | `01-scope.md` IN-23; `07-pacs-dicom.md` mục 6.2 (P-10) | `study.id ∈ {7, 8, 9}` (V7, `SCHEDULED`) | Nút ẩn hoặc disable (❓ P-10 chưa chốt cái nào) | IN-23 |
+| TC-15 | Ca chưa có `study_instance_uid` → nút "Xem ảnh" ẩn/disable, không mở viewer rỗng | `01-scope.md` IN-23; `07-pacs-dicom.md` mục 6.2 (P-10) | `study.id ∈ {7, 8, 9}` (V7, `SCHEDULED`) | Nút ẩn hoặc disable ([CHƯA CHỐT] P-10 chưa chốt cái nào) | IN-23 |
 | TC-16 | Mỗi trạng thái (kể cả `CANCELLED` đề xuất) xuất hiện ít nhất một lần trong worklist, bộ đếm theo nhóm đúng | README mục 3.1, 3.2; `02-erd.md` mục 9 | `study.id=7,8,9` (`SCHEDULED`), `5` (`UNREAD`), `6` (`UNREAD`), `4` (`READING`), `2` (`READ`), `3` (`APPROVING`), `1` (`APPROVED`), `10` (`CANCELLED`, V8) | Đếm đúng 7 nhóm trạng thái (nếu Frontend đã thêm `CANCELLED` — hiện **chưa** có trong `Frontend/src/lib/types.ts`, ghi nợ kỹ thuật) | IN-07, IN-09, IN-12 |
 | TC-17 | Lọc theo Modality (CT/MR/CR/US) | README mục 3.2; `01-scope.md` IN-12 | 4 máy, 6 dịch vụ (V1) trải đều 4 modality trong seed `study` | Mỗi modality lọc ra đúng số ca tương ứng | IN-12 |
-| TC-18 | Lọc theo khoảng thời gian (Hôm nay/Hôm qua/−3/−7/−30/tùy chọn) | README mục 3.2; `01-scope.md` IN-12 | Mọi `study.scheduled_at` trong seed | ⚠️ **Rủi ro đã biết** (mục 6) — xem cảnh báo dưới | IN-12 |
+| TC-18 | Lọc theo khoảng thời gian (Hôm nay/Hôm qua/−3/−7/−30/tùy chọn) | README mục 3.2; `01-scope.md` IN-12 | Mọi `study.scheduled_at` trong seed | [LƯU Ý] **Rủi ro đã biết** (mục 6) — xem cảnh báo dưới | IN-12 |
 | TC-19 | Lọc theo loại bệnh nhân (Nội trú/Ngoại trú) | README mục 3.2; IN-12 | `imaging_order.patient_class` seed có cả `INPATIENT` (đơn 2, 3) và `OUTPATIENT` (còn lại) | Lọc đúng theo từng loại | IN-12 |
-| TC-20 | (Dữ liệu sẵn sàng, **chưa có code chạy**) `CLINICIAN` chỉ thấy chỉ định do mình chỉ định — đề xuất D34 | `06-rbac-matrix.md` mục 5, 7 | `imaging_order.id=4` có `ordering_doctor_name = 'BS. Lâm Sàng (demo)'` khớp `app_user.full_name` của `bslamsang` (V8) | ❓ Chưa kiểm được — backend chưa lọc theo quy tắc này. Dữ liệu đã đúng, chờ code | — |
+| TC-20 | (Dữ liệu sẵn sàng, **chưa có code chạy**) `CLINICIAN` chỉ thấy chỉ định do mình chỉ định — đề xuất D34 | `06-rbac-matrix.md` mục 5, 7 | `imaging_order.id=4` có `ordering_doctor_name = 'BS. Lâm Sàng (demo)'` khớp `app_user.full_name` của `bslamsang` (V8) | [CHƯA CHỐT] Chưa kiểm được — backend chưa lọc theo quy tắc này. Dữ liệu đã đúng, chờ code | — |
 | TC-21 | `JsonFileHisGateway.findOrder()` trả đúng snapshot cho 7 trường hợp đối chiếu khác nhau | `08-hl7-message-spec.md` mục 9; `04-his-ris-reconciliation.md` RC-01, RC-02, RC-03/RC-07, RC-12 | `his-mock/his-orders.json` (mục 3.2.3) | Khớp hoàn toàn (`HISO...0007`, `...0014`); lệch ngày sinh (`...0008`); lệch họ tên (`...0011`); lệch giới tính (`...0013`); bệnh nhân mới (`...0009`); trùng BHXH khác người (`...0012`) | — |
-| TC-22 | (Dữ liệu sẵn sàng, **chưa có code chạy**) Khóa mềm + người duyệt ≠ người đọc, dùng tài khoản thứ hai | `06-rbac-matrix.md` mục 7, RBAC-09/10 | `bscdha2` (`RADIOLOGIST`), `bsduyet2` (`APPROVER`) từ V8 | ❓ Chưa kiểm được — backend chưa có khóa mềm/kiểm tra người duyệt≠người đọc. Tài khoản đã sẵn sàng | — |
+| TC-22 | (Dữ liệu sẵn sàng, **chưa có code chạy**) Khóa mềm + người duyệt ≠ người đọc, dùng tài khoản thứ hai | `06-rbac-matrix.md` mục 7, RBAC-09/10 | `bscdha2` (`RADIOLOGIST`), `bsduyet2` (`APPROVER`) từ V8 | [CHƯA CHỐT] Chưa kiểm được — backend chưa có khóa mềm/kiểm tra người duyệt≠người đọc. Tài khoản đã sẵn sàng | — |
 
 ### 3.2. Seed data — mô tả
 
@@ -115,9 +115,9 @@ Tổng sau V8: **9 tài khoản**, **8 bệnh nhân RIS** (+2 "bệnh nhân HIS"
 | `HISO2026110500013` | `TEST0007` | Lệch giới tính (kiểu RC-12) | `id=8` |
 | `HISO2026110500014` | `TEST0006` | Khớp hoàn toàn (ca thứ hai, dịch vụ khác) | `id=7` |
 
-⚠️ **Giới hạn đã biết:** `HisOrderSnapshot` không có `his_patient_id` (field dùng để phát hiện case D ở `04-his-ris-reconciliation.md` mục 1.1 — "trùng mã khác người") — không dựng được test case cho trường hợp đó qua gateway này. Cũng không dựng được RC-16/RC-17 (nhận lại message trùng `ORC-2`) vì gateway là tra cứu điểm (`findOrder(id)`), không phải luồng nhận message — các RC-xx thuộc nhóm "sau khi đã khớp khóa" (RC-09…RC-11, RC-13…RC-15, RC-19) cũng không cần đi qua gateway, chỉ cần dữ liệu `patient`/`identity_conflict` đã có.
+[LƯU Ý] **Giới hạn đã biết:** `HisOrderSnapshot` không có `his_patient_id` (field dùng để phát hiện case D ở `04-his-ris-reconciliation.md` mục 1.1 — "trùng mã khác người") — không dựng được test case cho trường hợp đó qua gateway này. Cũng không dựng được RC-16/RC-17 (nhận lại message trùng `ORC-2`) vì gateway là tra cứu điểm (`findOrder(id)`), không phải luồng nhận message — các RC-xx thuộc nhóm "sau khi đã khớp khóa" (RC-09…RC-11, RC-13…RC-15, RC-19) cũng không cần đi qua gateway, chỉ cần dữ liệu `patient`/`identity_conflict` đã có.
 
-⚠️ **Thay đổi kỹ thuật kèm theo (đã làm, không chỉ tài liệu):** `JsonFileHisGateway` trước đây luôn trả `Optional.empty()` (chưa đọc file nào). Đã sửa để đọc thật `his-orders.json` bằng một `ObjectMapper` **riêng** (có đăng ký `JavaTimeModule` cho `LocalDate`/`LocalDateTime`), không dùng `ObjectMapper` mặc định của Spring — vì bean đó cấu hình `property-naming-strategy: SNAKE_CASE` cho JSON của OpenAPI (`application.yml`), còn `his-orders.json` dùng camelCase đúng như ví dụ ở `08-…` mục 9.2. Dùng chung sẽ đọc ra toàn `null`. Đã log xác nhận "nạp 7 bản ghi" lúc khởi động (local và trong Docker image).
+[LƯU Ý] **Thay đổi kỹ thuật kèm theo (đã làm, không chỉ tài liệu):** `JsonFileHisGateway` trước đây luôn trả `Optional.empty()` (chưa đọc file nào). Đã sửa để đọc thật `his-orders.json` bằng một `ObjectMapper` **riêng** (có đăng ký `JavaTimeModule` cho `LocalDate`/`LocalDateTime`), không dùng `ObjectMapper` mặc định của Spring — vì bean đó cấu hình `property-naming-strategy: SNAKE_CASE` cho JSON của OpenAPI (`application.yml`), còn `his-orders.json` dùng camelCase đúng như ví dụ ở `08-…` mục 9.2. Dùng chung sẽ đọc ra toàn `null`. Đã log xác nhận "nạp 7 bản ghi" lúc khởi động (local và trong Docker image).
 
 #### 3.2.4. Chạy thử migration
 
@@ -132,7 +132,7 @@ Migrating schema `vr_ris` to version "8 - rbac and demo extras"
 Successfully applied 1 migration to schema `vr_ris`, now at version v8
 ```
 
-✅ **Đã chạy thật** trên MySQL 8.4 (container `vr-ris-mysql` đang dùng cho vòng dev) trong phiên làm việc này — không phải suy luận. Cũng đã chạy lại từ đầu (`docker compose down -v && up -d`) để xác nhận toàn bộ `V1`…`V8` áp được liên tục trên schema rỗng — khớp đúng kịch bản k8s sẽ gặp (`doc/14-devops-trien-khai.md` mục 5.3).
+[OK] **Đã chạy thật** trên MySQL 8.4 (container `vr-ris-mysql` đang dùng cho vòng dev) trong phiên làm việc này — không phải suy luận. Cũng đã chạy lại từ đầu (`docker compose down -v && up -d`) để xác nhận toàn bộ `V1`…`V8` áp được liên tục trên schema rỗng — khớp đúng kịch bản k8s sẽ gặp (`doc/14-devops-trien-khai.md` mục 5.3).
 
 ---
 
@@ -145,7 +145,7 @@ Nhóm có bộ ảnh riêng nhưng **chưa tải về được** tại thời đ
 | Tiêu chí | Yêu cầu |
 |---|---|
 | Ẩn danh | Đã ẩn danh sẵn (ví dụ bộ công khai từ TCIA — The Cancer Imaging Archive, hoặc tương đương) — nguyên tắc bất biến README mục 0, R-03 |
-| Modality | ❓ **Chưa được nhóm xác nhận.** Đề xuất của `01-scope.md` mục 8 (câu 9) là **CR + CT** — CR nhẹ, mở nhanh để kiểm chứng đường ảnh chạy được; CT có nhiều lát để kiểm chứng viewer cuộn được series lớn |
+| Modality | [CHƯA CHỐT] **Chưa được nhóm xác nhận.** Đề xuất của `01-scope.md` mục 8 (câu 9) là **CR + CT** — CR nhẹ, mở nhanh để kiểm chứng đường ảnh chạy được; CT có nhiều lát để kiểm chứng viewer cuộn được series lớn |
 | Số study tối thiểu | 1–2 study (đủ cho IN-19 — không cần nhiều hơn) |
 | Dung lượng | Đủ nhỏ để tải qua mạng thường và đẩy vào Orthanc trong vài phút — một study CT vài trăm lát có thể vài trăm MB, nên ưu tiên study CT **ít lát** nếu có lựa chọn |
 | Giấy phép dùng lại | Phải cho phép dùng lại trong mục đích giáo dục/phi thương mại (hầu hết bộ TCIA ở dạng CC BY hoặc tương đương — kiểm tra giấy phép cụ thể của từng collection trước khi dùng) |
@@ -158,14 +158,14 @@ Danh sách đầy đủ lý do + mapping: **`07-pacs-dicom.md` mục 7** (không
 | Tag | Tên | Đổi thành (ví dụ, khớp `TEST0001`) |
 |---|---|---|
 | `(0010,0020)` | `PatientID` | `TEST0001` |
-| `(0010,0010)` | `PatientName` | `Nguyen^Van^Gia A` (xem ❓ quy tắc tách ở `07-pacs-dicom.md` mục 4.1 — chưa chốt, dùng tạm dạng "để cả vào thành phần đầu") |
-| `(0010,0030)` | `PatientBirthDate` | `19580315` (nếu dùng `TEST0001`, `dob_precision=DAY`) — ❓ xem `07-pacs-dicom.md` mục 4.2 cho ca `dob_precision` khác `DAY` |
+| `(0010,0010)` | `PatientName` | `Nguyen^Van^Gia A` (xem [CHƯA CHỐT] quy tắc tách ở `07-pacs-dicom.md` mục 4.1 — chưa chốt, dùng tạm dạng "để cả vào thành phần đầu") |
+| `(0010,0030)` | `PatientBirthDate` | `19580315` (nếu dùng `TEST0001`, `dob_precision=DAY`) — [CHƯA CHỐT] xem `07-pacs-dicom.md` mục 4.2 cho ca `dob_precision` khác `DAY` |
 | `(0010,0040)` | `PatientSex` | `M` |
 | `(0008,0050)` | `AccessionNumber` | **Phải khớp đúng** `study.accession_number` của ca đã tạo trong RIS (ví dụ `2026102900002`) — đây là khóa nối, sai tag này thì nút "Xem ảnh" vẫn mở được (dựa vào `study_instance_uid` nhập tay) nhưng mất tính minh họa "khóa nối ba chiều" |
 
 ### 3.3.3. Lệnh mẫu sửa tag (chưa chạy thử — chưa có file ảnh để thử)
 
-❓ **Chưa kiểm chứng** — chưa có bộ ảnh thật để chạy lệnh này. Công cụ sửa tag DICOM phổ biến là `dcmodify` (bộ **DCMTK**, khác `dcm4che` — `dcm4che` ở `07-pacs-dicom.md` chỉ dùng cho thao tác mạng `storescu`/`findscu`/`echoscu`; sửa tag trong file là một việc khác, cần tool khác):
+[CHƯA CHỐT] **Chưa kiểm chứng** — chưa có bộ ảnh thật để chạy lệnh này. Công cụ sửa tag DICOM phổ biến là `dcmodify` (bộ **DCMTK**, khác `dcm4che` — `dcm4che` ở `07-pacs-dicom.md` chỉ dùng cho thao tác mạng `storescu`/`findscu`/`echoscu`; sửa tag trong file là một việc khác, cần tool khác):
 
 ```bash
 # Vi du: sua 4 tag cho mot file DICOM truoc khi day vao Orthanc (cu phap DCMTK dcmodify).
@@ -184,7 +184,7 @@ Sau khi sửa tag, dùng đúng lệnh `storescu` đã có ở `07-pacs-dicom.md
 
 **Không commit vào git** (ảnh DICOM nặng, không thuộc mã nguồn). Đề xuất: thư mục riêng ngoài repo (ví dụ `~/vr-ris-dicom-samples/`), hoặc nếu cần chia sẻ trong nhóm thì dùng Google Drive/tương đương — **không đưa link hay ảnh thật vào bất kỳ file nào trong repo**.
 
-### 3.3.5. ❓ Câu hỏi còn mở (bắt buộc chốt trước tuần 7)
+### 3.3.5. [CHƯA CHỐT] Câu hỏi còn mở (bắt buộc chốt trước tuần 7)
 
 Modality demo cuối cùng (CR + CT, hay khác) — đề xuất ở `01-scope.md` mục 8 câu 9 **vẫn chưa được nhóm xác nhận** tính đến ngày viết tài liệu này. Hạn chốt: muộn nhất tuần 4–5 (đúng như `01-scope.md` đã ghi) — tài liệu này không đẩy hạn, chỉ nhắc lại.
 
@@ -203,11 +203,11 @@ Viết lại từ đầu theo đúng yêu cầu (không chép `01-scope.md` mụ
 | 5 | `bscdha` | Nhập kỹ thuật + kết luận, lưu báo cáo | — | — | Trạng thái "Đọc xong" | `READ` | TC-05 |
 | 6 | `bsduyet` | Đăng nhập, mở ca để duyệt, duyệt | Ca từ bước 5 | — | Trạng thái "Duyệt xong"; ca chuyển hẳn sang tab **Đã thực hiện** (không còn ở nhóm "đang xử lý") | `APPROVED` | TC-06 |
 | 7 | `admin` | Mở màn audit log | — | — | Thấy đủ dòng ghi lại các bước 2, 3 (nếu RIS ghi lúc nhập `study_instance_uid`), 4 (`VIEW_IMAGE`), 5, 6 | — | TC-07 |
-| 8 | `admin` (hoặc `ktv`) | Mở "Danh sách lệch dữ liệu" (nếu đã có màn này — ❓ xem cảnh báo dưới), xem ca `TEST0002` | `identity_conflict` có sẵn từ V7 | — | Thấy dòng `PENDING`, năm sinh RIS `1958` ≠ HIS `1952`, **không** tự động ghi đè | — | TC-08 |
+| 8 | `admin` (hoặc `ktv`) | Mở "Danh sách lệch dữ liệu" (nếu đã có màn này — [CHƯA CHỐT] xem cảnh báo dưới), xem ca `TEST0002` | `identity_conflict` có sẵn từ V7 | — | Thấy dòng `PENDING`, năm sinh RIS `1958` ≠ HIS `1952`, **không** tự động ghi đè | — | TC-08 |
 | 9 | Bất kỳ (xem worklist) | Kiểm tra cột Tuổi cho `TEST0001`, `TEST0002`, `TEST0003`, `TEST0005` | 4 bệnh nhân seed, đủ 4 kiểu `dob_precision`/NULL | — | Tuổi chính xác / tuổi xấp xỉ (`~`) / "—" — **không ca nào ra "0"** | — | TC-09 |
-| 10 | `ktv` | Hủy một ca chưa có ảnh | `study.id=7` (hoặc 8, 9 — seed sẵn, `SCHEDULED`, chưa có ảnh) | — | Ca chuyển "Đã hủy" (đề xuất `CANCELLED` — ❓ Frontend/README hiện chưa có trạng thái này, xem mục 6); yêu cầu nhập lý do | `CANCELLED` | TC-12 |
+| 10 | `ktv` | Hủy một ca chưa có ảnh | `study.id=7` (hoặc 8, 9 — seed sẵn, `SCHEDULED`, chưa có ảnh) | — | Ca chuyển "Đã hủy" (đề xuất `CANCELLED` — [CHƯA CHỐT] Frontend/README hiện chưa có trạng thái này, xem mục 6); yêu cầu nhập lý do | `CANCELLED` | TC-12 |
 
-⚠️ **Bước 8 cảnh báo:** `01-scope.md` mục 11 đã ghi "Frontend chưa có… màn danh sách lệch dữ liệu HIS ↔ RIS" — nếu đến tuần 8 màn này vẫn chưa code, bước 8 phải đổi sang "xem trực tiếp trong DB qua DBeaver" làm phương án thay thế khi demo (không phải lỗi của kịch bản, lỗi của tiến độ code — ghi vào nợ kỹ thuật nếu xảy ra).
+[LƯU Ý] **Bước 8 cảnh báo:** `01-scope.md` mục 11 đã ghi "Frontend chưa có… màn danh sách lệch dữ liệu HIS ↔ RIS" — nếu đến tuần 8 màn này vẫn chưa code, bước 8 phải đổi sang "xem trực tiếp trong DB qua DBeaver" làm phương án thay thế khi demo (không phải lỗi của kịch bản, lỗi của tiến độ code — ghi vào nợ kỹ thuật nếu xảy ra).
 
 ### 4.1. Thời lượng ước tính
 
@@ -262,7 +262,7 @@ Không cần sơ đồ mới cho tài liệu này (không có luồng mới ngo�
 | # | Câu hỏi | Mục | Chặn việc gì |
 |---|---|---|---|
 | D12-01 | Modality demo cuối cùng (CR+CT hay khác) — kế thừa từ `01-scope.md` mục 8 câu 9, **vẫn chưa chốt** | 3.3.5 | Chọn + tải bộ ảnh DICOM mẫu, muộn nhất tuần 4–5 |
-| D12-02 | ⚠️ **Rủi ro mới phát hiện khi viết tài liệu này:** mọi `scheduled_at`/`ordered_at`/`detected_at` trong `V7`/`V8` là ngày cố định (29–31/10/2026, 05/11/2026). Demo thật diễn ra tuần 8 (~đầu/giữa tháng 12/2026 theo lịch README mục 7.1) — bộ lọc "Hôm nay"/"Hôm qua" (TC-18) **sẽ ra rỗng** vì không có `study` nào có `scheduled_at` đúng ngày demo. Hai hướng: (a) viết thêm một migration `V9` ngay trước buổi demo để seed vài ca có ngày = ngày demo thật (không làm trong tài liệu này vì chưa biết ngày demo chính xác); (b) chấp nhận bộ lọc "Hôm nay" trống trong demo, chỉ minh họa "−30 ngày"/"Tất cả". **Đề xuất (a)**, nhưng cần nhóm xác nhận ngày demo trước khi viết `V9` | 3.1 (TC-18), 4 | Demo tuần 8 — phải xử lý **trước** buổi demo, không phải việc của tài liệu này vì chưa biết ngày chính xác |
+| D12-02 | [LƯU Ý] **Rủi ro mới phát hiện khi viết tài liệu này:** mọi `scheduled_at`/`ordered_at`/`detected_at` trong `V7`/`V8` là ngày cố định (29–31/10/2026, 05/11/2026). Demo thật diễn ra tuần 8 (~đầu/giữa tháng 12/2026 theo lịch README mục 7.1) — bộ lọc "Hôm nay"/"Hôm qua" (TC-18) **sẽ ra rỗng** vì không có `study` nào có `scheduled_at` đúng ngày demo. Hai hướng: (a) viết thêm một migration `V9` ngay trước buổi demo để seed vài ca có ngày = ngày demo thật (không làm trong tài liệu này vì chưa biết ngày demo chính xác); (b) chấp nhận bộ lọc "Hôm nay" trống trong demo, chỉ minh họa "−30 ngày"/"Tất cả". **Đề xuất (a)**, nhưng cần nhóm xác nhận ngày demo trước khi viết `V9` | 3.1 (TC-18), 4 | Demo tuần 8 — phải xử lý **trước** buổi demo, không phải việc của tài liệu này vì chưa biết ngày chính xác |
 | D12-03 | "Danh sách lệch dữ liệu" (bước 8 mục 4) — Frontend có kịp code trước tuần 8 không | 4 | Kịch bản demo — đã có phương án thay thế (xem cảnh báo dưới bảng mục 4) |
 | D12-04 | Có cần thêm migration `V9` để minh họa `CLINICIAN` xem được đúng chỉ định của mình (TC-20) **sau khi** backend code xong đề xuất D34, hay seed hiện tại (V8) đã đủ | 3.2.1 | Không chặn 8 tuần — chỉ chặn việc *chứng minh* D34 chạy được, không chặn việc code D34 |
 | D12-05 | Giữ nguyên đề xuất "không tiền tố TEST riêng" (mục 3.2.2) hay nhóm muốn đổi | 3.2.2 | Không chặn — chỉ là quy ước đặt mã |

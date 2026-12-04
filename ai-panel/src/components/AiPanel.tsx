@@ -6,6 +6,7 @@ import { StatusBadge, type AiStatusBadgeKind } from './StatusBadge'
 import { NotTriggeredState } from './NotTriggeredState'
 import { PendingState } from './PendingState'
 import { ErrorState } from './ErrorState'
+import { ServiceOfflineState } from './ServiceOfflineState'
 import { ReadyState } from './ReadyState/ReadyState'
 import { useToasts, ToastStack } from './ToastStack'
 
@@ -29,12 +30,13 @@ export function AiPanel({
   previouslyReviewed?: boolean
 }) {
   const [collapsed, setCollapsed] = useState(false)
-  const { analysis, loading, refresh } = useAiAnalysis(studyInstanceUid, aiService)
+  const { analysis, loading, unavailable, eligibility, triggering, triggerError, watching, refresh, trigger } =
+    useAiAnalysis(studyInstanceUid, aiService)
   // Toast góc trên-phải — "vừa bấm nút nào, làm được gì" (xem ToastStack.tsx). Đặt ở đây (không
   // phải trong ReadyState) để còn hiện được cả khi panel bị thu gọn (`collapsed`).
   const { toasts, push: notify, dismiss: dismissToast } = useToasts()
 
-  const badgeKind = badgeKindOf(analysis, loading)
+  const badgeKind: AiStatusBadgeKind = unavailable ? 'failed' : badgeKindOf(analysis, loading)
 
   if (collapsed) {
     return (
@@ -73,21 +75,35 @@ export function AiPanel({
           </div>
         )}
 
-        {!loading && analysis === null && <NotTriggeredState />}
+        {unavailable && <ServiceOfflineState onRetry={refresh} retrying={loading} />}
 
-        {analysis && analysis.status === 'PENDING' && <PendingState onRefresh={refresh} refreshing={loading} />}
+        {!unavailable && !loading && analysis === null && (
+          <NotTriggeredState
+            eligibility={eligibility}
+            onTrigger={() => trigger()}
+            triggering={triggering}
+            triggerError={triggerError}
+          />
+        )}
 
-        {analysis && (analysis.status === 'FAILED' || analysis.status === 'TIMEOUT') && (
+        {!unavailable && analysis && analysis.status === 'PENDING' && (
+          <PendingState onRefresh={refresh} refreshing={loading} progress={analysis.progress} live={watching} />
+        )}
+
+        {!unavailable && analysis && (analysis.status === 'FAILED' || analysis.status === 'TIMEOUT') && (
           <ErrorState
             kind={analysis.status === 'FAILED' ? 'failed' : 'timeout'}
             modelName={analysis.model_name}
             modelVersion={analysis.model_version}
             completedAt={analysis.completed_at}
             errorReason={analysis.error_reason}
+            onRetry={() => trigger({ force: true })}
+            retrying={triggering}
+            retryError={triggerError}
           />
         )}
 
-        {analysis && analysis.status === 'READY' && (
+        {!unavailable && analysis && analysis.status === 'READY' && (
           <ReadyState analysis={analysis} risBridge={risBridge} previouslyReviewed={previouslyReviewed} onNotify={notify} />
         )}
       </div>

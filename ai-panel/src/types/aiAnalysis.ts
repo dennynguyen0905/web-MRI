@@ -38,6 +38,33 @@ export interface AiFinding {
   draft_recommendation: string
 }
 
+/** Tiến độ khi `status = PENDING` — do AI Backend cục bộ báo (inference-server/app/service.py). */
+export interface AiProgress {
+  step: string
+  /** [0,1] */
+  ratio: number
+  /** Câu tiếng Việt, hiển thị thẳng cho bác sĩ (không phải mã kỹ thuật). */
+  message: string
+}
+
+/**
+ * Số đo do model ước lượng (mL) + thiết bị chạy. Dữ liệu phi ảnh bổ sung ngoài schema `ai_analysis`
+ * của doc/11 mục 3.2 — xem README "Chạy suy luận trên GPU cục bộ". Mọi trường tuỳ chọn: fixture mô phỏng
+ * cũ không có khối này.
+ *
+ * Mapping nhãn BraTS: WT = NCR+ED+ET, TC = NCR+ET, ET = bắt thuốc, NCR = hoại tử/không bắt thuốc, ED = phù.
+ */
+export interface AiMeasurements {
+  wt_ml: number
+  tc_ml: number
+  et_ml: number
+  ncr_ml: number
+  ed_ml: number
+  device?: string | null
+  gpu?: string | null
+  seconds?: number
+}
+
 export interface AiAnalysis {
   study_instance_uid: string
   model_name: string
@@ -47,4 +74,14 @@ export interface AiAnalysis {
   completed_at: string | null
   error_reason: AiErrorReason | null
   findings: AiFinding[]
+  progress?: AiProgress | null
+  measurements?: AiMeasurements | null
+  warnings?: string[]
+}
+
+/** Ca có chạy AI được không (đủ 4 chuỗi T1/T1c/T2/FLAIR?) — hỏi TRƯỚC khi cho bấm "Chạy phân tích AI". */
+export interface AiEligibility {
+  eligible: boolean
+  /** Lý do tiếng Việt khi `eligible = false`. */
+  reason: string | null
 }

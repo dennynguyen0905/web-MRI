@@ -22,9 +22,9 @@ endpoint `reference-data` trong `doc/api/openapi.yaml`). Chưa làm các nhóm e
 
 Mặc định đọc `src/main/resources/application.yml`: nối MySQL ở `localhost:3307/vr_ris`
 (user `ris` / `ris_dev_pw`, khớp `database/README.md`), serve ở
-`http://localhost:8080/api/v1` (khớp `doc/api/openapi.yaml`).
+`http://localhost:8081/api/v1` (khớp `doc/api/openapi.yaml`).
 
-Swagger UI: `http://localhost:8080/api/v1/swagger-ui.html`.
+Swagger UI: `http://localhost:8081/api/v1/swagger-ui.html`.
 
 ## API đã làm
 

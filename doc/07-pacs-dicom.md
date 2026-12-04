@@ -5,7 +5,7 @@ Tài liệu con của `README.md`, mục 6B ([T4–T5] Đặc tả tích hợp D
 | Phiên bản | **0.1 — NHÁP, chưa điền hết** |
 |---|---|
 | Ngày | 2026-11-05 |
-| Trạng thái | Bản khung. Nhiều ô còn **❓** vì phụ thuộc quyết định chưa có (AE Title, port, modality demo, quy tắc khi header lệch dữ liệu RIS). **Không dùng file này làm căn cứ để code** cho tới khi các ô ❓ được chốt |
+| Trạng thái | Bản khung. Nhiều ô còn **[CHƯA CHỐT]** vì phụ thuộc quyết định chưa có (AE Title, port, modality demo, quy tắc khi header lệch dữ liệu RIS). **Không dùng file này làm căn cứ để code** cho tới khi các ô [CHƯA CHỐT] được chốt |
 | Tài liệu liên quan | `README.md` mục 2.2, 2.3, **2.7**, 2.5 · `01-scope.md` mục 2, IN-19, IN-23, H-01, H-02 · `02-erd.md` mục 4.3, 4.4, **4.9**, **4.11** |
 
 > **Phạm vi trong 8 tuần:** chỉ mục 2 (nửa “thủ công/seed”), mục 3 (một phần), mục 6 và mục 9 là việc thật phải làm. Mục 4 (MWL), mục 5 (C-STORE từ máy thật) và mục 8 là **đặc tả cho giai đoạn sau** (H-01, H-02) — viết trong 8 tuần vì chúng ràng buộc schema, không vì sẽ code ngay. Lý do giống hệt lý do viết đặc tả HL7 sớm (`01-scope.md` mục 4.1).
@@ -76,7 +76,7 @@ sequenceDiagram
 
 **Bước 5 là bước làm tay quan trọng nhất của bản demo.** Hai việc trong một bước: nhập `study_instance_uid` và chuyển trạng thái. Tự động hoá bước này là **H-02**, không làm trong 8 tuần (README mục 2.3, `01-scope.md` mục 6 bước 4).
 
-❓ **Chưa chốt:** nhập `study_instance_uid` ở đâu trên giao diện — thêm ô vào form “Cập nhật ca chụp” (README 3.4), hay chỉ sửa trực tiếp trong seed data. Ảnh hưởng IN-03/IN-04.
+[CHƯA CHỐT] **Chưa chốt:** nhập `study_instance_uid` ở đâu trên giao diện — thêm ô vào form “Cập nhật ca chụp” (README 3.4), hay chỉ sửa trực tiếp trong seed data. Ảnh hưởng IN-03/IN-04.
 
 ### 2.2. Luồng đích (sau 8 tuần)
 
@@ -104,7 +104,7 @@ sequenceDiagram
 
 > **Vì sao H-01 làm trước H-02:** nếu máy chụp không lấy `AccessionNumber` từ MWL thì bước “khớp theo `AccessionNumber`” ở H-02 không có gì để khớp. Thứ tự phụ thuộc này đã ghi ở `01-scope.md` mục 4 (điều kiện kích hoạt H-02 là “sau H-01”).
 
-❓ **Chưa chốt:** Orthanc báo RIS bằng cách nào — plugin Lua `OnStoredInstance` gọi webhook REST, hay RIS poll QIDO-RS theo chu kỳ. Quyết định ở H-02, không chặn 8 tuần.
+[CHƯA CHỐT] **Chưa chốt:** Orthanc báo RIS bằng cách nào — plugin Lua `OnStoredInstance` gọi webhook REST, hay RIS poll QIDO-RS theo chu kỳ. Quyết định ở H-02, không chặn 8 tuần.
 
 ---
 
@@ -112,12 +112,12 @@ sequenceDiagram
 
 **AE Title** = tên định danh của một đầu mối DICOM trên mạng. Hai bên phải khai AE Title **và** địa chỉ của nhau trước khi nói chuyện được — đây là phần cấu hình hay sai nhất khi dựng PACS.
 
-### 3.1. Bảng AE Title — ❓ TOÀN BỘ LÀ ĐỀ XUẤT, CHƯA CHỐT
+### 3.1. Bảng AE Title — [CHƯA CHỐT] TOÀN BỘ LÀ ĐỀ XUẤT, CHƯA CHỐT
 
 | Thành phần | AE Title đề xuất | Vai trò DICOM | Port DICOM | Port DICOMweb / HTTP |
 |---|---|---|---|---|
 | **Orthanc** (PACS) | `VRRIS_PACS` | SCP (nhận C-STORE), SCP (QIDO/WADO) | `4242` (mặc định Orthanc) | `8042` (mặc định Orthanc) |
-| **RIS** (MWL provider) | `VRRIS_RIS` | SCP cho C-FIND Modality Worklist | ❓ chưa chọn (`11112` thường dùng) | — (REST của RIS đi qua Ingress) |
+| **RIS** (MWL provider) | `VRRIS_RIS` | SCP cho C-FIND Modality Worklist | [CHƯA CHỐT] chưa chọn (`11112` thường dùng) | — (REST của RIS đi qua Ingress) |
 | **Máy giả lập CR** | `SIM_CR01` | SCU (gửi C-STORE), SCU (C-FIND) | — (chỉ là client) | — |
 | **Máy giả lập CT** | `SIM_CT01` | SCU (gửi C-STORE), SCU (C-FIND) | — (chỉ là client) | — |
 
@@ -127,9 +127,9 @@ sequenceDiagram
 - Trong cụm k8s, các cổng này là **Service port trong namespace `vr-ris`**, không expose ra ngoài (nguyên tắc bất biến ở README mục 0). DICOM là **socket thuần, không phải HTTP** → cần Service riêng, **không đi qua Ingress** — cùng vấn đề đã ghi cho MLLP ở `01-scope.md` mục 4.1.
 - AE Title theo chuẩn DICOM: tối đa **16 ký tự**, nên tránh tên dài. Thực tế hay dùng chữ in hoa + gạch dưới.
 - `device.ae_title` và `device.station_name` trong ERD (`02-erd.md`) là chỗ lưu các giá trị này. Trong 8 tuần **để trống** — điền khi làm H-01.
-- CR và CT là modality demo **đề xuất** (`01-scope.md` mục 8 câu 9) — ❓ **chưa được nhóm xác nhận**. Nếu đổi modality thì bảng này đổi theo.
+- CR và CT là modality demo **đề xuất** (`01-scope.md` mục 8 câu 9) — [CHƯA CHỐT] **chưa được nhóm xác nhận**. Nếu đổi modality thì bảng này đổi theo.
 
-❓ **Chưa chốt:** có bật xác thực của Orthanc (`RegisteredUsers`) và whitelist AE Title (`DicomModalities`, `DicomAlwaysAllowStore`) hay để mở trong mạng nội bộ cụm. Liên quan mục 6.
+[CHƯA CHỐT] **Chưa chốt:** có bật xác thực của Orthanc (`RegisteredUsers`) và whitelist AE Title (`DicomModalities`, `DicomAlwaysAllowStore`) hay để mở trong mạng nội bộ cụm. Liên quan mục 6.
 
 ---
 
@@ -142,25 +142,25 @@ Máy chụp gửi C-FIND; RIS trả về mỗi ca cần chụp thành một bả
 | Tag DICOM | Tên tag | VR | Nguồn trong RIS | Ghi chú |
 |---|---|---|---|---|
 | (0010,0020) | `PatientID` | LO | `patient.patient_code` | Khóa đối chiếu chính, giống PID-3 (`02-erd.md` 4.9) |
-| (0010,0010) | `PatientName` | **PN** | `patient.full_name` | ⚠️ **PN có 5 thành phần** `Họ^Tên^Đệm^Tiền tố^Hậu tố`. RIS lưu **một chuỗi** → cần quy tắc tách. ❓ **chưa chốt** — xem 4.1 |
-| (0010,0030) | `PatientBirthDate` | **DA** | `patient.date_of_birth` | ⚠️ DA = **`YYYYMMDD` đủ ngày**, không có dạng ngắn. Ca `dob_precision = 'YEAR'` không biểu diễn trung thực được. ❓ **chưa chốt** — xem 4.2 |
-| (0010,0040) | `PatientSex` | CS | `patient.gender` | DICOM chỉ nhận `M` / `F` / `O` (hoặc rỗng). RIS có thêm `U` → ❓ map `U` thành `O` hay để rỗng |
+| (0010,0010) | `PatientName` | **PN** | `patient.full_name` | [LƯU Ý] **PN có 5 thành phần** `Họ^Tên^Đệm^Tiền tố^Hậu tố`. RIS lưu **một chuỗi** → cần quy tắc tách. [CHƯA CHỐT] **chưa chốt** — xem 4.1 |
+| (0010,0030) | `PatientBirthDate` | **DA** | `patient.date_of_birth` | [LƯU Ý] DA = **`YYYYMMDD` đủ ngày**, không có dạng ngắn. Ca `dob_precision = 'YEAR'` không biểu diễn trung thực được. [CHƯA CHỐT] **chưa chốt** — xem 4.2 |
+| (0010,0040) | `PatientSex` | CS | `patient.gender` | DICOM chỉ nhận `M` / `F` / `O` (hoặc rỗng). RIS có thêm `U` → [CHƯA CHỐT] map `U` thành `O` hay để rỗng |
 | (0008,0050) | `AccessionNumber` | SH | `study.accession_number` | **Khóa nối ba chiều** (mục 7). SH ≤ 16 ký tự — quy ước `YYYYMMDD`+5 số ở `02-erd.md` 4.3 là **13 ký tự**, vừa |
 | (0032,1060) | `RequestedProcedureDescription` | LO | `service_item.name` | Tên dịch vụ CĐHA |
 | (0040,0001) | `ScheduledStationAETitle` | AE | `device.ae_title` | Máy nào được chụp ca này. Máy chụp thường **lọc C-FIND theo tag này** để chỉ lấy ca của mình |
 | (0008,0060) | `Modality` | CS | `service_item.modality` | `CT` / `MR` / `CR` / `DX` / `US` |
 
-**Các tag nhóm MWL cần xem thêm (chưa liệt kê đủ ở bản v0.1 này)** ❓: `ScheduledProcedureStepStartDate` (0040,0002) và `…StartTime` (0040,0003) — nguồn là `study.scheduled_at`; `ScheduledPerformingPhysicianName` (0040,0006); `RequestedProcedureID` (0040,1001); `ScheduledProcedureStepID` (0040,0009). Cần đối chiếu với đúng cấu trúc sequence `ScheduledProcedureStepSequence` (0040,0100) của chuẩn trước khi chốt.
+**Các tag nhóm MWL cần xem thêm (chưa liệt kê đủ ở bản v0.1 này)** [CHƯA CHỐT]: `ScheduledProcedureStepStartDate` (0040,0002) và `…StartTime` (0040,0003) — nguồn là `study.scheduled_at`; `ScheduledPerformingPhysicianName` (0040,0006); `RequestedProcedureID` (0040,1001); `ScheduledProcedureStepID` (0040,0009). Cần đối chiếu với đúng cấu trúc sequence `ScheduledProcedureStepSequence` (0040,0100) của chuẩn trước khi chốt.
 
-### 4.1. ❓ Quy tắc ghép / tách `PatientName` (PN)
+### 4.1. [CHƯA CHỐT] Quy tắc ghép / tách `PatientName` (PN)
 
 RIS lưu họ tên là một chuỗi (`patient.full_name`); DICOM PN và HL7 PID-5 đều **tách thành phần**. Cần một quy tắc duy nhất dùng cho cả hai, nếu không sẽ có hai cách tách khác nhau và sinh lệch dữ liệu.
 
 - Với tên tiếng Việt, “họ” là từ đầu, “tên” là từ cuối, phần giữa là tên đệm — nhưng họ ghép (ví dụ họ hai âm) và tên đệm nhiều từ làm quy tắc này không chắc đúng.
 - Lựa chọn an toàn: đưa **toàn bộ chuỗi vào thành phần đầu** (`Nguyen Van A^^^^`) và chấp nhận viewer hiển thị trong ô “họ”.
-- ❓ **Chưa chốt.** `02-erd.md` 4.9 đã ghi “PID-5 ghép họ tên là nguồn lệch dữ liệu được dự đoán trước, phải có test case riêng”. Quy tắc chốt ở đây phải dùng cho **cả HL7 và DICOM**.
+- [CHƯA CHỐT] **Chưa chốt.** `02-erd.md` 4.9 đã ghi “PID-5 ghép họ tên là nguồn lệch dữ liệu được dự đoán trước, phải có test case riêng”. Quy tắc chốt ở đây phải dùng cho **cả HL7 và DICOM**.
 
-### 4.2. ❓ Ngày sinh khi chỉ biết năm (liên hệ `02-erd.md` 4.2)
+### 4.2. [CHƯA CHỐT] Ngày sinh khi chỉ biết năm (liên hệ `02-erd.md` 4.2)
 
 | Cách | Hệ quả |
 |---|---|
@@ -168,9 +168,9 @@ RIS lưu họ tên là một chuỗi (`patient.full_name`); DICOM PN và HL7 PID
 | Để **trống** tag (0010,0030) | Trung thực, nhưng viewer có thể hiển thị tuổi rỗng hoặc **“0”** → đúng lỗi “Tuổi 0” ở README 2.5, lần này ở phía ảnh |
 | Ghi `19580101` **và** ghi `PatientAge` (0010,1010) dạng `068Y` | Thêm một nguồn dữ liệu nữa phải giữ đồng bộ; `PatientAge` là tuổi **lúc chụp**, không tự cập nhật |
 
-❓ **Chưa chốt.** Đây là chỗ sinh lỗi được dự đoán trước, phải có test case riêng — `01-scope.md` mục 6 bước 10 yêu cầu **không ca nào ra “Tuổi 0”**.
+[CHƯA CHỐT] **Chưa chốt.** Đây là chỗ sinh lỗi được dự đoán trước, phải có test case riêng — `01-scope.md` mục 6 bước 10 yêu cầu **không ca nào ra “Tuổi 0”**.
 
-⚠️ **Lưu ý không sửa được về sau:** header DICOM đã nằm trong PACS thì **sửa dữ liệu trong RIS không làm đổi ảnh** (README 2.7). Quy tắc này phải chốt **trước** khi bật MWL, không phải sau.
+[LƯU Ý] **Lưu ý không sửa được về sau:** header DICOM đã nằm trong PACS thì **sửa dữ liệu trong RIS không làm đổi ảnh** (README 2.7). Quy tắc này phải chốt **trước** khi bật MWL, không phải sau.
 
 ---
 
@@ -192,7 +192,7 @@ storescu \
 - `--bind <AE Title bên gửi>` — AE Title của máy giả lập; Orthanc có thể từ chối nếu chưa whitelist (mục 3.1).
 - Kiểm tra kết nối trước khi gửi: `echoscu -c VRRIS_PACS@localhost:4242` (C-ECHO — “ping” của DICOM).
 
-❓ **Chưa kiểm chứng:** lệnh trên là dạng chuẩn của `storescu`, **chưa chạy thử** trong dự án này (Orthanc chưa được dựng — tuần 7). Cú pháp cờ cần đối chiếu lại với bản dcm4che thực dùng. Rủi ro “ảnh DICOM mẫu không tương thích Orthanc/OHIF” đã ghi ở README 7.4, cách giảm là **thử mở 1 study mẫu ngay tuần 4–5**.
+[CHƯA CHỐT] **Chưa kiểm chứng:** lệnh trên là dạng chuẩn của `storescu`, **chưa chạy thử** trong dự án này (Orthanc chưa được dựng — tuần 7). Cú pháp cờ cần đối chiếu lại với bản dcm4che thực dùng. Rủi ro “ảnh DICOM mẫu không tương thích Orthanc/OHIF” đã ghi ở README 7.4, cách giảm là **thử mở 1 study mẫu ngay tuần 4–5**.
 
 ### 5.2. Tag Orthanc dùng để nhận diện
 
@@ -207,7 +207,7 @@ Orthanc xếp ảnh vào cây **Patient → Study → Series → Instance** dự
 
 **Điểm quan trọng:** `StudyInstanceUID` do **máy chụp** sinh, không phải RIS. Đó là lý do `study.study_instance_uid` **nullable** trong ERD (`02-erd.md` 4.4) — RIS chỉ biết giá trị này **sau** khi ảnh đã tồn tại. Chiều ngược lại, `AccessionNumber` do **RIS** sinh và máy chụp ghi vào — nên nó là khóa để RIS tìm lại study của mình trong PACS (mục 7).
 
-Orthanc còn gán **ID nội bộ riêng** (chuỗi hash) cho mỗi mức. ❓ Nhóm có lưu Orthanc ID vào RIS không — **đề xuất: không**, chỉ dùng `StudyInstanceUID` (chuẩn DICOM, không phụ thuộc vendor), để đổi PACS server không phải sửa dữ liệu.
+Orthanc còn gán **ID nội bộ riêng** (chuỗi hash) cho mỗi mức. [CHƯA CHỐT] Nhóm có lưu Orthanc ID vào RIS không — **đề xuất: không**, chỉ dùng `StudyInstanceUID` (chuẩn DICOM, không phụ thuộc vendor), để đổi PACS server không phải sửa dữ liệu.
 
 ---
 
@@ -215,7 +215,7 @@ Orthanc còn gán **ID nội bộ riêng** (chuỗi hash) cho mỗi mức. ❓ N
 
 ### 6.1. Hình thức URL
 
-✅ **Đã kiểm chứng bằng tay 2026-11-09** (chạy thật `ohif/viewer:v4.12.51.21579` + Orthanc + 2 ca test, xem mục 9.1) — khác với giả định ban đầu bên dưới:
+[OK] **Đã kiểm chứng bằng tay 2026-11-09** (chạy thật `ohif/viewer:v4.12.51.21579` + Orthanc + 2 ca test, xem mục 9.1) — khác với giả định ban đầu bên dưới:
 
 ```text
 <OHIF_BASE_URL>/viewer/<study_instance_uid>
@@ -224,9 +224,9 @@ Orthanc còn gán **ID nội bộ riêng** (chuỗi hash) cho mỗi mức. ❓ N
 - `OHIF_BASE_URL` lấy từ **ConfigMap/env** (`APP_OHIF_BASE_URL` backend, `VITE_OHIF_BASE_URL` frontend mock), không hard-code và **không lưu trong DB** (`01-scope.md` IN-19 điểm 2, `02-erd.md` 4.4). DB chỉ giữ `study.study_instance_uid`.
 - `study_instance_uid` nằm **trong path**, KHÔNG phải query string `?StudyInstanceUIDs=`. Bản OHIF đang dùng (`ohif/viewer:v4.12.51.21579`) dựng kiểu cũ ("ConnectedStandaloneRouting", khớp schema cấu hình `servers.dicomWeb` — xem mục 6.1.1), và route đó chỉ bắt path `/viewer/:studyInstanceUids`. Dùng dạng query string sẽ rơi vào route khác (nạp file đơn lẻ) và báo lỗi `Error: "No URL was specified. Use ?url=$yourURL"` — đây chính là lỗi đã gặp khi test tay IN-19 lần đầu.
 - Code đã sửa theo dạng path ở cả hai nơi sinh URL: `Backend/src/main/java/com/vrris/pacs/service/impl/StudyServiceImpl.java` (`getViewerLink`) và `Frontend/src/shared/api/mock/mockClient.ts` (mock `/studies/:id/viewer-link`).
-- ❓ **Vẫn chưa chốt theo chính sách nhóm:** nếu sau này đổi sang image OHIF khác (bản chính thức mới hơn, dùng kiến trúc "Modes") thì định dạng URL có thể đổi lại. Phần tìm hiểu này chỉ đúng cho **đúng bản image đang khoá** (`deploy/compose/docker-compose.full.yml`, `deploy/k8s/41-ohif.yaml`).
+- [CHƯA CHỐT] **Vẫn chưa chốt theo chính sách nhóm:** nếu sau này đổi sang image OHIF khác (bản chính thức mới hơn, dùng kiến trúc "Modes") thì định dạng URL có thể đổi lại. Phần tìm hiểu này chỉ đúng cho **đúng bản image đang khoá** (`deploy/compose/docker-compose.full.yml`, `deploy/k8s/41-ohif.yaml`).
 
-### 6.1.1. ✅ CORS — bắt buộc phải có proxy trước Orthanc
+### 6.1.1. [OK] CORS — bắt buộc phải có proxy trước Orthanc
 
 Orthanc (kể cả plugin `dicom-web`) **không tự thêm header CORS** (xác nhận từ tài liệu chính thức: `book.orthanc-server.com/plugins/dicomweb.html`, mục "properly setup CORS in your reverse proxy" — đã kiểm tra thêm bằng container cô lập, thử cả config `HttpHeaders`/`ORTHANC_JSON` và xác nhận **không có tác dụng** với Orthanc 1.13.0 trong image `orthancteam/orthanc:26.9.1`).
 
@@ -234,7 +234,7 @@ Hệ quả: OHIF (origin `http://localhost:8043`) gọi QIDO-RS/WADO-RS thẳng 
 
 **Cách đã làm:** thêm một service nginx nhỏ (`orthanc-cors-proxy`, cổng `8044`) đứng trước Orthanc, chỉ thêm 3 header CORS + trả `OPTIONS` preflight, rồi forward nguyên vẹn vào Orthanc. OHIF trỏ `qidoRoot`/`wadoRoot`/`wadoUriRoot` vào `:8044` thay vì `:8042` thẳng. Chi tiết: `deploy/docker/orthanc-cors-proxy.conf`, service `orthanc-cors-proxy` trong `deploy/compose/docker-compose.full.yml`.
 
-⚠️ `deploy/k8s/41-ohif.yaml` (bản k8s) **CHƯA có proxy này** — manifest đó ghi từ 2026-11-05, trước khi phát hiện vấn đề CORS. Khi nào dùng thật trên k8s phải thêm một Service/nginx tương đương, nếu không sẽ gặp lại đúng lỗi "No URL was specified" dù URL đã đúng định dạng.
+[LƯU Ý] `deploy/k8s/41-ohif.yaml` (bản k8s) **CHƯA có proxy này** — manifest đó ghi từ 2026-11-05, trước khi phát hiện vấn đề CORS. Khi nào dùng thật trên k8s phải thêm một Service/nginx tương đương, nếu không sẽ gặp lại đúng lỗi "No URL was specified" dù URL đã đúng định dạng.
 
 ### 6.2. Hai cửa vào
 
@@ -245,7 +245,7 @@ Hệ quả: OHIF (origin `http://localhost:8043`) gọi QIDO-RS/WADO-RS thẳng 
 
 Cả hai sinh **cùng một dạng URL** và mở **cùng một OHIF**. Mô tả đầy đủ: **README mục 2.7**.
 
-Ca chưa có `study_instance_uid` → nút **ẩn hoặc disable** (❓ chọn ẩn hay disable: `README` mục 6E, việc Figma). Không mở viewer rỗng.
+Ca chưa có `study_instance_uid` → nút **ẩn hoặc disable** ([CHƯA CHỐT] chọn ẩn hay disable: `README` mục 6E, việc Figma). Không mở viewer rỗng.
 
 ### 6.3. Kiểm soát truy cập
 
@@ -255,12 +255,12 @@ Ca chưa có `study_instance_uid` → nút **ẩn hoặc disable** (❓ chọn �
 | **Ghi `audit_log` `VIEW_IMAGE`** trước khi trả URL | Nguyên tắc bất biến: mọi hành vi đọc dữ liệu bệnh nhân phải có audit. Chi tiết: `02-erd.md` mục 4.11 |
 | **OHIF và Orthanc không mở công khai** | Nguyên tắc bất biến (README mục 0). Chỉ trong cụm local hoặc sau đăng nhập RIS |
 
-⚠️ **Điểm bảo mật phải nêu trong báo cáo** (`01-scope.md` IN-19 điểm 3): URL ở 6.1 **không chứa thông tin xác thực**. Ai có `StudyInstanceUID` và tới được OHIF là xem được ảnh. Nên:
+[LƯU Ý] **Điểm bảo mật phải nêu trong báo cáo** (`01-scope.md` IN-19 điểm 3): URL ở 6.1 **không chứa thông tin xác thực**. Ai có `StudyInstanceUID` và tới được OHIF là xem được ảnh. Nên:
 
 - Nếu OHIF mở ra Internet → `StudyInstanceUID` trở thành mật khẩu duy nhất bảo vệ ảnh bệnh nhân. Đây là kiểu lỗ hổng PACS thật hay gặp.
 - Và người dùng mở URL dán tay (không qua RIS) sẽ **không để lại dòng audit nào** — RIS không biết việc đó xảy ra.
 
-❓ **Chưa chốt cách chặn.** Ba hướng:
+[CHƯA CHỐT] **Chưa chốt cách chặn.** Ba hướng:
 
 | Hướng | Ưu | Nhược |
 |---|---|---|
@@ -268,7 +268,7 @@ Ca chưa có `study_instance_uid` → nút **ẩn hoặc disable** (❓ chọn �
 | Chặn ở Ingress bằng session RIS (auth subrequest) | Đúng nguyên tắc “sau đăng nhập RIS” | Phải cấu hình Ingress, OHIF phải cùng domain hoặc chịu CORS |
 | RIS sinh **token ngắn hạn** gắn vào URL | Vá được chỗ URL bị dán lại | Phải có thành phần kiểm token trước Orthanc; OHIF không sửa được nên token phải đặt ở tầng proxy |
 
-### 6.4. ✅ Tuỳ biến giao diện OHIF kiểu "nhẹ" (không fork source)
+### 6.4. [OK] Tuỳ biến giao diện OHIF kiểu "nhẹ" (không fork source)
 
 OHIF chạy trong hệ này là **image Docker đóng gói sẵn** (`ohif/viewer:v4.12.51.21579`), không phải mã nguồn nằm trong repo — xem mục 1. Khi cần thêm giao diện riêng (ví dụ panel AI sau này) có hai cách:
 
@@ -298,19 +298,19 @@ Bảng này là **cạnh DICOM**. Cạnh HL7 (HIS ↔ RIS) ở `02-erd.md` mục
 | Cột RIS | DICOM tag | VR | Chiều | Ghi chú |
 |---|---|---|---|---|
 | `patient.patient_code` | (0010,0020) `PatientID` | LO | RIS → DICOM (qua MWL) | Khóa đối chiếu chính |
-| `patient.full_name` | (0010,0010) `PatientName` | PN | RIS → DICOM | ❓ quy tắc tách, xem 4.1 |
-| `patient.date_of_birth` + `dob_precision` | (0010,0030) `PatientBirthDate` | DA | RIS → DICOM | ❓ xem 4.2 — **chỗ sinh lỗi “Tuổi 0”** |
-| `patient.gender` | (0010,0040) `PatientSex` | CS | RIS → DICOM | ❓ map `U` |
-| `patient.social_insurance_no` | ❓ không có tag chuẩn tương ứng | — | — | DICOM có `OtherPatientIDsSequence` (0010,1002) nhưng ❓ chưa chốt có dùng |
+| `patient.full_name` | (0010,0010) `PatientName` | PN | RIS → DICOM | [CHƯA CHỐT] quy tắc tách, xem 4.1 |
+| `patient.date_of_birth` + `dob_precision` | (0010,0030) `PatientBirthDate` | DA | RIS → DICOM | [CHƯA CHỐT] xem 4.2 — **chỗ sinh lỗi “Tuổi 0”** |
+| `patient.gender` | (0010,0040) `PatientSex` | CS | RIS → DICOM | [CHƯA CHỐT] map `U` |
+| `patient.social_insurance_no` | [CHƯA CHỐT] không có tag chuẩn tương ứng | — | — | DICOM có `OtherPatientIDsSequence` (0010,1002) nhưng [CHƯA CHỐT] chưa chốt có dùng |
 
 ### 7.2. `imaging_order`
 
 | Cột RIS | DICOM tag | VR | Ghi chú |
 |---|---|---|---|
-| `imaging_order.visit_code` (mã LSVV) | (0038,0010) `AdmissionID` | LO | ❓ chưa chốt. Là **mã lần vào viện**, khác `patient_code` — xem `02-erd.md` mục 9 |
+| `imaging_order.visit_code` (mã LSVV) | (0038,0010) `AdmissionID` | LO | [CHƯA CHỐT] chưa chốt. Là **mã lần vào viện**, khác `patient_code` — xem `02-erd.md` mục 9 |
 | `imaging_order.ordering_doctor_name` | (0008,0090) `ReferringPhysicianName` | PN | Cùng vấn đề PN như 4.1 |
-| `imaging_order.clinical_diagnosis` | ❓ (0008,1080) `AdmittingDiagnosesDescription` | LO | Chưa chốt có đẩy chẩn đoán ban đầu vào header hay không |
-| `imaging_order.patient_class` | ❓ không có tag chuẩn rõ ràng | — | Nội trú / ngoại trú là khái niệm HIS, không phải DICOM |
+| `imaging_order.clinical_diagnosis` | [CHƯA CHỐT] (0008,1080) `AdmittingDiagnosesDescription` | LO | Chưa chốt có đẩy chẩn đoán ban đầu vào header hay không |
+| `imaging_order.patient_class` | [CHƯA CHỐT] không có tag chuẩn rõ ràng | — | Nội trú / ngoại trú là khái niệm HIS, không phải DICOM |
 
 ### 7.3. `study`
 
@@ -319,7 +319,7 @@ Bảng này là **cạnh DICOM**. Cạnh HL7 (HIS ↔ RIS) ở `02-erd.md` mục
 | **`study.accession_number`** | **(0008,0050) `AccessionNumber`** | SH | **RIS → DICOM** | **Khóa nối ba chiều** — xem 7.4 |
 | **`study.study_instance_uid`** | **(0020,000D) `StudyInstanceUID`** | UI | **DICOM → RIS** | Máy chụp sinh; RIS nhận về (tay trong 8 tuần, H-02 sau này) |
 | `study.scheduled_at` | (0040,0002) + (0040,0003) `ScheduledProcedureStepStartDate/Time` | DA + TM | RIS → DICOM | Tách ngày và giờ thành hai tag |
-| `study.started_at` | (0008,0020) + (0008,0030) `StudyDate` / `StudyTime` | DA + TM | DICOM → RIS | ❓ Thời điểm máy ghi, có thể lệch `started_at` do KTV bấm trong RIS |
+| `study.started_at` | (0008,0020) + (0008,0030) `StudyDate` / `StudyTime` | DA + TM | DICOM → RIS | [CHƯA CHỐT] Thời điểm máy ghi, có thể lệch `started_at` do KTV bấm trong RIS |
 | `service_item.modality` | (0008,0060) `Modality` | CS | RIS → DICOM | |
 | `service_item.name` | (0032,1060) `RequestedProcedureDescription` | LO | RIS → DICOM | |
 | `device.ae_title` | (0040,0001) `ScheduledStationAETitle` | AE | RIS → DICOM | |
@@ -344,11 +344,11 @@ flowchart LR
 - Chiều RIS → PACS: `accession_number` ↔ DICOM **(0008,0050)**, qua MWL (mục 4).
 - Nhờ đó H-02 khớp được study mới trong PACS về đúng ca chụp trong RIS **mà không cần** `StudyInstanceUID` biết trước.
 
-⚠️ **Ràng buộc độ dài:** VR của (0008,0050) là **SH — tối đa 16 ký tự**. Quy ước `YYYYMMDD` + 5 chữ số (`02-erd.md` 4.3) ra 13 ký tự → vừa. Nếu đổi quy ước dài hơn 16 ký tự thì **vỡ** ở tầng DICOM.
+[LƯU Ý] **Ràng buộc độ dài:** VR của (0008,0050) là **SH — tối đa 16 ký tự**. Quy ước `YYYYMMDD` + 5 chữ số (`02-erd.md` 4.3) ra 13 ký tự → vừa. Nếu đổi quy ước dài hơn 16 ký tự thì **vỡ** ở tầng DICOM.
 
 ---
 
-## 8. ❓ Khi header DICOM lệch dữ liệu RIS — bên nào thắng
+## 8. [CHƯA CHỐT] Khi header DICOM lệch dữ liệu RIS — bên nào thắng
 
 > Liên hệ **README mục 2.5** (known issue lệch dữ liệu) và `04-his-ris-reconciliation.md`. Mục 2.5 đã chốt phải có quy tắc cho cạnh **HIS ↔ RIS**; cạnh **RIS ↔ header DICOM** là **cạnh thứ ba, chưa có quy tắc nào**.
 
@@ -358,13 +358,13 @@ flowchart LR
 2. Dữ liệu RIS được sửa **sau** khi đã chụp → RIS đúng, header giữ giá trị cũ.
 3. Dùng bộ DICOM công khai đã ẩn danh (TCIA) cho dữ liệu demo: header mang tên/ID của bộ ẩn danh, **gần như chắc chắn không khớp** bệnh nhân giả trong RIS. **Đây là tình huống của chính bản demo tuần 8** (mục 9).
 
-### 8.2. ❓ Chưa chốt — ba câu phải trả lời
+### 8.2. [CHƯA CHỐT] Chưa chốt — ba câu phải trả lời
 
 | Câu | Các hướng | Ghi chú |
 |---|---|---|
 | **Bên nào thắng?** | (a) **RIS thắng** — RIS là nguồn danh tính, header chỉ là bản sao lúc chụp. (b) **Chặn lại** — không cho mở viewer, bắt người dùng xử lý trước | Đề xuất nghiêng về **(a) RIS thắng + cảnh báo**, cùng hướng với `04-his-ris-reconciliation.md`, nhưng **chưa xác nhận** |
-| **Có sửa header trong PACS không?** | (a) Không sửa — PACS là bản ghi gốc, chỉ đọc. (b) Sửa bằng tính năng *modify* của Orthanc | Sửa header làm đổi `SOPInstanceUID` và phá tính bất biến của bản ghi ảnh. Đề xuất **không sửa**, ❓ chưa chốt |
-| **Ghi `identity_conflict` thế nào?** | `source` hiện là `HIS|MANUAL` (`02-erd.md`) → cần thêm giá trị **`DICOM`**; `field_name` = tên tag; `ris_value` / `his_value` → cột thứ hai đang tên `his_value` nhưng giá trị là của header DICOM | ❓ **Thêm `DICOM` vào `source` là thay đổi schema** → cần migration mới (V8+) và xác nhận của nhóm. Chưa làm trong bản v0.1 này |
+| **Có sửa header trong PACS không?** | (a) Không sửa — PACS là bản ghi gốc, chỉ đọc. (b) Sửa bằng tính năng *modify* của Orthanc | Sửa header làm đổi `SOPInstanceUID` và phá tính bất biến của bản ghi ảnh. Đề xuất **không sửa**, [CHƯA CHỐT] chưa chốt |
+| **Ghi `identity_conflict` thế nào?** | `source` hiện là `HIS|MANUAL` (`02-erd.md`) → cần thêm giá trị **`DICOM`**; `field_name` = tên tag; `ris_value` / `his_value` → cột thứ hai đang tên `his_value` nhưng giá trị là của header DICOM | [CHƯA CHỐT] **Thêm `DICOM` vào `source` là thay đổi schema** → cần migration mới (V8+) và xác nhận của nhóm. Chưa làm trong bản v0.1 này |
 
 **Việc so sánh tự động chỉ thực hiện được khi có H-02** (lúc RIS đọc được header qua QIDO-RS). Trong 8 tuần: không có cơ chế nào tự phát hiện lệch ở cạnh này — **ghi vào nợ kỹ thuật tuần 8**.
 
@@ -375,14 +375,14 @@ flowchart LR
 | Quy tắc | Chi tiết |
 |---|---|
 | **Chỉ dùng bộ DICOM công khai đã ẩn danh** | **TCIA** (The Cancer Imaging Archive) hoặc tương đương. Nguyên tắc bất biến README mục 0; `01-scope.md` R-03, G-03 |
-| Modality | **CR + CT** (đề xuất `01-scope.md` mục 8 câu 9 — ❓ chưa được nhóm xác nhận) |
+| Modality | **CR + CT** (đề xuất `01-scope.md` mục 8 câu 9 — [CHƯA CHỐT] chưa được nhóm xác nhận) |
 | Vì sao hai loại này | **CR** (X-quang ngực): một ảnh, nhẹ, mở nhanh trong OHIF → dùng để kiểm chứng đường ảnh chạy được. **CT**: series nhiều lát → chứng minh viewer xử lý được study lớn, cuộn lát, và PACS chịu được dung lượng |
 | Số lượng | 1–2 study (IN-19) |
 | Khi nào tải | **Tuần 4–5**, không để đến tuần 7 — README 7.4 ghi rõ rủi ro “ảnh DICOM mẫu không tương thích Orthanc/OHIF”, cách giảm là thử mở 1 study ngay tuần 4–5 |
 
-⚠️ **Header của bộ TCIA không khớp bệnh nhân giả trong RIS.** `PatientID` và `PatientName` trong ảnh là của bộ ẩn danh (ví dụ dạng `LIDC-IDRI-0001`), còn RIS có bệnh nhân giả riêng. Hệ quả trực tiếp: **khi demo, tên hiển thị trên ảnh trong OHIF sẽ khác tên trong worklist RIS.**
+[LƯU Ý] **Header của bộ TCIA không khớp bệnh nhân giả trong RIS.** `PatientID` và `PatientName` trong ảnh là của bộ ẩn danh (ví dụ dạng `LIDC-IDRI-0001`), còn RIS có bệnh nhân giả riêng. Hệ quả trực tiếp: **khi demo, tên hiển thị trên ảnh trong OHIF sẽ khác tên trong worklist RIS.**
 
-❓ **Chưa chốt cách xử lý khi demo:**
+[CHƯA CHỐT] **Chưa chốt cách xử lý khi demo:**
 
 | Hướng | Đánh giá |
 |---|---|
@@ -392,9 +392,9 @@ flowchart LR
 
 Dù chọn hướng nào, đây là **minh hoạ sống của README 2.7**: tên trên ảnh đến từ header DICOM, không đến từ bản ghi RIS mà viewer đang mở.
 
-### 9.1. ✅ Ca test tay đã chạy (2026-11-08/09) — không phải TCIA
+### 9.1. [OK] Ca test tay đã chạy (2026-11-08/09) — không phải TCIA
 
-Khác với mục 9 ở trên (vẫn ❓ chưa tải TCIA chính thức), có **2 ca test thủ công** đã chạy thật để tự kiểm luồng "Xem ảnh" đầu-cuối (RIS worklist → OHIF → ảnh thật), phục vụ việc tự test, không phải dữ liệu demo chính thức của đồ án:
+Khác với mục 9 ở trên (vẫn [CHƯA CHỐT] chưa tải TCIA chính thức), có **2 ca test thủ công** đã chạy thật để tự kiểm luồng "Xem ảnh" đầu-cuối (RIS worklist → OHIF → ảnh thật), phục vụ việc tự test, không phải dữ liệu demo chính thức của đồ án:
 
 | Gì | Chi tiết |
 |---|---|
@@ -409,13 +409,13 @@ Khác với mục 9 ở trên (vẫn ❓ chưa tải TCIA chính thức), có **
 1. **URL sai định dạng** (`?StudyInstanceUIDs=` thay vì `/viewer/<uid>`) — xem mục 6.1. Đây là nguyên nhân gốc của lỗi "No URL was specified" gặp lần đầu.
 2. **CORS** — xem mục 6.1.1. Cần có `orthanc-cors-proxy` thì ảnh mới tải được (401/bị chặn CORS nếu gọi Orthanc thẳng).
 
-⚠️ Đây **không phải** câu trả lời cho ❓ ở mục 9 (modality/nguồn dữ liệu demo chính thức của đồ án vẫn chưa chốt — CR+CT từ TCIA là đề xuất chưa xác nhận). Ca Linh/Khánh chỉ để tự kiểm tra kỹ thuật, dùng seed `mock` mode, **không có trong migration DB** (`database/migrations/`) — nếu cần ở chế độ `live` phải seed thêm riêng.
+[LƯU Ý] Đây **không phải** câu trả lời cho [CHƯA CHỐT] ở mục 9 (modality/nguồn dữ liệu demo chính thức của đồ án vẫn chưa chốt — CR+CT từ TCIA là đề xuất chưa xác nhận). Ca Linh/Khánh chỉ để tự kiểm tra kỹ thuật, dùng seed `mock` mode, **không có trong migration DB** (`database/migrations/`) — nếu cần ở chế độ `live` phải seed thêm riêng.
 
 ---
 
 ## 10. Câu hỏi còn mở
 
-Tổng hợp mọi ❓ ở trên. Không có ô nào được nhóm xác nhận.
+Tổng hợp mọi [CHƯA CHỐT] ở trên. Không có ô nào được nhóm xác nhận.
 
 | # | Câu hỏi | Mục | Chặn việc gì |
 |---|---|---|---|
@@ -426,7 +426,7 @@ Tổng hợp mọi ❓ ở trên. Không có ô nào được nhóm xác nhận.
 | P-05 | Map `gender = 'U'` sang `PatientSex` thành `O` hay rỗng | 4.1, 7.1 | MWL |
 | P-06 | Danh sách đầy đủ tag trong `ScheduledProcedureStepSequence` | 4 | H-01 |
 | P-07 | Nhập `study_instance_uid` ở đâu trên giao diện trong 8 tuần | 2.1 | IN-03 / IN-04 (tuần 4) |
-| P-08 | ✅ **Đã kiểm chứng 2026-11-09**: Đường dẫn và tên tham số deep-link của bản OHIF thực dùng | 6.1 | IN-23 (tuần 6–7) |
+| P-08 | [OK] **Đã kiểm chứng 2026-11-09**: Đường dẫn và tên tham số deep-link của bản OHIF thực dùng | 6.1 | IN-23 (tuần 6–7) |
 | P-09 | Cách chặn truy cập OHIF: mạng nội bộ / Ingress auth / token ngắn hạn | 6.3 | IN-19 điểm 3; điểm bảo mật trong báo cáo |
 | P-10 | Nút “Xem ảnh” khi chưa có ảnh: ẩn hay disable | 6.2 | Figma (README 6E), IN-23 |
 | P-11 | Khi header DICOM lệch RIS: bên nào thắng, có sửa header không | 8.2 | Quy tắc đối chiếu (README 2.5) ở cạnh thứ ba |

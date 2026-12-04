@@ -1,13 +1,17 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AiPanel } from './components/AiPanel'
 import { MockAiClient, DEMO_STUDY_UIDS } from './services/mockAiClient'
+import { HttpAiClient, type AiHealth, type AiStudyListItem } from './services/httpAiClient'
 import { createWindowOpenerRisBridge, type RisBridge } from './integration/risBridge'
 
 /**
- * Khung minh hoạ 5 trạng thái NGOÀI OHIF thật (vì gói này là component độc lập — xem
- * README.md). Chỉ dùng để chạy `npm run dev` xem trước AI Panel; không phải một phần giao nộp
- * vào OHIF. Bộ chọn trạng thái ở cột phải thay cho `state-switch` trong mockup gốc, nhưng ở đây
- * đi qua đúng `AiService`/`MockAiClient` thật (không hardcode HTML template như mockup tĩnh).
+ * Khung minh hoạ NGOÀI OHIF thật (vì gói này là component độc lập — xem README.md). Chỉ dùng để
+ * chạy `npm run dev` xem trước AI Panel; không phải một phần giao nộp vào OHIF.
+ *
+ * Hai nguồn dữ liệu:
+ *  - "Mô phỏng": 5 trạng thái từ fixture JSON qua `MockAiClient` (không cần GPU/PACS).
+ *  - "AI cục bộ (GPU)": `HttpAiClient` gọi `inference-server/` — lấy ca từ Orthanc thật, chạy model
+ *    trên GPU của máy này, ghi DICOM SEG ngược vào PACS.
  */
 const CASES: { key: keyof typeof DEMO_STUDY_UIDS; label: string }[] = [
   { key: 'NOT_TRIGGERED', label: '1. Chưa xử lý' },
@@ -17,12 +21,38 @@ const CASES: { key: keyof typeof DEMO_STUDY_UIDS; label: string }[] = [
   { key: 'TIMEOUT', label: '5. Không phản hồi' },
 ]
 
+type Source = 'fixture' | 'local'
+
 export function DemoApp() {
+  const [source, setSource] = useState<Source>('fixture')
   const [caseKey, setCaseKey] = useState<keyof typeof DEMO_STUDY_UIDS>('NOT_TRIGGERED')
   const [previouslyReviewed, setPreviouslyReviewed] = useState(false)
   const [log, setLog] = useState<string[]>([])
 
-  const aiService = useMemo(() => new MockAiClient(), [])
+  const mockClient = useMemo(() => new MockAiClient(), [])
+  const httpClient = useMemo(() => new HttpAiClient(), [])
+  const [localUid, setLocalUid] = useState<string | null>(null)
+  const [studies, setStudies] = useState<AiStudyListItem[] | null>(null)
+  const [health, setHealth] = useState<AiHealth | null>(null)
+  const [localError, setLocalError] = useState<string | null>(null)
+
+  const loadLocal = useCallback(async () => {
+    setLocalError(null)
+    try {
+      const [h, s] = await Promise.all([httpClient.health(), httpClient.listStudies()])
+      setHealth(h)
+      setStudies(s)
+      setLocalUid(cur => cur ?? s.find(x => x.eligible)?.study_instance_uid ?? s[0]?.study_instance_uid ?? null)
+    } catch {
+      setHealth(null)
+      setStudies(null)
+      setLocalError('Không nối được dịch vụ AI cục bộ. Bật bằng inference-server/run.ps1.')
+    }
+  }, [httpClient])
+
+  useEffect(() => {
+    if (source === 'local') void loadLocal()
+  }, [source, loadLocal])
 
   // Bọc RisBridge thật để hiện lại kết quả handoff/audit ra "Nhật ký tích hợp" bên dưới — minh
   // hoạ đúng hành vi thật (thử postMessage → window.opener null trong demo này → rơi về
@@ -43,7 +73,8 @@ export function DemoApp() {
     }
   }, [])
 
-  const studyInstanceUid = DEMO_STUDY_UIDS[caseKey]
+  const studyInstanceUid = source === 'fixture' ? DEMO_STUDY_UIDS[caseKey] : localUid
+  const aiService = source === 'fixture' ? mockClient : httpClient
 
   return (
     <div className="demo-shell">
@@ -56,28 +87,67 @@ export function DemoApp() {
       </div>
       <div className="demo-side">
         <div className="demo-switch">
-          <span className="lbl">Demo trạng thái (chỉ để xem trước — không phải UI thật)</span>
-          {CASES.map(c => (
-            <button key={c.key} className={c.key === caseKey ? 'active' : ''} onClick={() => setCaseKey(c.key)}>
-              {c.label}
-            </button>
-          ))}
-          <label>
-            <input
-              type="checkbox"
-              checked={previouslyReviewed}
-              onChange={e => setPreviouslyReviewed(e.target.checked)}
-            />
-            Giả lập T9 (ca đã đọc trước — chỉ áp dụng cho "Có gợi ý AI")
-          </label>
+          <span className="lbl">Nguồn dữ liệu (chỉ để xem trước — không phải UI thật)</span>
+          <button className={source === 'fixture' ? 'active' : ''} onClick={() => setSource('fixture')}>
+            Mô phỏng (fixture, không cần GPU)
+          </button>
+          <button className={source === 'local' ? 'active' : ''} onClick={() => setSource('local')}>
+            AI cục bộ — chạy model trên GPU
+          </button>
         </div>
 
-        <AiPanel
-          studyInstanceUid={studyInstanceUid}
-          aiService={aiService}
-          risBridge={risBridge}
-          previouslyReviewed={caseKey === 'READY' && previouslyReviewed}
-        />
+        {source === 'fixture' ? (
+          <div className="demo-switch">
+            <span className="lbl">Demo trạng thái</span>
+            {CASES.map(c => (
+              <button key={c.key} className={c.key === caseKey ? 'active' : ''} onClick={() => setCaseKey(c.key)}>
+                {c.label}
+              </button>
+            ))}
+            <label>
+              <input
+                type="checkbox"
+                checked={previouslyReviewed}
+                onChange={e => setPreviouslyReviewed(e.target.checked)}
+              />
+              Giả lập T9 (ca đã đọc trước — chỉ áp dụng cho "Có gợi ý AI")
+            </label>
+          </div>
+        ) : (
+          <div className="demo-switch">
+            <span className="lbl">
+              {health
+                ? `${health.cuda_available ? `GPU: ${health.gpu} (${health.gpu_memory_gb} GB)` : 'KHÔNG thấy GPU — sẽ chạy CPU'} · PACS ${health.pacs_reachable ? 'nối được' : 'KHÔNG nối được'} · model ${health.model_found ? (health.model_loaded ? 'đã nạp' : 'sẵn sàng') : 'THIẾU file .pt'}`
+                : (localError ?? 'Đang kết nối dịch vụ AI…')}
+            </span>
+            {studies?.length === 0 && <span className="lbl">PACS chưa có ca nào.</span>}
+            {studies?.map(s => (
+              <button
+                key={s.study_instance_uid}
+                className={s.study_instance_uid === localUid ? 'active' : ''}
+                onClick={() => setLocalUid(s.study_instance_uid)}
+                title={s.reason ?? undefined}
+              >
+                {s.description || s.study_instance_uid.slice(-12)} · {s.eligible ? 'đủ 4 chuỗi' : 'không chạy được'} · {s.ai_status}
+              </button>
+            ))}
+            <button onClick={() => void loadLocal()}>↻ Tải lại danh sách ca</button>
+          </div>
+        )}
+
+        {studyInstanceUid ? (
+          <AiPanel
+            key={`${source}:${studyInstanceUid}`}
+            studyInstanceUid={studyInstanceUid}
+            aiService={aiService}
+            risBridge={risBridge}
+            previouslyReviewed={source === 'fixture' && caseKey === 'READY' && previouslyReviewed}
+          />
+        ) : (
+          <div className="demo-switch">
+            <span className="lbl">Chọn một ca ở trên để mở AI Panel.</span>
+          </div>
+        )}
 
         <div className="demo-log">
           <div className="lbl">Nhật ký tích hợp (handoff + audit)</div>

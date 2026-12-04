@@ -6,7 +6,7 @@ Tài liệu con của README.md, mục 6B. Trả lời ràng buộc **R-05** (`0
 |---|---|
 | Ngày | 2026-11-05 |
 | Tài liệu liên quan | `01-scope.md` (R-05, IN-24), `02-erd.md` (tên bảng/cột — nguồn duy nhất cho schema), README mục 0 (nguyên tắc bất biến), mục 6B, mục 7, mục 8 |
-| Điều kiện lên v1.0 | Nhóm xác nhận các ô ❓/💡 ở mục 12 và kế hoạch refactor code hiện có ở mục 1 |
+| Điều kiện lên v1.0 | Nhóm xác nhận các ô [CHƯA CHỐT]/[GỢI Ý] ở mục 12 và kế hoạch refactor code hiện có ở mục 1 |
 
 > **Quy ước:** tài liệu này là **nguồn duy nhất** cho kiến trúc backend (cây package, luật tầng, quy ước đặt tên). File khác chỉ tham chiếu, không chép lại — khớp "Quy tắc tránh nhân bản" ở README mục 6.0.
 
@@ -18,7 +18,7 @@ README mục 7.2 (tuần 3) đã có việc "Khởi tạo Spring Boot + React + 
 
 ---
 
-## 1. ✅ Hiện trạng code (sau refactor 2026-11-05)
+## 1. [OK] Hiện trạng code (sau refactor 2026-11-05)
 
 `Backend/` đã được refactor sang kiến trúc ở tài liệu này, theo đúng cây package mục 3. Vẫn **chưa commit vào git** (working tree) — xem README mục 11 để biết lúc nào commit.
 
@@ -96,7 +96,7 @@ src/main/resources/db/migration/   (không commit — Flyway migration thật n�
                                      doc/14-devops-trien-khai.md mục 5)
 ```
 
-> **Khác với yêu cầu gốc:** cây package gốc chỉ liệt kê `rule/` và `integration/` là 2 package mới. Tài liệu này thêm **`audit/`** làm nơi đặt AOP ghi audit log (mục 10) — đây là **đề xuất** (💡), chưa phải quyết định đã duyệt, cần nhóm xác nhận (mục 12).
+> **Khác với yêu cầu gốc:** cây package gốc chỉ liệt kê `rule/` và `integration/` là 2 package mới. Tài liệu này thêm **`audit/`** làm nơi đặt AOP ghi audit log (mục 10) — đây là **đề xuất** ([GỢI Ý]), chưa phải quyết định đã duyệt, cần nhóm xác nhận (mục 12).
 >
 > **Khác với Flyway thật:** `database/migrations/V1…V7` đã tồn tại và được README/02-erd.md xác nhận là migration thật, chạy qua `database/docker-compose.yml`. `application.yml` hiện có đặt `spring.flyway.enabled=false` để tránh chạy trùng. Mục "Skeleton" ở Pha 2 **không** tạo `src/main/resources/db/migration/V1` mới — chỉ map JPA entity vào bảng đã có, đúng như `Department.java` hiện tại đang làm (`@Table(name = "department")`, comment "KHÔNG đổi tên cột/thêm cột ở đây").
 
@@ -234,14 +234,14 @@ Dùng lại nghiệp vụ đã có (3 endpoint reference-data), đổi sang cấ
 
 ---
 
-## 10. Vị trí AOP ghi audit log — ✅ đã chốt (2026-11-05)
+## 10. Vị trí AOP ghi audit log — [OK] đã chốt (2026-11-05)
 
 - Package `audit/`, hai lớp (đã có code ở `Backend/src/main/java/com/vrris/pacs/audit/`):
   - `audit/Audited.java` — annotation đặt trên method của `*ServiceImpl` (tham số: `action` kiểu `enu.AuditAction` theo `audit_log.action` ở `02-erd.md` 4.11 — `READ|VIEW_IMAGE|CREATE|UPDATE|DELETE|STATUS_CHANGE|LOGIN|PRINT|EXPORT`, `entityType`).
   - `audit/AuditLogAspect.java` — `@Aspect @Component`, `@Around("@annotation(audited)")`: lấy user hiện tại từ `SecurityContext`, gọi `AuditLogDao` (qua `dao/`, không gọi trực tiếp Hibernate) để ghi một dòng `audit_log`.
 - Vì sao AOP, không gọi tay trong `service.impl`: tránh quên gọi ở một trong nhiều chỗ đọc/sửa dữ liệu bệnh nhân (README nguyên tắc bất biến "mọi hành vi đọc/sửa/duyệt dữ liệu bệnh nhân đều phải ghi audit log") — annotation là cách duy nhất để ArchUnit (hoặc review) kiểm được "đã đánh dấu audit chưa" bằng cách grep `@Audited`, thay vì phải đọc từng dòng code.
 - `audit/` chỉ phụ thuộc `dao` (interface), `model`, `enu` và Spring AOP; không phụ thuộc `rest`/`hibernateDao` — giữ đúng hướng phụ thuộc một chiều ở mục 4.
-- **✅ Ghi đồng bộ** (trong cùng thread/transaction với hành vi chính, trước khi request trả về) — xác nhận 2026-11-05, không chuyển bất đồng bộ trong 8 tuần (khối lượng nhỏ, không cần hàng đợi).
+- **[OK] Ghi đồng bộ** (trong cùng thread/transaction với hành vi chính, trước khi request trả về) — xác nhận 2026-11-05, không chuyển bất đồng bộ trong 8 tuần (khối lượng nhỏ, không cần hàng đợi).
 - **Nợ kỹ thuật còn lại:** chưa có method nghiệp vụ nào gắn `@Audited` (3 endpoint reference-data là danh mục, không phải dữ liệu bệnh nhân → không audit theo đúng quy tắc). `entity_id`/`patient_id`/`before_value`/`after_value` chưa được trích từ tham số/kết quả method — làm khi có tính năng patient/study đầu tiên gắn `@Audited`.
 
 ---
@@ -263,11 +263,11 @@ Dùng lại nghiệp vụ đã có (3 endpoint reference-data), đổi sang cấ
 
 | Câu hỏi | Đề xuất | Trạng thái |
 |---|---|---|
-| Vị trí & cách ghi audit log (đồng bộ/bất đồng bộ) | Mục 10 | ✅ đã chốt 2026-11-05 (đồng bộ) |
-| Giữ `ApiError`/`GlobalExceptionHandler` hiện có hay đổi sang `ProblemDetail` (RFC 7807) như R-05 yêu cầu | Refactor 2026-11-05 **giữ `ApiError`** (không đổi) để không phá `doc/api/openapi.yaml` đang có — đổi sang `ProblemDetail` để lại là nợ kỹ thuật, chưa làm | ❓ chờ nhóm xác nhận — giữ nguyên hiện trạng cho tới khi có quyết định |
-| Thứ tự refactor 3 slice hiện có (department/device/service-item) | Đã làm **cả 3 cùng lúc** trong 1 lần refactor (2026-11-05) — vì `ReferenceDataController`/`ReferenceDataService` cũ gộp chung cả 3, không tách lẻ được mà vẫn build chạy | ✅ đã xong |
-| `src/main/resources/db/migration/` có cần tồn tại trong backend không, hay chỉ dùng `database/migrations/` | Không tạo (không commit) — giữ một nguồn migration duy nhất ở `database/migrations/` (đã chốt ở `application.yml` hiện có, `flyway.enabled=false`). Test dùng Flyway riêng trỏ `filesystem:../database/migrations`, target V6 (không seed V7). **Cập nhật 2026-11-05 (`doc/14-devops-trien-khai.md` mục 5):** thêm profile `k8s` để backend tự chạy Flyway khi triển khai k8s (không có container flyway riêng như docker-compose); thư mục này vẫn không commit — `maven-resources-plugin` copy từ `database/migrations/` vào `target/classes/db/migration` lúc build, giữ đúng nguyên tắc "tham chiếu, không chép" | ✅ theo hiện trạng (dev local không đổi); ❓ phần profile `k8s` là đề xuất mới, chờ nhóm xác nhận |
-| ArchUnit L9 (chặn Spring Data JPA) không có trong 8 luật được duyệt ban đầu | Thêm khi code hoá vì pom.xml dùng `spring-boot-starter-data-jpa` cho EntityManager/Hibernate — nếu không có luật này, không gì ngăn ai đó quay lại viết `JpaRepository` | 💡 đã thêm, báo lại để xác nhận giữ |
+| Vị trí & cách ghi audit log (đồng bộ/bất đồng bộ) | Mục 10 | [OK] đã chốt 2026-11-05 (đồng bộ) |
+| Giữ `ApiError`/`GlobalExceptionHandler` hiện có hay đổi sang `ProblemDetail` (RFC 7807) như R-05 yêu cầu | Refactor 2026-11-05 **giữ `ApiError`** (không đổi) để không phá `doc/api/openapi.yaml` đang có — đổi sang `ProblemDetail` để lại là nợ kỹ thuật, chưa làm | [CHƯA CHỐT] chờ nhóm xác nhận — giữ nguyên hiện trạng cho tới khi có quyết định |
+| Thứ tự refactor 3 slice hiện có (department/device/service-item) | Đã làm **cả 3 cùng lúc** trong 1 lần refactor (2026-11-05) — vì `ReferenceDataController`/`ReferenceDataService` cũ gộp chung cả 3, không tách lẻ được mà vẫn build chạy | [OK] đã xong |
+| `src/main/resources/db/migration/` có cần tồn tại trong backend không, hay chỉ dùng `database/migrations/` | Không tạo (không commit) — giữ một nguồn migration duy nhất ở `database/migrations/` (đã chốt ở `application.yml` hiện có, `flyway.enabled=false`). Test dùng Flyway riêng trỏ `filesystem:../database/migrations`, target V6 (không seed V7). **Cập nhật 2026-11-05 (`doc/14-devops-trien-khai.md` mục 5):** thêm profile `k8s` để backend tự chạy Flyway khi triển khai k8s (không có container flyway riêng như docker-compose); thư mục này vẫn không commit — `maven-resources-plugin` copy từ `database/migrations/` vào `target/classes/db/migration` lúc build, giữ đúng nguyên tắc "tham chiếu, không chép" | [OK] theo hiện trạng (dev local không đổi); [CHƯA CHỐT] phần profile `k8s` là đề xuất mới, chờ nhóm xác nhận |
+| ArchUnit L9 (chặn Spring Data JPA) không có trong 8 luật được duyệt ban đầu | Thêm khi code hoá vì pom.xml dùng `spring-boot-starter-data-jpa` cho EntityManager/Hibernate — nếu không có luật này, không gì ngăn ai đó quay lại viết `JpaRepository` | [GỢI Ý] đã thêm, báo lại để xác nhận giữ |
 
 ---
 

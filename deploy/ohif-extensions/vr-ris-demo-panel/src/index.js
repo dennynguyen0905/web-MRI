@@ -2,6 +2,8 @@ import React from 'react';
 import { renderAiPanel, bindAiPanel } from './aiPanelCore';
 import { injectAiPanelStylesOnce } from './aiPanelStyles';
 import { MockAiPanelDataSource } from './aiPanelDataSource';
+import { HttpAiPanelDataSource, resolveAiApiBase, POLL_INTERVAL_MS } from './aiApi';
+import { createOverlay } from './aiOverlay';
 import { draftToFields, sendDraftApply, sendDraftDismiss, listenForAck } from './risBridge';
 import { showAiToast } from './aiPanelToast';
 
@@ -20,6 +22,26 @@ function getStudyInstanceUidFromUrl() {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
+// Nguon du lieu: dich vu AI cuc bo chay GPU (mac dinh). Dat window.VR_RIS_CONFIG.aiApiUrl = 'mock' trong
+// app-config.js de quay lai 5 trang thai mau (?aiStatus=...) khi khong co GPU/dich vu.
+function createDataSource() {
+  return resolveAiApiBase() === 'mock' ? new MockAiPanelDataSource() : new HttpAiPanelDataSource();
+}
+
+// Overlay dung CHUNG giua cac lan mo/dong panel: labelmap van ve tren anh khi component bi huy, nen trang
+// thai bat/tat phai song lau hon component. Tao lazily vi cornerstone chi co sau khi viewer khoi dong.
+let sharedOverlay = null;
+function getOverlay(dataSource) {
+  if (!sharedOverlay && window.cornerstone && window.cornerstoneTools && dataSource.fetchMask) {
+    sharedOverlay = createOverlay({
+      cornerstone: window.cornerstone,
+      cornerstoneTools: window.cornerstoneTools,
+      loadMask: (uid) => dataSource.fetchMask(uid),
+    });
+  }
+  return sharedOverlay;
+}
+
 // STUB: RIS chua co endpoint ghi audit cho cac hanh dong AI (doc/11-ai-design.md muc 6 - 7 gia tri
 // audit_log.action moi cho AI la DE XUAT, chua co trong DB/migration that). Khong tu them endpoint/
 // migration o day - chi log ro de nhom thay duoc moi lan su kien nay xay ra.
@@ -36,8 +58,10 @@ class AiPanelHost extends React.Component {
   constructor(props) {
     super(props);
     this.containerRef = null;
-    this.dataSource = new MockAiPanelDataSource();
+    this.dataSource = createDataSource();
     this.studyInstanceUID = getStudyInstanceUidFromUrl();
+    this.bound = false;
+    this.pollTimer = null;
     this.setRef = (el) => {
       this.containerRef = el;
     };
@@ -61,16 +85,63 @@ class AiPanelHost extends React.Component {
 
   componentWillUnmount() {
     if (this.unlistenAck) this.unlistenAck();
+    this.stopPolling();
+    this.unmounted = true;
+  }
+
+  stopPolling() {
+    if (this.pollTimer) clearTimeout(this.pollTimer);
+    this.pollTimer = null;
+  }
+
+  show(state) {
+    if (!this.containerRef || this.unmounted) return;
+    if (state.status === 'READY' && state.overlay) {
+      // Phan anh trang thai overlay THAT (dang ve tren anh) vao cong tac, de mo lai panel khong bi lech.
+      const ov = this.overlayCtl();
+      if (ov) { state.overlay.on = ov.visible; state.overlay.opacity = ov.opacity; }
+    }
+    renderAiPanel(this.containerRef, state);
+    if (!this.bound) {
+      this.bound = true; // gan event delegation DUNG MOT LAN (goi lai se nhan doi su kien)
+      bindAiPanel(this.containerRef, (name, detail) => this.handleEvent(name, detail));
+    }
+  }
+
+  overlayCtl() {
+    return getOverlay(this.dataSource);
   }
 
   load() {
     this.dataSource.getState(this.studyInstanceUID).then((state) => {
-      if (!this.containerRef) return;
       // doc/11-ai-design.md muc 5.2.6: mo ca voi READY -> panel o dang thu gon, chua tu bung.
       if (state.status === 'READY') state.collapsed = true;
-      renderAiPanel(this.containerRef, state);
-      bindAiPanel(this.containerRef, (name, detail) => this.handleEvent(name, detail));
+      this.show(state);
     });
+  }
+
+  // Bac si bam "Chay phan tich AI": gui yeu cau roi TU hoi lai tien do (chi trong phien nay - mo ca da PENDING
+  // san thi van chi co nut "Lam moi", doc/11 muc 5.2.3). Dung sau khi xong hoac sau 10 phut.
+  async run(force) {
+    this.stopPolling();
+    const ov = this.overlayCtl();
+    if (ov) ov.forget(); // chay lai -> mask cu khong con dung
+    this.show({ status: 'PENDING', collapsed: false, pendingText: 'Đang gửi yêu cầu…', progress: null, live: true });
+    const started = Date.now();
+    let state = await this.dataSource.run(this.studyInstanceUID, { force });
+    const tick = async () => {
+      if (this.unmounted) return;
+      this.show(state);
+      if (state.status !== 'PENDING' || Date.now() - started > 10 * 60 * 1000) {
+        if (state.status === 'READY') state.collapsed = true;
+        return;
+      }
+      this.pollTimer = setTimeout(async () => {
+        state = await this.dataSource.getState(this.studyInstanceUID, { live: true });
+        tick();
+      }, POLL_INTERVAL_MS);
+    };
+    tick();
   }
 
   handleEvent(name, detail) {
@@ -110,15 +181,48 @@ class AiPanelHost extends React.Component {
       case 'refresh':
         this.load();
         break;
+      case 'run':
+        this.run(!!(detail && detail.force));
+        break;
+      case 'overlay-toggle':
+        this.toggleOverlay(!!detail.on);
+        break;
+      case 'opacity-change': {
+        const ov = this.overlayCtl();
+        if (ov) ov.setOpacity(detail.value);
+        break;
+      }
       case 'suggestion-viewed':
         showAiToast('warning', `Đã mở "Nhãn AI đề xuất".\n${AUDIT_STUB_NOTE}`);
         onAuditEvent(name, detail);
         break;
       default:
-        // toggle-collapse, overlay-toggle, opacity-change — tuy chinh hien thi, khong phai hanh
-        // dong can bao audit/toast cho bac si.
+        // toggle-collapse — tuy chinh hien thi, khong phai hanh dong can bao audit/toast cho bac si.
         onAuditEvent(name, detail);
         break;
+    }
+  }
+
+  // Bat/tat ve mask THAT len anh. Loi (khong co mask, chuoi dang xem khac luoi) -> tra cong tac ve TAT va bao ro.
+  async toggleOverlay(on) {
+    const st = this.containerRef && this.containerRef.__state;
+    const revert = (msg) => {
+      showAiToast('warning', msg);
+      if (st && st.overlay) { st.overlay.on = false; renderAiPanel(this.containerRef, st); }
+    };
+    if (st && !(st.overlay && st.overlay.real)) return; // ban mau: khung minh hoa, khong co gi de ve
+    const ov = this.overlayCtl();
+    if (!ov) return revert('Không bật được vùng AI đánh dấu: viewer chưa sẵn sàng.');
+    try {
+      const { drawn } = await ov.setVisible(on, this.studyInstanceUID);
+      if (on && drawn === 0) revert('Chuỗi ảnh đang xem không cùng lưới với ảnh AI phân tích nên không vẽ được vùng đánh dấu. Hãy mở T1, T1 sau tiêm, T2 hoặc T2 FLAIR của ca này.');
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.warn('[ai-panel] khong ve duoc overlay', e);
+      const reason = e && e.reason;
+      // Mask thieu/hong -> hien nut "Chay lai phan tich AI" ngay trong panel (khoi phai tim lenh curl).
+      if (st && (reason === 'missing' || reason === 'decode')) st.overlay.canRerun = true;
+      revert((e && e.userMessage) || 'Không tải được vùng AI đánh dấu từ dịch vụ AI.');
     }
   }
 

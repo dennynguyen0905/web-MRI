@@ -26,7 +26,57 @@ mọi lần gọi `RisBridge` (handoff nội dung nháp + audit) để thấy đ
 chạy ngoài một tab RIS thật.
 
 `npm run build` để kiểm tra biên dịch (đã chạy thử: `tsc -b` xanh, `vite build` ra
-`dist/` ~241KB JS + ~10KB CSS).
+`dist/` ~251KB JS + ~12KB CSS). `npm test` chạy vitest (7 test cho `HttpAiClient`/`MockAiClient`).
+
+## Chạy model thật trên GPU cục bộ (chuyển từ NeuroView)
+
+Từ 2026-11-30 gói này có **`HttpAiClient`** và dịch vụ **`inference-server/`** (Python, xem
+`inference-server/README.md` để cài và chạy). Ở khung demo chọn **"AI cục bộ — chạy model trên GPU"**: panel
+liệt kê ca trong Orthanc, ca đủ 4 chuỗi T1/T1c/T2/FLAIR hiện nút **"▶ Chạy phân tích AI"** → dịch vụ tải ảnh từ PACS,
+chạy SegResNetDS trên GPU, ghi DICOM SEG ngược vào PACS và trả về nhãn + số đo + nháp báo cáo.
+
+Phần chuyển từ NeuroView: pipeline suy luận (`inference-server/neuroview/`), luật chọn chuỗi, SEG 3 vùng với đúng màu/mã
+SNOMED, và **bảng thể tích vùng u** (WT/TC/ET/hoại tử/phù, mL — nằm trong khối "gợi ý", phải bấm mở). **Không** mang
+sang OHIF đã vá và vỏ Electron (panel dùng giao diện RIS).
+
+**Khác doc/11 (cần nhóm xác nhận, chưa sửa tài liệu):** (1) `NOT_TRIGGERED` có nút chạy và `FAILED/TIMEOUT` có nút thử
+lại **thật** (doc/11 mục 5.2.2, 5.2.4 nói không có nút); (2) sau khi bấm chạy, panel **tự hỏi lại tiến độ mỗi 2 s** (mục
+5.2.3 nói không tự poll) — mở ca đã `PENDING` sẵn thì vẫn chỉ có nút "Làm mới"; (3) model là **MRI sọ não/u thần kinh đệm**,
+không phải CR+CT như đề xuất ở mục 1.3 — [CHƯA CHỐT] câu hỏi loại ảnh ở mục 12 vẫn chưa được nhóm trả lời; (4) kết quả có
+thêm `progress`, `measurements`, `warnings` ngoài schema mục 3.2. Khi không nối được dịch vụ, panel hiện
+"Dịch vụ AI trên máy này chưa chạy" (không giả vờ là "chưa có kết quả").
+
+### Trong OHIF thật (http://localhost:8043/viewer/<StudyInstanceUID>)
+
+Từ 2026-11-30 tab **AI** của extension `deploy/ohif-extensions/vr-ris-demo-panel/` dùng dịch vụ GPU thật (không còn dữ
+liệu mẫu): ca đủ 4 chuỗi hiện **"▶ Chạy phân tích AI"** → thanh tiến độ → nhãn + bảng thể tích + nháp báo cáo; bật
+**"Hiện vùng AI đánh dấu"** thì mask được **vẽ lên ảnh đang xem** (ET đỏ, hoại tử xanh dương, phù xanh lá — trùng màu SEG
+trong PACS), tự nhảy tới lát có u, có thanh độ trong suốt. Ca không đủ chuỗi (vd. TopCoW) hiện lý do, không có nút; dịch vụ
+chưa bật hiện "Dịch vụ AI trên máy này chưa chạy".
+
+- Image `ohif/viewer:v4.12.51.21579` thực chất là OHIF **2.x** (cornerstone-tools 4.x, không phải OHIF 3): overlay vẽ bằng
+  labelmap của cornerstone-tools (`src/aiOverlay.js`) từ endpoint `GET /api/ai/studies/{uid}/mask` của dịch vụ, **không** qua
+  tab Segmentations/DICOM SEG của OHIF (SEG vẫn được ghi vào PACS để lưu trữ, nhưng viewer này không tự nạp nó).
+- Mask khớp **theo vị trí lát** (ImagePositionPatient) nên vẽ được lên cả T1/T1c/T2/FLAIR cùng lưới; chuỗi khác lưới → báo
+  "không vẽ được". Tắt overlay = xóa labelmap của mình và trả lại độ trong suốt cũ (không đụng nét tô tay của bác sĩ).
+- Overlay **mặc định TẮT** (chống automation bias, doc/11 mục 7) và khối gợi ý ở trạng thái thu gọn khi mở ca.
+- Địa chỉ dịch vụ: `window.VR_RIS_CONFIG.aiApiUrl` trong `deploy/docker/ohif-app-config.js` (mặc định
+  `http://127.0.0.1:8050`; `'mock'` = 5 trạng thái mẫu). Dev: `localStorage.vrRisAiApiUrl = 'http://127.0.0.1:8051'` ghi đè.
+- Sửa extension: `cd deploy/ohif-extensions/vr-ris-demo-panel && npm run build`, rồi **chép** `dist/vr-ris-demo-panel.bundle.js`
+  sang `deploy/docker/ohif-extensions/` (thư mục mount vào container) và tải lại trang bằng Ctrl+F5.
+  `npm test` ở đó: 50 test (render, `aiApi`, `aiOverlay` với cornerstone giả).
+
+**Ca u não thật để thử** (công khai, nhập bằng `inference-server/tools/import_msd_brats.py`, xem `inference-server/README.md`):
+đã chạy trên 3 ca MSD — overlay khớp khối u trên ảnh, Dice 0,89–0,97 so với nhãn chuẩn (không phải kiểm chứng độc lập).
+
+**Nếu panel vẫn là bản mẫu ("Có gợi ý AI" thu gọn, không có nút):** trình duyệt đang giữ bundle cũ — `app-config.js` đã thêm
+`?v=` vào đường dẫn bundle (tăng số này mỗi lần build lại) nên chỉ cần Ctrl+F5 một lần; và nhớ **khởi động lại dịch vụ AI**
+sau khi pull mã mới (bản cũ không có `/mask`, overlay sẽ báo "không tải được"). Ca TopCoW (chỉ có MRA mạch máu) hiện lý do thiếu
+chuỗi và không có nút chạy — đúng, model u não cần 4 chuỗi T1/T1c/T2/FLAIR.
+
+**Chưa làm:** tắt/bật overlay khi đổi layout nhiều ô chưa thử kỹ (đã gắn
+listener `cornerstonenewimage`, mới thử một ô); một labelmap duy nhất (chỉ số 0) — nếu bác sĩ đang có labelmap tô tay ở chỉ số 0
+thì bị ghi đè khi bật overlay.
 
 ## Cấu trúc
 
@@ -37,7 +87,8 @@ src/
   lib/confidence.ts         Ngưỡng confidence → mức (Thấp/TB/Cao) — MỘT chỗ duy nhất
   lib/format.ts             Định dạng ngày giờ
   services/aiService.ts     interface AiService
-  services/mockAiClient.ts  MockAiClient (đọc fixtures/*.json) — implementation duy nhất hôm nay
+  services/httpAiClient.ts  HttpAiClient — gọi inference-server (GPU cục bộ), xem mục "Chạy model thật"
+  services/mockAiClient.ts  MockAiClient (đọc fixtures/*.json, giả lập lượt chạy) — demo/test
   services/fixtures/*.json  1 fixture mỗi ai_status có lưu trữ (PENDING/READY/FAILED/TIMEOUT);
                             NOT_TRIGGERED = không có fixture nào khớp UID (xem "Điểm giả định" #1)
   integration/risBridge.ts     RisBridge: chép nháp sang RIS + logAiAction() — đọc kỹ comment đầu file
@@ -54,12 +105,12 @@ src/
 
 ## Điểm giả định / TODO — đọc trước khi cắm vào OHIF hoặc AI Backend thật
 
-1. **Kho dữ liệu AI (mục 3.2 doc/11) chưa chốt** — tài liệu còn ❓ giữa "kho riêng của AI
+1. **Kho dữ liệu AI (mục 3.2 doc/11) chưa chốt** — tài liệu còn [CHƯA CHỐT] giữa "kho riêng của AI
    Backend" (đã chọn ở đây) và DICOM SR. `MockAiClient` giả định phương án kho riêng. Khi H-04
-   được làm, chỉ cần viết `HttpAiClient implements AiService` gọi API đọc thật, không đổi UI.
+   được làm, `HttpAiClient implements AiService` đã có (gọi inference-server cục bộ); đổi sang API đọc của AI Backend chính thức vẫn không đổi UI.
 2. **Ngưỡng confidence → mức** (`lib/confidence.ts`: <0.5 Thấp, 0.5–0.8 TB, >0.8 Cao) là ngưỡng
    TẠM, CHƯA hiệu chỉnh/đánh giá (doc/11 mục 1.2, mục 7, mục 12 câu 5 — chính tài liệu cũng ghi
-   ❓ chưa chốt). Đặt ở một chỗ duy nhất để đổi không phải sửa rải rác.
+   [CHƯA CHỐT] chưa chốt). Đặt ở một chỗ duy nhất để đổi không phải sửa rải rác.
 3. **`primaryDraftOf()` (`types/reportDraft.ts`)** — schema `ai_finding` gắn 5 trường nháp vào
    TỪNG finding, nhưng form báo cáo chỉ có một bộ 5 ô. Ở đây chọn finding có `confidence` cao
    nhất làm nguồn nháp cho 3 nút hành động. Đổi được nếu nhóm AI Backend thiết kế lại cách gộp
@@ -99,7 +150,7 @@ src/
    tả/Kết luận) nhưng doc/11 mục 3.2 và yêu cầu nhiệm vụ nói rõ 5 trường — `ReportDraftPreview`
    hiện đủ 5 trường (Kỹ thuật/Mô tả/Chẩn đoán/Kết luận/Khuyến nghị), ưu tiên đúng mô tả văn bản
    của tài liệu hơn hình minh hoạ của mockup ở điểm này.
-8. **Loại ảnh AI xử lý và các câu hỏi khác ở doc/11 mục 12** vẫn còn ❓ — không tự chốt thay
+8. **Loại ảnh AI xử lý và các câu hỏi khác ở doc/11 mục 12** vẫn còn [CHƯA CHỐT] — không tự chốt thay
    nhóm; fixture dùng tên model `MedAI-ChestCT` chỉ để demo, không phải đề xuất model thật.
 
 ## Ranh giới đã tuân thủ (đối chiếu yêu cầu nhiệm vụ)

@@ -19,7 +19,7 @@ Yêu cầu Node.js 20+.
 |---|---|---|
 | `VITE_API_MODE` | `mock` | `mock` chạy mock server trong trình duyệt; `live` gọi backend thật |
 | `VITE_API_BASE_URL` | `/api/v1` | Đường dẫn tương đối **cùng origin** (`doc/14` mục 3.2) — nginx của `ris-frontend` proxy `/api/` sang backend nên không cần CORS |
-| `VITE_DEV_API_TARGET` | `http://localhost:8080` | Khi `npm run dev`, proxy của Vite thay vai trò nginx |
+| `VITE_DEV_API_TARGET` | `http://localhost:8081` | Khi `npm run dev`, proxy của Vite thay vai trò nginx |
 | `VITE_PERSIST_SESSION` | `false` | `true` thì access token sống qua lần tải lại trang — **nợ kỹ thuật**, xem `src/shared/api/session.ts` |
 | `VITE_OHIF_BASE_URL` | — | Base URL của OHIF để mở deep-link (IN-23, chưa dùng) |
 
@@ -72,7 +72,7 @@ src/
 ## Những chỗ bám tài liệu
 
 - **Mã trạng thái** dùng mã DB/API (`SCHEDULED/UNREAD/READING/READ/APPROVING/APPROVED`),
-  nhãn tiếng Việt nằm trong `shared/lib/status.ts`. `CANCELLED` **chưa có** — còn ❓, khớp
+  nhãn tiếng Việt nằm trong `shared/lib/status.ts`. `CANCELLED` **chưa có** — còn [CHƯA CHỐT], khớp
   `enu.StudyStatus` của backend (nợ kỹ thuật, `doc/12` TC-16).
 - **Tuổi** lấy `age` + `age_approximate` từ API: `~68` khi ngày sinh chỉ có năm/tháng, `—` khi
   không có ngày sinh. Không bao giờ ra `0` (`01-scope.md` mục 6 bước 10, TC-09).
@@ -98,10 +98,10 @@ Dữ liệu: chỉ **Kết quả chẩn đoán chức năng chính** là dữ li
 xét nghiệm là dữ liệu giả trong `clinical_snapshot`; đơn thuốc và phẫu thuật thủ thuật còn rỗng —
 hộp thoại ghi rõ từng mục lấy dữ liệu từ đâu.
 
-⚠️ In ấn phiếu lẻ vẫn là chức năng phụ `H-05` [HOÃN] ở `01-scope.md` mục 4. Muốn đưa hẳn vào IN thì phải
+[LƯU Ý] In ấn phiếu lẻ vẫn là chức năng phụ `H-05` [HOÃN] ở `01-scope.md` mục 4. Muốn đưa hẳn vào IN thì phải
 ghi bảng thay đổi phạm vi (mục 9) và chốt quyền `report.print` ở `doc/06` mục 3.
 
-## Tải danh sách & In danh sách (`IN-25` ❓)
+## Tải danh sách & In danh sách (`IN-25` [CHƯA CHỐT])
 
 Các nút **"Tải danh sách"** và **"In danh sách"** trên thanh công cụ worklist (cùng **"Tải toàn bộ danh sách"** / **"In toàn bộ danh sách"** trong menu Cấu hình hệ thống):
 

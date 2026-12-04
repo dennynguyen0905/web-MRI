@@ -9,7 +9,7 @@
 # TRÍ FILE NÀY, không phải thư mục đang gọi lệnh; đã xác nhận bằng `docker compose ... config`):
 #   docker compose -f deploy/compose/docker-compose.full.yml up -d --build
 #   docker compose -f deploy/compose/docker-compose.full.yml logs -f flyway   # đợi "Successfully applied 8 migrations"
-# Mở: http://localhost:8080
+# Mở: http://localhost:8090
 #
 # "include" (Compose v2.20+, xem `docker compose version`) đưa service mysql/flyway và volume
 # mysql_data từ database/docker-compose.yml vào ĐÚNG MỘT project này — không chép lại định nghĩa
@@ -43,7 +43,7 @@ services:
       # "depends_on: condition: service_completed_successfully" - backend giu spring.flyway.enabled=false
       # nhu dev local, KHONG dat SPRING_PROFILES_ACTIVE=k8s o day.
     ports:
-      - "8081:8080" # chi de debug tu may host (vd curl .../actuator/health); frontend moi la cong chinh.
+      - "8091:8080" # chi de debug tu may host (vd curl .../actuator/health); frontend moi la cong chinh.
   frontend:
     build:
       context: ../..
@@ -56,7 +56,7 @@ services:
       # LY DO CHINH phai dung co che template/envsubst cua nginx thay vi hard-code trong anh.
       BACKEND_UPSTREAM: "backend:8080"
     ports:
-      - "8080:80"
+      - "8090:80"
 
   # PACS server (Orthanc) voi DICOMweb bat san (IN-19, doc/07-pacs-dicom.md muc 1, 3.1)
   orthanc:

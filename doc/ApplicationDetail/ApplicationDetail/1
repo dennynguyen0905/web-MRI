@@ -1,0 +1,1014 @@
+import java.io.IOException;
+import java.io.InputStream;
+import java.text.SimpleDateFormat;
+import java.util.*;
+import java.util.stream.Collectors;
+
+import javax.transaction.Transactional;
+
+import com.inn.symworld.devportal.model.*;
+import com.inn.symworld.devportal.service.*;
+import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.io.FilenameUtils;
+import org.apache.commons.io.IOUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.exception.ExceptionUtils;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.json.JSONObject;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.google.gson.Gson;
+import com.google.gson.reflect.TypeToken;
+import com.inn.commons.Validate;
+import com.inn.commons.configuration.ConfigUtils;
+import com.inn.commons.encoder.AESUtils;
+import com.inn.commons.exception.ValidationException;
+import com.inn.commons.storage.StorageSystem;
+import com.inn.core.generic.exceptions.application.BusinessException;
+import com.inn.core.generic.utils.CoreConstants;
+import com.inn.notification.mail.rest.IEmailRest;
+import com.inn.notification.mail.utils.wrapper.EmailNotificationWrapper;
+import com.inn.notification.model.NotificationTemplateType.TemplateType;
+import com.inn.notification.rest.INotificationTemplateRest;
+import com.inn.notification.utils.NotificationUtils;
+import com.inn.product.infra.systemconfiguration.model.SystemConfiguration;
+import com.inn.product.infra.systemconfiguration.rest.SystemConfigurationRest;
+import com.inn.product.security.spring.userdetails.CustomerInfo;
+import com.inn.symworld.devportal.dao.IApplicationDetailDao;
+import com.inn.symworld.devportal.dao.IArtifactDao;
+import com.inn.symworld.devportal.dao.IClusterScriptDetailDao;
+import com.inn.symworld.devportal.dao.IConfigurationTemplateDao;
+import com.inn.symworld.devportal.dao.IDeploymentClusterDao;
+import com.inn.symworld.devportal.dao.IDocumentDao;
+import com.inn.symworld.devportal.dao.IHelmDao;
+import com.inn.symworld.devportal.dao.IScriptTemplateDao;
+import com.inn.symworld.devportal.dao.ITemplateDetailDao;
+import com.inn.symworld.devportal.dao.IUserApplicationDao;
+import com.inn.symworld.devportal.dao.impl.UserInfoDaoImpl;
+import com.inn.symworld.devportal.util.DevPortalUtility;
+import com.inn.symworld.devportal.wrapper.AppDetailListWrapper;
+import com.inn.symworld.devportal.wrapper.ApplicationListWrapper;
+import com.inn.symworld.devportal.wrapper.ApplicationVersionWrapper;
+import com.inn.symworld.devportal.wrapper.ApplicationWrapper;
+import com.inn.symworld.devportal.wrapper.ReviewListWrapper;
+import com.inn.workflow.camunda.core.task.controller.ITemplateController;
+import com.inn.workflow.camunda.core.workorder.controller.IWorkorderController;
+import com.inn.workflow.camunda.utils.dto.ProcessInstanceDto;
+
+/**
+ * @author abhishek.maharishi
+ *
+ */
+@Service
+public class ApplicationDetailServiceImpl implements ApplicationDetailService, DevPortalUtility {
+
+	private static Logger logger = LogManager.getLogger(ApplicationDetailServiceImpl.class);
+
+	@Autowired
+	IApplicationDetailDao applicationDetailDao;
+
+	@Autowired
+	DimensionTemplateService dimensionService;
+
+	@Autowired
+	VersionDetailService versionDetailService;
+
+	@Autowired
+	StorageSystem storageSystem;
+
+	@Autowired
+	CustomerInfo customerInfo;
+
+	@Autowired
+	private INotificationTemplateRest notificationTemplateRest;
+
+	@Autowired
+	private IEmailRest emailRest;
+
+	@Autowired
+	SystemConfigurationRest systemConfigurationRest;
+
+	@Autowired
+	IUserApplicationDao userAppDao;
+
+	@Autowired
+	private ITemplateController templateRest;
+
+	@Autowired
+	private IWorkorderController workFlowRest;
+
+	@Autowired
+	private DeploymentProgressService deploymentProgress;
+
+	@Autowired
+	private IScriptTemplateDao scriptTemplateDao;
+
+	@Autowired
+	private IConfigurationTemplateDao configurationTemplateDao;
+
+	@Autowired
+	private IArtifactDao artifactDao;
+
+	@Autowired
+	private IDeploymentClusterDao deploymentClusterDao;
+
+	@Autowired
+	private DevportalConfService devportalConfService;
+
+	@Autowired
+	private DevportalUtilityService devportalUtilityService;
+
+	@Autowired
+	private IDocumentDao documentDao;
+
+	@Autowired
+	private IClusterScriptDetailDao clusterScriptDao;
+
+	@Autowired
+	private IHelmDao helmDao;
+
+	@Autowired
+	private UserInfoDaoImpl userInfoDaoImpl;
+
+	@Autowired
+	private TaskDetailService taskDetailService;
+
+	@Autowired
+	private ITemplateDetailDao templateDetailDao;
+
+	@Autowired
+	DevportalConfService confService;
+
+@Override
+	public String createAppOnClient(List<AppDetailListWrapper> appDetailsWrapper) {
+		Objects.requireNonNull(appDetailsWrapper, CoreConstants.INVALID_PARAMETER);
+		appDetailsWrapper.forEach(appDetailListWrapper -> {
+			logger.info("appDetailWrapper Object:{}", appDetailListWrapper);
+			ApplicationDetail applicationDetail = appDetailListWrapper.getAppDetail();
+			for (ScriptTemplate template : appDetailListWrapper.getScriptTemplateList()) {
+				scriptTemplateDao.create(template);
+			}
+
+			for (ConfigurationTemplate configurationTemplate : appDetailListWrapper.getConfigurationTemplateList()) {
+				configurationTemplateDao.create(configurationTemplate);
+			}
+			for (Artifact artifact : appDetailListWrapper.getArtifactList()) {
+				artifactDao.create(artifact);
+			}
+			applicationDetailDao.create(applicationDetail);
+		});
+		return CoreConstants.SUCCESS_JSON;
+	}
+
+	private List<String> sendNotificationEmailForReviewer(ApplicationDetail applicationDetail) {
+		logger.info("Inside sendNotificationEmailForReviewer");
+		List<String> users = userInfoDaoImpl.getUserNameByRole(SDP_REVIEWER);
+		logger.info("sendNotificationEmailForReviewer users : {}", users);
+		JSONObject jsonObject = getJsonObjectForAppUpdateEmail(applicationDetail);
+		if (applicationDetail.getPrevVersionId() != null) {
+			jsonObject.accumulate("subject", "Software Upgrade Notification to review application for Reviewer");
+			jsonObject.accumulate("content", "The application has been upgraded to new version: "
+					+ applicationDetail.getVersion() + ". Please review the application.");
+		} else {
+			jsonObject.accumulate("subject", "Request review an application for Reviewer");
+			jsonObject.accumulate("content",
+					"Application is submitted for publication , please review the application.");
+		}
+		List<String> responses = new ArrayList<>();
+		for (String user : users) {
+			responses.add(devportalUtilityService.sendEmail(jsonObject, NOTIFICATION_VERIFY_REQUEST, user));
+		}
+		devportalUtilityService.sendNotificationBell(NOTIFICATION_VERIFY_REQUEST, jsonObject, users);
+		return responses;
+	}
+}
+@Override
+	public Integer getApplicationCount(String query) {
+		return applicationDetailDao.getApplicationCount(query);
+	}
+
+	@Override
+	public List<ApplicationListWrapper> getAppList(String status, Integer lowerLimit, Integer upperLimit,
+			String orderBy, String orderType, String name, String category, String vendor, String creator,
+			String type) {
+		if (StringUtils.isEmpty(status)) {
+			return applicationDetailDao.getAppList(lowerLimit, upperLimit, orderBy, orderType, name, category, vendor,
+					creator, type);
+		} else
+			return applicationDetailDao.getAppListByStatus(status, lowerLimit, upperLimit, orderBy, orderType, name,
+					category, vendor, creator, type);
+	}
+
+	@Override
+	@Transactional
+	public ResponseEntity<byte[]> download(String filePath) {
+		String bucket = ConfigUtils.getString(BUCKET);
+		logger.info("filename is :{}", filePath);
+		try (InputStream inputStream = storageSystem.read(bucket, AESUtils.decrypt(filePath))) {
+			byte[] bytes = IOUtils.toByteArray(inputStream);
+			HttpHeaders headers = new HttpHeaders();
+			headers.add("Content-Disposition", "attachment; filename=\"" + filePath + "\"");
+			return new ResponseEntity<>(bytes, headers, HttpStatus.OK);
+		} catch (IOException e) {
+			logger.info("getting error while fetching the file :{}", ExceptionUtils.getStackTrace(e));
+			return ResponseEntity.ok(CoreConstants.FAILURE_JSON.getBytes());
+		}
+	}
+
+	@Override
+	public String getValuesFromSystemConfig(String name) {
+		SystemConfiguration valueFromSystemConfig = systemConfigurationRest.getSystemConfigByNameTypeAndAppName(name,
+				DEV, APP_NAME);
+		return valueFromSystemConfig.getValue();
+	}
+
+	@Override
+	public List<ApplicationVersionWrapper> getVersionByAppNameDomainCategory(String appName, String domain,
+			String category, List<String> statusList) {
+		logger.info("inside getVersionByAppNameDomainCategory appName: {},domain: {},category: {}", appName, domain,
+				category);
+		if (statusList == null) {
+			statusList = Arrays.asList("published_and_verified");
+		}
+		List<ApplicationVersionWrapper> versions = applicationDetailDao.getVersionByAppNameDomainCategory(appName,
+				domain, category, statusList);
+		return versions;
+	}
+
+	@Override
+	public ApplicationWrapper updateAppDetail(ApplicationWrapper detailWrapper) {
+		ApplicationWrapper applicationWrapper = new ApplicationWrapper();
+		ApplicationDetail applicationDetail = validateAndFetchAppDetailById(detailWrapper);
+		logger.info("application detail is :{}", applicationDetail);
+		if (checkAppDetailInformation(detailWrapper)) {
+			updateLastCompletedtask(detailWrapper, applicationDetail);
+			if (detailWrapper.getApplication().getReviewedBy() != null) {
+				applicationDetail.setReviewedBy(detailWrapper.getApplication().getReviewedBy());
+			}
+			updatePublicationStatus(detailWrapper, applicationDetail);
+			logger.info("ApplicationType:{} TechnologyType:{}", detailWrapper.getApplication().getType(),
+					detailWrapper.getApplication().getTechnologyType());
+			applicationDetail.setSoftwareType(detailWrapper.getApplication().getSoftwareType());
+			applicationDetail.setType(detailWrapper.getApplication().getType());
+			applicationDetail.setDomain(detailWrapper.getApplication().getDomain());
+			applicationDetail.setRegion(detailWrapper.getApplication().getRegion());
+			applicationDetail.setTechnologyType(detailWrapper.getApplication().getTechnologyType());
+			applicationDetail.setDeploymentModel(detailWrapper.getApplication().getDeploymentModel());
+			applicationDetail.setCloudType(detailWrapper.getApplication().getCloudType());
+			applicationDetail.setCloudVersion(detailWrapper.getApplication().getCloudVersion());
+			applicationDetail.setCompany(detailWrapper.getApplication().getCompany());
+			applicationDetail.setVendor(detailWrapper.getApplication().getVendor());
+			if (detailWrapper.getApplication().getReleaseCycle() != null) {
+				applicationDetail
+						.setReleaseCycle(detailWrapper.getApplication().getReleaseCycle().replaceAll("\\s+", ""));
+			}
+			if (detailWrapper.getApplication().getIconPath() != null)
+				applicationDetail.setIconPath(detailWrapper.getApplication().getIconPath());
+			applicationDetail.setScreenshotName(detailWrapper.getApplication().getScreenshotName());
+			applicationDetail.setScreenshotPath(detailWrapper.getApplication().getScreenshotPath());
+			applicationDetail.setLicenseName(detailWrapper.getApplication().getLicenseName());
+			applicationDetail.setLicencePath(detailWrapper.getApplication().getLicencePath());
+			applicationDetail.setShortDescription(detailWrapper.getApplication().getShortDescription());
+			applicationDetail.setDescription(detailWrapper.getApplication().getDescription());
+			applicationDetail.setVersionDescription(detailWrapper.getApplication().getVersionDescription());
+			applicationDetail.setDevWebsite(detailWrapper.getApplication().getDevWebsite());
+			applicationDetail.setVersion(detailWrapper.getApplication().getVersion().replaceAll("\\s+", ""));
+			if (detailWrapper.getTargetOperator() != null && !detailWrapper.getTargetOperator().isEmpty()) {
+				applicationDetail.setTargetOperator(String.join(COMMA, detailWrapper.getTargetOperator()));
+			}
+			if (detailWrapper.getApplication().getBundleType() != null) {
+				applicationDetail.setBundleType(detailWrapper.getApplication().getBundleType());
+			}
+			if (checkNotValidVersion(applicationDetail)) {
+				throwValidationException(APPLICATION_ALREADY_EXISTS);
+			}
+			ApplicationDetail updatedAppDetail = applicationDetailDao.update(applicationDetail);
+			logger.info("Updated application detail is :{}", updatedAppDetail);
+			applicationWrapper.setApplication(updatedAppDetail);
+		} else {
+			throw new ValidationException(INVALID_APPLICATION_FIELDS);
+		}
+		return applicationWrapper;
+	}
+
+	private boolean checkAppDetailInformation(ApplicationWrapper detailWrapper) {
+		return StringUtils.isNotEmpty(detailWrapper.getApplication().getName())
+				&& StringUtils.isNotEmpty(detailWrapper.getApplication().getShortDescription())
+				&& StringUtils.isNotEmpty(detailWrapper.getApplication().getCompany())
+				&& StringUtils.isNotEmpty(detailWrapper.getApplication().getSoftwareType())
+				&& StringUtils.isNotEmpty(detailWrapper.getApplication().getRegion())
+				&& StringUtils.isNotEmpty(detailWrapper.getApplication().getVersion())
+				&& StringUtils.isNotEmpty(detailWrapper.getApplication().getLanguage())
+				&& StringUtils.isNotEmpty(detailWrapper.getApplication().getDomain())
+				&& StringUtils.isNotEmpty(detailWrapper.getApplication().getType())
+				&& StringUtils.isNotEmpty(detailWrapper.getApplication().getReleaseCycle())
+				&& StringUtils.isNotEmpty(detailWrapper.getApplication().getCloudVersion())
+				&& StringUtils.isNotEmpty(detailWrapper.getApplication().getDeploymentModel());
+	}
+
+	@Override
+	public String sendApplicationDetailEmail() {
+		logger.info("Inside sendApplicationDetailEmail");
+		logger.info("sendApplicationDetailEmail customerInfo : {}", customerInfo);
+		ApplicationDetail applicationDetail = new Application
+        		}
+		logger.info("The user names that need to be notified for version update is :{}", users);
+		List<String> responses = new ArrayList<>();
+		String content = "The new application version has been released ! ";
+		for (String user : users) {
+			responses.add(sendAppVersionUpdateNotificationEmail(applicationDetail, user, content));
+		}
+		logger.info("The responses after sending out all the emails are :{}", responses);
+	}
+
+
+
+
+@Override
+	@Transactional
+	public ApplicationDetail update(ApplicationWrapper detailWrapper) {
+		ApplicationDetail applicationDetail = validateAndFetchAppDetailById(detailWrapper);
+		logger.info("Going to update application :{}", detailWrapper.getApplication().getName());
+		if (checkNotValidVersion(applicationDetail)) {
+			throwValidationException(APPLICATION_ALREADY_EXISTS);
+		}
+		updateApplicationStatus(detailWrapper, applicationDetail);
+		updateLastCompletedtask(detailWrapper, applicationDetail);
+		updatePublicationStatus(detailWrapper, applicationDetail);
+		applicationDetail.setModificationTime(new Date());
+		applicationDetail.setModifier(getLoggedInuserName());
+		if (detailWrapper.getTargetOperator() != null && !detailWrapper.getTargetOperator().isEmpty()) {
+			applicationDetail.setTargetOperator(String.join(COMMA, detailWrapper.getTargetOperator()));
+		}
+		if (detailWrapper.getApplication().getSubmissionDate() != null) {
+			applicationDetail.setSubmissionDate(detailWrapper.getApplication().getSubmissionDate());
+		}
+		if (detailWrapper.getApplication().getReviewedBy() != null) {
+			applicationDetail.setReviewedBy(detailWrapper.getApplication().getReviewedBy());
+		}
+		if (detailWrapper.getApplication().getBundleType() != null) {
+			applicationDetail.setBundleType(detailWrapper.getApplication().getBundleType());
+		}
+		applicationDetailDao.update(applicationDetail);
+		JSONObject jsonObject = getJsonObjectForAppUpdateEmail(applicationDetail);
+		if (detailWrapper.getApplication().getStatus() != null
+				&& (!(applicationDetail.getStatus().equals(PUBLISHED_AND_VERIFIED)
+				&& applicationDetail.getLastCompletedTask().equals("appDetail")))) {
+			sendEmailNotification(detailWrapper.getApplication(), applicationDetail, jsonObject);
+		}
+		return applicationDetail;
+	}
+
+	private void sendEmailNotification(ApplicationDetail appDetailWrapper, ApplicationDetail applicationDetail, JSONObject jsonObject) {
+		String status = appDetailWrapper.getStatus();
+		String publicationStatus = appDetailWrapper.getPublicationStatus();
+		if (status.equals(AWAITING_VERIFICATION)) {
+			devportalUtilityService.sendEmail(jsonObject, NOTIFICATION_SUBMISSION, customerInfo.getUserEmail());
+			devportalUtilityService.sendNotificationBell(NOTIFICATION_SUBMISSION, jsonObject, Collections.singletonList(applicationDetail.getCreator()));
+		}
+//		else if (status.equals(AWAITING_REVIEW) && REVIEWER_ACTION_REQUIRED.equals(publicationStatus)) {
+//			List<String> responses = sendNotificationEmailForReviewer(applicationDetail);
+//			logger.info("NOTIFICATION_VERIFY_REQUEST response is:{}", responses);
+//		}
+	}
+
+	public void updateLastCompletedtask(ApplicationWrapper detailWrapper, ApplicationDetail applicationDetail) {
+		if (detailWrapper.getApplication().getLastCompletedTask() != null) {
+			Map<String, Integer> stepperMap = new Gson().fromJson(getValuesFromSystemConfig(STEPPER_JSON),
+					new TypeToken<Map<String, Integer>>() {
+					}.getType());
+			logger.info("stepperMap is:{}", stepperMap);
+			logger.info("LastCompletedTask is:{}", detailWrapper.getApplication().getLastCompletedTask());
+			applicationDetail.setLastCompletedTask(detailWrapper.getApplication().getLastCompletedTask());
+			if (stepperMap.get(detailWrapper.getApplication().getLastCompletedTask()) != null) {
+
+				applicationDetail
+						.setCompletedTask(stepperMap.get(detailWrapper.getApplication().getLastCompletedTask()));
+			}
+			// else {
+			// throw new ValidationException(INVALID_STEPPER_TASK_NAME);
+			// }
+
+		}
+	}
+
+	public ApplicationDetail validateAndFetchAppDetailById(ApplicationWrapper detailWrapper) {
+		Objects.requireNonNull(detailWrapper, CoreConstants.INVALID_PARAMETER);
+		if (detailWrapper.getApplication().getId() != null) {
+			ApplicationDetail applicationDetail = applicationDetailDao.findByPk(detailWrapper.getApplication().getId());
+			if (applicationDetail != null) {
+				return applicationDetail;
+			}
+		}
+		throw new ValidationException(INVALID_APPLICATION_ID);
+	}
+
+	public void updateApplicationStatus(ApplicationWrapper detailWrapper, ApplicationDetail applicationDetail) {
+		String status = detailWrapper.getApplication().getStatus();
+		if (status != null && (status.equals(DRAFT) || status.equals(PUBLISHED_AND_VERIFIED)
+				|| status.equals(AWAITING_VERIFICATION) || status.equals(AWAITING_REVIEW))) {
+			logger.info("check status on update :{}", status);
+			applicationDetail.setStatus(status);
+		} else if (status != null) {
+			throw new ValidationException(INVALID_STATUS);
+		}
+	}
+
+	public void updatePublicationStatus(ApplicationWrapper detailWrapper, ApplicationDetail applicationDetail) {
+		String publicationStatus = detailWrapper.getApplication().getPublicationStatus();
+		if (publicationStatus != null && (publicationStatus.equals(DEV_ACTION_REQUIRED)
+				|| publicationStatus.equals(REVIEWER_ACTION_REQUIRED)
+				|| publicationStatus.equals(APP_PUBLISHED_AND_VERIFIED) || publicationStatus.equals(APP_DEPLOYED))) {
+			logger.info("Publication status on update :{}", publicationStatus);
+			applicationDetail.setPublicationStatus(publicationStatus);
+		} else if (publicationStatus != null) {
+			throw new ValidationException(INVALID_PUBLICATION_STATUS);
+		}
+	}
+
+	public String getLoggedInuserName() {
+		return customerInfo.getUsername();
+	}
+
+	@Override
+	@Transactional
+	public Map<String, String> upload(List<MultipartFile> files, String type) throws IOException {
+		String bucket = ConfigUtils.getString(BUCKET);
+		logger.info("bucket from config:{}", bucket);
+		if (CollectionUtils.isEmpty(files)) {
+			throw new ValidationException(FILE_IS_INVALID);
+		}
+		Map<String, String> response = new HashMap<>();
+		for (MultipartFile file : files) {
+			if (file != null && !file.isEmpty() && StringUtils.isNotEmpty(file.getOriginalFilename())) {
+				InputStream inputStream = validateImageExtension(file);
+				logger.info("File Name:{},:{}", file.getOriginalFilename(), file.getInputStream());
+				SimpleDateFormat formatter = new SimpleDateFormat(YYYYMMDD);
+				String strDate = formatter.format(new Date());
+				String fileobj = type != null ? type
+						: ICON + CoreConstants.FORWARD_SLASH + strDate + CoreConstants.FORWARD_SLASH
+								+ file.getOriginalFilename();
+				logger.info("File Object:{}", fileobj);
+				storageSystem.createFile(inputStream, bucket, fileobj);
+				if (response.get(CoreConstants.FILEPATH) == null) {
+					response.put(CoreConstants.FILEPATH, AESUtils.encrypt(fileobj));
+					logger.info("Response for single FilePath:{}", response);
+				} else {
+					logger.info(response.get(CoreConstants.FILEPATH));
+					String path = response.get(CoreConstants.FILEPATH);
+					logger.info("Path from response:{}", path);
+					response.put(CoreConstants.FILEPATH, path + CoreConstants.COMMA + AESUtils.encrypt(fileobj));
+					logger.info("Response for multiple file path:{}", response);
+				}
+
+			} else {
+				throw new BusinessException(FILE_CANNOT_BE_NULL);
+			}
+		}
+		return response;
+	}
+
+	private InputStream validateImageExtension(MultipartFile file) {
+        InputStream inputStream = null;
+		String extension = FilenameUtils.getExtension(file.getOriginalFilename());
+		String[] extensions = { DOCX, DOC, JPG, JPEG, PNG, XLSX };
+		logger.info("Extension from multipart:{}", extension);
+		try {
+			if (Arrays.asList(extensions).contains(extension)) {
+				inputStream = file.getInputStream();
+			} else {
+				throw new BusinessException(FILE_EXTENSION_NOT_SUPPORTED);
+			}
+		} catch (IOException e) {
+			logger.error(ExceptionUtils.getMessage(e));
+		}
+		return inputStream;
+
+	}
+	
+
+private void replicateHelm(String newId, Artifact newArtifact, Artifact oldArtifact) {
+		for (Helm helm : helmDao.getHelmByArtifactId(oldArtifact.getId())) {
+			Helm temp = new Helm();
+			temp = copyHelm(helm, temp, newArtifact, newId);
+			temp = helmDao.create(temp);
+			logger.info("The old helm is :{}", helm);
+			logger.info("The new replicated helm is :{}", temp);
+		}
+	}
+
+	private Helm copyHelm(Helm oldHelm, Helm newHelm, Artifact newArtifact, String newAppId) {
+		newHelm.setAppId(newAppId);
+		newHelm.setArtifact(newArtifact);
+		newHelm.setName(oldHelm.getName());
+		return newHelm;
+	}
+
+	private void replicateScriptTemp(String oldId, String newId, Artifact newArtifact,
+			HashMap<String, ScriptTemplate> scriptTempIds) {
+		for (ScriptTemplate scriptTemp : scriptTemplateDao.getScriptTemplateByAppId(oldId)) {
+			String oldScriptId = scriptTemp.getId();
+			ScriptTemplate newScriptTemp = new ScriptTemplate();
+			newScriptTemp = copyScriptTemplate(scriptTemp, newScriptTemp, newArtifact, newId);
+			newScriptTemp = scriptTemplateDao.create(newScriptTemp);
+			logger.info("The old script template is :{}", scriptTemp);
+			logger.info("The new replicated script template is :{}", newScriptTemp);
+			scriptTempIds.put(oldScriptId, newScriptTemp);
+		}
+	}
+
+	private ScriptTemplate copyScriptTemplate(ScriptTemplate oldScript, ScriptTemplate newScript, Artifact newArtifact,
+			String newAppId) {
+		newScript.setAppDetailId(newAppId);
+		newScript.setArtifact(newArtifact);
+		newScript.setDeleted(oldScript.getDeleted());
+		newScript.setModifier(oldScript.getModifier());
+		newScript.setName(oldScript.getName());
+		newScript.setPath(oldScript.getPath());
+		newScript.setSequence(oldScript.getSequence());
+		newScript.setSize(oldScript.getSize());
+		newScript.setStatus(oldScript.getStatus());
+		newScript.setType(oldScript.getType());
+
+		return newScript;
+	}
+
+	private void replicateDoc(String oldId, String newId) {
+		for (Document document : documentDao.getDocumentByAppId(oldId)) {
+			Document temp = new Document();
+			temp = copyDocument(document, temp, newId);
+			temp = documentDao.create(temp);
+			logger.info("The old document is :{}", document);
+			logger.info("The new replicated document is :{}", temp);
+		}
+	}
+
+	private Document copyDocument(Document oldDoc, Document newDoc, String newAppId) {
+		newDoc.setActive(oldDoc.getActive());
+		newDoc.setAppId(newAppId);
+		newDoc.setDeleted(oldDoc.getDeleted());
+		newDoc.setName(oldDoc.getName());
+		newDoc.setOwner(oldDoc.getOwner());
+		newDoc.setPath(oldDoc.getPath());
+		newDoc.setVersion(oldDoc.getVersion());
+		return newDoc;
+	}
+
+	private void reassignDeploymentCluster(String oldId, String newId, List<String> depClusterIds) {
+		for (DeploymentCluster deploymentCluster : deploymentClusterDao.getClusterIpByAppId(oldId, null)) {
+			if (deploymentCluster.getUserAppId() == null) {
+				logger.info("The old deployment cluster is :{}", deploymentCluster);
+				deploymentCluster.setAppDetailId(newId);
+				deploymentClusterDao.update(deploymentCluster);
+				depClusterIds.add(deploymentCluster.getId());
+				logger.info("The new reassigned deployment cluster is :{}",
+						deploymentClusterDao.findByPk(deploymentCluster.getId()));
+			}
+		}
+	}
+
+	private void reassignClusterScript(String newId, HashMap<String, ScriptTemplate> scriptTempIds,
+			List<String> depClusterIds) {
+		for (String depClusterId : depClusterIds) {
+			for (ClusterScriptDetail clusterScript : clusterScriptDao
+					.getClusterScriptByDeploymentClusterId(depClusterId)) {
+				logger.info("The old cluster script is :{}", clusterScript);
+				clusterScript.setAppDetailId(newId);
+				// Assign cluster scripts with the newly created script template
+				clusterScript.setScriptTemplate(scriptTempIds.get(clusterScript.getScriptTemplate().getId()));
+				clusterScriptDao.update(clusterScript);
+				logger.info("The new reassigned cluster script is :{}",
+						clusterScriptDao.findByPk(clusterScript.getId()));
+			}
+		}
+	}
+
+	@Override
+	public void triggerWorkFlow(ApplicationDetail applicationDetail) {
+		logger.info("Inside triggerWorkFlow, applicationDetail: {}", applicationDetail);
+		TemplateDetail template = templateDetailDao.getActiveTemplateByJourneyAppType(applicationDetail.getType(),
+				PUBLISH);
+		logger.info("Template Name:{}", template);
+		if (template != null) {
+			Map<String, Object> workFlowMap = getFormAttributes(applicationDetail);
+			logger.info("data inside workFlowMap :{} ", workFlowMap);
+			ProcessInstanceDto processInstanceDto = workFlowRest.startTemplate(template.getProcDefId(), workFlowMap);
+			logger.info("processInstanceDto data is :{}", processInstanceDto);
+			taskDetailService.fetchAndSetTask(processInstanceDto.getId(), applicationDetail.getId(), null, null, null);
+			setAppDetails(processInstanceDto, applicationDetail, template);
+		} else {
+			logger.error("Not able to find the template !!");
+			throw new ValidationException("Not able to find the template !!");
+		}
+	}
+
+	void setAppDetails(ProcessInstanceDto processInstanceDto, ApplicationDetail applicationDetail,
+			TemplateDetail template) {
+		applicationDetail.setProcInstId(processInstanceDto.getId());
+		applicationDetail.setModificationTime(new Date());
+		applicationDetail.setTemplateDetailId(template.getId());
+		applicationDetailDao.update(applicationDetail);
+	}
+
+	private Map<String, Object> getFormAttributes(ApplicationDetail applicationDetail) {
+		Map<String, Object> formAttributes;
+		formAttributes = getJsonObjectForAppUpdateEmail(applicationDetail).toMap();
+		formAttributes.put(CREATOR, applicationDetail.getCreator());
+		formAttributes.put(SUBJECT, "Request review an application for Reviewer");
+		formAttributes.put(MAILCONTENT, "Application has been published, please review the application.");
+		formAttributes.put(APP_ID, applicationDetail.getId());
+		formAttributes.put("appName", applicationDetail.getName());
+		formAttributes.put("version", applicationDetail.getVersion());
+		formAttributes.put("domain", applicationDetail.getDomain());
+		formAttributes.put("softwareType", applicationDetail.getSoftwareType());
+		return formAttributes;
+	}
+
+	private void validateAppDetailName(ApplicationDetail applicationDetail) {
+		Objects.requireNonNull(applicationDetail, CoreConstants.INVALID_PARAMETER);
+		Validate.checkNoneEmpty(applicationDetail.getName(), INVALID_APPLICATION_NAME);
+		if (DevPortalUtility.checkSpecialChars(applicationDetail.getName())) {
+			throwValidationException(APPLICATION_NAME_SHOULD_NOT_CONTAIN_SPECIAL_CHARACTERS);
+		}
+		if (applicationDetail.getName().length() < 2) {
+			throwValidationException(APPLICATION_NAME_SHOULD_CONTAIN_MINIMUM_3_CHARACTERS);
+		}
+		if (DevPortalUtility.checkFileNameSpecialChar(applicationDetail.getCompany())) {
+			throwValidationException(COMPANY_NAME_SHOULD_NOT_CONTAIN_SPECIAL_CHARACTERS);
+		}
+
+	}
+
+	@Override
+	@Transactional
+	public String deleteApplication(ApplicationWrapper detailWrapper) {
+		ApplicationDetail applicationDetail = validateAndFetchAppDetailById(detailWrapper);
+		logger.info("application name :{}", applicationDetail.getName());
+		applicationDetail.setDeleted(true);
+		applicationDetailDao.update(applicationDetail);
+		return CoreConstants.SUCCESS_JSON;
+	}
+
+	@Override
+	public ApplicationDetail getApplicationById(String appId) {
+		return applicationDetailDao.findByPk(appId);
+	}
+
+    @Override
+	@Transactional
+	public ApplicationWrapper create(ApplicationWrapper detailWrapper) {
+		validateTargetOperator(detailWrapper);
+		Objects.requireNonNull(detailWrapper, CoreConstants.INVALID_PARAMETER);
+		ApplicationDetail appDetail = detailWrapper.getApplication();
+		appDetail.setTargetOperator(String.join(COMMA, detailWrapper.getTargetOperator()));
+		logger.info("name of application :{}", appDetail.getName());
+		logger.info("domain of application :{}", appDetail.getDomain());
+		logger.info("category of application :{}", appDetail.getSoftwareType());
+		validateAppDetailName(appDetail);
+		if (detailWrapper.getOldAppId() == null) {
+			logger.info("applicationDetail inside create new :{}", appDetail);
+			ApplicationDetail checkExisting = applicationDetailDao.getAppByNameDomainCategory(appDetail.getName(),
+					appDetail.getDomain(), appDetail.getSoftwareType());
+			if (checkExisting == null) {
+				checkStatus(appDetail);
+				return createApplication(detailWrapper, appDetail);
+			} else {
+				throwValidationException(APPLICATION_ALREADY_EXISTS);
+			}
+		} else {
+			ApplicationDetail oldAppDetail = applicationDetailDao.findByPk(detailWrapper.getOldAppId());
+			if (oldAppDetail == null) {
+				throwValidationException("Wrong old app ID");
+			} else {
+				logger.info("applicationDetail inside create new version :{}", appDetail);
+				return createApplicationWithNewVersion(detailWrapper, appDetail, oldAppDetail);
+			}
+		}
+		return null;
+	}
+
+	public static void validateTargetOperator(ApplicationWrapper detailWrapper) {
+		List<String> targetOperator = detailWrapper.getTargetOperator();
+		if (targetOperator.isEmpty()) {
+			throw new ValidationException("At least one target Operator should be assigned !");
+		}
+	}
+
+	public ApplicationWrapper createApplicationWithNewVersion(ApplicationWrapper detailWrapper,
+			ApplicationDetail applicationDetail, ApplicationDetail appDetail) {
+		logger.info("name of application :{}", applicationDetail.getName());
+		List<String> status = Arrays.asList(DRAFT, AWAITING_VERIFICATION, AWAITING_REVIEW);
+		List<ApplicationVersionWrapper> draftVersions = getVersionByAppNameDomainCategory(applicationDetail.getName(),
+				applicationDetail.getDomain(), applicationDetail.getSoftwareType(), status);
+		if (!draftVersions.isEmpty()) {
+			throwValidationException("A new version " + draftVersions.get(0).getVersion() + " is already being created for this, with a " + draftVersions.get(0).getStatus() + " status.");
+		}
+		if (checkNotValidVersion(applicationDetail)) {
+			throwValidationException(APPLICATION_ALREADY_EXISTS);
+		} else if (appDetail.getLatest().equals(true)) {
+			applicationDetail.setCreator(getLoggedInuserName());
+			applicationDetail.setModifier(getLoggedInuserName());
+		}
+		detailWrapper.setApplication(replicate(applicationDetailDao.create(applicationDetail), appDetail));
+		detailWrapper.getApplication().setPrevVersionId(appDetail.getId());
+		checkStatus(applicationDetail);
+		return createApplication(detailWrapper, applicationDetail);
+	}
+
+	public boolean checkNotValidVersion(ApplicationDetail newApp) {
+		logger.info("The app that is being version checked is :{}", newApp);
+		List<String> status = new ArrayList<>();
+		status.add(PUBLISHED_AND_VERIFIED);
+		List<ApplicationVersionWrapper> appVersions = getVersionByAppNameDomainCategory(newApp.getName(),
+				newApp.getDomain(), newApp.getSoftwareType(), status);
+		logger.info("Getting versions for published_and_verified :{}", appVersions);
+		String oldVersion = CoreConstants.BLANK_STRING;
+		for (ApplicationVersionWrapper appVersion : appVersions) {
+			if (appVersion.getVersion().equals(newApp.getVersion())) {
+				return true;
+			}
+			if (Boolean.TRUE.equals(appVersion.getLatest())) {
+				oldVersion = appVersion.getVersion();
+			}
+		}
+		if (newApp.getStatus().equals(PUBLISHED_AND_VERIFIED)) {
+			checkVersionsOfOtherStatus(newApp);
+		}
+		// if (oldVersion != null && !oldVersion.isEmpty()) {
+		// checkVersionsOfDifferentLengths(oldVersion, newApp);
+		// }
+		return false;
+	}
+
+	private void checkVersionsOfOtherStatus(ApplicationDetail newApp) {
+		List<String> status = new ArrayList<>();
+		status.add(DRAFT);
+		status.add(AWAITING_VERIFICATION);
+		status.add(AWAITING_REVIEW);
+		List<ApplicationVersionWrapper> appVersions = getVersionByAppNameDomainCategory(newApp.getName(),
+				newApp.getDomain(), newApp.getSoftwareType(), status);
+		logger.info("Getting versions for draft, awaiting verification and review :{}", appVersions);
+		for (ApplicationVersionWrapper appVersion : appVersions) {
+			if (appVersion.getVersion().equals(newApp.getVersion())) {
+				throwValidationException("This version is being used by another workflow");
+			}
+		}
+	}
+
+	private void checkVersionsOfDifferentLengths(String oldVersion, ApplicationDetail newApp) {
+		String[] oldNums = oldVersion.split("\\.");
+		String[] newNums = newApp.getVersion().split("\\.");
+		logger.info("The old nums are :{} the new nums are :{}", oldNums, newNums);
+		int size = 0;
+		if (oldNums.length > newNums.length) {
+			size = newNums.length;
+		} else {
+			size = oldNums.length;
+		}
+		for (int i = 0; i < size; ++i) {
+			logger.info("The old num being compared is :{} the new num being compared is :{}", oldNums[i], newNums[i]);
+			if (Integer.parseInt(newNums[i]) < Integer.parseInt(oldNums[i])) {
+				throwValidationException("New version must be greater than old version");
+			}
+		}
+	}
+
+	public void checkStatus(ApplicationDetail applicationDetail) {
+		if (StringUtils.isEmpty(applicationDetail.getStatus())) {
+			applicationDetail.setStatus(DRAFT);
+		}
+		applicationDetail.setPublicationStatus(DRAFT);
+	}
+
+	public ApplicationWrapper createApplication(ApplicationWrapper detailWrapper, ApplicationDetail applicationDetail) {
+		if (checkAppDetailInformation(detailWrapper)) {
+			if (applicationDetail.getPrevVersionId() == null) {
+				applicationDetail.setCreator(getLoggedInuserName());
+				applicationDetail.setModifier(getLoggedInuserName());
+				applicationDetail.setBundleType(detailWrapper.getApplication().getBundleType());
+				applicationDetail.setVersion(applicationDetail.getVersion().replaceAll("\\s+", ""));
+				applicationDetail.setReleaseCycle(applicationDetail.getReleaseCycle().replaceAll("\\s+", ""));
+				applicationDetailDao.create(applicationDetail);
+			}
+			applicationDetail.setParentFolder(NON_CERTIFIED + CoreConstants.FORWARD_SLASH);
+			ApplicationWrapper applicationWrapper = new ApplicationWrapper();
+			triggerWorkFlow(applicationDetail);
+			applicationWrapper.setApplication(applicationDetailDao.findByPk(applicationDetail.getId()));
+			return applicationWrapper;
+		} else {
+			throw new ValidationException(INVALID_APPLICATION_FIELDS);
+		}
+
+	}
+
+	private ApplicationDetail replicate(ApplicationDetail updatedApp, ApplicationDetail oldApp) {
+		// mapping of fk
+		// need to replicate
+		// App Detail <----------artifact <----------- ConfigurationTemplate
+		// |
+		// --- Helm
+		// |
+		// --- Script template
+		//
+		// App Detail <----------document
+		//
+		// Need to reassign foreign keys
+		// App Detail <----------deployment cluster<----------- ClusterScriptDetail
+		//
+
+		// <key oldID, value new Script template>
+		HashMap<String, ScriptTemplate> scriptTempIds = new HashMap<>();
+		String oldId = oldApp.getId();
+		String newId = updatedApp.getId();
+		List<String> depClusterIds = new ArrayList<>();
+		logger.info("applicationDetail old id :{}", oldId);
+		logger.info("applicationDetail newId :{}", newId);
+
+		// Replication----------------------------------------------------------------------=
+		/*
+		 * for (Artifact artifact : artifactDao.getArtifactByAppId(oldId)) { Artifact
+		 * newArtifact = new Artifact(); newArtifact = copyArtifactData(artifact,
+		 * newArtifact, newId); newArtifact = artifactDao.create(newArtifact);
+		 * logger.info("The old artifact is :{}", artifact);
+		 * logger.info("The new replicated artifact is :{}", newArtifact);
+		 * replicateConfigTemp(oldId, newId, newArtifact); replicateHelm(oldId,
+		 * newArtifact, artifact); replicateScriptTemp(oldId, newId, newArtifact,
+		 * scriptTempIds);
+		 * 
+		 * }
+		 */
+		replicateDoc(oldId, newId);
+		// FK
+		// reassignment----------------------------------------------------------------------------------------------------------
+		// reassignDeploymentCluster(oldId, newId,depClusterIds);
+		// reassignClusterScript(newId, scriptTempIds, depClusterIds);
+		return updatedApp;
+	}
+
+	private Artifact copyArtifactData(Artifact oldArtifact, Artifact newArtifact, String newAppId) {
+		newArtifact.setAppId(newAppId);
+		newArtifact.setCreator(oldArtifact.getCreator());
+		newArtifact.setDeleted(oldArtifact.getDeleted());
+		newArtifact.setModifier(oldArtifact.getModifier());
+		newArtifact.setName(oldArtifact.getName());
+		newArtifact.setPath(oldArtifact.getPath());
+		newArtifact.setSequence(oldArtifact.getSequence());
+		newArtifact.setSize(oldArtifact.getSize());
+		newArtifact.setStatus(oldArtifact.getStatus());
+		newArtifact.setType(oldArtifact.getType());
+
+		return newArtifact;
+	}
+
+	private void replicateConfigTemp(String oldId, String newId, Artifact newArtifact) {
+		for (ConfigurationTemplate configTemp : configurationTemplateDao.getConfigurationById(oldId)) {
+			ConfigurationTemplate temp = new ConfigurationTemplate();
+			temp = copyConfigTemp(configTemp, temp, newArtifact, newId);
+			temp = configurationTemplateDao.create(temp);
+			logger.info("The old config temp is :{}", configTemp);
+			logger.info("The new replicated config temp is :{}", temp);
+		}
+	}
+
+	private ConfigurationTemplate copyConfigTemp(ConfigurationTemplate oldConfig, ConfigurationTemplate newConfig,
+			Artifact newArtifact, String newAppId) {
+		newConfig.setAppId(newAppId);
+		newConfig.setArtifact(newArtifact);
+		newConfig.setDeleted(oldConfig.getDeleted());
+		newConfig.setExtension(oldConfig.getExtension());
+		newConfig.setLog(oldConfig.getLog());
+		newConfig.setName(oldConfig.getName());
+		newConfig.setPath(oldConfig.getPath());
+		newConfig.setStatus(oldConfig.getStatus());
+		newConfig.setTag(oldConfig.getTag());
+		newConfig.setType(oldConfig.getType());
+		return newConfig;
+	}
+}
+	}
+
+	@Override
+	public List<ReviewListWrapper> getProgressReviewList(String name, String type, String creator, Integer llimit,
+			Integer ulimit, String orderBy, String orderType) {
+		try {
+			List<String> status = getStatusForReviewParameter();
+			TypedQuery<ReviewListWrapper> query = getEntityManager()
+					.createNamedQuery("getProgressReviewList", ReviewListWrapper.class)
+					.setParameter(PUBLICATION_STATUS, status);
+
+			if (ulimit != null && llimit != null && ulimit >= 0 && llimit < ulimit) {
+				query.setFirstResult(llimit);
+				query.setMaxResults(ulimit - llimit + 1);
+			}
+			logger.info(" list---:{}", query.getResultList());
+			enableFilter(name, type, creator);
+//			logger.info("filtered list---:{}", query.getResultList());
+			return query.getResultList();
+		} catch (IllegalStateException e) {
+			return Collections.emptyList();
+		}
+
+	}
+
+	@Override
+	public Long getProgressReviewListCount() {
+		try {
+			List<String> status = getStatusForReviewParameter();
+			TypedQuery<Long> query = getEntityManager().createNamedQuery("getProgressReviewListCount", Long.class)
+					.setParameter(PUBLICATION_STATUS, status);
+			return query.getSingleResult();
+		} catch (IllegalStateException e) {
+			return null;
+		}
+	}
+
+	private static List<String> getStatusForReviewParameter() {
+		List<String> status = Arrays.asList(REVIEWER_ACTION_REQUIRED, DEV_ACTION_REQUIRED);
+		return status;
+	}
+
+	@Override
+	public List<ReviewListWrapper> getProgressDevList(Integer llimit, Integer ulimit) {
+		try {
+			TypedQuery<ReviewListWrapper> query = getEntityManager()
+					.createNamedQuery("getProgressDevList", ReviewListWrapper.class)
+					.setParameter(PUBLICATION_STATUS, DEV_ACTION_REQUIRED).setParameter(STATUS, ACTION_REQUIRED);
+			if (ulimit != null && llimit != null && ulimit >= 0 && llimit < ulimit) {
+				query.setFirstResult(llimit);
+				query.setMaxResults(ulimit - llimit + 1);
+			}
+			return query.getResultList();
+		} catch (IllegalStateException e) {
+			return Collections.emptyList();
+		}
+
+	}
+
+	@Override
+	public Long getProgressDevListCount() {
+		try {
+			TypedQuery<Long> query = getEntityManager().createNamedQuery("getProgressDevListCount", Long.class)
+					.setParameter(PUBLICATION_STATUS, DEV_ACTION_REQUIRED).setParameter(STATUS, ACTION_REQUIRED);
+			return query.getResultList().stream().count();
+		} catch (NoResultException e) {
+			return null;
+		}
+	}
+
+	@Override
+	public Long getStatusWiseCount(String status) {
+		try {
+			TypedQuery<Long> query = getEntityManager().createNamedQuery("getStatusWiseCount", Long.class)
+					.setParameter(STATUS, status);
+			filterDeletedRecords();
+			return query.getSingleResult();
+		} catch (NoResultException e) {
+			return null;
+		}
+	}
+
+	@Override
+	public List<String> getAppName(String name) {
+		try {
+			TypedQuery<String> query = getEntityManager().createNamedQuery("getAppName", String.class)
+					.setParameter(NAME, "%" + name + "%");
+			return query.getResultList();
+		} catch (NoResultException e) {
+			return Collections.emptyList();
+		}
+	}
+
+	@Override
+	public List<ApplicationDetail> getAppListByName(String name) {
+		try {
+			TypedQuery<ApplicationDetail> query = getEntityManager()
+					.createNamedQuery("getAppListByName", ApplicationDetail.class).setParameter(NAME, "%" + name + "%");
+			return query.getResultList();
+		} catch (IllegalStateException e) {
+			return Collections.emptyList();
+		}
+	}
+
+	@Override
+	public ApplicationDetail getAppByNameDomainCategory(String name, String domain, String softwareType) {
+		try {
+			TypedQuery<ApplicationDetail> query = getEntityManager()
+					.createNamedQuery("getAppByNameDomainCategory", ApplicationDetail.class)
+					.setParameter(NAME, name).setParameter(APP_DOMAIN, domain)
+					.setParameter(SOFTWARE_TYPE, softwareType);
+			return query.getSingleResult();
+		} catch (NoResultException e) {
+			return null;
+		}
+	}
+}
+
+
+
+

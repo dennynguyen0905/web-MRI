@@ -1,6 +1,6 @@
 {
   "name": "vr-ris-demo-panel",
-  "version": "0.2.0",
+  "version": "0.3.1",
   "private": true,
   "description": "AI Panel that cho OHIF (port tu ai-panel.html) + khung extension nap qua co che <script> + window.config.extensions co san trong anh ohif/viewer:v4.12.51.21579 - khong fork source OHIF (xem doc/07-pacs-dicom.md muc 6.4).",
   "scripts": {

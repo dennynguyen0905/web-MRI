@@ -30,6 +30,7 @@ export const AI_PANEL_CSS = `
   --ai-font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-family: var(--ai-font);
   color: var(--ai-text-body);
+  padding: 12px 14px;
 }
 .ai-panel-root *, .ai-panel-root *::before, .ai-panel-root *::after { box-sizing: border-box; }
 .ai-panel-root button { font: inherit; color: inherit; }
@@ -65,6 +66,7 @@ export const AI_PANEL_CSS = `
 .ai-badge[data-status="READY"]         { background: var(--ai-bg-success); color: var(--ai-success-600); }
 .ai-badge[data-status="FAILED"]        { background: var(--ai-bg-danger);  color: var(--ai-danger-500); }
 .ai-badge[data-status="TIMEOUT"]       { background: var(--ai-bg-surface); border-color: var(--ai-danger-300); color: var(--ai-danger-300); }
+.ai-badge[data-status="OFFLINE"]       { background: var(--ai-bg-danger);  color: var(--ai-danger-500); }
 
 .ai-text-body  { margin: 0; font-size: 13px; line-height: 18px; color: var(--ai-text-body); }
 .ai-text-muted { margin: 0; font-size: 12px; line-height: 16px; color: var(--ai-text-muted); }
@@ -185,6 +187,21 @@ export const AI_PANEL_CSS = `
 
 .ai-actions { display: flex; flex-direction: column; gap: 8px; }
 .ai-actions__row { display: flex; gap: 8px; }
+
+.ai-progress {
+  position: relative; height: 18px; border-radius: 9px; overflow: hidden; background: var(--ai-border-default);
+}
+.ai-progress__fill { position: absolute; inset: 0 auto 0 0; background: var(--ai-primary-600); transition: width .4s ease; }
+.ai-progress span { position: relative; display: block; text-align: center; font-size: 11px; line-height: 18px; font-weight: 700; color: #fff; }
+@media (prefers-reduced-motion: reduce) { .ai-progress__fill { transition: none; } }
+
+.ai-measure { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.ai-measure h4 { margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ai-text-primary); }
+.ai-measure table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.ai-measure td { padding: 5px 0; border-bottom: 1px solid var(--ai-border-default); color: var(--ai-text-body); }
+.ai-measure td:last-child { text-align: right; font-weight: 600; color: var(--ai-text-primary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ai-measure__sub td:first-child { padding-left: 12px; }
+.ai-measure .ai-legend__dot { display: inline-block; margin-right: 7px; vertical-align: middle; }
 
 .ai-panel-root [hidden] { display: none !important; }
 

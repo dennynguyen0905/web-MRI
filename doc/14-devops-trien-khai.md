@@ -30,7 +30,7 @@ Tài liệu con của `README.md`, mục 6B ([T3] Dockerfile, manifest k8s, Conf
 
 **Vì sao giữ nguyên "chạy trực tiếp trên máy" cho vòng dev** thay vì bắt mọi người dùng `docker-compose.full.yml` hằng ngày: build lại Docker image sau mỗi lần sửa code mất 10–20 giây (Maven) hoặc vài giây (Vite, nhưng vẫn chậm hơn hot reload) — không đáng so với lợi ích. `docker-compose.full.yml` và k8s dùng **chung hai Dockerfile** (`deploy/docker/`), nên không có hai bộ cấu hình build khác nhau.
 
-⚠️ **Không chạy đồng thời `database/docker-compose.yml` (một mình) và `docker-compose.full.yml`** — cả hai cùng định nghĩa container `vr-ris-mysql` (cổng `3307`, xem mục 2): chạy cả hai sẽ báo lỗi trùng tên container/cổng. Dừng cái đang chạy trước khi đổi sang cái kia.
+[LƯU Ý] **Không chạy đồng thời `database/docker-compose.yml` (một mình) và `docker-compose.full.yml`** — cả hai cùng định nghĩa container `vr-ris-mysql` (cổng `3307`, xem mục 2): chạy cả hai sẽ báo lỗi trùng tên container/cổng. Dừng cái đang chạy trước khi đổi sang cái kia.
 
 ---
 
@@ -102,7 +102,7 @@ Tổng cộng 8 file + `kustomization.yaml`, áp dụng bằng `kubectl apply -k
 
 `22-backend.yaml`. `replicas: 1` — đồ án demo, không cần HA; ghi chú rõ trong `application-k8s.yml` rằng tăng replica với Flyway tự chạy trong mỗi pod **chưa được kiểm chứng thực tế** (Flyway có khóa nội bộ nên về lý thuyết an toàn, nhưng chưa thử với >1 replica). Probe readiness/liveness trỏ `/api/v1/actuator/health/readiness` và `/liveness` (xem mục 4.5). `Service` kiểu **ClusterIP** (mặc định, không khai báo `type`) — khác `ris-frontend` — vì không ai/không gì ngoài `ris-frontend` (nginx) gọi tới backend; xem mục 4.4 lý do kiến trúc.
 
-### 4.4. ⚠️ Không dùng Ingress — khác giả định ban đầu ở README mục 2.6
+### 4.4. [LƯU Ý] Không dùng Ingress — khác giả định ban đầu ở README mục 2.6
 
 README mục 2.6 và sơ đồ gốc (`diagrams/06-trien-khai-k8s-local.mmd`) vẽ `Ingress / NodePort` đứng trước cả `ris-frontend` lẫn `ris-backend`. Quyết định ở đây: **không dùng Ingress**. Lý do:
 
@@ -123,16 +123,16 @@ README mục 2.6 và sơ đồ gốc (`diagrams/06-trien-khai-k8s-local.mmd`) v�
 - `security/SecurityConfig.java`: thêm `.requestMatchers("/actuator/health/**").permitAll()` — probe của kubelet không có JWT.
 - `application-k8s.yml`: `management.endpoint.health.probes.enabled: true` — bật hai nhóm `readiness`/`liveness` (Spring Boot tự bật khi phát hiện biến môi trường `KUBERNETES_SERVICE_HOST` k8s tự bơm vào container, nhưng đặt tường minh ở đây để không phụ thuộc hành vi tự động).
 
-⚠️ **Phát hiện bằng thực nghiệm, không đoán:** vì `server.servlet.context-path: /api/v1` (đã có từ trước), đường dẫn thật là **`/api/v1/actuator/health`**, không phải `/actuator/health` ở gốc — đã build jar, chạy `java -jar`, `curl` cả hai đường dẫn để xác nhận (gốc trả `404`, có `context-path` trả `200 {"status":"UP"}`) trước khi viết vào manifest. Đây là lý do mục 10 ở `doc/10-lien-ket-he-thong.md` (K10-01) giờ trả lời được: ✅ có health check.
+[LƯU Ý] **Phát hiện bằng thực nghiệm, không đoán:** vì `server.servlet.context-path: /api/v1` (đã có từ trước), đường dẫn thật là **`/api/v1/actuator/health`**, không phải `/actuator/health` ở gốc — đã build jar, chạy `java -jar`, `curl` cả hai đường dẫn để xác nhận (gốc trả `404`, có `context-path` trả `200 {"status":"UP"}`) trước khi viết vào manifest. Đây là lý do mục 10 ở `doc/10-lien-ket-he-thong.md` (K10-01) giờ trả lời được: [OK] có health check.
 
 ### 4.6. Orthanc (PACS) và OHIF Viewer — tuần 7, IN-19
 
 `40-orthanc.yaml`, `41-ohif.yaml`. Viết sẵn từ bây giờ (yêu cầu của việc này), **chưa dùng trong 8 tuần đầu** nhưng **nằm trong `kustomization.yaml`** (không giống Mock HIS, mục 4.7) vì IN-19 vẫn là IN (tuần 7), không phải HOÃN.
 
 - **Image:** `orthancteam/orthanc:26.9.1` và `ohif/viewer:v4.12.51.21579` — cả hai đã `docker pull` xác nhận tồn tại thật trên Docker Hub (không đoán tag; tag ban đầu dự kiến `orthancteam/orthanc:24.11.1` và `ohif/viewer:v3.9.1` **không tồn tại** — tra danh sách tag thật qua Docker Hub API rồi mới chọn).
-- ⚠️ **Phát hiện khi kiểm tra image OHIF, chưa từng ghi ở `07-pacs-dicom.md`:** mở container `ohif/viewer:v4.12.51.21579`, file cấu hình mặc định (`/usr/share/nginx/html/app-config.js`) có ngày build **19/03/2023** và dùng schema `servers.dicomWeb[]` kiểu OHIF v2 — **không khớp** tài liệu OHIF hiện hành (bản mới dùng `dataSources[]`). Ảnh trên Docker Hub có thể không được cập nhật theo đúng tag GitHub. `ConfigMap ohif-config` (mount đè `app-config.js`) **dùng lại đúng schema cũ** mà chính ảnh này thể hiện là nó đọc được — an toàn hơn đoán schema mới nó có thể không đọc — nhưng **chưa chạy thử với Orthanc thật** (Orthanc chưa dựng trong 8 tuần đầu). Bổ sung thêm vào câu hỏi mở P-08 của `07-pacs-dicom.md` (xem mục 10 tài liệu này).
+- [LƯU Ý] **Phát hiện khi kiểm tra image OHIF, chưa từng ghi ở `07-pacs-dicom.md`:** mở container `ohif/viewer:v4.12.51.21579`, file cấu hình mặc định (`/usr/share/nginx/html/app-config.js`) có ngày build **19/03/2023** và dùng schema `servers.dicomWeb[]` kiểu OHIF v2 — **không khớp** tài liệu OHIF hiện hành (bản mới dùng `dataSources[]`). Ảnh trên Docker Hub có thể không được cập nhật theo đúng tag GitHub. `ConfigMap ohif-config` (mount đè `app-config.js`) **dùng lại đúng schema cũ** mà chính ảnh này thể hiện là nó đọc được — an toàn hơn đoán schema mới nó có thể không đọc — nhưng **chưa chạy thử với Orthanc thật** (Orthanc chưa dựng trong 8 tuần đầu). Bổ sung thêm vào câu hỏi mở P-08 của `07-pacs-dicom.md` (xem mục 10 tài liệu này).
 - **Vì sao `Service type: LoadBalancer` cho cả hai (không phải `ClusterIP` như backend):** cả OHIF lẫn việc gọi DICOMweb đều chạy **trong trình duyệt** (OHIF là SPA, gọi QIDO-RS/WADO-RS bằng JavaScript phía client — `07-pacs-dicom.md` mục 1) và việc đẩy ảnh mẫu (`storescu`) chạy **trên máy host**, không phải từ trong cụm — cả hai phía đều là tiến trình trên máy host, cần địa chỉ `localhost` mà `ClusterIP` không cho. Cổng: `orthanc` mở `4242` (DICOM) + `8042` (HTTP/DICOMweb) đúng mặc định của Orthanc; `ohif-viewer` mở `8043` (tùy chọn, tránh trùng `8080`/`8042`).
-- **Orthanc không bật xác thực** (`AuthenticationEnabled: false`, không khai `DicomModalities` whitelist, có `DicomAlwaysAllowStore: true`) — chọn phương án (1) ở `07-pacs-dicom.md` mục 3.1/6.3 ("chỉ dựa vào mạng nội bộ cụm... đơn giản nhất, đủ cho đồ án"). ⚠️ **Lý luận "không mở công khai" ở đây chỉ đúng vì `LoadBalancer` trên Docker Desktop bind vào `localhost`** (mục 4.4) — không ai ngoài máy đang chạy Docker Desktop tới được `localhost:4242`/`:8042`/`:8043`. **Trên k8s cloud thật, `LoadBalancer` có IP công khai thật và cách làm này sẽ vi phạm nguyên tắc bất biến "OHIF/Orthanc không mở công khai"** (README mục 0) — đây **không phải** câu trả lời cho production, chỉ là câu trả lời đúng cho **đúng môi trường đã chốt** (Docker Desktop local, README mục 8.2). Ghi rõ trong báo cáo đồ án như một giới hạn có ý thức.
+- **Orthanc không bật xác thực** (`AuthenticationEnabled: false`, không khai `DicomModalities` whitelist, có `DicomAlwaysAllowStore: true`) — chọn phương án (1) ở `07-pacs-dicom.md` mục 3.1/6.3 ("chỉ dựa vào mạng nội bộ cụm... đơn giản nhất, đủ cho đồ án"). [LƯU Ý] **Lý luận "không mở công khai" ở đây chỉ đúng vì `LoadBalancer` trên Docker Desktop bind vào `localhost`** (mục 4.4) — không ai ngoài máy đang chạy Docker Desktop tới được `localhost:4242`/`:8042`/`:8043`. **Trên k8s cloud thật, `LoadBalancer` có IP công khai thật và cách làm này sẽ vi phạm nguyên tắc bất biến "OHIF/Orthanc không mở công khai"** (README mục 0) — đây **không phải** câu trả lời cho production, chỉ là câu trả lời đúng cho **đúng môi trường đã chốt** (Docker Desktop local, README mục 8.2). Ghi rõ trong báo cáo đồ án như một giới hạn có ý thức.
 - `APP_OHIF_BASE_URL=http://localhost:8043` đặt trong `backend-config` (mục 6) dù **backend hiện chưa có code nào đọc biến này** (`app.ohif.base-url` không tồn tại trong bất kỳ `application*.yml` nào) — chuẩn bị trước cho IN-19/IN-23 (tuần 6–7) để lúc đó chỉ cần thêm `@ConfigurationProperties`, không phải sửa manifest.
 
 ### 4.7. Mock HIS — H-03, [HOÃN]
@@ -151,7 +151,7 @@ README mục 2.6 và sơ đồ gốc (`diagrams/06-trien-khai-k8s-local.mmd`) v�
 
 **Vấn đề cần giải quyết:** triển khai k8s cần MySQL có đủ bảng trước khi backend chạy được — nhưng không nên dựng một container Flyway riêng trong k8s nếu backend tự làm được, vì vẫn phải quản lý thứ tự khởi động (init container / Job chờ MySQL) mà không có lợi ích rõ ràng so với để chính backend làm.
 
-**Quyết định (🟡 đề xuất của tài liệu này, trả lời `K10-06` ở `doc/10-lien-ket-he-thong.md`):**
+**Quyết định ([NHÁP] đề xuất của tài liệu này, trả lời `K10-06` ở `doc/10-lien-ket-he-thong.md`):**
 
 | Môi trường | Ai chạy Flyway | Vì sao |
 |---|---|---|
@@ -170,15 +170,15 @@ README mục 2.6 và sơ đồ gốc (`diagrams/06-trien-khai-k8s-local.mmd`) v�
 
 Không cần `baseline-on-migrate` hay xử lý gì đặc biệt: mọi cụm k8s mới (namespace `vr-ris` mới tạo) có MySQL **rỗng hoàn toàn** — Flyway chạy từ `V1` như lần đầu, không có baseline nào phải thiết lập. Nếu sau này ai đó trỏ backend-profile-`k8s` vào một MySQL đã có dữ liệu từ nguồn khác (không khuyến khích, không phải kịch bản của đồ án) thì mới cần `baseline-version`/`baseline-on-migrate` — ngoài phạm vi tài liệu này.
 
-### 5.3. ✅ Đã build và chạy thử thật (không phải suy luận)
+### 5.3. [OK] Đã build và chạy thử thật (không phải suy luận)
 
 | Việc | Kết quả |
 |---|---|
-| `mvn verify` sau khi đổi `pom.xml` + thêm `application-k8s.yml` + sửa `HisGateway`/`JsonFileHisGateway` (mục `doc/12-seed-data-va-kich-ban-demo.md`) | ✅ **35/35 test, BUILD SUCCESS** — không có test nào bị ảnh hưởng (profile test vẫn trỏ `filesystem:../database/migrations`, không đổi) |
-| `target/classes/db/migration/` sau `mvn package` | ✅ Có đủ `V1`…`V8`, đúng nội dung `database/migrations/` |
-| `docker build -f deploy/docker/backend.Dockerfile .` | ✅ Build thành công |
-| Chạy image với `SPRING_DATASOURCE_URL` trỏ MySQL dev đã có sẵn dữ liệu (profile mặc định) | ✅ Khởi động, `/api/v1/actuator/health` trả `{"status":"UP"}` |
-| **Chạy image với `SPRING_PROFILES_ACTIVE=k8s` trỏ một MySQL HOÀN TOÀN RỖNG** (container `mysql:8.4` mới, chưa có bảng nào) | ✅ **Log Flyway tự chạy lần lượt V1→V8, "Successfully applied 8 migrations", `Started RisBackendApplication` thành công** — đây là bằng chứng trực tiếp cho đúng kịch bản k8s sẽ gặp (namespace mới, MySQL rỗng) |
+| `mvn verify` sau khi đổi `pom.xml` + thêm `application-k8s.yml` + sửa `HisGateway`/`JsonFileHisGateway` (mục `doc/12-seed-data-va-kich-ban-demo.md`) | [OK] **35/35 test, BUILD SUCCESS** — không có test nào bị ảnh hưởng (profile test vẫn trỏ `filesystem:../database/migrations`, không đổi) |
+| `target/classes/db/migration/` sau `mvn package` | [OK] Có đủ `V1`…`V8`, đúng nội dung `database/migrations/` |
+| `docker build -f deploy/docker/backend.Dockerfile .` | [OK] Build thành công |
+| Chạy image với `SPRING_DATASOURCE_URL` trỏ MySQL dev đã có sẵn dữ liệu (profile mặc định) | [OK] Khởi động, `/api/v1/actuator/health` trả `{"status":"UP"}` |
+| **Chạy image với `SPRING_PROFILES_ACTIVE=k8s` trỏ một MySQL HOÀN TOÀN RỖNG** (container `mysql:8.4` mới, chưa có bảng nào) | [OK] **Log Flyway tự chạy lần lượt V1→V8, "Successfully applied 8 migrations", `Started RisBackendApplication` thành công** — đây là bằng chứng trực tiếp cho đúng kịch bản k8s sẽ gặp (namespace mới, MySQL rỗng) |
 
 Đây là phần được kiểm chứng kỹ nhất trong tài liệu — vì nó thay đổi hành vi khởi động của backend, rủi ro cao nhất nếu sai.
 
@@ -209,7 +209,7 @@ Nguồn nguyên tắc: `doc/09-bao-mat-toan-ven-du-lieu.md` mục 5.1 (ConfigMap
 
 **Khác với đề xuất ban đầu ("có file `.example` + `.gitignore`"):** sau khi đối chiếu, dự án này đã có sẵn một tiền lệ khác — `database/docker-compose.yml` **commit thẳng** giá trị mặc định giả (`root_dev_pw`, `ris_dev_pw`) ngay trong file, chỉ phần **tùy chọn đổi riêng** (`database/.env`) mới bị `.gitignore`. Để nhất quán và để `kubectl apply -k deploy/k8s` chạy được bằng **đúng một lệnh** (không bắt người dùng tự tạo file Secret trước — khớp tinh thần `01-scope.md` mục 6 bước 1), `deploy/k8s/21-secret.yaml` **commit thẳng** cùng bộ giá trị giả y hệt `database/docker-compose.yml`/`application.yml` đang dùng — không tách `.example`. Đây là trả lời cho câu hỏi mở **S-12** ở `doc/09-bao-mat-toan-ven-du-lieu.md`.
 
-⚠️ Nhắc lại nguyên tắc đã có ở `doc/09-bao-mat-toan-ven-du-lieu.md` mục 5.1: **Secret k8s chỉ là base64, không phải mã hóa.** `kubectl get secret backend-secret -n vr-ris -o yaml` lộ giá trị thật ngay cho bất kỳ ai có quyền đọc namespace. Chấp nhận được ở đây vì giá trị vốn **đã là giả** (không phải mật khẩu thật bị lộ) — không áp dụng được nguyên lý này nếu sau này có giá trị thật.
+[LƯU Ý] Nhắc lại nguyên tắc đã có ở `doc/09-bao-mat-toan-ven-du-lieu.md` mục 5.1: **Secret k8s chỉ là base64, không phải mã hóa.** `kubectl get secret backend-secret -n vr-ris -o yaml` lộ giá trị thật ngay cho bất kỳ ai có quyền đọc namespace. Chấp nhận được ở đây vì giá trị vốn **đã là giả** (không phải mật khẩu thật bị lộ) — không áp dụng được nguyên lý này nếu sau này có giá trị thật.
 
 ---
 
@@ -217,9 +217,9 @@ Nguồn nguyên tắc: `doc/09-bao-mat-toan-ven-du-lieu.md` mục 5.1 (ConfigMap
 
 | File | Việc làm | Đã chạy thật trên GitHub? |
 |---|---|---|
-| `.github/workflows/backend-ci.yml` (đã có từ trước) | `mvn verify` khi đụng `Backend/**` | ✅ Sẵn sàng — `Backend/` đã commit vào git (tự kích hoạt khi push/PR) |
-| `.github/workflows/frontend-ci.yml` (**mới**) | `npm ci` → `eslint .` → `npm run build` (`tsc -b && vite build`) khi đụng `Frontend/**` | ✅ Sẵn sàng — `Frontend/` đã commit vào git. **Đã chạy local**: `eslint`, `tsc -b && vite build` |
-| `.github/workflows/build-images.yml` (**mới**) | `docker build` (không `push`) cả hai Dockerfile khi đụng `Backend/`, `Frontend/`, `database/migrations/`, `deploy/docker/` | ✅ Sẵn sàng — toàn bộ code đã commit. **Logic đóng gói jar & build đã kiểm chứng thành công ở local** (`mvn -DskipTests clean package`) |
+| `.github/workflows/backend-ci.yml` (đã có từ trước) | `mvn verify` khi đụng `Backend/**` | [OK] Sẵn sàng — `Backend/` đã commit vào git (tự kích hoạt khi push/PR) |
+| `.github/workflows/frontend-ci.yml` (**mới**) | `npm ci` → `eslint .` → `npm run build` (`tsc -b && vite build`) khi đụng `Frontend/**` | [OK] Sẵn sàng — `Frontend/` đã commit vào git. **Đã chạy local**: `eslint`, `tsc -b && vite build` |
+| `.github/workflows/build-images.yml` (**mới**) | `docker build` (không `push`) cả hai Dockerfile khi đụng `Backend/`, `Frontend/`, `database/migrations/`, `deploy/docker/` | [OK] Sẵn sàng — toàn bộ code đã commit. **Logic đóng gói jar & build đã kiểm chứng thành công ở local** (`mvn -DskipTests clean package`) |
 
 ### 7.1. ESLint — thêm mới cho Frontend (chưa từng có trước 2026-11-05)
 
@@ -233,7 +233,7 @@ Chạy `npx eslint .` lần đầu phát hiện **1 lỗi thật** trong code ng
 
 ### 8.1. Điều kiện tiên quyết
 
-- Docker Desktop đã cài, **Kubernetes đã bật** (Settings → Kubernetes → Enable Kubernetes) — ⚠️ **máy viết tài liệu này KHÔNG bật sẵn Kubernetes** (`kubectl cluster-info` báo `connection refused` tới `localhost:8080`/k8s API) nên **toàn bộ bước `kubectl apply` dưới đây chưa chạy thử được trên cụm thật** trong phiên làm việc này — xem mục 8.3 để biết chính xác cái gì đã kiểm chứng và cái gì chưa.
+- Docker Desktop đã cài, **Kubernetes đã bật** (Settings → Kubernetes → Enable Kubernetes) — [LƯU Ý] **máy viết tài liệu này KHÔNG bật sẵn Kubernetes** (`kubectl cluster-info` báo `connection refused` tới `localhost:8080`/k8s API) nên **toàn bộ bước `kubectl apply` dưới đây chưa chạy thử được trên cụm thật** trong phiên làm việc này — xem mục 8.3 để biết chính xác cái gì đã kiểm chứng và cái gì chưa.
 - `kubectl` và Kustomize đi kèm (`kubectl version --client` cho thấy `Kustomize Version: v5.7.1` đã có sẵn — không cần cài riêng).
 - Đã chạy qua `database/README.md` ít nhất một lần (để chắc Docker hoạt động bình thường trên máy) — không bắt buộc, chỉ là cách kiểm tra nhanh.
 
@@ -270,19 +270,19 @@ kubectl logs -n vr-ris deployment/ris-backend -f
 kubectl delete -k deploy/k8s      # xóa mọi object, bao gồm PVC (mất dữ liệu demo - chấp nhận được)
 ```
 
-### 8.3. ✅ Đã chạy thử / ❌ Chưa kiểm chứng — tách rõ, không gộp lẫn
+### 8.3. [OK] Đã chạy thử / [KHÔNG] Chưa kiểm chứng — tách rõ, không gộp lẫn
 
 | Việc | Trạng thái |
 |---|---|
-| `docker build` cả hai Dockerfile | ✅ Chạy thật, thành công (mục 3) |
-| Chạy container backend/frontend đơn lẻ bằng `docker run`, kiểm tra health/nginx | ✅ Chạy thật (mục 3, 4.5) |
-| Backend tự chạy Flyway V1→V8 trên MySQL rỗng (đúng kịch bản k8s) | ✅ Chạy thật bằng `docker run` + container MySQL rời (mục 5.3) — **không phải trong k8s thật**, nhưng cùng cơ chế |
-| `kubectl kustomize deploy/k8s` (dựng offline, không cần cụm) | ✅ Chạy thật — 18 object, không lỗi |
-| `docker compose -f deploy/compose/docker-compose.full.yml config` | ✅ Chạy thật — hợp lệ, `include` gộp đúng `database/docker-compose.yml` |
-| `docker compose -f deploy/compose/docker-compose.full.yml up` (chạy thật cả 4 service) | ❌ **Chưa chạy** — sẽ đụng container `vr-ris-mysql`/cổng `3307` đang chạy cho vòng dev (mục 1); cần dừng cụm dev trước, chưa làm trong phiên này để không ảnh hưởng máy đang dùng |
-| `kubectl apply -k deploy/k8s` trên cụm thật (`kubectl cluster-info`, `kubectl get storageclass`) | ❌ **Chưa chạy** — máy phiên 2026-11-05 chưa bật Docker Desktop Kubernetes (mục 8.1); máy kiểm tra ngày 2026-11-07 chỉ cài `MySQL Server 8.4.9` trực tiếp, **chưa cài Docker Desktop và `kubectl`**, nên chỉ kiểm chứng lại được Flyway `V1`→`V8` (kể cả xóa sạch chạy lại từ đầu ra `"Successfully applied 8 migrations"`) và full test suite 113/113 trên MySQL 8.4.9 cổng `3307`. Cần chạy trên máy thành viên có Docker Desktop bật Kubernetes |
-| Toàn bộ `deploy/k8s/40-orthanc.yaml`, `41-ohif.yaml` chạy thật, mở ảnh DICOM qua OHIF | ❌ **Chưa chạy** — đúng kế hoạch (tuần 7, IN-19), chỉ viết sẵn manifest |
-| `frontend-ci.yml`, `build-images.yml` trên GitHub Actions | ✅ **Sẵn sàng** — `Backend/`/`Frontend/`/`database/migrations/`/`deploy/docker/` đã commit vào git, tự động chạy khi push/PR lên GitHub |
+| `docker build` cả hai Dockerfile | [OK] Chạy thật, thành công (mục 3) |
+| Chạy container backend/frontend đơn lẻ bằng `docker run`, kiểm tra health/nginx | [OK] Chạy thật (mục 3, 4.5) |
+| Backend tự chạy Flyway V1→V8 trên MySQL rỗng (đúng kịch bản k8s) | [OK] Chạy thật bằng `docker run` + container MySQL rời (mục 5.3) — **không phải trong k8s thật**, nhưng cùng cơ chế |
+| `kubectl kustomize deploy/k8s` (dựng offline, không cần cụm) | [OK] Chạy thật — 18 object, không lỗi |
+| `docker compose -f deploy/compose/docker-compose.full.yml config` | [OK] Chạy thật — hợp lệ, `include` gộp đúng `database/docker-compose.yml` |
+| `docker compose -f deploy/compose/docker-compose.full.yml up` (chạy thật cả 4 service) | [KHÔNG] **Chưa chạy** — sẽ đụng container `vr-ris-mysql`/cổng `3307` đang chạy cho vòng dev (mục 1); cần dừng cụm dev trước, chưa làm trong phiên này để không ảnh hưởng máy đang dùng |
+| `kubectl apply -k deploy/k8s` trên cụm thật (`kubectl cluster-info`, `kubectl get storageclass`) | [KHÔNG] **Chưa chạy** — máy phiên 2026-11-05 chưa bật Docker Desktop Kubernetes (mục 8.1); máy kiểm tra ngày 2026-11-07 chỉ cài `MySQL Server 8.4.9` trực tiếp, **chưa cài Docker Desktop và `kubectl`**, nên chỉ kiểm chứng lại được Flyway `V1`→`V8` (kể cả xóa sạch chạy lại từ đầu ra `"Successfully applied 8 migrations"`) và full test suite 113/113 trên MySQL 8.4.9 cổng `3307`. Cần chạy trên máy thành viên có Docker Desktop bật Kubernetes |
+| Toàn bộ `deploy/k8s/40-orthanc.yaml`, `41-ohif.yaml` chạy thật, mở ảnh DICOM qua OHIF | [KHÔNG] **Chưa chạy** — đúng kế hoạch (tuần 7, IN-19), chỉ viết sẵn manifest |
+| `frontend-ci.yml`, `build-images.yml` trên GitHub Actions | [OK] **Sẵn sàng** — `Backend/`/`Frontend/`/`database/migrations/`/`deploy/docker/` đã commit vào git, tự động chạy khi push/PR lên GitHub |
 
 ### 8.4. Sự cố thường gặp
 
@@ -300,7 +300,7 @@ kubectl delete -k deploy/k8s      # xóa mọi object, bao gồm PVC (mất dữ
 
 Nguồn: `diagrams/14-devops-trien-khai.mmd` — chi tiết hơn `diagrams/06-trien-khai-k8s-local.mmd` (vẫn giữ nguyên, là bản tóm tắt ở README mục 2.6): thêm tên Service/Deployment/StatefulSet thật, cổng thật, và tách rõ ba đường vào riêng biệt từ máy host (RIS qua `ris-frontend`, xem ảnh qua `ohif-viewer`, và DICOMweb gọi thẳng `orthanc` từ trình duyệt — ba địa chỉ `localhost` khác nhau, không phải một Ingress chung).
 
-⚠️ **Chưa xuất được `diagrams/14-devops-trien-khai.png`** trong phiên làm việc này: môi trường cho phép chạy `npx @mermaid-js/mermaid-cli` ở một phần việc trước đó trong cùng ngày (ghi nhận ở `doc/02-erd.md` mục 0, `AGENTS.md` mục 5), nhưng lệnh đó **bị từ chối trong phiên của Agent 2** (quyền thực thi bị hệ thống chặn, không phải lỗi kỹ thuật của lệnh) — không thử lại/vòng tránh theo đúng nguyên tắc không lách qua một từ chối quyền. `doc/diagrams/10-lien-ket-he-thong.png` **cũng chưa xuất lại** dù nguồn `.mmd` đã sửa (mục 11) — cùng lý do. Người có quyền chạy `npx`/mermaid-cli trên máy mình xin xuất giúp bằng đúng lệnh đã ghi ở `doc/02-erd.md` mục 0.
+[LƯU Ý] **Chưa xuất được `diagrams/14-devops-trien-khai.png`** trong phiên làm việc này: môi trường cho phép chạy `npx @mermaid-js/mermaid-cli` ở một phần việc trước đó trong cùng ngày (ghi nhận ở `doc/02-erd.md` mục 0, `AGENTS.md` mục 5), nhưng lệnh đó **bị từ chối trong phiên của Agent 2** (quyền thực thi bị hệ thống chặn, không phải lỗi kỹ thuật của lệnh) — không thử lại/vòng tránh theo đúng nguyên tắc không lách qua một từ chối quyền. `doc/diagrams/10-lien-ket-he-thong.png` **cũng chưa xuất lại** dù nguồn `.mmd` đã sửa (mục 11) — cùng lý do. Người có quyền chạy `npx`/mermaid-cli trên máy mình xin xuất giúp bằng đúng lệnh đã ghi ở `doc/02-erd.md` mục 0.
 
 ---
 
@@ -313,7 +313,7 @@ Nguồn: `diagrams/14-devops-trien-khai.mmd` — chi tiết hơn `diagrams/06-tr
 | D14-03 | Có tăng `replicas` của `ris-backend` > 1 không — nếu có, cần kiểm chứng Flyway tự chạy ở nhiều pod cùng lúc có an toàn thật không (mục 4.3, 5) | 4.3, 5 | Không chặn 8 tuần (demo 1 replica là đủ) |
 | D14-04 | Giữ `docker-compose.full.yml` (mục 1, IN-18) hay bỏ nếu nhóm thấy không cần "chạy cả cụm bằng Docker, không k8s" — tốn công bảo trì hai bộ manifest (Compose + k8s) cho cùng một mục đích | 1 | Không chặn, chỉ ảnh hưởng khối lượng bảo trì |
 | D14-05 | Swagger UI (`K10-02` ở `doc/10-lien-ket-he-thong.md`) có cần chặn JWT trong k8s hay để mở — tài liệu này **chưa trả lời**, giữ nguyên mở | 4.3 | Bảo mật, không chặn 8 tuần |
-| D14-06 | Có commit `deploy/k8s/21-secret.yaml` với giá trị giả trực tiếp (như đã làm, mục 6.1) hay nhóm muốn tách `.example` + `.gitignore` theo đúng đề xuất gốc của người giao việc | 6.1 | Quyết định quy ước — không chặn kỹ thuật, ❓ cần nhóm xác nhận lựa chọn đã chọn ở đây |
+| D14-06 | Có commit `deploy/k8s/21-secret.yaml` với giá trị giả trực tiếp (như đã làm, mục 6.1) hay nhóm muốn tách `.example` + `.gitignore` theo đúng đề xuất gốc của người giao việc | 6.1 | Quyết định quy ước — không chặn kỹ thuật, [CHƯA CHỐT] cần nhóm xác nhận lựa chọn đã chọn ở đây |
 | D14-07 | Resources requests/limits ở mục 4.2–4.6 là ước lượng theo kinh nghiệm, chưa đo tải thật trên máy nhóm — có cần hạ thêm cho máy yếu hơn không | 4 | Không chặn, chỉnh khi gặp `OOMKilled` thật |
 
 ---
@@ -322,7 +322,7 @@ Nguồn: `diagrams/14-devops-trien-khai.mmd` — chi tiết hơn `diagrams/06-tr
 
 1. **README mục 2.6 / `diagrams/06-trien-khai-k8s-local.mmd` giả định có Ingress; quyết định ở đây là không dùng Ingress** (mục 4.4). Đã sửa trực tiếp `doc/10-lien-ket-he-thong.md` (thành phần "Ingress", L-01/L-02/L-03, sơ đồ mục 5, mục 6/7/8 của file đó). **Chưa sửa** sơ đồ gốc ở README mục 2.6 / `diagrams/06-trien-khai-k8s-local.mmd` trong lần này — sơ đồ đó ghi "Ingress / NodePort" như hai lựa chọn, không sai hẳn (NodePort vẫn là một lựa chọn hợp lệ chưa dùng), nhưng nên đối chiếu lại khi nhóm xác nhận tài liệu này. Đề xuất cho người xác nhận: sửa nhãn "Ingress / NodePort" thành "LoadBalancer (Docker Desktop)" ở README mục 2.6 nếu đồng ý quyết định ở đây.
 2. **`doc/15-kien-truc-backend.md` mục 3/12 ghi "không cần `src/main/resources/db/migration/`"** (đúng cho dev local) — tài liệu này thêm trường hợp k8s cần thư mục đó tồn tại **lúc build** (không phải lúc commit). Đã sửa trực tiếp `doc/15-kien-truc-backend.md` mục 3 và bảng mục 12 để ghi rõ cả hai trường hợp, không phải một mâu thuẫn mà là một ngữ cảnh mới (k8s) chưa được tính tới lúc viết `15`.
-3. **`database/README.md` mục "Khi có backend Spring Boot" từng để ❓ "migration chỉ nên chạy ở một nơi, nhóm quyết định"** — tài liệu này trả lời: **tùy môi trường** (Compose: container riêng như cũ; k8s: backend tự chạy) — đã sửa trực tiếp `database/README.md`, không phải chọn một trong hai như câu hỏi gốc ngụ ý mà là "cả hai, theo đúng môi trường".
+3. **`database/README.md` mục "Khi có backend Spring Boot" từng để [CHƯA CHỐT] "migration chỉ nên chạy ở một nơi, nhóm quyết định"** — tài liệu này trả lời: **tùy môi trường** (Compose: container riêng như cũ; k8s: backend tự chạy) — đã sửa trực tiếp `database/README.md`, không phải chọn một trong hai như câu hỏi gốc ngụ ý mà là "cả hai, theo đúng môi trường".
 4. **`doc/08-hl7-message-spec.md` mục 8.3 đề xuất mở rộng `HisOrderSnapshot` và giao "Agent 2 sinh file JSON thật"** — việc này thuộc phạm vi `doc/12-seed-data-va-kich-ban-demo.md`, không phải tài liệu này, nhưng được thực hiện cùng phiên làm việc này (xem `doc/12-seed-data-va-kich-ban-demo.md` mục 3.2 và cập nhật trực tiếp trong `doc/08-hl7-message-spec.md` mục 8.2/8.3/12/14). Ghi chú ở đây để người đọc tài liệu DevOps không hiểu nhầm là bị bỏ sót.
 5. **Không tìm thấy mâu thuẫn nào khác** giữa tài liệu này và `01-scope.md`, `02-erd.md`, `06-rbac-matrix.md`, `07-pacs-dicom.md`, `09-bao-mat-toan-ven-du-lieu.md` — mọi quyết định bảo mật/ConfigMap/Secret ở mục 6 chỉ *áp dụng cụ thể* nguyên tắc đã có ở `09-…` mục 5, không thêm nguyên tắc mới.
 
@@ -339,5 +339,5 @@ Nối với điều kiện tuần 3 (README mục 7.2: *"`kubectl apply` chạy 
 - [x] CI: `frontend-ci.yml`, `build-images.yml` viết xong, **chạy tương đương thành công ở local**; `backend-ci.yml` không đổi.
 - [ ] `kubectl apply -k deploy/k8s` chạy thật trên cụm Docker Desktop Kubernetes — **chưa làm được** (máy viết tài liệu chưa bật Kubernetes, mục 8.1/8.3). Đây là việc còn thiếu quan trọng nhất trước khi coi tài liệu này là "xong" theo đúng tinh thần README mục 7.2 tuần 3.
 - [ ] Mở `http://localhost:8080` sau `kubectl apply -k`, đăng nhập được, thấy worklist — phụ thuộc mục trên.
-- [ ] Nhóm xác nhận các quyết định 🟡 ở mục 10 (đặc biệt D14-01, D14-06) và quyết định "không Ingress" ở mục 4.4.
+- [ ] Nhóm xác nhận các quyết định [NHÁP] ở mục 10 (đặc biệt D14-01, D14-06) và quyết định "không Ingress" ở mục 4.4.
 - [ ] Orthanc + OHIF chạy thật, mở được ảnh DICOM qua deep-link — đúng kế hoạch tuần 7 (IN-19), không phải việc của tuần 3.

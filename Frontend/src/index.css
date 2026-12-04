@@ -44,6 +44,16 @@
   --color-warning: #d97706;
 }
 
+/* Panel trái Worklist (danh sách máy / trạng thái ca chụp / thông tin ca chụp) — một biến
+   duy nhất cho chiều rộng, đổi theo mốc `--breakpoint-desktop` ở trên để không hardcode
+   nhiều nơi (Sidebar.tsx chỉ đọc `var(--sidebar-w)`). */
+:root {
+  --sidebar-w: 248px;
+}
+@media (min-width: 1440px) {
+  :root { --sidebar-w: 260px; }
+}
+
 @layer base {
   * { border-color: var(--color-line); }
   html, body, #root { height: 100%; }

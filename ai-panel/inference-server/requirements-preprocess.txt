@@ -1,0 +1,6 @@
+# TUY CHON — tien xu ly anh THO cua may chup (chon chuoi, dong dang ky, 1 mm, tach so HD-BET).
+# Khong cai thi dich vu chi nhan ca da dong luoi + da tach so (xem README, "Tien xu ly").
+# Ma tien xu ly (neuroview/preprocess_dicom.py, tien_xu_ly.py) chep tu NeuroView; CHUA duoc chay thu
+# trong repo nay vi chua co ca MRI that — kiem tra tren du lieu that truoc khi tin.
+dcm2niix
+HD_BET==2.0.1        # lan chay dau tu tai trong so ~120 MB ve ~/hd-bet_params (can mang)

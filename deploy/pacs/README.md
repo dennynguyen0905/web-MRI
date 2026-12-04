@@ -78,7 +78,7 @@ curl -X POST http://localhost:8042/instances --data-binary @samples/study.zip
    - Nguồn: TCIA LIDC-IDRI (Anonymized CT).
    - Thử nghiệm với study ID = 1 (`study_instance_uid` = `1.2.826.0.1.3680043.8.498.10000001`).
 
-⚠️ **Lưu ý bảo mật (Nguyên tắc bất biến):**
+[LƯU Ý] **Lưu ý bảo mật (Nguyên tắc bất biến):**
 - Orthanc và OHIF chỉ bind trên mạng nội bộ / `localhost`, **không** expose công khai ra Internet.
 - Không dùng dữ liệu bệnh nhân thật dưới bất kỳ hình thức nào.
 

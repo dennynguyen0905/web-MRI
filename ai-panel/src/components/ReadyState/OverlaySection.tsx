@@ -14,8 +14,14 @@ export function OverlaySection({
   onToggle,
   opacity,
   onOpacityChange,
+  segmentLegend,
 }: {
   findings: AiFinding[]
+  /**
+   * Chú giải theo từng đoạn của DICOM SEG thật (màu trùng màu SEG trong PACS). Có khi kết quả đến
+   * từ model thật; không có (fixture mô phỏng) thì dùng nhãn của `findings` như trước.
+   */
+  segmentLegend?: { label: string; color: string }[]
   on: boolean
   onToggle: () => void
   opacity: number
@@ -78,12 +84,19 @@ export function OverlaySection({
           </div>
 
           <div className="legend">
-            {findings.map((f, i) => (
-              <div className="legend-item" key={f.label}>
-                <span className="legend-dot" style={{ background: LEGEND_COLORS[i % LEGEND_COLORS.length] }} />
-                {f.label}
-              </div>
-            ))}
+            {segmentLegend
+              ? segmentLegend.map(s => (
+                  <div className="legend-item" key={s.label}>
+                    <span className="legend-dot" style={{ background: s.color }} />
+                    {s.label}
+                  </div>
+                ))
+              : findings.map((f, i) => (
+                  <div className="legend-item" key={f.label}>
+                    <span className="legend-dot" style={{ background: LEGEND_COLORS[i % LEGEND_COLORS.length] }} />
+                    {f.label}
+                  </div>
+                ))}
           </div>
         </>
       )}

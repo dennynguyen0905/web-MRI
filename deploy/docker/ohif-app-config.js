@@ -23,10 +23,14 @@ window.config = {
 
 // Origin cua RIS frontend, dung lam allowlist cho kenh postMessage AI Panel (OHIF) <-> ReportModal
 // (RIS) - xem deploy/ohif-extensions/vr-ris-demo-panel/src/risBridge.js. Gia tri la dia chi TRINH
-// DUYET toi ris-frontend ("http://localhost:8080" trong docker-compose.full.yml nay), KHONG phai
+// DUYET toi ris-frontend ("http://localhost:8090" trong docker-compose.full.yml nay), KHONG phai
 // DNS noi bo cum (cung ly do nhu APP_OHIF_BASE_URL o service "backend" phia tren). Doi theo moi
 // truong qua chinh file nay (mount rieng tung moi truong) - KHONG hard-code trong bundle extension.
-window.VR_RIS_CONFIG = { risOrigin: 'http://localhost:8080' };
+// aiApiUrl: dich vu suy luan AI cuc bo chay tren GPU cua may nay (ai-panel/inference-server, run.ps1) -
+// AI Panel goi tu TRINH DUYET nen phai la dia chi truy cap duoc tu trinh duyet (127.0.0.1), KHONG phai DNS
+// noi bo cum. Dich vu chi nghe loopback va khong co xac thuc - dung tro ra mang. Dat 'mock' de dung 5 trang
+// thai mau (?aiStatus=READY|FAILED|...) khi khong co GPU.
+window.VR_RIS_CONFIG = { risOrigin: 'http://localhost:8090', aiApiUrl: 'http://127.0.0.1:8050' };
 
 // Nap "vr-ris-ai-panel" - AI Panel that (port tu ai-panel.html, xem deploy/ohif-extensions/
 // vr-ris-demo-panel/src/index.js) qua co che extension "nhe" (khong fork source, khong tu build
@@ -39,7 +43,8 @@ window.VR_RIS_CONFIG = { risOrigin: 'http://localhost:8080' };
 // Thu muc package van ten "vr-ris-demo-panel" (giu nguyen duong dan/volume da wire san, khong doi
 // de giam rui ro) nhung noi dung + ten bien global da doi sang AI Panel that. Source + cach build
 // lai: xem deploy/ohif-extensions/vr-ris-demo-panel/ va doc/07-pacs-dicom.md muc 6.4.
-document.write('<script src="/extensions/vr-ris-demo-panel.bundle.js"><' + '/script>');
+// ?v=: doi so nay moi khi build lai bundle, neu khong trinh duyet giu ban cu (da gap 2026-11-30: panel van la ban mau).
+document.write('<script src="/extensions/vr-ris-demo-panel.bundle.js?v=0.3.1"><' + '/script>');
 document.write(
   '<script>window.config.extensions = (window.config.extensions || []).concat([window.VrRisAiPanelExtension]);<' +
     '/script>'

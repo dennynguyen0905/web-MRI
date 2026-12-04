@@ -28,7 +28,7 @@ Sau đó, chọn nhánh theo việc được giao (mục lục đầy đủ + s�
 | API contract | `doc/api/openapi.yaml` |
 | Quy ước UI, cấu trúc Frontend | `Frontend/README.md` |
 
-**Hạng mục gắn nhãn `[HOÃN]` thì không làm**, trừ khi người dùng yêu cầu rõ. Thiếu thông tin cần thiết (ô ❓ chưa có câu trả lời ở README mục 9) → **hỏi người dùng, không tự giả định**.
+**Hạng mục gắn nhãn `[HOÃN]` thì không làm**, trừ khi người dùng yêu cầu rõ. Thiếu thông tin cần thiết (ô [CHƯA CHỐT] chưa có câu trả lời ở README mục 9) → **hỏi người dùng, không tự giả định**.
 
 ## 3. Nguyên tắc bất biến
 
@@ -62,7 +62,7 @@ Nguồn đầy đủ: **README mục 0**. Danh sách không được phá nếu 
 
 - React 19 + TypeScript + Vite 7 + Tailwind CSS 4. **Không dùng thư viện UI ngoài** — mọi control (nút, input, select, modal, popover…) tự viết, không thêm Ant Design/TanStack Query/Axios dù README mục 8.2 từng gợi ý vậy (đã ghi nhận lệch ở mục 8.3, giữ nguyên code thực tế, không ép về gợi ý cũ).
 - Cấu trúc: `features/<tên>/{api,hooks,components,pages}` + `shared/{api,lib,ui,hooks}` (`doc/15` mục 7). Component **không** gọi thẳng `fetch`/Axios — chỉ qua hook → tầng `api` của feature → `shared/api`. Alias `@/` trỏ tới `src/`.
-- Kiểu dữ liệu (`src/shared/lib/types.ts`) dùng mã trạng thái **DB/API** ở `doc/02-erd.md` mục 4.5, đủ **7 giá trị kể cả `CANCELLED`** (khớp `enu.StudyStatus` backend, từ 2026-11-12). Điều kiện của T10 vẫn còn ❓ ở `doc/03` mục 2.2 — Frontend chỉ ẩn/khóa nút.
+- Kiểu dữ liệu (`src/shared/lib/types.ts`) dùng mã trạng thái **DB/API** ở `doc/02-erd.md` mục 4.5, đủ **7 giá trị kể cả `CANCELLED`** (khớp `enu.StudyStatus` backend, từ 2026-11-12). Điều kiện của T10 vẫn còn [CHƯA CHỐT] ở `doc/03` mục 2.2 — Frontend chỉ ẩn/khóa nút.
 - Quyền hiển thị nút: `src/shared/lib/auth.ts` là nguồn duy nhất, **được `src/shared/lib/auth.test.ts` khóa vào `doc/06b-ui-permission-spec.md` mục 1** — sửa một bên mà quên bên kia là test đỏ.
 - Hai chế độ chạy: `VITE_API_MODE=mock` (mặc định, mock server trong trình duyệt chép đúng seed V7+V8) và `live` (gọi backend thật). Xem `Frontend/README.md`.
 - Frontend **không phải lớp bảo vệ** quyền/điều kiện chuyển trạng thái — backend luôn phải kiểm tra lại, kể cả khi UI đã khóa nút.
@@ -73,21 +73,21 @@ Chỉ ghi lệnh đã chạy thử được trong phiên làm việc gần nhấ
 
 | Việc | Lệnh | Đã kiểm chứng? |
 |---|---|---|
-| Bật database (MySQL + Flyway) | `cd database && docker compose up -d` | ✅ (chạy thật trên MySQL 8.4.9, `database/README.md`) |
-| Xem Flyway đã chạy gì | `docker compose logs flyway` (trong `database/`) | ✅ |
-| Build + test backend (ArchUnit + Testcontainers) | `cd Backend && mvn verify` | ✅ (**372/372 test, BUILD SUCCESS**, 2026-11-21 — **phải bật Docker Desktop trước**, nếu không mọi test DAO/controller đỏ với "Could not find a valid Docker environment") |
+| Bật database (MySQL + Flyway) | `cd database && docker compose up -d` | [OK] (chạy thật trên MySQL 8.4.9, `database/README.md`) |
+| Xem Flyway đã chạy gì | `docker compose logs flyway` (trong `database/`) | [OK] |
+| Build + test backend (ArchUnit + Testcontainers) | `cd Backend && mvn verify` | [OK] (**372/372 test, BUILD SUCCESS**, 2026-11-21 — **phải bật Docker Desktop trước**, nếu không mọi test DAO/controller đỏ với "Could not find a valid Docker environment") |
 | Chạy backend (cần database đã bật) | `cd Backend && mvn spring-boot:run` | Chưa kiểm chứng trong phiên này — theo `Backend/README.md` |
-| Chạy frontend (dev) | `cd Frontend && npm install && npm run dev` | ✅ (2026-11-06, chạy ở chế độ mock mặc định) |
-| Build frontend | `cd Frontend && npm run build` | ✅ (2026-11-06) |
-| Lint frontend | `cd Frontend && npx eslint src` | ✅ (2026-11-12, 0 lỗi) |
-| Test frontend (vitest) | `cd Frontend && npm run test` | ✅ (2026-11-21, **80/80**) |
-| Gọi backend thật thay vì mock | `cd Frontend && VITE_API_MODE=live npm run dev` | ⚠️ Backend nay đã có `POST /auth/login`; lỗi audit trong transaction `readOnly` từng làm login trả 500 trên MySQL thật đã sửa (2026-11-21, kiểm bằng test Testcontainers) — **chưa chạy thử end-to-end ở chế độ `live`** |
-| Xuất sơ đồ Mermaid (`.mmd` → `.png`) | `npx --yes @mermaid-js/mermaid-cli -i "doc/diagrams/<ten>.mmd" -o "doc/diagrams/<ten>.png" -b white -s 2` | ✅ (chạy được trong phiên tạo `doc/08-hl7-message-spec.md` và `doc/10-lien-ket-he-thong.md`, 2026-11-05 — môi trường trước đó từng báo không chạy được, xem `doc/02-erd.md` mục 0; **3 ảnh cũ (`02-erd`, `01-ranh-gioi-he-thong`, `05-state-machine`) vẫn chưa được xuất lại dù lệnh đã chạy được — cần ai đó làm, không tự ý xuất lại ảnh người khác chưa nhờ** |
+| Chạy frontend (dev) | `cd Frontend && npm install && npm run dev` | [OK] (2026-11-06, chạy ở chế độ mock mặc định) |
+| Build frontend | `cd Frontend && npm run build` | [OK] (2026-11-06) |
+| Lint frontend | `cd Frontend && npx eslint src` | [OK] (2026-11-12, 0 lỗi) |
+| Test frontend (vitest) | `cd Frontend && npm run test` | [OK] (2026-11-21, **80/80**) |
+| Gọi backend thật thay vì mock | `cd Frontend && VITE_API_MODE=live npm run dev` | [LƯU Ý] Backend nay đã có `POST /auth/login`; lỗi audit trong transaction `readOnly` từng làm login trả 500 trên MySQL thật đã sửa (2026-11-21, kiểm bằng test Testcontainers) — **chưa chạy thử end-to-end ở chế độ `live`** |
+| Xuất sơ đồ Mermaid (`.mmd` → `.png`) | `npx --yes @mermaid-js/mermaid-cli -i "doc/diagrams/<ten>.mmd" -o "doc/diagrams/<ten>.png" -b white -s 2` | [OK] (chạy được trong phiên tạo `doc/08-hl7-message-spec.md` và `doc/10-lien-ket-he-thong.md`, 2026-11-05 — môi trường trước đó từng báo không chạy được, xem `doc/02-erd.md` mục 0; **3 ảnh cũ (`02-erd`, `01-ranh-gioi-he-thong`, `05-state-machine`) vẫn chưa được xuất lại dù lệnh đã chạy được — cần ai đó làm, không tự ý xuất lại ảnh người khác chưa nhờ** |
 
 ## 6. Quy ước tài liệu
 
 - Viết tiếng Việt, giữ nguyên thuật ngữ gốc (`ORM^O01`, MLLP, AE Title, Accession Number…).
-- Trạng thái tài liệu: 🟡 nháp chưa xác nhận · ✅ nhóm đã xác nhận · ⬜ chưa viết. Đánh **❓** tại chỗ chưa chốt thay vì tự giả định, gom vào mục "Câu hỏi còn mở" cuối file.
+- Trạng thái tài liệu: [NHÁP] nháp chưa xác nhận · [OK] nhóm đã xác nhận · [CHƯA] chưa viết. Đánh **[CHƯA CHỐT]** tại chỗ chưa chốt thay vì tự giả định, gom vào mục "Câu hỏi còn mở" cuối file.
 - **Một thông tin một nguồn** (README mục 6.0): phạm vi → `01`; bảng/cột → `02`; trạng thái → `03`; quyền → `06`; DICOM tag → `07`; HL7 field → `08`; liên kết hệ thống → `10`; kiến trúc backend → `15`. File khác **tham chiếu**, không chép lại.
 - Thêm hoặc sửa một file `doc/*.md` thì cập nhật **README mục 6.0** (bảng trạng thái) và thêm một dòng ở **README mục 11** (lịch sử thay đổi).
 - Sơ đồ: nguồn `.mmd` trong `doc/diagrams/`, xuất `.png` **cùng tên**. **Luôn bọc nhãn cạnh trong dấu ngoặc kép** (`"L-01"`, không phải `L-01` trần) — dự án đã gặp lỗi hiển thị vì thiếu bước này (README mục 11, 2026-11-05).
@@ -108,10 +108,10 @@ Lấy từ **README mục 7.2** (cập nhật 2026-11-12) — không tự ước
 | Có rồi | Chưa có |
 |---|---|
 | Frontend **đã nối lớp API** (mock server + chế độ `live`), đăng nhập + chặn route; nút "Xem ảnh" (IN-23); **ba modal tạo/sửa đã gửi dữ liệu thật**; nút **"Đánh dấu đã có ảnh" (T2)** và **"Hủy ca" (T10)** | Màn audit log (`audit.view`), quản lý người dùng, màn "Danh sách lệch dữ liệu" (`conflict.resolve`), nút "Giải phóng khóa mềm" (`study.release`) — xem `doc/06b` mục 3 |
-| Backend: reference-data, patient, imaging-order, worklist (IN-07/IN-09), StudyDetail, report (IN-10), clinical-snapshot (IN-11), identity-conflict (IN-05), in phiếu PDF, deep-link OHIF, `/auth/login`, `POST /studies/{id}/transitions` (T2–T10), `PATCH /studies/{id}`, khóa lạc quan + sinh số tuần tự (`V9`); `mvn verify` xanh **372/372** (2026-11-21) | Backend: RBAC đầy đủ (JWT hiện chỉ đọc claim `roles` thô); các điểm ❓ sau review 2026-11-21 (README mục 11) |
+| Backend: reference-data, patient, imaging-order, worklist (IN-07/IN-09), StudyDetail, report (IN-10), clinical-snapshot (IN-11), identity-conflict (IN-05), in phiếu PDF, deep-link OHIF, `/auth/login`, `POST /studies/{id}/transitions` (T2–T10), `PATCH /studies/{id}`, khóa lạc quan + sinh số tuần tự (`V9`); `mvn verify` xanh **372/372** (2026-11-21) | Backend: RBAC đầy đủ (JWT hiện chỉ đọc claim `roles` thô); các điểm [CHƯA CHỐT] sau review 2026-11-21 (README mục 11) |
 | `database/` — MySQL 8.4 + Flyway qua Docker Compose (V1–V8, 14 bảng + seed giả); `deploy/docker/` + `deploy/k8s/` + `deploy/compose/` (đã tích hợp Orthanc + OHIF Viewer) | `kubectl apply` trên cụm thật (mới dựng offline bằng `kubectl kustomize`) |
-| `doc/api/openapi.yaml` (nháp v0.2, 28 endpoint — thêm viewer-link và 2 endpoint in, ❓ chưa chốt) | — |
-| Bộ tài liệu thiết kế 01–16 (đều nháp, xem README mục 6.0 cho trạng thái từng file) | Nhóm xác nhận các bản nháp — chưa file nào ở trạng thái ✅ |
+| `doc/api/openapi.yaml` (nháp v0.2, 28 endpoint — thêm viewer-link và 2 endpoint in, [CHƯA CHỐT] chưa chốt) | — |
+| Bộ tài liệu thiết kế 01–16 (đều nháp, xem README mục 6.0 cho trạng thái từng file) | Nhóm xác nhận các bản nháp — chưa file nào ở trạng thái [OK] |
 | `.github/workflows/backend-ci.yml`, `frontend-ci.yml` (file đã có); `Backend/` **đã commit** | Chạy CI thật trên GitHub |
 | — | Design system + wireframe AI Panel trong Figma |
 

@@ -5,7 +5,7 @@ Tài liệu con của `README.md`, mục 6A: [//] User story theo vai trò, **vi
 | Phiên bản | 0.1 (nháp — chưa được nhóm xác nhận) |
 |---|---|
 | Ngày | 2026-11-05 |
-| Trạng thái tài liệu | Mọi story đều ở trạng thái **Draft** (chưa code, chưa review với bác sĩ/KTV thật). Mọi điểm gắn ❓ là đề xuất |
+| Trạng thái tài liệu | Mọi story đều ở trạng thái **Draft** (chưa code, chưa review với bác sĩ/KTV thật). Mọi điểm gắn [CHƯA CHỐT] là đề xuất |
 | Nguồn | README mục 5 (vai trò) · `01-scope.md` mục 3 (IN-01…IN-24) · `02-erd.md` · `03-state-machine.md` (mã T1–T10) · `06-rbac-matrix.md` (quyền) · `api/openapi.yaml` (endpoint) · README mục 7.2 (tuần) · `Frontend/` (đối chiếu prototype đã có) |
 | Nguồn ưu tiên khi lệch nhau | `01-scope.md` (phạm vi) > `03-state-machine.md` (chuyển trạng thái) > `06-rbac-matrix.md` (quyền) > `api/openapi.yaml` (endpoint) |
 
@@ -47,7 +47,7 @@ Quản trị hệ thống. Công việc hằng ngày: cấu hình máy/khoa/ngư
   | Trường | Ý nghĩa |
   |---|---|
   | Mã IN | Hạng mục tương ứng ở `01-scope.md` mục 3 |
-  | Endpoint | `METHOD /đường-dẫn` theo `api/openapi.yaml`; ❓ nếu chưa có endpoint |
+  | Endpoint | `METHOD /đường-dẫn` theo `api/openapi.yaml`; [CHƯA CHỐT] nếu chưa có endpoint |
   | Chuyển trạng thái | Mã `T1`–`T10` (`03-state-machine.md` mục 2.2) nếu story đổi trạng thái ca chụp; `—` nếu không |
   | Quyền | Vai trò được phép theo `06-rbac-matrix.md` |
   | Tuần dự kiến | Theo README mục 7.2 |
@@ -135,7 +135,7 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 
 - Given một chỉ định đã có bệnh nhân hợp lệ, When KTV chọn dịch vụ CĐHA và máy rồi lưu, Then hệ thống tạo `study` mới ở trạng thái `SCHEDULED`, sinh `accession_number` ngay (`02-erd.md` 4.3), ghi một dòng `study_status_history` (`from_status = NULL`) và một dòng `audit_log` (`STATUS_CHANGE`).
 - Given chỉ định chưa gắn bệnh nhân hợp lệ, When KTV cố thêm ca chụp, Then hệ thống trả `422` (thiếu điều kiện), không tạo `study`.
-- Given một chỉ định có nhu cầu chụp 2 dịch vụ khác nhau trong cùng một lần, When KTV thêm lần lượt hai ca chụp, Then hệ thống tạo **hai** `study` riêng (một `imaging_order` có nhiều `study` — `02-erd.md` mục 9, ❓ chưa xác nhận).
+- Given một chỉ định có nhu cầu chụp 2 dịch vụ khác nhau trong cùng một lần, When KTV thêm lần lượt hai ca chụp, Then hệ thống tạo **hai** `study` riêng (một `imaging_order` có nhiều `study` — `02-erd.md` mục 9, [CHƯA CHỐT] chưa xác nhận).
 
 #### US-KTV-05 — Cập nhật ca chụp, so sánh hiện tại/mới
 
@@ -151,7 +151,7 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 | Trạng thái story | Draft |
 
 - Given một ca chụp đã có `device_id`, When KTV đổi sang máy khác và xem màn so sánh trước khi lưu, Then màn hình hiển thị đúng giá trị cũ bên trái, giá trị mới bên phải cho từng trường đã đổi (chỉ UI, không phải một API riêng).
-- Given KTV là vai trò `CLINICIAN`, When gọi `PATCH /studies/{studyId}` để đặt `study_instance_uid`, Then hệ thống từ chối theo cách đã chọn ở `06-rbac-matrix.md` mục 5 (chỉ `TECHNICIAN`/`ADMIN` được đặt trường này) — ❓ mã lỗi cụ thể (`403` hay bỏ qua trường) chưa chốt.
+- Given KTV là vai trò `CLINICIAN`, When gọi `PATCH /studies/{studyId}` để đặt `study_instance_uid`, Then hệ thống từ chối theo cách đã chọn ở `06-rbac-matrix.md` mục 5 (chỉ `TECHNICIAN`/`ADMIN` được đặt trường này) — [CHƯA CHỐT] mã lỗi cụ thể (`403` hay bỏ qua trường) chưa chốt.
 
 #### US-KTV-06 — Đánh dấu ca đã có ảnh, chuyển "Chưa đọc"
 
@@ -184,7 +184,7 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 | Trạng thái story | Draft |
 
 - Given một `identity_conflict` ở trạng thái `PENDING` (năm sinh RIS 1958 khác HIS 1952 — đúng ca known issue README mục 2.5), When KTV chọn `KEEP_RIS` kèm ghi chú, Then `resolution = KEEP_RIS`, ghi `resolved_by_user_id`/`resolved_at`, dữ liệu RIS **không đổi**.
-- Given một `identity_conflict` đã ở trạng thái `KEEP_RIS`/`TAKE_HIS`/`MANUAL_EDIT` (đã xử lý), When KTV cố xử lý lại, Then hệ thống từ chối hoặc yêu cầu xác nhận ghi đè — ❓ hành vi cụ thể chưa chốt (`04-his-ris-reconciliation.md` chưa định nghĩa).
+- Given một `identity_conflict` đã ở trạng thái `KEEP_RIS`/`TAKE_HIS`/`MANUAL_EDIT` (đã xử lý), When KTV cố xử lý lại, Then hệ thống từ chối hoặc yêu cầu xác nhận ghi đè — [CHƯA CHỐT] hành vi cụ thể chưa chốt (`04-his-ris-reconciliation.md` chưa định nghĩa).
 - Given một tài khoản `RADIOLOGIST` gọi API này, When gửi yêu cầu, Then trả `403` (RBAC-11, `06-rbac-matrix.md` mục 8).
 
 #### US-KTV-08 — Hủy một ca chưa chụp
@@ -217,9 +217,9 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 | Tuần dự kiến | 3 |
 | Trạng thái story | Draft |
 
-- Given tài khoản `ktv` tồn tại và đúng mật khẩu, When đăng nhập, Then nhận JWT hợp lệ, `GET /auth/me` trả đúng vai trò `TECHNICIAN`, ghi `audit_log` (`LOGIN`) — ❓ cột `action` chưa phân biệt được đăng nhập thành công/thất bại (`09-bao-mat-toan-ven-du-lieu.md` mục 2.2).
+- Given tài khoản `ktv` tồn tại và đúng mật khẩu, When đăng nhập, Then nhận JWT hợp lệ, `GET /auth/me` trả đúng vai trò `TECHNICIAN`, ghi `audit_log` (`LOGIN`) — [CHƯA CHỐT] cột `action` chưa phân biệt được đăng nhập thành công/thất bại (`09-bao-mat-toan-ven-du-lieu.md` mục 2.2).
 - Given sai mật khẩu, When đăng nhập, Then trả `401`, không cấp token.
-- Given tài khoản bị khóa do đăng nhập sai nhiều lần liên tiếp, When đăng nhập đúng mật khẩu lần tiếp theo, Then vẫn bị từ chối cho tới khi hết thời hạn khóa — ❓ ngưỡng và thời hạn khóa chưa chốt (`09-…` mục 1.4).
+- Given tài khoản bị khóa do đăng nhập sai nhiều lần liên tiếp, When đăng nhập đúng mật khẩu lần tiếp theo, Then vẫn bị từ chối cho tới khi hết thời hạn khóa — [CHƯA CHỐT] ngưỡng và thời hạn khóa chưa chốt (`09-…` mục 1.4).
 
 #### US-KTV-10 — Xem và lọc worklist tab "Chờ"
 
@@ -244,10 +244,10 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 
 | Trường | Giá trị |
 |---|---|
-| Mã IN | IN-25 ❓ (đề xuất tách từ H-05, `01-scope.md` mục 3.1 & mục 9) |
+| Mã IN | IN-25 [CHƯA CHỐT] (đề xuất tách từ H-05, `01-scope.md` mục 3.1 & mục 9) |
 | Endpoint | `GET /patients/export`, `GET /studies/export`, `POST /patients/export-events` |
 | Chuyển trạng thái | — |
-| Quyền | `ADMIN`, `CLINICIAN`, `TECHNICIAN`, `RADIOLOGIST`, `APPROVER` (`06-rbac-matrix.md` mục 3 ❓) |
+| Quyền | `ADMIN`, `CLINICIAN`, `TECHNICIAN`, `RADIOLOGIST`, `APPROVER` (`06-rbac-matrix.md` mục 3 [CHƯA CHỐT]) |
 | Tuần dự kiến | 6 |
 | Trạng thái story | Done (2026-11-07) |
 
@@ -314,14 +314,14 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 | Trường | Giá trị |
 |---|---|
 | Mã IN | IN-23 (cửa vào b), IN-19 (phần người dùng) |
-| Endpoint | `GET /studies/{studyId}` (lấy `study_instance_uid` để ghép deep-link) — ❓ xem mục 6 điểm 2 (chưa có endpoint ghi riêng `VIEW_IMAGE`) |
+| Endpoint | `GET /studies/{studyId}` (lấy `study_instance_uid` để ghép deep-link) — [CHƯA CHỐT] xem mục 6 điểm 2 (chưa có endpoint ghi riêng `VIEW_IMAGE`) |
 | Chuyển trạng thái | — |
 | Quyền | `ADMIN`, `CLINICIAN`, `TECHNICIAN`, `RADIOLOGIST`, `APPROVER` |
 | Tuần dự kiến | 6–7 |
 | Trạng thái story | Draft |
 
 - Given dịch vụ CĐHA đã có `study_instance_uid`, When bác sĩ lâm sàng bấm "Xem ảnh" ở tab 3, Then OHIF mở đúng study đó (deep-link theo README mục 2.7) và hệ thống ghi `audit_log` (`VIEW_IMAGE`, `02-erd.md` mục 4.11) **trước khi** trả URL.
-- Given dịch vụ CĐHA **chưa** có `study_instance_uid` (chưa có ảnh), When bác sĩ lâm sàng nhìn dòng dịch vụ đó, Then nút "Xem ảnh" **ẩn hoặc disable** (❓ chọn ẩn hay disable chưa chốt), không mở viewer rỗng (`01-scope.md` IN-19 điểm 3).
+- Given dịch vụ CĐHA **chưa** có `study_instance_uid` (chưa có ảnh), When bác sĩ lâm sàng nhìn dòng dịch vụ đó, Then nút "Xem ảnh" **ẩn hoặc disable** ([CHƯA CHỐT] chọn ẩn hay disable chưa chốt), không mở viewer rỗng (`01-scope.md` IN-19 điểm 3).
 
 ---
 
@@ -350,7 +350,7 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 | Trường | Giá trị |
 |---|---|
 | Mã IN | IN-23 (cửa vào a), IN-19 |
-| Endpoint | `GET /studies/{studyId}` — ❓ xem mục 6 điểm 2 |
+| Endpoint | `GET /studies/{studyId}` — [CHƯA CHỐT] xem mục 6 điểm 2 |
 | Chuyển trạng thái | — |
 | Quyền | `ADMIN`, `CLINICIAN`, `TECHNICIAN`, `RADIOLOGIST`, `APPROVER` |
 | Tuần dự kiến | 6–7 |
@@ -442,7 +442,7 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 | Trạng thái story | Draft |
 
 - Given ca đang `READ` với `reading_user_id` là bác sĩ A, When bác sĩ duyệt (không phải A) mở ca để duyệt, Then ca chuyển `APPROVING`, đặt `approving_user_id`.
-- Given bác sĩ duyệt trùng chính người đã đọc ca đó (cùng một tài khoản có cả hai vai trò), When cố mở ca để duyệt, Then hệ thống từ chối (SM-14, `403`/`422` theo quyết định cuối ❓) — người duyệt phải khác người đọc.
+- Given bác sĩ duyệt trùng chính người đã đọc ca đó (cùng một tài khoản có cả hai vai trò), When cố mở ca để duyệt, Then hệ thống từ chối (SM-14, `403`/`422` theo quyết định cuối [CHƯA CHỐT]) — người duyệt phải khác người đọc.
 
 #### US-BSDUYET-02 — Duyệt báo cáo, chuyển "Duyệt xong"
 
@@ -570,12 +570,12 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 | Mã IN | IN-01, IN-14 |
 | Endpoint | `PATCH /patients/{patientId}` |
 | Chuyển trạng thái | — |
-| Quyền | `ADMIN`, `TECHNICIAN` cho trường định danh (D24, `06-rbac-matrix.md` mục 5, ❓ chưa chốt) |
+| Quyền | `ADMIN`, `TECHNICIAN` cho trường định danh (D24, `06-rbac-matrix.md` mục 5, [CHƯA CHỐT] chưa chốt) |
 | Tuần dự kiến | 4 |
 | Trạng thái story | Draft |
 
 - Given bệnh nhân có `date_of_birth` sai do nhập tay lúc đầu, When Admin sửa lại đúng ngày sinh, Then hệ thống cập nhật, ghi `audit_log` (`UPDATE`, `before_value`/`after_value` không chứa các trường nhạy cảm ngoài phạm vi, `09-…` mục 2.1).
-- Given một tài khoản `CLINICIAN` cố sửa `patient_code` (trường định danh), When gọi `PATCH /patients/{patientId}`, Then bị từ chối theo quy tắc D24 (`403`, hoặc chỉ các trường định danh bị khóa — ❓ cơ chế cụ thể chưa chốt).
+- Given một tài khoản `CLINICIAN` cố sửa `patient_code` (trường định danh), When gọi `PATCH /patients/{patientId}`, Then bị từ chối theo quy tắc D24 (`403`, hoặc chỉ các trường định danh bị khóa — [CHƯA CHỐT] cơ chế cụ thể chưa chốt).
 
 #### US-ADMIN-06 — Giải phóng khóa mềm khi bác sĩ bỏ ca giữa chừng
 
@@ -592,7 +592,7 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 
 - Given ca đang `READING` bởi bác sĩ A đã treo quá lâu, When Admin giải phóng khóa kèm lý do, Then ca về `UNREAD`, khóa mềm nhả, bất kỳ bác sĩ CĐHA nào (kể cả A) có thể mở lại.
 - Given Admin giải phóng khóa nhưng không nhập lý do, When gửi yêu cầu, Then trả `422` (SM-11, `reason` bắt buộc ở T4).
-- ❓ Thời hạn khóa mềm và điều kiện "treo quá lâu" chưa chốt (`03-state-machine.md` mục 2.7 điểm 6, `06-rbac-matrix.md` D20) — tiêu chí chấp nhận trên giả định Admin tự quyết định khi nào cần giải phóng, không có cơ chế tự động.
+- [CHƯA CHỐT] Thời hạn khóa mềm và điều kiện "treo quá lâu" chưa chốt (`03-state-machine.md` mục 2.7 điểm 6, `06-rbac-matrix.md` D20) — tiêu chí chấp nhận trên giả định Admin tự quyết định khi nào cần giải phóng, không có cơ chế tự động.
 
 ---
 
@@ -606,12 +606,12 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 | IN-04 | Màn "Cập nhật ca chụp" so sánh | US-KTV-05 | |
 | IN-05 | Quy tắc đối chiếu + log lệch | US-KTV-07, US-ADMIN-02, US-ADMIN-03 | |
 | IN-06 | State machine 6 trạng thái + lịch sử | US-KTV-06, US-KTV-08, US-BSCDHA-01, US-BSCDHA-03, US-BSCDHA-04, US-BSDUYET-01, US-BSDUYET-02, US-BSDUYET-03, US-ADMIN-01, US-ADMIN-06 | Phủ cả 10 mã chuyển T1–T10 |
-| IN-07 | Worklist 2 tab, cột, phân trang | US-KTV-10, US-BSDUYET-04 | Phân trang/sắp xếp cụ thể chưa có tiêu chí chấp nhận riêng — ❓ bổ sung khi code |
+| IN-07 | Worklist 2 tab, cột, phân trang | US-KTV-10, US-BSDUYET-04 | Phân trang/sắp xếp cụ thể chưa có tiêu chí chấp nhận riêng — [CHƯA CHỐT] bổ sung khi code |
 | IN-08 | Panel chi tiết + bảng phiếu | US-BSCDHA-05 | |
 | IN-09 | Đếm số lượng theo nhóm trạng thái | US-BSCDHA-06 | |
 | IN-10 | Báo cáo kết quả (nháp→chính thức→duyệt) | US-BSCDHA-03, US-BSDUYET-02 | |
 | IN-11 | Modal lâm sàng (rút gọn) | US-BSLS-02, US-BSLS-03 | Tab 4, 5 là bảng rỗng — không cần story (không có hành vi người dùng ngoài "xem trống") |
-| IN-12 | Bộ lọc (cắt gọn) | US-KTV-10, US-BSDUYET-04 | Chỉ phủ cây máy/modality/khoảng thời gian/trạng thái; lọc theo loại bệnh nhân (Nội/Ngoại trú) chưa có story riêng — ❓ bổ sung khi code |
+| IN-12 | Bộ lọc (cắt gọn) | US-KTV-10, US-BSDUYET-04 | Chỉ phủ cây máy/modality/khoảng thời gian/trạng thái; lọc theo loại bệnh nhân (Nội/Ngoại trú) chưa có story riêng — [CHƯA CHỐT] bổ sung khi code |
 | IN-13 | Xác thực | US-KTV-09 | Mẫu dùng chung cho 5 vai trò, không lặp lại |
 | IN-14 | RBAC chặn ở API | *(không có story riêng)* | Cross-cutting — mọi story ở mục 3 có ít nhất một tiêu chí chấp nhận là ca bị từ chối quyền (`403`), đó chính là cách IN-14 được phủ |
 | IN-15 | Audit log | US-ADMIN-04 | |
@@ -624,7 +624,7 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 | IN-22 | Chương AI trong báo cáo | *(không có story)* | Deliverable tài liệu — xem `doc/11-ai-design.md` |
 | IN-23 | Nút "Xem ảnh" (hai cửa vào) | US-BSCDHA-02 (cửa vào a), US-BSLS-04 (cửa vào b) | |
 | IN-24 | Kiến trúc phân tầng backend (R-05) | *(không có story)* | Ràng buộc kiến trúc áp dụng xuyên suốt mọi tính năng backend, không phải một màn hình riêng — đúng ví dụ nêu trong `01-scope.md` mục 3.1 |
-| IN-25 ❓ | Xuất / tải file CSV và in danh sách bệnh nhân, ca chụp | US-KTV-11 | Đề xuất tách từ H-05 (`01-scope.md` mục 9); ghi `audit_log` `EXPORT` (`patient_id` có nếu 1 bệnh nhân, `NULL` nếu nhiều) |
+| IN-25 [CHƯA CHỐT] | Xuất / tải file CSV và in danh sách bệnh nhân, ca chụp | US-KTV-11 | Đề xuất tách từ H-05 (`01-scope.md` mục 9); ghi `audit_log` `EXPORT` (`patient_id` có nếu 1 bệnh nhân, `NULL` nếu nhiều) |
 
 ---
 
@@ -661,7 +661,7 @@ Lấy từ `01-scope.md` mục 9 (bảng thay đổi phạm vi, dòng 2026-10-31
 
 - Bộ lọc "Trạng thái đồng bộ HIS" và "Vi phạm BHYT" (thuộc nhóm HOÃN, `01-scope.md` mục 3.2).
 - Nút "Danh sách ca chụp quá hạn" (HOÃN — "quá hạn" chưa định nghĩa).
-- Nút "Duyệt toàn bộ danh sách" (H-05 — giữ nguyên HOÃN). *(Riêng nút "In danh sách" và "Tải danh sách" đã được đề xuất tách sang `IN-25` ❓ ngày 2026-11-07 và viết thành `US-KTV-11` — xem `01-scope.md` mục 9).*
+- Nút "Duyệt toàn bộ danh sách" (H-05 — giữ nguyên HOÃN). *(Riêng nút "In danh sách" và "Tải danh sách" đã được đề xuất tách sang `IN-25` [CHƯA CHỐT] ngày 2026-11-07 và viết thành `US-KTV-11` — xem `01-scope.md` mục 9).*
 - Tab lâm sàng 3 và 4 hiển thị dữ liệu giả thay vì bảng rỗng + ghi chú "chờ tích hợp HIS" (riêng tab 3 đã được **đổi phạm vi** sang hiển thị dữ liệu RIS thật — xem US-BSLS-03, không còn là "thừa" sau khi đổi).
 - Cột mã đoàn khám, tên đoàn khám, mã hồ sơ, mã bệnh phẩm, mã lưu trữ trong tập cột mặc định (thuộc nhóm HOÃN "bảng phụ").
 - Popover "Cấu hình hệ thống" (README mục 3.5) — không thuộc danh mục IN nào.
@@ -672,7 +672,7 @@ Lấy từ `01-scope.md` mục 9 (bảng thay đổi phạm vi, dòng 2026-10-31
 
 - [ ] Nhóm xác nhận 30 story ở mục 3 đúng nghiệp vụ, đổi trạng thái story từ `Draft` sang `Ready` cho những story sắp code.
 - [ ] Bảng đối chiếu phủ sóng (mục 4) không còn mã IN nào thiếu lý do.
-- [ ] Mục 5.3 (màn hình thừa) được nhóm xác nhận giữ hay cắt — hiện vẫn để ❓ ở `01-scope.md` mục 9.
+- [ ] Mục 5.3 (màn hình thừa) được nhóm xác nhận giữ hay cắt — hiện vẫn để [CHƯA CHỐT] ở `01-scope.md` mục 9.
 - [ ] Khi code mỗi tính năng: cập nhật trạng thái story theo mục 2, viết test khớp đúng tiêu chí Given/When/Then.
 
 ## 7. Câu hỏi còn mở
@@ -686,5 +686,5 @@ Lấy từ `01-scope.md` mục 9 (bảng thay đổi phạm vi, dòng 2026-10-31
 
 ## 8. Phát hiện mâu thuẫn và đã sửa
 
-1. **Endpoint cho nút "Xem ảnh" (IN-23) không ghi `VIEW_IMAGE`.** `02-erd.md` mục 4.11 yêu cầu ghi `audit_log` (`action = VIEW_IMAGE`) "tại endpoint sinh deep-link, trước khi trả URL cho trình duyệt". Nhưng đối chiếu `api/openapi.yaml`, endpoint duy nhất trả `study_instance_uid` để dựng deep-link là `GET /studies/{studyId}`, và endpoint này khai `x-audit: READ` — **không phải `VIEW_IMAGE`**. Không có endpoint nào khác trong `api/openapi.yaml` được gắn `x-audit: VIEW_IMAGE`. Đây là khoảng hở giữa đặc tả ERD và API contract hiện tại, **chưa sửa `api/openapi.yaml`** trong lần này (ngoài phạm vi file được giao) — đã ghi vào US-BSCDHA-02, US-BSLS-04 (cột Endpoint có ❓) và báo cho người phụ trách `api/openapi.yaml`.
-2. **Không có mâu thuẫn nào khác cần sửa trực tiếp vào các file nguồn** (`01-scope.md`, `02-erd.md`, `03-state-machine.md`, `06-rbac-matrix.md`, `api/openapi.yaml`) trong khi viết tài liệu này — các chỗ chưa chốt đều đã có ❓ sẵn ở file nguồn, chỉ tổng hợp lại ở mục 7 trên, không tự quyết thêm.
+1. **Endpoint cho nút "Xem ảnh" (IN-23) không ghi `VIEW_IMAGE`.** `02-erd.md` mục 4.11 yêu cầu ghi `audit_log` (`action = VIEW_IMAGE`) "tại endpoint sinh deep-link, trước khi trả URL cho trình duyệt". Nhưng đối chiếu `api/openapi.yaml`, endpoint duy nhất trả `study_instance_uid` để dựng deep-link là `GET /studies/{studyId}`, và endpoint này khai `x-audit: READ` — **không phải `VIEW_IMAGE`**. Không có endpoint nào khác trong `api/openapi.yaml` được gắn `x-audit: VIEW_IMAGE`. Đây là khoảng hở giữa đặc tả ERD và API contract hiện tại, **chưa sửa `api/openapi.yaml`** trong lần này (ngoài phạm vi file được giao) — đã ghi vào US-BSCDHA-02, US-BSLS-04 (cột Endpoint có [CHƯA CHỐT]) và báo cho người phụ trách `api/openapi.yaml`.
+2. **Không có mâu thuẫn nào khác cần sửa trực tiếp vào các file nguồn** (`01-scope.md`, `02-erd.md`, `03-state-machine.md`, `06-rbac-matrix.md`, `api/openapi.yaml`) trong khi viết tài liệu này — các chỗ chưa chốt đều đã có [CHƯA CHỐT] sẵn ở file nguồn, chỉ tổng hợp lại ở mục 7 trên, không tự quyết thêm.

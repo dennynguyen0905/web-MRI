@@ -191,3 +191,25 @@
 @media (prefers-reduced-motion: reduce) {
   .toast { animation: none; }
 }
+
+/* --- Chạy AI trên GPU cục bộ (chuyển từ NeuroView) ------------------------------------------ */
+.run-btn { width: 100%; margin-top: 8px; }
+
+.progress {
+  position: relative; height: 18px; border-radius: 999px; background: var(--border-input); overflow: hidden;
+}
+.progress-fill { position: absolute; inset: 0 auto 0 0; background: var(--primary-600); transition: width .4s ease; }
+.progress-val {
+  position: relative; display: block; text-align: center; font-size: 11px; font-weight: 700;
+  line-height: 18px; color: var(--text-strong);
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress-fill { transition: none; }
+}
+
+.measure { display: flex; flex-direction: column; gap: 6px; }
+.measure-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.measure-table td { padding: 5px 0; color: var(--text-body); border-bottom: 1px solid var(--border-subtle); }
+.measure-table td.num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text-primary); white-space: nowrap; }
+.measure-table tr.sub td:first-child { padding-left: 12px; }
+.measure-table .legend-dot { display: inline-block; margin-right: 7px; vertical-align: middle; }

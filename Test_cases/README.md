@@ -79,7 +79,7 @@ Muốn kiểm thật vào backend: đặt `VITE_API_MODE=live` và `VITE_API_BAS
 | `Accounts` | 7 tài khoản seed V7/V8 và mã bệnh nhân seed. |
 | `Worklist` | Thao tác dùng chung: `login`, `mainTable`, `column`, `rows`, `selectRowWithStatus`, `visibleTransitionButtons`. |
 
-### ⚠️ Về `reports/`
+### [LƯU Ý] Về `reports/`
 
 Thư mục này **không được git theo dõi** (theo yêu cầu: tài liệu lỗi không vào repo chung).
 Hệ quả: **nội dung trong đó sẽ mất khi container/máy bị dọn.** Đã từng mất một báo cáo QA đầy

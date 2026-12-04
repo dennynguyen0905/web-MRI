@@ -7,10 +7,18 @@ import { StatusBadge } from '../StatusBadge'
 import type { ToastKind } from '../ToastStack'
 import { OverlaySection } from './OverlaySection'
 import { FindingsSection } from './FindingsSection'
+import { MeasurementsSection, SEG_COLORS } from './MeasurementsSection'
 import { ReportDraftPreview } from './ReportDraftPreview'
 import { WarningBanner } from './WarningBanner'
 import { ActionButtons } from './ActionButtons'
 import { PriorReadingNotice } from './PriorReadingNotice'
+
+/** Chú giải khớp màu DICOM SEG do `inference-server` ghi (xem MeasurementsSection.SEG_COLORS). */
+const SEG_LEGEND = [
+  { label: 'Bắt thuốc (ET)', color: SEG_COLORS.et },
+  { label: 'Hoại tử / không bắt thuốc', color: SEG_COLORS.ncr },
+  { label: 'Phù quanh u', color: SEG_COLORS.ed },
+]
 
 /**
  * `ai_status = READY` — doc/11-ai-design.md mục 5.2.5. Gộp 4 khối con theo đúng thứ tự tài
@@ -37,6 +45,8 @@ export function ReadyState({
   const [pending, setPending] = useState(false)
 
   const primary = primaryDraftOf(analysis.findings)
+  const m = analysis.measurements
+  const noFinding = analysis.findings.length === 0
 
   const toggleSuggestion = () => {
     if (!suggestionOpen && !suggestionViewedLogged) {
@@ -95,35 +105,56 @@ export function ReadyState({
       <StatusBadge kind="ready" />
       <div className="meta-line">
         {analysis.model_name} v{analysis.model_version} · hoàn tất {formatDateTime(analysis.completed_at)}
+        {m?.device && (
+          <>
+            <br />
+            Chạy trên {m.device === 'cuda' ? `GPU${m.gpu ? ` ${m.gpu}` : ''}` : 'CPU'}
+            {m.seconds !== undefined && ` · ${m.seconds.toFixed(1).replace('.', ',')} giây`}
+          </>
+        )}
       </div>
       <div className="divider" />
 
-      <OverlaySection
-        findings={analysis.findings}
-        on={overlayOn}
-        onToggle={() => setOverlayOn(v => !v)}
-        opacity={opacity}
-        onOpacityChange={setOpacity}
-      />
-
-      <div className="divider" />
-
-      <FindingsSection findings={analysis.findings} open={suggestionOpen} onToggle={toggleSuggestion} />
-      {suggestionOpen && primary && (
+      {noFinding ? (
+        <div className="body-text strong">AI không đánh dấu vùng nghi ngờ nào trên ca này.</div>
+      ) : (
         <>
+          <OverlaySection
+            findings={analysis.findings}
+            on={overlayOn}
+            onToggle={() => setOverlayOn(v => !v)}
+            opacity={opacity}
+            onOpacityChange={setOpacity}
+            segmentLegend={m ? SEG_LEGEND : undefined}
+          />
+
           <div className="divider" />
-          <ReportDraftPreview draft={primary.draft} />
+
+          <FindingsSection findings={analysis.findings} open={suggestionOpen} onToggle={toggleSuggestion} />
+          {suggestionOpen && (
+            <>
+              {m && <MeasurementsSection measurements={m} />}
+              {primary && (
+                <>
+                  <div className="divider" />
+                  <ReportDraftPreview draft={primary.draft} />
+                </>
+              )}
+            </>
+          )}
         </>
       )}
 
       <WarningBanner />
 
-      <ActionButtons
-        pending={pending}
-        onUseAsIs={() => handoff('USE_AS_IS')}
-        onEditBeforeUse={() => handoff('EDIT_BEFORE_USE')}
-        onDismiss={() => handoff('DISMISS')}
-      />
+      {!noFinding && (
+        <ActionButtons
+          pending={pending}
+          onUseAsIs={() => handoff('USE_AS_IS')}
+          onEditBeforeUse={() => handoff('EDIT_BEFORE_USE')}
+          onDismiss={() => handoff('DISMISS')}
+        />
+      )}
     </>
   )
 }
