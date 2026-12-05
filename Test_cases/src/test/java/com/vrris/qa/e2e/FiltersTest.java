@@ -10,6 +10,8 @@ import com.vrris.qa.support.Accounts;
 import com.vrris.qa.support.BaseE2ETest;
 import com.vrris.qa.support.Worklist;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -37,8 +39,11 @@ class FiltersTest extends BaseE2ETest {
                 .first();
     }
 
-    private static int rowCount(Page page) {
-        return Worklist.mainTable(page).locator("tbody tr").count();
+    private static int totalStudyCount(Page page) {
+        String paginationText = page.getByText(Pattern.compile("^Hiển thị \\d+–\\d+ trên \\d+ ca chụp$")).innerText();
+        Matcher matcher = Pattern.compile("trên (\\d+) ca chụp$").matcher(paginationText);
+        Assertions.assertTrue(matcher.find(), "phân trang phải hiển thị tổng số ca chụp");
+        return Integer.parseInt(matcher.group(1));
     }
 
     /** Mo tab "Da thuc hien" va cho hang dau tien hien ra truoc khi dem. */
@@ -66,15 +71,15 @@ class FiltersTest extends BaseE2ETest {
         void filteringNarrowsList() {
             Worklist.login(page, Accounts.TECHNICIAN.username());
             openDoneTab();
-            int total = rowCount(page);
+            int total = totalStudyCount(page);
             Assertions.assertTrue(total > 0, "tab Da thuc hien phai co du lieu seed");
 
-            // Tong so hang khi loc tung modality khong duoc vuot tong khi khong loc.
+            // Tong so ca theo tung modality khong duoc vuot tong khi khong loc.
             int sum = 0;
             for (String m : List.of("CT", "MR", "CR", "DX", "US")) {
                 modalitySelect(page).selectOption(new SelectOption().setLabel(m));
                 page.waitForTimeout(350);
-                int n = rowCount(page);
+                int n = totalStudyCount(page);
                 Assertions.assertTrue(n <= total, "loc modality " + m + " khong duoc ra nhieu hon tong");
                 sum += n;
             }
@@ -88,15 +93,15 @@ class FiltersTest extends BaseE2ETest {
         void clearingFilterRestoresList() {
             Worklist.login(page, Accounts.TECHNICIAN.username());
             openDoneTab();
-            int total = rowCount(page);
+            int total = totalStudyCount(page);
 
             modalitySelect(page).selectOption(new SelectOption().setLabel("CT"));
             page.waitForTimeout(350);
-            Assertions.assertTrue(rowCount(page) <= total, "loc CT khong duoc ra nhieu hon tong");
+            Assertions.assertTrue(totalStudyCount(page) <= total, "loc CT khong duoc ra nhieu hon tong");
 
             modalitySelect(page).selectOption(new SelectOption().setLabel("Modality"));
             page.waitForTimeout(350);
-            Assertions.assertEquals(total, rowCount(page));
+            Assertions.assertEquals(total, totalStudyCount(page));
         }
     }
 
@@ -118,15 +123,15 @@ class FiltersTest extends BaseE2ETest {
         void patientClassPartitionsList() {
             Worklist.login(page, Accounts.TECHNICIAN.username());
             openDoneTab();
-            int total = rowCount(page);
+            int total = totalStudyCount(page);
 
             patientClassSelect(page).selectOption(new SelectOption().setLabel("Nội trú"));
             page.waitForTimeout(350);
-            int inpatient = rowCount(page);
+            int inpatient = totalStudyCount(page);
 
             patientClassSelect(page).selectOption(new SelectOption().setLabel("Ngoại trú"));
             page.waitForTimeout(350);
-            int outpatient = rowCount(page);
+            int outpatient = totalStudyCount(page);
 
             // Seed co ca hai loai (don 2, 3 la INPATIENT; con lai OUTPATIENT) nen ca hai phai > 0.
             Assertions.assertTrue(inpatient > 0, "seed phai co ca noi tru");

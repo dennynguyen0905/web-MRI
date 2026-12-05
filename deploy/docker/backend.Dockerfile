@@ -21,6 +21,7 @@ COPY database/migrations ./database/migrations
 COPY Backend/pom.xml ./Backend/pom.xml
 RUN mvn -f Backend/pom.xml -B -q dependency:go-offline || true
 
+COPY Backend/config ./Backend/config
 COPY Backend/src ./Backend/src
 
 # -DskipTests: test can MySQL thuc qua Testcontainers (R-05 quyet dinh 4, doc/15-kien-truc-backend.md
