@@ -481,6 +481,41 @@ function nextPatientCode(): string {
   throw new ApiError(409, 'PATIENT_CODE_SEQUENCE_EXHAUSTED', 'Đã hết số mã bệnh nhân trong ngày.')
 }
 
+/**
+ * Mã LSVV (lần khám) kế tiếp của ngày: "VV" + YYMMDD + 3 chữ số tăng dần, cùng khuôn với
+ * `nextPatientCode` và `rule.PatientCodeGenerator` của backend.
+ *
+ * Nghiệp vụ tiếp nhận cấp mã này, bác sĩ không gõ tay — gõ tay thì hai người dễ nhập trùng,
+ * hoặc nhập lệch khuôn làm tra cứu theo lần khám trượt.
+ */
+function nextVisitCode(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const prefix = `VV${String(now.getFullYear()).slice(2)}${pad(now.getMonth() + 1)}${pad(now.getDate())}`
+  for (let seq = 1; seq <= 999; seq++) {
+    const candidate = `${prefix}${String(seq).padStart(3, '0')}`
+    if (!orders.some(o => o.visit_code === candidate)) return candidate
+  }
+  throw new ApiError(409, 'VISIT_CODE_SEQUENCE_EXHAUSTED', 'Đã hết số mã LSVV trong ngày.')
+}
+
+/**
+ * Mã LSVV dùng cho một chỉ định mới.
+ *
+ * Thứ tự ưu tiên:
+ * 1. mã client gửi lên (luồng HIS, hoặc khi thêm chỉ định vào đúng lần khám đang mở);
+ * 2. mã của lần khám gần nhất **trong ngày** của chính bệnh nhân đó — thêm chỉ định mới cho
+ *    bệnh nhân đang nằm viện thì phải gom vào cùng một lần khám, không sinh mã mới;
+ * 3. cấp mã mới.
+ */
+function visitCodeForNewOrder(patientId: number, requested: string | null, now = new Date()): string {
+  if (requested) return requested
+  const today = now.toISOString().slice(0, 10)
+  const sameDay = orders
+    .filter(o => o.patient_id === patientId && o.visit_code && (o.ordered_at ?? '').slice(0, 10) === today)
+    .sort((a, b) => (b.ordered_at ?? '').localeCompare(a.ordered_at ?? ''))
+  return sameDay[0]?.visit_code ?? nextVisitCode(now)
+}
+
 function createPatient(body: Record<string, unknown>) {
   requireFields(body, ['full_name', 'dob_precision', 'gender'])
   // `patient_code` là TÙY CHỌN: không gửi thì mock cấp mã theo thứ tự trong ngày, giống backend.
@@ -783,16 +818,20 @@ function createImagingOrder(body: Record<string, unknown>) {
   const room = str(body.room)
   const bed = str(body.bed)
   const patientClass = (str(body.patient_class) ?? 'OUTPATIENT') as 'INPATIENT' | 'OUTPATIENT'
+  const now = new Date()
+  // `visit_code` là TÙY CHỌN: không gửi thì mock dùng lại mã lần khám trong ngày của bệnh nhân,
+  // hoặc cấp mã mới. Bác sĩ không nhập ô này nữa.
+  const visitCode = visitCodeForNewOrder(patientId, str(body.visit_code), now)
+
   if (room != null || bed != null) {
-    placePatientForOrder(patientId, str(body.visit_code), departmentId, patientClass, room, bed)
+    placePatientForOrder(patientId, visitCode, departmentId, patientClass, room, bed)
   }
 
-  const now = new Date()
   const order = {
     id: orderSeq++,
     order_code: nextOrderCode(now),
     patient_id: patientId,
-    visit_code: str(body.visit_code),
+    visit_code: visitCode,
     source: 'MANUAL' as const,
     his_order_id: null,
     sync_status: 'NOT_SYNCED' as const,

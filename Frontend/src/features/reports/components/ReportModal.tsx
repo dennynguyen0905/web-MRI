@@ -3,6 +3,7 @@ import { can, deniedReason } from '@/shared/lib/auth'
 import { formatAge, formatDateTime, formatDob, genderLabel } from '@/shared/lib/format'
 import { STATUS_META } from '@/shared/lib/status'
 import { TRANSITIONS, canEditReport, transitionsFrom } from '@/shared/lib/stateMachine'
+import { holderBlockReason } from '@/shared/lib/transitionHolder'
 import type { AppUser, ReportStatus, StudyStatus, WorklistRow } from '@/shared/lib/types'
 import { StatusChip } from '@/shared/ui/StatusChip'
 import { useConfirmClose } from '@/shared/ui/ConfirmDialog'
@@ -153,22 +154,30 @@ export function ReportModal({ open, onClose, row, user, onChanged }: {
             Lưu nháp
           </Button>
           {transitions.map(t => {
-            const label = t.code === 'T4' && !can(user, 'report.write') && can(user, 'study.release')
-              ? 'Giải phóng khóa'
-              : t.label
+            // ADMIN giải phóng khóa đọc hộ (D20) — backend miễn luật "người đang giữ ca" cho
+            // nhánh này, nên Frontend cũng không khóa.
+            const releasingAsAdmin = t.code === 'T4' && !can(user, 'report.write') && can(user, 'study.release')
+            const label = releasingAsAdmin ? 'Giải phóng khóa' : t.label
             const incompleteForT5 = t.code === 'T5' && (!draft.technique.trim() || !draft.conclusion.trim())
+            // Khóa mềm: cùng luật với `PatientPanel`, xem `shared/lib/transitionHolder.ts`.
+            // Thiếu dòng này thì nút "Duyệt" ở đây sáng trên mọi ca đang duyệt và bấm vào chỉ
+            // nhận về thông báo 403 "Chỉ người đã mở duyệt được duyệt ca chụp này."
+            const holderDenied = releasingAsAdmin
+              ? undefined
+              : holderBlockReason(t.code, { user, study: row.study, reportAuthor: report?.createdBy ?? null })
             return (
               <Button
                 key={t.code}
                 variant={t.exceptional ? 'danger' : 'primary'}
                 icon={t.exceptional ? <Warning size={12} /> : <Check size={12} />}
-                disabled={saving || (t.exceptional && reason.trim() === '') || incompleteForT5}
+                disabled={saving || Boolean(holderDenied) || (t.exceptional && reason.trim() === '') || incompleteForT5}
                 title={
-                  t.exceptional && reason.trim() === ''
-                    ? 'Thao tác ngoại lệ bắt buộc nhập lý do'
-                    : incompleteForT5
-                      ? 'Cần nhập Kỹ thuật và Kết luận trước khi lưu báo cáo chính thức'
-                      : undefined
+                  holderDenied
+                    ?? (t.exceptional && reason.trim() === ''
+                      ? 'Thao tác ngoại lệ bắt buộc nhập lý do'
+                      : incompleteForT5
+                        ? 'Cần nhập Kỹ thuật và Kết luận trước khi lưu báo cáo chính thức'
+                        : undefined)
                 }
                 onClick={() => void run(() => transition(t.to, draft, t.exceptional ? reason.trim() : null, status), label)}
               >
