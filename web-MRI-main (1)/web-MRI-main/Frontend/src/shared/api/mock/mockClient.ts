@@ -1,0 +1,1118 @@
+/**
+ * Mock server chạy ngay trong trình duyệt. Cài đúng interface `HttpClient` nên khi backend
+ * sẵn sàng chỉ cần đổi `VITE_API_MODE=live` là chạy thật, không sửa component hay hook.
+ *
+ * Đường dẫn, tham số và hình dạng phản hồi bám `doc/api/openapi.yaml`.
+ */
+import { ApiError, type HttpClient, type HttpRequest, type QueryValue } from '../http'
+import type {
+  ClinicalSnapshotDto, LoginResponseDto, PageDto, ReportDto, ReportWriteDto, StatusCountsDto,
+  StatusHistoryEntryDto, StudyDto, TransitionRequestDto, TransitionResultDto, WorklistRowDto,
+} from '../dto'
+import { TRANSITIONS } from '@/shared/lib/stateMachine'
+import type { RoleCode, StudyStatus } from '@/shared/lib/types'
+import {
+  CLINICAL_SNAPSHOTS, DEMO_PASSWORD, DEPARTMENTS, DEVICES, IMAGING_ORDERS, PATIENTS, REPORTS, ROOMS,
+  SERVICE_ITEMS, STATUS_HISTORY, STUDIES, USERS, userRef,
+} from './seed'
+
+/** Độ trễ giả để giao diện lộ ra trạng thái đang tải, giống gọi mạng thật. */
+const LATENCY_MS = 120
+
+const delay = () => new Promise<void>(resolve => setTimeout(resolve, LATENCY_MS))
+
+/* --------------------------------------------------------------- Trạng thái */
+
+// Bản sao có thể sửa: thao tác trong phiên (tạo bệnh nhân, chuyển trạng thái, lưu nháp) ghi vào đây.
+const patients = PATIENTS.map(p => ({ ...p }))
+const orders = IMAGING_ORDERS.map(o => ({ ...o }))
+const studies = STUDIES.map(s => ({ ...s }))
+const reports = REPORTS.map(r => ({ ...r }))
+const history = STATUS_HISTORY.map(h => ({ ...h }))
+let historySeq = history.length + 1
+let reportSeq = reports.length + 1
+let patientSeq = patients.length + 1
+let orderSeq = orders.length + 1
+let studySeq = studies.length + 1
+let currentUserId: number | null = null
+
+const refill = <T extends object>(target: T[], source: readonly T[]) => {
+  target.splice(0, target.length, ...source.map(x => ({ ...x })))
+}
+
+/**
+ * Đưa mock server về đúng seed ban đầu và đăng xuất. Chỉ dùng trong test: trạng thái mock là
+ * biến cấp module (dùng chung mọi `createMockClient()`), test nào sửa dữ liệu phải gọi hàm này
+ * trong `beforeEach` để không phụ thuộc thứ tự chạy.
+ */
+export function resetMockState(): void {
+  refill(patients, PATIENTS)
+  refill(orders, IMAGING_ORDERS)
+  refill(studies, STUDIES)
+  refill(reports, REPORTS)
+  refill(history, STATUS_HISTORY)
+  historySeq = history.length + 1
+  reportSeq = reports.length + 1
+  patientSeq = patients.length + 1
+  orderSeq = orders.length + 1
+  studySeq = studies.length + 1
+  currentUserId = null
+}
+
+/**
+ * CHỈ DÙNG TRONG TEST: truy cập thẳng dữ liệu mock để dựng tình huống không tạo được qua API
+ * (ví dụ ca APPROVING mất báo cáo do dữ liệu lệch — backend vẫn phải chặn T7). Gọi
+ * `resetMockState()` sau đó để trả lại seed.
+ */
+export const mockDbForTests = { studies, reports }
+
+/* ------------------------------------------------------------------ Tiện ích */
+
+function ageOf(dob: string | null, precision: string): { age: number | null; approximate: boolean } {
+  if (!dob) return { age: null, approximate: precision !== 'DAY' }
+  const d = new Date(dob)
+  const now = new Date()
+  let age = now.getFullYear() - d.getFullYear()
+  if (precision === 'DAY' || precision === 'MONTH') {
+    const before =
+      now.getMonth() < d.getMonth() ||
+      (precision === 'DAY' && now.getMonth() === d.getMonth() && now.getDate() < d.getDate())
+    if (before) age -= 1
+  }
+  return { age: age < 0 ? null : age, approximate: precision !== 'DAY' }
+}
+
+function patientDto(id: number) {
+  const p = patients.find(x => x.id === id)!
+  const { age, approximate } = ageOf(p.date_of_birth ?? null, p.dob_precision)
+  return { ...p, age, age_approximate: approximate }
+}
+
+function currentReportOf(studyId: number): ReportDto | undefined {
+  return reports
+    .filter(r => r.study_id === studyId)
+    .sort((a, b) => b.version - a.version)[0]
+}
+
+function rowOf(study: StudyDto): WorklistRowDto {
+  const order = orders.find(o => o.id === study.order_id)!
+  const report = currentReportOf(study.id)
+  return {
+    study,
+    order,
+    patient: patientDto(order.patient_id),
+    service_item: SERVICE_ITEMS.find(s => s.id === study.service_item_id)!,
+    device: study.device_id == null ? null : DEVICES.find(d => d.id === study.device_id)!,
+    department: DEPARTMENTS.find(d => d.id === order.ordering_department_id) ?? null,
+    report_summary: report
+      ? { version: report.version, status: report.status, technique: report.technique, conclusion: report.conclusion }
+      : null,
+  }
+}
+
+/** Khoa cha kéo theo cả nhánh con (openapi: "gồm cả nhánh con"). */
+function departmentBranch(ids: number[]): Set<number> {
+  const out = new Set<number>(ids)
+  let added = true
+  while (added) {
+    added = false
+    for (const d of DEPARTMENTS) {
+      if (d.parent_id != null && out.has(d.parent_id) && !out.has(d.id)) {
+        out.add(d.id)
+        added = true
+      }
+    }
+  }
+  return out
+}
+
+const asArray = (v: QueryValue): string[] =>
+  v == null ? [] : Array.isArray(v) ? v.map(String) : [String(v)]
+
+const asNumbers = (v: QueryValue): number[] => asArray(v).map(Number).filter(n => !Number.isNaN(n))
+
+function timeFieldValue(study: StudyDto, order: { ordered_at: string }, field: string): string | null {
+  if (field === 'ORDERED') return order.ordered_at
+  if (field === 'COMPLETED') return study.completed_at ?? null
+  return study.scheduled_at
+}
+
+function requireAuth() {
+  if (currentUserId == null) {
+    // Cùng mã với security.RestAuthenticationEntryPoint của backend.
+    throw new ApiError(401, 'UNAUTHORIZED', 'Chưa đăng nhập hoặc token không hợp lệ.')
+  }
+}
+
+function hasRole(role: RoleCode): boolean {
+  return USERS.find(u => u.id === currentUserId)?.roles.includes(role) ?? false
+}
+
+/* --------------------------------------------------------------- Định tuyến */
+
+function matchPath(pattern: string, path: string): Record<string, string> | null {
+  const p = pattern.split('/')
+  const a = path.split('/')
+  if (p.length !== a.length) return null
+  const params: Record<string, string> = {}
+  for (let i = 0; i < p.length; i++) {
+    if (p[i].startsWith(':')) params[p[i].slice(1)] = decodeURIComponent(a[i])
+    else if (p[i] !== a[i]) return null
+  }
+  return params
+}
+
+function listStudies(query: Record<string, QueryValue>): PageDto<WorklistRowDto> {
+  // Không truyền `tab` nghĩa là lấy cả hai tab (dùng cho bảng "ca khác của cùng bệnh nhân").
+  const tab = query.tab as string | undefined
+  const timeField = (query.time_field as string) ?? 'SCHEDULED'
+  const statuses = asArray(query.status) as StudyStatus[]
+  const deptIds = asNumbers(query.department_id)
+  const deviceIds = asNumbers(query.device_id)
+  const branch = deptIds.length ? departmentBranch(deptIds) : null
+
+  const dateFrom = query.date_from ? new Date(`${query.date_from}T00:00:00`) : null
+  const dateTo = query.date_to ? new Date(`${query.date_to}T23:59:59`) : null
+
+  const text = (v: QueryValue) => (v == null ? '' : String(v).trim().toLowerCase())
+  const patientCode = text(query.patient_code)
+  const fullName = text(query.full_name)
+  const visitCode = text(query.visit_code)
+  const orderCode = text(query.order_code)
+
+  let rows = studies.map(rowOf)
+
+  rows = rows.filter(r => {
+    const inPending = r.study.status === 'SCHEDULED'
+    if (tab === 'PENDING' && !inPending) return false
+    if (tab === 'DONE' && inPending) return false
+
+    if (statuses.length && !statuses.includes(r.study.status)) return false
+    if (branch && (r.device == null || !branch.has(r.device.department_id)) && !branch.has(r.order.ordering_department_id)) return false
+    if (deviceIds.length && (r.study.device_id == null || !deviceIds.includes(r.study.device_id))) return false
+    if (query.modality && r.service_item.modality !== query.modality) return false
+    if (query.patient_class && r.order.patient_class !== query.patient_class) return false
+    if (patientCode && !r.patient.patient_code.toLowerCase().includes(patientCode)) return false
+    if (fullName && !r.patient.full_name.toLowerCase().includes(fullName)) return false
+    if (visitCode && !(r.order.visit_code ?? '').toLowerCase().includes(visitCode)) return false
+    if (orderCode && !r.order.order_code.toLowerCase().includes(orderCode)) return false
+
+    if (dateFrom || dateTo) {
+      const raw = timeFieldValue(r.study, r.order, timeField)
+      if (!raw) return false
+      const at = new Date(raw)
+      if (dateFrom && at < dateFrom) return false
+      if (dateTo && at > dateTo) return false
+    }
+    return true
+  })
+
+  const sort = (query.sort as string) ?? ''
+  if (sort) {
+    const [field, dir] = sort.split(',')
+    const sign = dir === 'desc' ? -1 : 1
+    const pick = (r: WorklistRowDto): string => {
+      switch (field) {
+        case 'patient_code': return r.patient.patient_code
+        case 'full_name': return r.patient.full_name
+        case 'status': return r.study.status
+        case 'order_code': return r.order.order_code
+        case 'ordered_at': return r.order.ordered_at
+        case 'completed_at': return r.study.completed_at ?? ''
+        default: return r.study.scheduled_at
+      }
+    }
+    rows = [...rows].sort((a, b) => pick(a).localeCompare(pick(b), 'vi', { numeric: true }) * sign)
+  }
+
+  const page = Number(query.page ?? 1)
+  const pageSize = Number(query.page_size ?? 20)
+  return {
+    page,
+    page_size: pageSize,
+    total: rows.length,
+    items: rows.slice((page - 1) * pageSize, page * pageSize),
+  }
+}
+
+/* -------------------------------------------- Chuyển trạng thái (khớp backend) */
+
+/*
+ * Bám đúng `service/impl/StudyServiceImpl.transition` + `applyT2..applyT10` của backend: cùng
+ * HTTP status, cùng mã lỗi, cùng thứ tự kiểm (vai trò → người giữ ca → điều kiện → lý do), để
+ * Frontend ở chế độ `mock` gặp đúng những lỗi sẽ gặp ở chế độ `live`.
+ */
+
+const forbidden = (message: string) => new ApiError(403, 'FORBIDDEN', message)
+
+function requireRole(allowed: boolean, message: string) {
+  if (!allowed) throw forbidden(message)
+}
+
+function requireReason(reason: string | null | undefined, message: string) {
+  if (!reason?.trim()) throw new ApiError(422, 'TRANSITION_REASON_REQUIRED', message)
+}
+
+const userIdOf = (ref: { id?: number | null } | null | undefined): number | null => ref?.id ?? null
+
+function requireReadingHolder(study: StudyDto, callerId: number, message: string) {
+  if (userIdOf(study.reading_user) !== callerId) {
+    throw new ApiError(403, 'REPORT_NOT_HOLDER', message)
+  }
+}
+
+function requireApprovingHolder(study: StudyDto, callerId: number, message: string) {
+  if (userIdOf(study.approving_user) !== callerId) {
+    throw new ApiError(403, 'NOT_APPROVING_HOLDER', message)
+  }
+}
+
+function requireApproverNotReader(study: StudyDto, report: ReportDto | undefined, callerId: number) {
+  if (userIdOf(study.reading_user) === callerId || userIdOf(report?.created_by) === callerId) {
+    throw new ApiError(403, 'APPROVER_CANNOT_BE_READER', 'Người duyệt không được là người đọc báo cáo.')
+  }
+}
+
+function newDraftReport(studyId: number, version: number, authorId: number, template?: ReportDto): ReportDto {
+  const report: ReportDto = {
+    id: reportSeq++,
+    study_id: studyId,
+    version,
+    status: 'DRAFT',
+    origin: template?.origin ?? 'MANUAL',
+    technique: template?.technique ?? null,
+    findings: template?.findings ?? null,
+    diagnosis: template?.diagnosis ?? null,
+    conclusion: template?.conclusion ?? null,
+    recommendation: template?.recommendation ?? null,
+    created_by: userRef(authorId),
+    created_at: new Date().toISOString(),
+    approved_by: null,
+    approved_at: null,
+  }
+  reports.push(report)
+  return report
+}
+
+function applyTransition(studyId: number, body: TransitionRequestDto): TransitionResultDto {
+  const study = studies.find(s => s.id === studyId)
+  if (!study) throw new ApiError(404, 'STUDY_NOT_FOUND', 'Không tìm thấy ca chụp.')
+
+  const callerId = currentUserId!
+  const isAdmin = hasRole('ADMIN')
+  const isTech = hasRole('TECHNICIAN')
+  const isRadiologist = hasRole('RADIOLOGIST')
+  const isApprover = hasRole('APPROVER')
+  if (!isAdmin && !isTech && !isRadiologist && !isApprover) {
+    // Backend chặn ở @PreAuthorize(TRANSITION_ROLES) — CLINICIAN không chuyển trạng thái.
+    throw forbidden('Không có quyền chuyển trạng thái ca chụp.')
+  }
+
+  const from = study.status
+  const to = body.to_status
+  const transition = TRANSITIONS.find(t => t.from === from && t.to === to)
+  if (!transition) {
+    throw new ApiError(409, 'INVALID_TRANSITION', `Không cho phép chuyển trạng thái từ ${from} sang ${to}.`)
+  }
+
+  const now = new Date().toISOString()
+  let report = currentReportOf(studyId)
+
+  switch (transition.code) {
+    case 'T2':
+      requireRole(isAdmin || isTech, 'Chỉ KTV và Admin được chuyển SCHEDULED → UNREAD.')
+      if (!study.study_instance_uid) {
+        throw new ApiError(422, 'STUDY_NO_DICOM_IMAGE', 'Chưa có study_instance_uid, không thể chuyển sang UNREAD.')
+      }
+      study.status = 'UNREAD'
+      // openapi Study.completed_at: "Kết thúc chụp, đặt khi chuyển SCHEDULED → UNREAD" (khớp backend).
+      study.completed_at ??= now
+      break
+
+    case 'T3':
+      requireRole(isRadiologist, 'Chỉ BS CĐHA được mở ca để đọc.')
+      if (study.reading_user && userIdOf(study.reading_user) !== callerId) {
+        throw new ApiError(409, 'STUDY_LOCKED_BY_ANOTHER', 'Ca chụp đang được mở đọc bởi bác sĩ khác.')
+      }
+      study.status = 'READING'
+      study.reading_user = userRef(callerId)
+      // started_at/completed_at là thời gian CHỤP — T3 (mở đọc) không đặt started_at (khớp backend).
+      // Chỉ tạo DRAFT v1 khi chưa có báo cáo; bản RETURNED/DRAFT có sẵn giữ nguyên trạng thái.
+      if (!report) report = newDraftReport(studyId, 1, callerId)
+      else if (report.status === 'DRAFT') report.created_by = userRef(callerId)
+      break
+
+    case 'T4':
+      if (!isAdmin) {
+        requireRole(isRadiologist, 'Không có quyền giải phóng khóa hoặc bỏ dở ca chụp.')
+        requireReadingHolder(study, callerId, 'Chỉ người đang giữ ca được bỏ dở.')
+      }
+      requireReason(body.reason, 'T4 (bỏ dở) bắt buộc có lý do.')
+      study.status = 'UNREAD'
+      study.reading_user = null
+      break
+
+    case 'T5':
+      requireRole(isRadiologist, 'Chỉ BS CĐHA được chốt đọc ca chụp.')
+      requireReadingHolder(study, callerId, 'Chỉ người đang giữ ca được chốt đọc.')
+      if (!report || !report.technique?.trim() || !report.conclusion?.trim()) {
+        throw new ApiError(422, 'REPORT_INCOMPLETE', 'Kỹ thuật và kết luận không được để trống khi chốt đọc.')
+      }
+      study.status = 'READ'
+      report.status = 'FINAL'
+      break
+
+    case 'T6':
+      requireRole(isApprover, 'Chỉ BS duyệt được mở ca để duyệt.')
+      requireApproverNotReader(study, report, callerId)
+      study.status = 'APPROVING'
+      study.approving_user = userRef(callerId)
+      break
+
+    case 'T7':
+      if (isAdmin && !isApprover) {
+        throw new ApiError(403, 'ADMIN_CANNOT_APPROVE', 'Admin không được duyệt báo cáo.')
+      }
+      requireRole(isApprover, 'Chỉ BS duyệt được duyệt ca chụp.')
+      requireApprovingHolder(study, callerId, 'Chỉ người đã mở duyệt được duyệt ca chụp này.')
+      requireApproverNotReader(study, report, callerId)
+      if (!report) {
+        throw new ApiError(422, 'REPORT_INCOMPLETE', 'Ca chụp chưa có báo cáo, không thể duyệt.')
+      }
+      study.status = 'APPROVED'
+      // Không ghi đè completed_at (thời gian chụp, đặt ở T2) — khớp backend.
+      report.status = 'APPROVED'
+      report.approved_by = userRef(callerId)
+      report.approved_at = now
+      break
+
+    case 'T8':
+      requireRole(isApprover, 'Chỉ BS duyệt được trả lại ca chụp để sửa.')
+      requireApprovingHolder(study, callerId, 'Chỉ người đang mở duyệt được trả lại ca chụp này.')
+      requireReason(body.reason, 'T8 (trả lại) bắt buộc có lý do.')
+      study.status = 'READING'
+      study.approving_user = null
+      if (report) report.status = 'RETURNED'
+      break
+
+    case 'T9':
+      requireRole(isAdmin || isApprover, 'Chỉ Admin hoặc BS duyệt được mở lại ca đã duyệt.')
+      requireReason(body.reason, 'T9 (mở lại ca đã duyệt) bắt buộc có lý do.')
+      study.status = 'READING'
+      study.approving_user = null
+      // Giữ completed_at: đó là thời gian kết thúc chụp, không phải thời điểm duyệt (khớp backend).
+      if (report) {
+        const authorId = userIdOf(study.reading_user) ?? callerId
+        report = newDraftReport(studyId, report.version + 1, authorId, report)
+      }
+      break
+
+    case 'T10':
+      requireRole(isAdmin || isTech, 'Chỉ Admin và KTV được hủy ca chụp.')
+      if (study.study_instance_uid) {
+        throw new ApiError(
+          422, 'CANNOT_CANCEL_STUDY_WITH_IMAGE',
+          'Không thể hủy ca chụp đã có ảnh trong PACS (study_instance_uid khác null).')
+      }
+      requireReason(body.reason, 'T10 (hủy ca chụp) bắt buộc có lý do.')
+      study.status = 'CANCELLED'
+      break
+
+    default:
+      throw new ApiError(409, 'INVALID_TRANSITION', `Không cho phép chuyển trạng thái từ ${from} sang ${to}.`)
+  }
+
+  const entry: StatusHistoryEntryDto = {
+    id: historySeq++,
+    study_id: studyId,
+    from_status: from,
+    to_status: to,
+    transition_code: transition.code,
+    changed_by: userRef(callerId),
+    changed_at: now,
+    reason: body.reason?.trim() || null,
+    note: body.note?.trim() || null,
+  }
+  history.push(entry)
+
+  return { study, history_entry: entry, report: report ?? null }
+}
+
+/* --------------------------- Ghi dữ liệu bệnh nhân / chỉ định / ca chụp (Task 7) */
+
+const str = (v: unknown): string | null => {
+  if (typeof v !== 'string') return null
+  const t = v.trim()
+  return t === '' ? null : t
+}
+
+function requireFields(body: Record<string, unknown>, fields: string[]) {
+  const missing = fields.filter(f => str(body[f]) == null && body[f] == null)
+  if (missing.length) {
+    throw new ApiError(
+      400, 'VALIDATION_ERROR', 'Request không hợp lệ.',
+      missing.map(f => ({ field: f, issue: 'bắt buộc' })))
+  }
+}
+
+/**
+ * Mã bệnh nhân tự sinh — khớp `rule.PatientCodeGenerator` backend: "BN" + YYYYMMDD + 4 chữ số,
+ * tăng dần theo thứ tự bệnh nhân tạo trong ngày. Mock chạy một luồng nên lấy số lớn nhất + 1.
+ */
+export function nextMockPatientCode(existing: readonly string[], now: Date = new Date()): string {
+  const pad = (n: number, w = 2) => String(n).padStart(w, '0')
+  const prefix = `BN${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`
+  const used = existing
+    .filter(c => c.startsWith(prefix) && /^\d{4}$/.test(c.slice(prefix.length)))
+    .map(c => Number(c.slice(prefix.length)))
+  const next = (used.length ? Math.max(...used) : 0) + 1
+  if (next > 9999) {
+    throw new ApiError(409, 'PATIENT_CODE_SEQUENCE_EXHAUSTED', 'Đã hết số mã bệnh nhân trong ngày.')
+  }
+  return prefix + pad(next, 4)
+}
+
+function createPatient(body: Record<string, unknown>) {
+  // Khớp PatientCreateRequest backend: bắt buộc họ tên, giới tính, số điện thoại; KHÔNG nhận
+  // patient_code từ client nữa (hệ thống tự cấp).
+  requireFields(body, ['full_name', 'dob_precision', 'gender', 'phone'])
+  const phone = str(body.phone)!
+  if (!/^0\d{9,10}$/.test(phone)) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Request không hợp lệ.', [
+      { field: 'phone', issue: 'số điện thoại phải gồm 10-11 chữ số, bắt đầu bằng 0' },
+    ])
+  }
+  const code = nextMockPatientCode(patients.map(p => p.patient_code))
+
+  const bhxh = str(body.social_insurance_no)
+  if (bhxh && patients.some(p => p.social_insurance_no === bhxh)) {
+    throw new ApiError(
+      409, 'PATIENT_SUSPECTED_DUPLICATE',
+      `Mã BHXH "${bhxh}" đã gắn với một bệnh nhân khác — cần đối chiếu trước khi tạo.`)
+  }
+
+  const created = {
+    id: patientSeq++,
+    patient_code: code,
+    his_patient_id: null,
+    full_name: str(body.full_name)!,
+    date_of_birth: str(body.date_of_birth),
+    dob_precision: (str(body.dob_precision) ?? 'DAY') as 'DAY' | 'MONTH' | 'YEAR',
+    gender: (str(body.gender) ?? 'U') as 'M' | 'F' | 'O' | 'U',
+    social_insurance_no: bhxh,
+    phone,
+    address: str(body.address),
+    health_check_code: null,
+  }
+  patients.push(created)
+  return patientDto(created.id)
+}
+
+function updatePatient(patientId: number, body: Record<string, unknown>) {
+  const patient = patients.find(p => p.id === patientId)
+  if (!patient) throw new ApiError(404, 'PATIENT_NOT_FOUND', 'Không tìm thấy bệnh nhân.')
+
+  // Khớp PatientServiceImpl.update: ngoài ADMIN/TECHNICIAN, gửi BẤT KỲ trường định danh nào
+  // (khác null) là bị từ chối — kể cả khi giá trị không đổi. Frontend vì vậy chỉ gửi trường đã đổi.
+  const identityFields = ['full_name', 'date_of_birth', 'dob_precision', 'gender', 'social_insurance_no']
+  if (!hasRole('ADMIN') && !hasRole('TECHNICIAN') && identityFields.some(f => body[f] != null)) {
+    throw new ApiError(403, 'FORBIDDEN', 'CLINICIAN không được sửa các trường định danh bệnh nhân (D24).')
+  }
+  const bhxh = str(body.social_insurance_no)
+  if (bhxh && patients.some(p => p.id !== patientId && p.social_insurance_no === bhxh)) {
+    throw new ApiError(
+      409, 'PATIENT_SUSPECTED_DUPLICATE',
+      `Mã BHXH "${bhxh}" đã gắn với một bệnh nhân khác — cần đối chiếu.`)
+  }
+
+  // PATCH là cập nhật từng phần: chỉ ghi đè trường thực sự được gửi lên.
+  if ('full_name' in body && str(body.full_name)) patient.full_name = str(body.full_name)!
+  if ('date_of_birth' in body) patient.date_of_birth = str(body.date_of_birth)
+  if ('dob_precision' in body && str(body.dob_precision)) {
+    patient.dob_precision = str(body.dob_precision) as 'DAY' | 'MONTH' | 'YEAR'
+  }
+  if ('gender' in body && str(body.gender)) patient.gender = str(body.gender) as 'M' | 'F' | 'O' | 'U'
+  if ('social_insurance_no' in body) patient.social_insurance_no = str(body.social_insurance_no)
+  if ('phone' in body) patient.phone = str(body.phone)
+  if ('address' in body) patient.address = str(body.address)
+  return patientDto(patient.id)
+}
+
+function pad2(n: number) {
+  return String(n).padStart(2, '0')
+}
+
+function nextOrderCode(now: Date) {
+  const prefix = `PH${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}`
+  const seq = orders.filter(o => o.order_code.startsWith(prefix)).length + 1
+  return `${prefix}${String(seq).padStart(3, '0')}`
+}
+
+function nextAccessionNumber(now: Date) {
+  const prefix = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}`
+  const seq = studies.filter(s => s.accession_number.startsWith(prefix)).length + 1
+  return `${prefix}${String(seq).padStart(5, '0')}`
+}
+
+function buildStudy(orderId: number, body: Record<string, unknown>): StudyDto {
+  const serviceItemId = Number(body.service_item_id)
+  if (!SERVICE_ITEMS.some(s => s.id === serviceItemId)) {
+    throw new ApiError(422, 'STUDY_SERVICE_ITEM_NOT_FOUND', 'Dịch vụ chụp không tồn tại.')
+  }
+  const deviceId = body.device_id == null ? null : Number(body.device_id)
+  if (deviceId != null && !DEVICES.some(d => d.id === deviceId)) {
+    throw new ApiError(422, 'STUDY_DEVICE_NOT_FOUND', 'Máy chụp không tồn tại.')
+  }
+  const now = new Date()
+  const study: StudyDto = {
+    id: studySeq++,
+    accession_number: nextAccessionNumber(now),
+    order_id: orderId,
+    service_item_id: serviceItemId,
+    device_id: deviceId,
+    status: 'SCHEDULED',
+    study_instance_uid: null,
+    scheduled_at: str(body.scheduled_at) ?? now.toISOString(),
+    started_at: null,
+    completed_at: null,
+    due_at: null,
+    performed_by: null,
+    reading_user: null,
+    approving_user: null,
+  }
+  studies.push(study)
+  history.push({
+    id: historySeq++,
+    study_id: study.id,
+    from_status: null,
+    to_status: 'SCHEDULED',
+    changed_by: userRef(currentUserId!),
+    changed_at: now.toISOString(),
+    reason: null,
+    note: null,
+  })
+  return study
+}
+
+function createImagingOrder(body: Record<string, unknown>) {
+  requireFields(body, ['patient_id', 'ordering_department_id', 'ordering_doctor_name', 'patient_class'])
+  const patientId = Number(body.patient_id)
+  if (!patients.some(p => p.id === patientId)) {
+    throw new ApiError(422, 'IMAGING_ORDER_PATIENT_NOT_FOUND', 'Bệnh nhân không tồn tại.')
+  }
+  const departmentId = Number(body.ordering_department_id)
+  if (!DEPARTMENTS.some(d => d.id === departmentId)) {
+    throw new ApiError(422, 'IMAGING_ORDER_DEPARTMENT_NOT_FOUND', 'Khoa chỉ định không tồn tại.')
+  }
+  const studyBodies = Array.isArray(body.studies) ? (body.studies as Record<string, unknown>[]) : []
+  if (studyBodies.length === 0) {
+    throw new ApiError(
+      400, 'VALIDATION_ERROR', 'Chỉ định phải có ít nhất một ca chụp.',
+      [{ field: 'studies', issue: 'không được rỗng' }])
+  }
+
+  const now = new Date()
+  const order = {
+    id: orderSeq++,
+    order_code: nextOrderCode(now),
+    patient_id: patientId,
+    visit_code: str(body.visit_code),
+    source: 'MANUAL' as const,
+    his_order_id: null,
+    sync_status: 'NOT_SYNCED' as const,
+    ordering_department_id: departmentId,
+    ordering_doctor_name: str(body.ordering_doctor_name)!,
+    patient_class: (str(body.patient_class) ?? 'OUTPATIENT') as 'INPATIENT' | 'OUTPATIENT',
+    room: str(body.room),
+    bed: str(body.bed),
+    clinical_diagnosis: str(body.clinical_diagnosis),
+    ordered_at: str(body.ordered_at) ?? now.toISOString(),
+  }
+  orders.push(order)
+  for (const sb of studyBodies) buildStudy(order.id, sb)
+  return order
+}
+
+function updateImagingOrder(orderId: number, body: Record<string, unknown>) {
+  const order = orders.find(o => o.id === orderId)
+  if (!order) throw new ApiError(404, 'IMAGING_ORDER_NOT_FOUND', 'Không tìm thấy chỉ định.')
+
+  if ('visit_code' in body) order.visit_code = str(body.visit_code)
+  if ('ordering_doctor_name' in body && str(body.ordering_doctor_name)) {
+    order.ordering_doctor_name = str(body.ordering_doctor_name)!
+  }
+  if ('ordering_department_id' in body && body.ordering_department_id != null) {
+    const departmentId = Number(body.ordering_department_id)
+    if (!DEPARTMENTS.some(d => d.id === departmentId)) {
+      throw new ApiError(422, 'IMAGING_ORDER_DEPARTMENT_NOT_FOUND', 'Khoa chỉ định không tồn tại.')
+    }
+    order.ordering_department_id = departmentId
+  }
+  if ('patient_class' in body && str(body.patient_class)) {
+    order.patient_class = str(body.patient_class) as 'INPATIENT' | 'OUTPATIENT'
+  }
+  if ('room' in body) order.room = str(body.room)
+  if ('bed' in body) order.bed = str(body.bed)
+  if ('clinical_diagnosis' in body) order.clinical_diagnosis = str(body.clinical_diagnosis)
+  return order
+}
+
+function addStudyToOrder(orderId: number, body: Record<string, unknown>) {
+  const order = orders.find(o => o.id === orderId)
+  if (!order) throw new ApiError(404, 'IMAGING_ORDER_NOT_FOUND', 'Không tìm thấy chỉ định.')
+  requireFields(body, ['service_item_id'])
+  return buildStudy(orderId, body)
+}
+
+/** `PATCH /studies/{id}` theo openapi `StudyUpdate`; `status` không đổi được ở đây. */
+function updateStudy(studyId: number, body: Record<string, unknown>) {
+  const study = studies.find(s => s.id === studyId)
+  if (!study) throw new ApiError(404, 'STUDY_NOT_FOUND', 'Không tìm thấy ca chụp.')
+
+  // Khớp StudyServiceImpl.update: chỉ TECHNICIAN/ADMIN được đặt study_instance_uid.
+  if (body.study_instance_uid != null && !hasRole('ADMIN') && !hasRole('TECHNICIAN')) {
+    throw new ApiError(403, 'FORBIDDEN', 'Chỉ KTV và Admin được đặt study_instance_uid.')
+  }
+
+  if ('service_item_id' in body && body.service_item_id != null) {
+    const id = Number(body.service_item_id)
+    if (!SERVICE_ITEMS.some(s => s.id === id)) {
+      throw new ApiError(422, 'STUDY_SERVICE_ITEM_NOT_FOUND', 'Dịch vụ chụp không tồn tại.')
+    }
+    study.service_item_id = id
+  }
+  if ('device_id' in body) {
+    const id = body.device_id == null || body.device_id === '' ? null : Number(body.device_id)
+    if (id != null && !DEVICES.some(d => d.id === id)) {
+      throw new ApiError(422, 'STUDY_DEVICE_NOT_FOUND', 'Máy chụp không tồn tại.')
+    }
+    study.device_id = id
+  }
+  if ('scheduled_at' in body && str(body.scheduled_at)) study.scheduled_at = str(body.scheduled_at)!
+  if ('study_instance_uid' in body) study.study_instance_uid = str(body.study_instance_uid)
+  return study
+}
+
+function listImagingOrders(query: Record<string, QueryValue>) {
+  const text = (v: QueryValue) => (v == null ? '' : String(v).trim().toLowerCase())
+  const orderCode = text(query.order_code)
+  const patientCode = text(query.patient_code)
+
+  const matched = orders.filter(o => {
+    if (orderCode && !o.order_code.toLowerCase().includes(orderCode)) return false
+    if (patientCode) {
+      const p = patients.find(x => x.id === o.patient_id)
+      if (!p || !p.patient_code.toLowerCase().includes(patientCode)) return false
+    }
+    return true
+  })
+
+  const page = Number(query.page ?? 1)
+  const pageSize = Number(query.page_size ?? 20)
+  return {
+    page,
+    page_size: pageSize,
+    total: matched.length,
+    items: matched.slice((page - 1) * pageSize, page * pageSize),
+  }
+}
+
+function listPatients(query: Record<string, QueryValue>) {
+  const text = (v: QueryValue) => (v == null ? '' : String(v).trim().toLowerCase())
+  const q = text(query.q)
+  const code = text(query.patient_code)
+  const name = text(query.full_name)
+  const bhxh = text(query.social_insurance_no)
+
+  const matched = patients
+    .filter(p => {
+      // `q` tim CHUNG: khop ma HOAC ho ten HOAC BHXH — giong `PatientDaoImpl` cua backend
+      // (cb.or tren patientCode / fullName / socialInsuranceNo).
+      if (q) {
+        const hit = p.patient_code.toLowerCase().includes(q)
+          || p.full_name.toLowerCase().includes(q)
+          || (p.social_insurance_no ?? '').toLowerCase().includes(q)
+        if (!hit) return false
+      }
+      if (code && !p.patient_code.toLowerCase().includes(code)) return false
+      if (name && !p.full_name.toLowerCase().includes(name)) return false
+      if (bhxh && !(p.social_insurance_no ?? '').toLowerCase().includes(bhxh)) return false
+      return true
+    })
+    .map(p => patientDto(p.id))
+
+  const page = Number(query.page ?? 1)
+  const pageSize = Number(query.page_size ?? 20)
+  return {
+    page,
+    page_size: pageSize,
+    total: matched.length,
+    items: matched.slice((page - 1) * pageSize, page * pageSize),
+  }
+}
+
+/* ------------------------------------------------------------------- Client */
+
+export function createMockClient(): HttpClient {
+  async function handle(req: HttpRequest): Promise<unknown> {
+    await delay()
+    const { method, path } = req
+    const query = req.query ?? {}
+    let m: Record<string, string> | null
+
+    if (method === 'POST' && path === '/auth/login') {
+      const { username, password } = req.body as { username: string; password: string }
+      const user = USERS.find(u => u.username === username.trim().toLowerCase())
+      if (!user || password !== DEMO_PASSWORD) {
+        throw new ApiError(401, 'UNAUTHORIZED', 'Tên đăng nhập hoặc mật khẩu không đúng.')
+      }
+      currentUserId = user.id
+      const res: LoginResponseDto = {
+        access_token: `mock.${user.username}.${Date.now()}`,
+        token_type: 'Bearer',
+        expires_in: 3600,
+        user,
+      }
+      return res
+    }
+
+    if (method === 'POST' && path === '/auth/logout') {
+      currentUserId = null
+      return undefined
+    }
+
+    if (method === 'GET' && path === '/auth/me') {
+      requireAuth()
+      return USERS.find(u => u.id === currentUserId)!
+    }
+
+    requireAuth()
+
+    if (method === 'GET' && path === '/departments') return DEPARTMENTS
+    if (method === 'GET' && path === '/devices') return DEVICES
+    if (method === 'GET' && path === '/rooms') {
+      const dept = query.department_id == null ? null : Number(query.department_id)
+      return ROOMS.filter(r => dept == null || r.department_id === dept)
+    }
+    if (method === 'GET' && path === '/service-items') return SERVICE_ITEMS
+
+    /* ------------------------------- Ghi dữ liệu: bệnh nhân và chỉ định (Task 7) */
+
+    if (method === 'POST' && path === '/patients') {
+      return createPatient(req.body as Record<string, unknown>)
+    }
+
+    if ((m = matchPath('/patients/:id', path)) && method === 'PATCH') {
+      return updatePatient(Number(m.id), req.body as Record<string, unknown>)
+    }
+
+    if (method === 'POST' && path === '/imaging-orders') {
+      return createImagingOrder(req.body as Record<string, unknown>)
+    }
+
+    if ((m = matchPath('/imaging-orders/:id', path)) && method === 'PATCH') {
+      return updateImagingOrder(Number(m.id), req.body as Record<string, unknown>)
+    }
+
+    if ((m = matchPath('/imaging-orders/:id/studies', path)) && method === 'POST') {
+      return addStudyToOrder(Number(m.id), req.body as Record<string, unknown>)
+    }
+
+    if ((m = matchPath('/studies/:id', path)) && method === 'PATCH') {
+      return updateStudy(Number(m.id), req.body as Record<string, unknown>)
+    }
+
+    if (method === 'GET' && path === '/imaging-orders') {
+      return listImagingOrders(query)
+    }
+
+    if (method === 'GET' && path === '/patients') {
+      return listPatients(query)
+    }
+
+    if (method === 'GET' && path === '/studies') return listStudies(query)
+
+    if (method === 'GET' && path === '/studies/status-counts') {
+      const by: Record<string, number> = {}
+      for (const s of studies) by[s.status] = (by[s.status] ?? 0) + 1
+      const res: StatusCountsDto = { total: studies.length, by_status: by }
+      return res
+    }
+
+    if ((m = matchPath('/studies/:id/status-history', path)) && method === 'GET') {
+      const id = Number(m.id)
+      return history.filter(h => h.study_id === id).sort((a, b) => b.id - a.id)
+    }
+
+    if ((m = matchPath('/studies/:id/reports/current', path))) {
+      const id = Number(m.id)
+      if (method === 'GET') {
+        const r = currentReportOf(id)
+        if (!r) throw new ApiError(404, 'REPORT_NOT_FOUND', 'Ca chụp chưa có báo cáo.')
+        return r
+      }
+      if (method === 'PUT') {
+        // Cùng thứ tự kiểm với ReportServiceImpl.updateCurrent của backend.
+        const study = studies.find(s => s.id === id)
+        if (!study) throw new ApiError(404, 'STUDY_NOT_FOUND', 'Không tìm thấy ca chụp.')
+        const r = currentReportOf(id)
+        if (!r) throw new ApiError(404, 'REPORT_NOT_FOUND', `Ca chụp id=${id} chưa có báo cáo.`)
+        if (study.reading_user?.id == null || study.reading_user.id !== currentUserId) {
+          throw new ApiError(403, 'REPORT_NOT_HOLDER', 'Chỉ người đang giữ ca (đang đọc) được lưu báo cáo.')
+        }
+        if (study.status !== 'READING') {
+          throw new ApiError(409, 'STUDY_NOT_READING', 'Ca chụp không ở trạng thái READING.')
+        }
+        if (r.status !== 'DRAFT' && r.status !== 'RETURNED') {
+          throw new ApiError(409, 'REPORT_NOT_DRAFT', 'Báo cáo hiện hành không còn là DRAFT hoặc RETURNED.')
+        }
+        const body = req.body as ReportWriteDto
+        r.technique = body.technique ?? null
+        r.findings = body.findings ?? null
+        r.diagnosis = body.diagnosis ?? null
+        r.conclusion = body.conclusion ?? null
+        r.recommendation = body.recommendation ?? null
+        return r
+      }
+    }
+
+    if ((m = matchPath('/studies/:id/transitions', path)) && method === 'POST') {
+      return applyTransition(Number(m.id), req.body as TransitionRequestDto)
+    }
+
+    if ((m = matchPath('/studies/:id/viewer-link', path)) && method === 'GET') {
+      const id = Number(m.id)
+      const s = studies.find(x => x.id === id)
+      if (!s) throw new ApiError(404, 'STUDY_NOT_FOUND', 'Không tìm thấy ca chụp.')
+      if (!s.study_instance_uid) {
+        throw new ApiError(422, 'STUDY_NO_DICOM_IMAGE', 'Ca chụp chưa có ảnh trong PACS (study_instance_uid is null).')
+      }
+      const base = import.meta.env.VITE_OHIF_BASE_URL || 'http://localhost:8043'
+      // UID phai nam trong PATH ("/viewer/<uid>"), KHONG phai query string ("?StudyInstanceUIDs=").
+      // Ban OHIF dang chay (ohif/viewer:v4.12.51.21579) dung route cu "ConnectedStandaloneRouting"
+      // (schema "servers.dicomWeb", xem deploy/docker/ohif-app-config.js) - route nay chi khop path
+      // "/viewer/:studyInstanceUids"; dang "?StudyInstanceUIDs=" roi ve route khac (doc file don le
+      // qua "?url="), gay loi "No URL was specified" (phat hien bang tay 2026-11-09, xem
+      // doc/07-pacs-dicom.md).
+      const viewerUrl = `${base.replace(/\/$/, '')}/viewer/${s.study_instance_uid}`
+      const order = orders.find(o => o.id === s.order_id)
+      console.info('[mock] audit_log VIEW_IMAGE', {
+        study_id: s.id,
+        patient_id: order?.patient_id ?? 1,
+        study_instance_uid: s.study_instance_uid,
+        viewer_url: viewerUrl,
+      })
+      return {
+        study_id: s.id,
+        patient_id: order?.patient_id ?? 1,
+        study_instance_uid: s.study_instance_uid,
+        viewer_url: viewerUrl,
+      }
+    }
+
+    if ((m = matchPath('/studies/:id', path)) && method === 'GET') {
+      const s = studies.find(x => x.id === Number(m!.id))
+      if (!s) throw new ApiError(404, 'STUDY_NOT_FOUND', 'Không tìm thấy ca chụp.')
+      return rowOf(s)
+    }
+
+    if ((m = matchPath('/patients/:id/print-events', path)) && method === 'POST') {
+      // Backend ghi audit_log action PRINT kem patient_id; mock chi ghi ra console de kiem chung.
+      const body = req.body as { study_id: number; sections: string[] }
+      const patient = patients.find(p => p.id === Number(m!.id))
+      if (!patient) throw new ApiError(404, 'PATIENT_NOT_FOUND', 'Không tìm thấy bệnh nhân.')
+      console.info('[mock] audit_log PRINT', {
+        patient_id: patient.id,
+        patient_code: patient.patient_code,
+        study_id: body.study_id,
+        sections: body.sections,
+      })
+      return undefined
+    }
+
+    if (method === 'POST' && path === '/patients/export-events') {
+      const body = req.body as {
+        target: 'PATIENTS' | 'STUDIES'
+        mode: 'EXPORT' | 'PRINT'
+        row_count?: number
+        patient_id?: number | null
+      }
+      if (body.patient_id != null && !patients.some(p => p.id === body.patient_id)) {
+        throw new ApiError(404, 'PATIENT_NOT_FOUND', 'Không tìm thấy bệnh nhân.')
+      }
+      console.info('[mock] audit_log EXPORT', {
+        target: body.target,
+        mode: body.mode,
+        row_count: body.row_count ?? 0,
+        patient_id: body.patient_id ?? null,
+      })
+      return undefined
+    }
+
+    if ((m = matchPath('/imaging-orders/:id/clinical-snapshot', path)) && method === 'GET') {
+      const id = Number(m.id)
+      const payload = CLINICAL_SNAPSHOTS[id]
+      if (!payload) {
+        throw new ApiError(404, 'CLINICAL_SNAPSHOT_NOT_FOUND', `Chỉ định id=${id} chưa có dữ liệu lâm sàng.`)
+      }
+      const res: ClinicalSnapshotDto = {
+        order_id: id,
+        source: 'SEED',
+        fetched_at: '2026-10-31T03:00:00Z',
+        payload: payload as unknown as Record<string, unknown>,
+      }
+      return res
+    }
+
+    throw new ApiError(404, 'NOT_FOUND', `Mock server chưa cài endpoint ${method} ${path}.`)
+  }
+
+  function escapeCsvCell(raw: string | number | null | undefined): string {
+    if (raw == null || raw === '') return ''
+    let val = String(raw)
+    const first = val.charAt(0)
+    if (first === '=' || first === '+' || first === '-' || first === '@') {
+      val = `'${val}`
+    }
+    if (val.includes(',') || val.includes('"') || val.includes('\n') || val.includes('\r')) {
+      return `"${val.replace(/"/g, '""')}"`
+    }
+    return val
+  }
+
+  function buildCsv(headers: string[], rows: (string | number | null | undefined)[][]): string {
+    const lines = [
+      headers.map(escapeCsvCell).join(','),
+      ...rows.map(r => r.map(escapeCsvCell).join(',')),
+    ]
+    return `\uFEFF${lines.join('\r\n')}\r\n`
+  }
+
+  function stampFileDate(): string {
+    const d = new Date()
+    const y = d.getFullYear()
+    const m = String(d.getMonth() + 1).padStart(2, '0')
+    const day = String(d.getDate()).padStart(2, '0')
+    return `${y}${m}${day}`
+  }
+
+  function formatAgeCell(age: number | null | undefined, approximate?: boolean): string {
+    if (age == null) return '—'
+    return approximate ? `~${age}` : String(age)
+  }
+
+  return {
+    request: <T,>(req: HttpRequest) => handle(req) as Promise<T>,
+    requestBlob: async (req: HttpRequest) => {
+      await delay()
+      requireAuth()
+      const query = req.query ?? {}
+
+      if (req.method === 'GET' && req.path === '/studies/export') {
+        const page = listStudies({ ...query, page: 1, page_size: 5000 })
+        const items = page.items
+        const distinctPatientIds = Array.from(new Set(items.map(r => r.patient.id)))
+        const singlePatientId = distinctPatientIds.length === 1 ? distinctPatientIds[0] : null
+
+        console.info('[mock] audit_log EXPORT', {
+          entity_type: 'STUDY',
+          row_count: items.length,
+          patient_id: singlePatientId,
+        })
+
+        const csv = buildCsv(
+          [
+            'STT', 'Mã hồ sơ', 'Trạng thái', 'Mã phiếu', 'Mã LSVV', 'Loại BN',
+            'Mã bệnh nhân', 'Họ tên', 'Ngày sinh', 'Tuổi', 'Giới tính', 'Số BHXH',
+            'Dịch vụ chỉ định', 'Modality', 'Bộ phận chụp', 'Máy chụp',
+            'Bác sĩ chỉ định', 'Chẩn đoán lâm sàng', 'Kết luận',
+            'Thời gian lên lịch', 'Thời gian bắt đầu', 'Thời gian hoàn thành',
+          ],
+          items.map((r, i) => [
+            i + 1,
+            r.study.accession_number,
+            r.study.status,
+            r.order.order_code,
+            r.order.visit_code,
+            r.order.patient_class,
+            r.patient.patient_code,
+            r.patient.full_name,
+            r.patient.date_of_birth,
+            formatAgeCell(r.patient.age, r.patient.age_approximate),
+            r.patient.gender,
+            r.patient.social_insurance_no,
+            r.service_item.name,
+            r.service_item.modality,
+            r.service_item.body_part,
+            r.device?.name ?? '',
+            r.order.ordering_doctor_name,
+            r.order.clinical_diagnosis,
+            r.report_summary?.conclusion ?? '',
+            r.study.scheduled_at,
+            r.study.started_at,
+            r.study.completed_at,
+          ]),
+        )
+        return {
+          blob: new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+          filename: `danh-sach-ca-chup_${stampFileDate()}.csv`,
+        }
+      }
+
+      if (req.method === 'GET' && req.path === '/patients/export') {
+        const q = String(query.q ?? '').trim().toLowerCase()
+        const code = String(query.patient_code ?? '').trim().toLowerCase()
+        const name = String(query.full_name ?? '').trim().toLowerCase()
+
+        const matched = patients.map(p => patientDto(p.id)).filter(p => {
+          if (code && !p.patient_code.toLowerCase().includes(code)) return false
+          if (name && !p.full_name.toLowerCase().includes(name)) return false
+          if (q) {
+            const hit = p.patient_code.toLowerCase().includes(q)
+              || p.full_name.toLowerCase().includes(q)
+              || (p.social_insurance_no ?? '').toLowerCase().includes(q)
+            if (!hit) return false
+          }
+          return true
+        })
+
+        const singlePatientId = matched.length === 1 ? matched[0].id : null
+        console.info('[mock] audit_log EXPORT', {
+          entity_type: 'PATIENT',
+          row_count: matched.length,
+          patient_id: singlePatientId,
+        })
+
+        const csv = buildCsv(
+          [
+            'STT', 'Mã bệnh nhân', 'Mã HIS', 'Họ tên', 'Ngày sinh',
+            'Độ chính xác NS', 'Tuổi', 'Giới tính', 'Số BHXH', 'Điện thoại', 'Địa chỉ',
+          ],
+          matched.map((p, i) => [
+            i + 1,
+            p.patient_code,
+            p.his_patient_id,
+            p.full_name,
+            p.date_of_birth,
+            p.dob_precision,
+            formatAgeCell(p.age, p.age_approximate),
+            p.gender,
+            p.social_insurance_no,
+            p.phone,
+            p.address,
+          ]),
+        )
+        return {
+          blob: new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+          filename: `danh-sach-benh-nhan_${stampFileDate()}.csv`,
+        }
+      }
+
+      throw new ApiError(
+        501,
+        'MOCK_NO_PDF',
+        'Mock server không dựng được PDF. Chuyển VITE_API_MODE=live để tải phiếu từ backend, hoặc dùng "In / Lưu PDF" của trình duyệt.',
+      )
+    },
+  }
+}

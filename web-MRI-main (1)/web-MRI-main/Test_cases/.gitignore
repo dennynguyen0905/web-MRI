@@ -1,0 +1,10 @@
+# Bao cao loi va anh chup man hinh: tai lieu lam viec, KHONG commit (theo yeu cau nhom test).
+# CANH BAO: thu muc nay khong duoc git theo doi nen se mat khi container bi thu hoi.
+# Hay tai ve may sau moi phien lam viec.
+reports/
+
+# Ket qua build cua Maven
+target/
+
+# Con sot lai tu thoi bo test con viet bang TypeScript (da chuyen sang Java 2026-12-03)
+node_modules/

@@ -1,0 +1,22 @@
+stateDiagram-v2
+    state "Chờ thực hiện (SCHEDULED)" as SCHEDULED
+    state "Chưa đọc (UNREAD)" as UNREAD
+    state "Đang đọc (READING)" as READING
+    state "Đọc xong (READ)" as READ
+    state "Đang duyệt (APPROVING)" as APPROVING
+    state "Duyệt xong (APPROVED)" as APPROVED
+    state "Đã hủy (CANCELLED)" as CANCELLED
+
+    [*] --> SCHEDULED: Nhận chỉ định từ HIS / thêm tay
+    SCHEDULED --> UNREAD: PACS nhận đủ ảnh (8 tuần, KTV xác nhận tay)
+    UNREAD --> READING: Bác sĩ mở ca
+    READING --> READ: Bác sĩ lưu report
+    READ --> APPROVING: Bác sĩ duyệt mở ca
+    APPROVING --> APPROVED: Duyệt
+    APPROVED --> [*]: Gửi kết quả về HIS
+
+    READING --> UNREAD: Bỏ dở (?)
+    APPROVING --> READING: Trả lại để sửa (?)
+    APPROVED --> READING: Mở lại khi phát hiện sai (?)
+    SCHEDULED --> CANCELLED: Hủy chỉ định (?)
+    CANCELLED --> [*]

@@ -1,0 +1,111 @@
+name: Frontend CI
+
+on:
+  # `Test_cases/**` phai co trong danh sach: job `test-cases` o duoi chay bo kiem thu nam trong
+  # thu muc do, nen neu thieu thi sua test ma CI khong chay lai — ai lam do ca bo test van thay
+  # CI xanh. Da gap that: commit chi sua `Test_cases/playwright.config.ts` khong kich hoat
+  # workflow nao.
+  push:
+    paths:
+      - "Frontend/**"
+      - "Test_cases/**"
+      - ".github/workflows/frontend-ci.yml"
+  pull_request:
+    paths:
+      - "Frontend/**"
+      - "Test_cases/**"
+      - ".github/workflows/frontend-ci.yml"
+
+# doc/14-devops-trien-khai.md muc 7: chua chay that tren GitHub (Backend/ va Frontend/ chua
+# commit vao git tinh den 2026-11-05 - xem README muc 7.2), chi chay thu local va dung cu phap
+# hop le. Node 22 - cung ly do chon o deploy/docker/frontend.Dockerfile (LTS thap nhat thoa dieu
+# kien engine cua Vite 7.1: ^20.19.0 || >=22.12.0).
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+
+      - name: npm ci
+        run: npm ci
+
+      - name: Lint (ESLint)
+        run: npx eslint .
+
+      - name: Test (Vitest)
+        run: npm run test
+
+      - name: Type-check + build (tsc -b && vite build)
+        run: npm run build
+
+  # Bo kiem thu chot cuoi (Test_cases/). Tu 2026-12-03 viet bang JAVA (JUnit 5 + Playwright for
+  # Java) thay cho TypeScript, theo yeu cau cua nhom truong. E2E chay tren mock mode cua Frontend
+  # nen KHONG can backend, MySQL hay Docker.
+  test-cases:
+    runs-on: ubuntu-latest
+    env:
+      # Container/runner chay locale POSIX; thieu dong nay thi tieng Viet trong loi bao that bai
+      # in ra thanh "Ch?a ??c", khop van dung nhung khong doc noi.
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+
+      # Playwright for Java KHONG co muc `webServer` nhu ban JavaScript, nen dev server do
+      # `Test_cases/src/test/java/com/vrris/qa/support/DevServer.java` tu khoi dong bang
+      # `npm run dev` trong thu muc Frontend. Phai cai phu thuoc cua Frontend truoc.
+      - name: npm ci (Frontend — can cho dev server cua E2E)
+        working-directory: Frontend
+        run: npm ci
+
+      # Runner khong co san Chromium cua Playwright. Dung CLI cua ban Node de tai dung ban
+      # chromium-1243 khop voi Playwright Java 1.63.0, roi tro `qa.chromium` vao do.
+      - name: Cai Chromium cho Playwright
+        run: npx --yes playwright@1.63.0 install --with-deps chromium
+
+      - name: E2E test (JUnit 5 + Playwright for Java, mock mode)
+        working-directory: Test_cases
+        # `qa.chromium` rong -> BaseE2ETest bo qua setExecutablePath va de Playwright tu tim
+        # trinh duyet trong `qa.browsersPath`. Tren runner, `playwright install` dat trinh duyet
+        # vao ~/.cache/ms-playwright chu khong phai /opt/pw-browsers (mac dinh cua container
+        # phat trien), nen phai tro lai cho dung.
+        run: >-
+          mvn --batch-mode --no-transfer-progress
+          -Dqa.chromium=
+          -Dqa.browsersPath="$HOME/.cache/ms-playwright"
+          test
+
+      - name: Luu bao cao khi that bai
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-cases-surefire-reports
+          path: |
+            Test_cases/target/surefire-reports/
+            Test_cases/target/vite-dev-server.log
+            Test_cases/reports/screenshots/
+          retention-days: 7
