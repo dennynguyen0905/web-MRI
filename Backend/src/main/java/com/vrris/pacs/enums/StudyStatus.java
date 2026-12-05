@@ -1,4 +1,4 @@
-package com.vrris.pacs.enu;
+package com.vrris.pacs.enums;
 
 /**
  * 7 trang thai ca chup theo README Phan 4 / doc/02-erd.md muc 4.5 / doc/03-state-machine.md muc 2.1.

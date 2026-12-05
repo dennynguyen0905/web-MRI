@@ -7,6 +7,7 @@ import { useAsync } from '@/shared/hooks/useAsync'
 import type { AppUser, WorklistRow } from '@/shared/lib/types'
 import { Button, Checkbox, Modal, cx } from '@/shared/ui/controls'
 import { Download, Printer, Warning } from '@/shared/ui/Icon'
+import { useToast } from '@/shared/ui/Toast'
 import { PRINT_SECTIONS, type PrintSection, downloadPrintDocument, logPrintEvent, saveBlob } from '../api/printApi'
 import { buildPrintHtml, printHtml } from '../lib/printSheet'
 
@@ -26,6 +27,7 @@ export function PrintModal({ open, onClose, row, user }: {
 }) {
   const [selected, setSelected] = useState<Set<PrintSection>>(new Set(['FUNCTIONAL']))
   const [busy, setBusy] = useState(false)
+  const toast = useToast()
   const [error, setError] = useState<string | null>(null)
 
   const orderId = row?.order.id ?? null
@@ -73,8 +75,11 @@ export function PrintModal({ open, onClose, row, user }: {
       // Ghi audit PRINT trước khi mở hộp thoại: in là mang dữ liệu bệnh nhân ra khỏi hệ thống.
       await logPrintEvent(row.patient.id, row.study.id, sections)
       printHtml(html)
+      toast.success('Đã mở hộp thoại in', [`${sections.length} phiếu — ${row.patient.fullName}`])
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không in được, thử lại.')
+      const message = err instanceof ApiError ? err.message : 'Không in được, thử lại.'
+      setError(message)
+      toast.error('Không in được phiếu', [message])
     } finally {
       setBusy(false)
     }
@@ -88,8 +93,11 @@ export function PrintModal({ open, onClose, row, user }: {
         const { blob, filename } = await downloadPrintDocument(row.patient.id, row.study.id, section)
         saveBlob(blob, filename)
       }
+      toast.success('Đã tải phiếu PDF', [`${sections.length} phiếu — ${row.patient.fullName}`])
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không tải được phiếu PDF từ máy chủ.')
+      const message = err instanceof ApiError ? err.message : 'Không tải được phiếu PDF từ máy chủ.'
+      setError(message)
+      toast.error('Không tải được phiếu PDF', [message])
     } finally {
       setBusy(false)
     }

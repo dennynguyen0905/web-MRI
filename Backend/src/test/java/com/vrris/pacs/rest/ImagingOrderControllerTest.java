@@ -6,14 +6,13 @@ import com.vrris.pacs.dao.ClinicalSnapshotDao;
 import com.vrris.pacs.dao.DepartmentDao;
 import com.vrris.pacs.dao.PatientDao;
 import com.vrris.pacs.dao.ServiceItemDao;
-import com.vrris.pacs.enu.AuditAction;
-import com.vrris.pacs.enu.AuditEntityType;
-import com.vrris.pacs.enu.DepartmentType;
-import com.vrris.pacs.enu.DobPrecision;
-import com.vrris.pacs.enu.Gender;
-import com.vrris.pacs.enu.Modality;
-import com.vrris.pacs.enu.SnapshotSource;
-import com.vrris.pacs.model.AuditLog;
+import com.vrris.pacs.enums.AuditAction;
+import com.vrris.pacs.enums.AuditEntityType;
+import com.vrris.pacs.enums.DepartmentType;
+import com.vrris.pacs.enums.DobPrecision;
+import com.vrris.pacs.enums.Gender;
+import com.vrris.pacs.enums.Modality;
+import com.vrris.pacs.enums.SnapshotSource;
 import com.vrris.pacs.model.ClinicalSnapshot;
 import com.vrris.pacs.model.Department;
 import com.vrris.pacs.model.Patient;
@@ -176,6 +175,50 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
+    /**
+     * Khoa nguon cua audit_log.patient_id cho chi dinh chup: tu 2026-12-05 AuditLogAspect khong con
+     * suy ra patient_id bang reflection tu DTO tra ve - service phai goi
+     * AuditContext.recordPatientId(...). Khong co test nay thi bo nhanh suy luan di se khong co gi
+     * bao do neu service quen goi.
+     */
+    @Test
+    void create_va_get_chi_dinh_deu_ghi_audit_log_kem_patient_id() throws Exception {
+        Map<String, Object> study = new LinkedHashMap<>();
+        study.put("service_item_id", serviceItemId);
+        study.put("scheduled_at", "2026-11-10T08:00:00");
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("patient_id", patientId);
+        body.put("ordering_department_id", departmentId);
+        body.put("ordering_doctor_name", "BS Nguyen Van A");
+        body.put("patient_class", "OUTPATIENT");
+        body.put("studies", List.of(study));
+
+        String created = mockMvc.perform(post("/imaging-orders")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        Long orderId = objectMapper.readTree(created).get("id").asLong();
+
+        Integer createLogs = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM audit_log WHERE action = 'CREATE' AND entity_type = 'IMAGING_ORDER' "
+                        + "AND patient_id = ? AND actor_username = 'admin'",
+                Integer.class, patientId);
+        assertThat(createLogs).isEqualTo(1);
+
+        mockMvc.perform(get("/imaging-orders/" + orderId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk());
+
+        Integer readLogs = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM audit_log WHERE action = 'READ' AND entity_type = 'IMAGING_ORDER' "
+                        + "AND patient_id = ? AND actor_username = 'admin'",
+                Integer.class, patientId);
+        assertThat(readLogs).isEqualTo(1);
+    }
+
     @Test
     void get_tra_404_khi_khong_tim_thay() throws Exception {
         mockMvc.perform(get("/imaging-orders/999999")
@@ -235,14 +278,14 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
         Long orderId = ((Number) objectMapper.readValue(response, Map.class).get("id")).longValue();
 
         Map<String, Object> updateBody = new LinkedHashMap<>();
-        updateBody.put("room", "P302");
+        updateBody.put("clinical_diagnosis", "Chan doan cap nhat");
 
         mockMvc.perform(patch("/imaging-orders/" + orderId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(updateBody)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.room").value("P302"))
+                .andExpect(jsonPath("$.clinical_diagnosis").value("Chan doan cap nhat"))
                 .andExpect(jsonPath("$.ordering_doctor_name").value("BS Nguyen Van A"));
     }
 
@@ -283,6 +326,30 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.studies.length()").value(2));
     }
 
+    /**
+     * Cung ly do voi create_va_get_...: tu 2026-12-05 patient_id cua audit_log phai do service khai
+     * bao, khong con duoc AuditLogAspect suy ra tu ImagingOrderResponse tra ve.
+     */
+    @Test
+    void update_chi_dinh_ghi_audit_log_UPDATE_kem_patient_id() throws Exception {
+        Long orderId = createOrder(adminToken, "BS Nguyen Van A");
+
+        Map<String, Object> updateBody = new LinkedHashMap<>();
+        updateBody.put("clinical_diagnosis", "Chan doan cap nhat");
+
+        mockMvc.perform(patch("/imaging-orders/" + orderId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updateBody)))
+                .andExpect(status().isOk());
+
+        Integer updateLogs = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM audit_log WHERE action = 'UPDATE' AND entity_type = 'IMAGING_ORDER' "
+                        + "AND patient_id = ? AND actor_username = 'admin'",
+                Integer.class, patientId);
+        assertThat(updateLogs).isEqualTo(1);
+    }
+
     /* -------------------------------------------------- GET /imaging-orders/{id}/clinical-snapshot (IN-11) */
 
     @Test
@@ -298,10 +365,14 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.payload.overview.chieu_cao").value("170"))
                 .andExpect(jsonPath("$.payload.labs").isArray());
 
+        // patient_id: doc thong tin lam sang cua benh nhan thi audit_log phai co patient_id
+        // (nguyen tac bat bien). Truoc 2026-12-05 cot nay la NULL o duong nay - khong DTO nao trong
+        // chuoi mang truong "patientId" de AuditLogAspect bam vao bang reflection.
         boolean audited = auditLogDao.findAll().stream().anyMatch(log ->
                 AuditAction.READ == log.getAction()
                         && AuditEntityType.CLINICAL_SNAPSHOT == log.getEntityType()
                         && orderId.equals(log.getEntityId())
+                        && patientId.equals(log.getPatientId())
                         && "admin".equals(log.getActorUsername()));
         assertThat(audited).isTrue();
     }

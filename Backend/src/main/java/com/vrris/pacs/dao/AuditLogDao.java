@@ -1,7 +1,7 @@
 package com.vrris.pacs.dao;
 
-import com.vrris.pacs.enu.AuditAction;
-import com.vrris.pacs.enu.AuditEntityType;
+import com.vrris.pacs.enums.AuditAction;
+import com.vrris.pacs.enums.AuditEntityType;
 import com.vrris.pacs.model.AuditLog;
 
 import java.time.LocalDateTime;

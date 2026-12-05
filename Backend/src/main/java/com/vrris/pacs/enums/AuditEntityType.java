@@ -1,4 +1,4 @@
-package com.vrris.pacs.enu;
+package com.vrris.pacs.enums;
 
 /**
  * Loai doi tuong bi tac dong trong mot dong audit_log (cot "audit_log.entity_type", doc/02-erd.md
@@ -17,5 +17,6 @@ public enum AuditEntityType {
     CLINICAL_SNAPSHOT,  // 4
     IDENTITY_CONFLICT,  // 5
     APP_USER,           // 6
-    AUDIT_LOG           // 7
+    AUDIT_LOG,          // 7
+    BED_ASSIGNMENT      // 8 - xep/chuyen/tra giuong (doc/17-quan-ly-buong-giuong.md)
 }

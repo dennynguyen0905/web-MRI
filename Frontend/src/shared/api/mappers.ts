@@ -1,12 +1,12 @@
 /** Đổi DTO snake_case của API sang kiểu miền camelCase. Một chiều: API → app. */
 import type {
-  AppUser, Department, Device, ImagingOrder, Page, Patient, Report, ReportSummary, ServiceItem,
+  AppUser, Bed, Department, Device, ImagingOrder, Page, Patient, Report, ReportSummary, Room, ServiceItem,
   StatusCounts, StatusHistoryEntry, Study, StudyStatus, UserRef, WorklistRow,
 } from '../lib/types'
 import { STATUS_ORDER } from '../lib/status'
 import type {
-  CurrentUserDto, DepartmentDto, DeviceDto, ImagingOrderDto, PageDto, PatientDto, ReportDto,
-  ReportSummaryDto, ServiceItemDto, StatusCountsDto, StatusHistoryEntryDto, StudyDto, UserRefDto,
+  BedDto, CurrentUserDto, DepartmentDto, DeviceDto, ImagingOrderDto, PageDto, PatientDto, ReportDto,
+  ReportSummaryDto, RoomDto, ServiceItemDto, StatusCountsDto, StatusHistoryEntryDto, StudyDto, UserRefDto,
   WorklistRowDto,
 } from './dto'
 
@@ -51,6 +51,22 @@ export const toDepartment = (d: DepartmentDto): Department => ({
   parentId: nz(d.parent_id),
   type: d.type,
   sortOrder: d.sort_order,
+})
+
+export const toRoom = (d: RoomDto): Room => ({
+  id: d.id,
+  code: d.code,
+  floorNo: d.floor_no,
+  departmentId: d.department_id,
+  isFull: d.is_full,
+})
+
+export const toBed = (d: BedDto): Bed => ({
+  id: d.id,
+  roomId: d.room_id,
+  code: d.code,
+  bedNo: d.bed_no,
+  isOccupied: d.is_occupied,
 })
 
 export const toDevice = (d: DeviceDto): Device => ({

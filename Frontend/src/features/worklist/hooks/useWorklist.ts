@@ -1,7 +1,7 @@
 import { useAsync } from '@/shared/hooks/useAsync'
-import type { Department, Device, Page, ServiceItem, StatusCounts, WorklistRow } from '@/shared/lib/types'
+import type { Bed, Department, Device, Page, Room, ServiceItem, StatusCounts, WorklistRow } from '@/shared/lib/types'
 import {
-  fetchDepartments, fetchDevices, fetchServiceItems, fetchStatusCounts, fetchWorklist,
+  fetchBeds, fetchDepartments, fetchDevices, fetchRooms, fetchServiceItems, fetchStatusCounts, fetchWorklist,
   type WorklistFilters,
 } from '../api/worklistApi'
 
@@ -42,5 +42,27 @@ export function useReferenceData() {
       return { departments, devices, serviceItems }
     },
     [],
+  )
+}
+
+/**
+ * Buồng của một khoa cho ô chọn Khoa → Buồng → Giường (`doc/17`). Chỉ gọi API khi `enabled` và đã
+ * có khoa. `reloadKey` tăng mỗi lần mở hộp thoại để cờ hết chỗ luôn mới — người khác có thể vừa xếp
+ * giường cuối cùng của buồng.
+ */
+export function useRooms(departmentId: number | null, enabled: boolean, reloadKey = 0) {
+  return useAsync<Room[]>(
+    signal => fetchRooms(departmentId, signal),
+    [departmentId, reloadKey],
+    { enabled: enabled && departmentId != null },
+  )
+}
+
+/** Giường của một buồng; xem {@link useRooms} về `enabled` và `reloadKey`. */
+export function useBeds(roomId: number | null, enabled: boolean, reloadKey = 0) {
+  return useAsync<Bed[]>(
+    signal => fetchBeds(roomId!, signal),
+    [roomId, reloadKey],
+    { enabled: enabled && roomId != null },
   )
 }

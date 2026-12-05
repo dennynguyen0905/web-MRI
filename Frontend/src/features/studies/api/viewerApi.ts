@@ -1,4 +1,5 @@
 import { api } from '@/shared/api/client'
+import type { ToastApi } from '@/shared/ui/Toast'
 import { registerOhifWindow } from '../lib/ohifWindowRegistry'
 
 export interface ViewerLinkDto {
@@ -31,17 +32,20 @@ export async function fetchViewerLink(studyId: number): Promise<ViewerLinkDto> {
  * chấp nhận vì OHIF là viewer do chính hệ thống kiểm soát, không phải trang ngoài — xem báo cáo
  * cuối của task nối kênh, mục "quyết định cần nhóm duyệt".
  */
-export async function openStudyViewer(studyId: number): Promise<void> {
+export async function openStudyViewer(studyId: number, notify: Pick<ToastApi, 'error' | 'warning'>): Promise<void> {
   try {
     const data = await fetchViewerLink(studyId)
     if (data.viewer_url) {
-      registerOhifWindow(window.open(data.viewer_url, '_blank'))
+      const opened = window.open(data.viewer_url, '_blank')
+      registerOhifWindow(opened)
+      // Trình duyệt chặn cửa sổ mới (popup blocker) thì `window.open` trả null: nói rõ thay vì im lặng.
+      if (!opened) notify.warning('Trình duyệt chặn cửa sổ xem ảnh', ['Cho phép cửa sổ bật lên cho trang này rồi bấm "Xem ảnh" lại.'])
     } else {
-      alert('Không nhận được đường dẫn xem ảnh từ máy chủ.')
+      notify.error('Không mở được viewer', ['Không nhận được đường dẫn xem ảnh từ máy chủ.'])
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Không thể mở viewer xem ảnh.'
-    alert(message)
+    notify.error('Không mở được viewer', [message])
   }
 }
 

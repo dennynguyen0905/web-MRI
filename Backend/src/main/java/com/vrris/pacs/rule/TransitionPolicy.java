@@ -1,6 +1,6 @@
 package com.vrris.pacs.rule;
 
-import com.vrris.pacs.enu.UserRole;
+import com.vrris.pacs.enums.UserRole;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -8,7 +8,7 @@ import java.util.Set;
 
 /**
  * Luat "ai duoc thuc hien buoc chuyen Tx va can dieu kien gi" (doc/03-state-machine.md muc 2.2,
- * 2.4, 2.5; doc/06-rbac-matrix.md muc 4). Thuan Java (R-05 L5: chi phu thuoc enu va JDK) de unit
+ * 2.4, 2.5; doc/06-rbac-matrix.md muc 4). Thuan Java (R-05 L5: chi phu thuoc enums va JDK) de unit
  * test truc tiep, khong can Spring/DB.
  *
  * Thu tu kiem theo doc/06 muc 4: vai tro (403) -> dieu kien nghiep vu (422 hoac 409). Tra ve vi

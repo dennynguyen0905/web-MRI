@@ -1,6 +1,10 @@
 erDiagram
     DEPARTMENT ||--o{ DEPARTMENT : "khoa -> nhom"
     DEPARTMENT ||--o{ DEVICE : "so huu"
+    DEPARTMENT ||--o{ ROOM : "co buong"
+    ROOM ||--o{ BED : "co giuong"
+    BED ||--o{ BED_ASSIGNMENT : "lich su nam"
+    PATIENT ||--o{ BED_ASSIGNMENT : "nam giuong"
     DEPARTMENT ||--o{ IMAGING_ORDER : "khoa chi dinh"
 
     PATIENT ||--o{ IMAGING_ORDER : "co"
@@ -190,4 +194,33 @@ erDiagram
         json after_value "nullable"
         varchar ip_address
         datetime occurred_at
+    }
+
+    ROOM {
+        bigint id PK
+        varchar code UK "103 = tang 1 buong 03"
+        int floor_no
+        bigint department_id FK
+        boolean is_active
+        boolean is_full "co: moi giuong dang dung deu co nguoi"
+    }
+
+    BED {
+        bigint id PK
+        bigint room_id FK
+        varchar code UK "103.2"
+        int bed_no "UK cung room_id"
+        boolean is_active
+        boolean is_occupied "co: dang co benh nhan"
+    }
+
+    BED_ASSIGNMENT {
+        bigint id PK
+        bigint bed_id FK
+        bigint patient_id FK
+        varchar visit_code "nullable"
+        datetime assigned_at
+        bigint assigned_by FK
+        datetime released_at "NULL = dang nam"
+        bigint released_by FK "nullable"
     }

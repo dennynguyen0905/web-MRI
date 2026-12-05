@@ -19,6 +19,9 @@ final class RestSupport {
             "hasAnyAuthority('ROLE_ADMIN','ROLE_CLINICIAN','ROLE_TECHNICIAN','ROLE_RADIOLOGIST','ROLE_APPROVER')";
     static final String WRITE_ORDER_ROLES =
             "hasAnyAuthority('ROLE_ADMIN','ROLE_CLINICIAN','ROLE_TECHNICIAN')";
+    /** Quyen bed.assign / bed.release (doc/06-rbac-matrix.md): chi bac si lam sang va quan tri. */
+    static final String BED_ROLES =
+            "hasAnyAuthority('ROLE_ADMIN','ROLE_CLINICIAN')";
     static final String TECH_OR_ADMIN_ROLES =
             "hasAnyAuthority('ROLE_ADMIN','ROLE_TECHNICIAN')";
     static final String TRANSITION_ROLES =

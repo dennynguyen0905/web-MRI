@@ -27,6 +27,9 @@
         <!-- true khi checkout khong co thu muc database/ ngang hang Backend/ (vi du CI chi checkout
              Backend/) - xem plugin maven-resources-plugin o duoi va doc/14-devops-trien-khai.md muc 5. -->
         <skipMigrationCopy>false</skipMigrationCopy>
+        <spotless.version>2.43.0</spotless.version>
+        <checkstyle.plugin.version>3.5.0</checkstyle.plugin.version>
+        <checkstyle.version>10.18.1</checkstyle.version>
     </properties>
 
     <dependencies>
@@ -171,6 +174,67 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <!-- Dinh dang/import: `mvn spotless:apply` sua tai cho, `mvn verify` bao do neu con
+                 lech (goal check gan vao pha validate). Chi chuan hoa import + khoang trang cuoi
+                 dong, KHONG format lai toan bo code (tranh mot commit dong hang nghin dong). -->
+            <plugin>
+                <groupId>com.diffplug.spotless</groupId>
+                <artifactId>spotless-maven-plugin</artifactId>
+                <version>${spotless.version}</version>
+                <configuration>
+                    <java>
+                        <!-- engine cleanthat-javaparser: engine mac dinh (google-java-format) khong
+                             chay duoc tren JDK 21 trong may nay (NoSuchFieldError endPositions). -->
+                        <removeUnusedImports>
+                            <engine>cleanthat-javaparser-unnecessaryimport</engine>
+                        </removeUnusedImports>
+                        <trimTrailingWhitespace/>
+                        <endWithNewline/>
+                        <!-- KHONG dat importOrder o day: thu tu import da duoc Checkstyle
+                             CustomImportOrder kiem (xem config/checkstyle.xml) - de spotless tu sap
+                             xep lai thi mot lan chay se doi thu tu cua ca tram file dang co. -->
+                    </java>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>spotless-check</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- Checkstyle: bo luat toi thieu o config/checkstyle.xml (doc/15 muc 5 - kien truc do
+                 ArchUnit lo, day chi lo quy uoc viet code). Vi pham lam `mvn verify` do. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-checkstyle-plugin</artifactId>
+                <version>${checkstyle.plugin.version}</version>
+                <dependencies>
+                    <dependency>
+                        <groupId>com.puppycrawl.tools</groupId>
+                        <artifactId>checkstyle</artifactId>
+                        <version>${checkstyle.version}</version>
+                    </dependency>
+                </dependencies>
+                <configuration>
+                    <configLocation>config/checkstyle.xml</configLocation>
+                    <includeTestSourceDirectory>true</includeTestSourceDirectory>
+                    <consoleOutput>true</consoleOutput>
+                    <failsOnError>true</failsOnError>
+                    <violationSeverity>warning</violationSeverity>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>checkstyle-validate</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

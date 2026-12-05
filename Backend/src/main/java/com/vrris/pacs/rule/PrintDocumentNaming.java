@@ -1,12 +1,12 @@
 package com.vrris.pacs.rule;
 
-import com.vrris.pacs.enu.PrintSection;
+import com.vrris.pacs.enums.PrintSection;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 
 /**
- * Dat ten file PDF cua phieu in. Thuan Java (luat ArchUnit L5: rule/ chi phu thuoc enu + JDK).
+ * Dat ten file PDF cua phieu in. Thuan Java (luat ArchUnit L5: rule/ chi phu thuoc enums + JDK).
  *
  * Moi phan in la MOT file rieng (yeu cau cua Task 5), nen ten file phai mang ca ma benh nhan,
  * ma ho so va phan in de nguoi dung khong nham khi tai nhieu file cung luc.
@@ -38,7 +38,7 @@ public final class PrintDocumentNaming {
         };
     }
 
-    /** Vi du: phieu_TEST0001_2026102900001_chan-doan-chuc-nang_20261106.pdf */
+    /** Vi du: phieu_BN2608436_2026102900001_chan-doan-chuc-nang_20261106.pdf */
     public static String fileName(String patientCode, String accessionNumber, PrintSection section, LocalDate printedOn) {
         return "phieu_%s_%s_%s_%s.pdf".formatted(
                 sanitize(patientCode), sanitize(accessionNumber), slug(section), DATE.format(printedOn));

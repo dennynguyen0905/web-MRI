@@ -1,7 +1,7 @@
 package com.vrris.pacs.dto.response;
 
-import com.vrris.pacs.enu.DobPrecision;
-import com.vrris.pacs.enu.Gender;
+import com.vrris.pacs.enums.DobPrecision;
+import com.vrris.pacs.enums.Gender;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;

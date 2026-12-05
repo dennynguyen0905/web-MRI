@@ -47,6 +47,8 @@ Lấy từ `x-allowed-roles` trong `openapi.yaml` v0.1. Ô ghi "Có" = được 
 | `GET /imaging-orders`, `GET /imaging-orders/{id}` | Có | Có * | Có | Có | Có |
 | `POST /imaging-orders`, `PATCH /imaging-orders/{id}` | Có | Có | Có | — | — |
 | `POST /imaging-orders/{id}/studies` | Có | Có | Có | — | — |
+| `GET /rooms`, `GET /rooms/{roomId}/beds` (danh mục buồng/giường, `doc/17`) | Có | Có | Có | Có | Có |
+| `POST /beds/{bedId}/assignments`, `POST /beds/{bedId}/release` (`doc/17`) | Có | Có | — | — | — |
 | `GET /imaging-orders/{id}/clinical-snapshot` | Có | Có * | Có | Có | Có |
 | `GET /studies`, `GET /studies/status-counts`, `GET /studies/{id}` | Có | Có * | Có | Có | Có |
 | `PATCH /studies/{id}` | Có | Có * | Có | — | — |
@@ -61,6 +63,8 @@ Lấy từ `x-allowed-roles` trong `openapi.yaml` v0.1. Ô ghi "Có" = được 
 | `GET /audit-logs` | Có | — | — | — | — |
 | `GET /departments`, `/devices`, `/service-items` | Có | Có | Có | Có | Có |
 | `POST /integration/his/orders`, `POST /integration/pacs/study-notifications` | chỉ tài khoản hệ thống (`system`), không dùng JWT của người dùng | | | | |
+
+`POST/PATCH /imaging-orders` mở cho ADMIN, CLINICIAN, TECHNICIAN, nhưng **gửi kèm `room`/`bed`** (xếp giường) chỉ ADMIN và CLINICIAN — TECHNICIAN gửi thì 403 `FORBIDDEN`; tạo chỉ định không giường vẫn được (`doc/17` mục 4.1, 4.3).
 
 `CLINICIAN` không gọi được `…/transitions` vì T1 (tạo ca) đi qua `POST /imaging-orders/{id}/studies`, không phải chuyển trạng thái.
 
@@ -111,6 +115,8 @@ Frontend mới chỉ ẩn nút. Cột "Đề xuất" là quyền mà backend s�
 | `study.release` (giải phóng khóa) | (chưa có) | **ADMIN** [CHƯA CHỐT] D20 | **Thêm mới** |
 | `conflict.resolve` | (chưa có) | **ADMIN, TECHNICIAN** [CHƯA CHỐT] D22 | **Thêm mới** (màn danh sách lệch dữ liệu, T34) |
 | `audit.view` | (chưa có) | **ADMIN** | **Thêm mới** (T36) |
+| `bed.assign` (mới, `doc/17`) | ADMIN, CLINICIAN | **ADMIN, CLINICIAN** — chọn/chuyển giường khi tạo/sửa chỉ định, `POST /beds/{id}/assignments` | Đã thêm ở `auth.ts` + `auth.test.ts` |
+| `bed.release` (mới, `doc/17`) | ADMIN, CLINICIAN | **ADMIN, CLINICIAN** — `POST /beds/{id}/release` | Đã thêm ở `auth.ts`; chưa có nút (mục 3 của `06b`) |
 | `list.print` | Cả 5 | **Cả 5** [CHƯA CHỐT] — đề xuất kèm IN-25 (`GET /patients/export`, `GET /studies/export`, `POST /patients/export-events`) | Bắt buộc ghi `audit_log` `EXPORT` (`patient_id` có nếu 1 bệnh nhân, `NULL` nếu nhiều — `09-…` mục 2.2) |
 | `report.print` (mới) | Cả 5 | **Cả 5** [CHƯA CHỐT] — đề xuất kèm Task 5 | Bắt buộc ghi `audit_log` `PRINT` kèm `patient_id` mỗi lần in |
 | `config.system` | ADMIN | ADMIN; chưa có endpoint quản lý người dùng/máy trong OpenAPI [CHƯA CHỐT] | Giữ nguyên, ghi nợ kỹ thuật |

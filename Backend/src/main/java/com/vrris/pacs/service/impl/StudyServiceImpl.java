@@ -13,19 +13,20 @@ import com.vrris.pacs.dao.StudyDao;
 import com.vrris.pacs.dao.StudyLookupDao;
 import com.vrris.pacs.dto.request.StudyCreateRequest;
 import com.vrris.pacs.dto.request.StudyUpdateRequest;
+import com.vrris.pacs.dto.request.WorklistFilterRequest;
 import com.vrris.pacs.dto.response.StatusCountsResponse;
 import com.vrris.pacs.dto.response.StudyDetailResponse;
 import com.vrris.pacs.dto.response.StudyPageResponse;
 import com.vrris.pacs.dto.response.StudyResponse;
 import com.vrris.pacs.dto.response.ViewerLinkResponse;
-import com.vrris.pacs.enu.AuditAction;
-import com.vrris.pacs.enu.AuditEntityType;
-import com.vrris.pacs.enu.Modality;
-import com.vrris.pacs.enu.PatientClass;
-import com.vrris.pacs.enu.StudyStatus;
-import com.vrris.pacs.enu.UserRole;
-import com.vrris.pacs.enu.WorklistTab;
-import com.vrris.pacs.enu.WorklistTimeField;
+import com.vrris.pacs.enums.AuditAction;
+import com.vrris.pacs.enums.AuditEntityType;
+import com.vrris.pacs.enums.Modality;
+import com.vrris.pacs.enums.PatientClass;
+import com.vrris.pacs.enums.StudyStatus;
+import com.vrris.pacs.enums.UserRole;
+import com.vrris.pacs.enums.WorklistTab;
+import com.vrris.pacs.enums.WorklistTimeField;
 import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.mapper.DeviceMapper;
 import com.vrris.pacs.mapper.ImagingOrderMapper;
@@ -48,8 +49,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -111,6 +112,7 @@ public class StudyServiceImpl implements StudyService {
 
     @Value("${app.ohif.base-url:" + DEFAULT_OHIF_BASE_URL + "}")
     private String ohifBaseUrl = DEFAULT_OHIF_BASE_URL;
+    private final Clock clock;
 
     // Khởi tạo service với các DAO/mapper cần cho worklist, chi tiết ca chụp, tạo/sửa ca và deep-link OHIF.
     public StudyServiceImpl(StudyDao studyDao, ImagingOrderDao imagingOrderDao, ServiceItemDao serviceItemDao,
@@ -118,7 +120,7 @@ public class StudyServiceImpl implements StudyService {
                             ReportDao reportDao, DailySequenceDao dailySequenceDao, StudyLookupDao studyLookupDao,
                             StudyMapper studyMapper, ImagingOrderMapper imagingOrderMapper,
                             ServiceItemMapper serviceItemMapper, DeviceMapper deviceMapper,
-                            PatientMapper patientMapper, ReportMapper reportMapper) {
+                            PatientMapper patientMapper, ReportMapper reportMapper, Clock clock) {
         this.studyDao = studyDao;
         this.imagingOrderDao = imagingOrderDao;
         this.serviceItemDao = serviceItemDao;
@@ -134,34 +136,27 @@ public class StudyServiceImpl implements StudyService {
         this.deviceMapper = deviceMapper;
         this.patientMapper = patientMapper;
         this.reportMapper = reportMapper;
+        this.clock = clock;
     }
 
-    // Tra cứu danh sách ca chụp (worklist) theo nhiều điều kiện lọc (tab, trạng thái, khoa, máy, thời gian, bệnh nhân...), có phân trang và sắp xếp.
+    // Tra cứu danh sách ca chụp (worklist) theo bộ lọc WorklistFilterRequest, có phân trang và sắp xếp.
     @Override
     @Transactional(readOnly = true)
     @Audited(action = AuditAction.READ, entityType = AuditEntityType.STUDY)
-    public StudyPageResponse search(String tab, List<String> status, List<Long> departmentId, List<Long> deviceId,
-                                     String modality, String patientClass, String timeField, LocalDate dateFrom,
-                                     LocalDate dateTo, String patientCode, String fullName, String visitCode,
-                                     String orderCode, Integer page, Integer pageSize, String sort) {
+    public StudyPageResponse search(WorklistFilterRequest filter, Integer page, Integer pageSize, String sort) {
         int resolvedPage = safePage(page);
         int resolvedPageSize = safePageSize(pageSize);
         SortSpec sortSpec = parseSort(sort, SORTABLE_FIELDS, "scheduledAt", true);
-        NormalizedFilter f = normalizeCommonFilter(
-                departmentId, deviceId, modality, patientClass, timeField,
-                dateFrom, dateTo, patientCode, fullName, visitCode, orderCode);
 
-        List<StudyStatus> statuses = resolveStatuses(parseEnumOrNull(tab, WorklistTab.class, "tab"), parseStatuses(status));
+        List<StudyStatus> statuses = resolveStatuses(
+                parseEnumOrNull(filter.tab(), WorklistTab.class, "tab"), parseStatuses(filter.status()));
         if (statuses != null && statuses.isEmpty()) {
             // tab va status giao nhau rong (vi du tab=PENDING&status=READ): khong ca nao khop.
             return new StudyPageResponse(resolvedPage, resolvedPageSize, 0, List.of());
         }
 
         StudyDao.SearchCriteria criteria = new StudyDao.SearchCriteria(
-                statuses,
-                f.departmentIds(), f.deviceIds(), f.modality(), f.patientClass(),
-                f.patientCode(), f.fullName(), f.visitCode(), f.orderCode(),
-                f.timeField(), f.fromDateTime(), f.toDateTime(),
+                toFilterCriteria(filter), statuses,
                 resolvedPage, resolvedPageSize, sortSpec.field(), sortSpec.ascending());
 
         StudyDao.SearchResult result = studyDao.search(criteria);
@@ -169,24 +164,12 @@ public class StudyServiceImpl implements StudyService {
         return new StudyPageResponse(resolvedPage, resolvedPageSize, result.total(), items);
     }
 
-    // Đếm số ca chụp theo từng trạng thái, dùng cùng bộ điều kiện lọc như search.
+    // Đếm số ca chụp theo từng trạng thái, dùng cùng bộ lọc như search (bỏ qua tab/status).
     @Override
     @Transactional(readOnly = true)
     @Audited(action = AuditAction.READ, entityType = AuditEntityType.STUDY)
-    public StatusCountsResponse getStatusCounts(List<Long> departmentId, List<Long> deviceId, String modality,
-                                                 String patientClass, String timeField, LocalDate dateFrom,
-                                                 LocalDate dateTo, String patientCode, String fullName,
-                                                 String visitCode, String orderCode) {
-        NormalizedFilter f = normalizeCommonFilter(
-                departmentId, deviceId, modality, patientClass, timeField,
-                dateFrom, dateTo, patientCode, fullName, visitCode, orderCode);
-
-        StudyDao.StatusCountCriteria criteria = new StudyDao.StatusCountCriteria(
-                f.departmentIds(), f.deviceIds(), f.modality(), f.patientClass(),
-                f.patientCode(), f.fullName(), f.visitCode(), f.orderCode(),
-                f.timeField(), f.fromDateTime(), f.toDateTime());
-
-        Map<StudyStatus, Long> countsByStatus = studyDao.countByStatus(criteria);
+    public StatusCountsResponse getStatusCounts(WorklistFilterRequest filter) {
+        Map<StudyStatus, Long> countsByStatus = studyDao.countByStatus(toFilterCriteria(filter));
         Map<String, Long> byStatus = new LinkedHashMap<>();
         for (StudyStatus s : StudyStatus.values()) {
             byStatus.put(s.name(), countsByStatus.getOrDefault(s, 0L));
@@ -219,7 +202,7 @@ public class StudyServiceImpl implements StudyService {
                 base.deviceId(), base.status(), base.studyInstanceUid(), base.scheduledAt(), base.startedAt(),
                 base.completedAt(), base.dueAt(), base.performedByUserId(), base.readingUserId(),
                 base.approvingUserId(), base.createdAt(), base.updatedAt(),
-                toPatientResponseWithAge(patient, patientMapper),
+                toPatientResponseWithAge(patient, patientMapper, LocalDate.now(clock)),
                 imagingOrderMapper.toResponse(order, listByOrderId(order.getId())),
                 serviceItemMapper.toResponse(serviceItem),
                 device == null ? null : deviceMapper.toResponse(device),
@@ -237,6 +220,8 @@ public class StudyServiceImpl implements StudyService {
                     "Ca chụp chưa có ảnh trong PACS (study_instance_uid is null)");
         }
         ImagingOrder order = findOrderOrThrow(imagingOrderDao, study.getOrderId());
+        // Mo anh = xem du lieu benh nhan -> audit_log.patient_id phai co (nguyen tac bat bien).
+        AuditContext.recordPatientId(order.getPatientId());
         String base = (ohifBaseUrl != null && !ohifBaseUrl.isBlank()) ? ohifBaseUrl.trim() : DEFAULT_OHIF_BASE_URL;
         if (base.endsWith("/")) {
             base = base.substring(0, base.length() - 1);
@@ -261,13 +246,10 @@ public class StudyServiceImpl implements StudyService {
         findOrderOrThrow(imagingOrderDao, orderId);
         validateServiceItemAndDevice(request.serviceItemId(), request.deviceId());
 
-        LocalDateTime now = LocalDateTime.now();
         Study entity = studyMapper.toEntity(request);
         entity.setOrderId(orderId);
-        entity.setAccessionNumber(nextAccessionNumber(now.toLocalDate()));
+        entity.setAccessionNumber(nextAccessionNumber(LocalDate.now(clock)));
         entity.setStatus(StudyStatus.SCHEDULED);
-        entity.setCreatedAt(now);
-        entity.setUpdatedAt(now);
 
         return studyMapper.toResponse(studyDao.save(entity));
     }
@@ -304,7 +286,6 @@ public class StudyServiceImpl implements StudyService {
         if (request.completedAt() != null) study.setCompletedAt(request.completedAt());
         if (newUid != null) study.setStudyInstanceUid(newUid);
 
-        study.setUpdatedAt(LocalDateTime.now());
         return studyMapper.toResponse(studyDao.save(study));
     }
 
@@ -331,39 +312,26 @@ public class StudyServiceImpl implements StudyService {
         }
     }
 
-    private record NormalizedFilter(
-            Set<Long> departmentIds,
-            List<Long> deviceIds,
-            Modality modality,
-            PatientClass patientClass,
-            WorklistTimeField timeField,
-            LocalDateTime fromDateTime,
-            LocalDateTime toDateTime,
-            String patientCode,
-            String fullName,
-            String visitCode,
-            String orderCode
-    ) {
-    }
-
-    // Chuẩn hóa các tham số lọc dùng chung (khoa mở rộng theo cây, modality, patient_class, khoảng thời gian, các chuỗi tìm kiếm) thành một đối tượng lọc duy nhất.
-    private NormalizedFilter normalizeCommonFilter(
-            List<Long> departmentId, List<Long> deviceId, String modality, String patientClass,
-            String timeField, LocalDate dateFrom, LocalDate dateTo,
-            String patientCode, String fullName, String visitCode, String orderCode) {
-        return new NormalizedFilter(
-                expandDepartmentIds(departmentId),
-                deviceId,
-                parseEnumOrNull(modality, Modality.class, "modality"),
-                parseEnumOrNull(patientClass, PatientClass.class, "patient_class"),
-                timeField == null || timeField.isBlank()
-                        ? DEFAULT_TIME_FIELD : parseEnumOrNull(timeField, WorklistTimeField.class, "time_field"),
-                dateFrom == null ? null : dateFrom.atStartOfDay(),
-                dateTo == null ? null : dateTo.atTime(23, 59, 59),
-                blankToNull(patientCode),
-                blankToNull(fullName),
-                blankToNull(visitCode),
-                blankToNull(orderCode));
+    /**
+     * Chuan hoa bo loc tu tang REST (chuoi tho) sang dieu kien DAO: mo rong cay khoa, parse cac
+     * enum (sai -> VALIDATION_ERROR 400), doi ngay thanh khoang thoi gian, bo chuoi rong.
+     * Dung chung cho search() va getStatusCounts() nen hai endpoint khong the chuan hoa lech nhau.
+     */
+    private StudyDao.FilterCriteria toFilterCriteria(WorklistFilterRequest filter) {
+        return new StudyDao.FilterCriteria(
+                expandDepartmentIds(filter.departmentId()),
+                filter.deviceId(),
+                parseEnumOrNull(filter.modality(), Modality.class, "modality"),
+                parseEnumOrNull(filter.patientClass(), PatientClass.class, "patient_class"),
+                blankToNull(filter.patientCode()),
+                blankToNull(filter.fullName()),
+                blankToNull(filter.visitCode()),
+                blankToNull(filter.orderCode()),
+                filter.timeField() == null || filter.timeField().isBlank()
+                        ? DEFAULT_TIME_FIELD
+                        : parseEnumOrNull(filter.timeField(), WorklistTimeField.class, "time_field"),
+                filter.dateFrom() == null ? null : filter.dateFrom().atStartOfDay(),
+                filter.dateTo() == null ? null : filter.dateTo().atTime(23, 59, 59));
     }
 
     // Kiểm tra dịch vụ chụp và máy chụp (nếu có truyền) có tồn tại không, báo lỗi 422 nếu không tìm thấy.

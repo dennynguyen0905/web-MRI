@@ -1,6 +1,6 @@
 package com.vrris.pacs.rest;
 
-import com.vrris.pacs.enu.UserRole;
+import com.vrris.pacs.enums.UserRole;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Bieu thuc @PreAuthorize phai la hang so chuoi luc bien dich (gioi han cua annotation Java), nen
- * RestSupport khong dung truc tiep enu.UserRole duoc. Test nay khoa hai ben voi nhau: moi 'ROLE_X'
+ * RestSupport khong dung truc tiep enums.UserRole duoc. Test nay khoa hai ben voi nhau: moi 'ROLE_X'
  * trong RestSupport phai la mot UserRole co that - go sai ten vai tro thi test do, thay vi am tham
  * chan het moi nguoi o runtime.
  */
@@ -38,7 +38,7 @@ class RestSupportRoleConsistencyTest {
         assertThat(authorities).isNotEmpty();
         assertThat(authorities)
                 .allSatisfy(a -> assertThat(UserRole.fromAuthority(a))
-                        .as("'%s' trong RestSupport khong khop enu.UserRole nao", a)
+                        .as("'%s' trong RestSupport khong khop enums.UserRole nao", a)
                         .isNotNull());
     }
 }

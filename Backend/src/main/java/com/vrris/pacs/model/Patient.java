@@ -1,7 +1,7 @@
 package com.vrris.pacs.model;
 
-import com.vrris.pacs.enu.DobPrecision;
-import com.vrris.pacs.enu.Gender;
+import com.vrris.pacs.enums.DobPrecision;
+import com.vrris.pacs.enums.Gender;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -9,6 +9,8 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
 import java.time.LocalDate;
@@ -18,7 +20,7 @@ import java.time.LocalDateTime;
  * Mapping dung bang "patient" trong database/migrations/V3__patient_order_study.sql.
  * KHONG doi ten cot / them cot o day - muon doi schema phai them migration V8+ (database/README.md).
  *
- * dob_precision/gender la enu.DobPrecision/enu.Gender, luu ten (name()) vao cot VARCHAR qua @Enumerated(EnumType.STRING) - CSDL khong doi, khong can migration.
+ * dob_precision/gender la enums.DobPrecision/enums.Gender, luu ten (name()) vao cot VARCHAR qua @Enumerated(EnumType.STRING) - CSDL khong doi, khong can migration.
  *
  * created_at/updated_at/created_by/updated_by do service.impl.PatientServiceImpl dat truc tiep
  * (khong de Hibernate phu thuoc DEFAULT/ON UPDATE CURRENT_TIMESTAMP cua MySQL) - don gian hon cho
@@ -72,6 +74,28 @@ public class Patient {
 
     @Column(name = "updated_by")
     private String updatedBy;
+
+
+    /**
+     * created_at/updated_at la cot ky thuat - de JPA tu dien thay vi moi service tu goi
+     * setCreatedAt/setUpdatedAt (quen mot cho la du lieu thieu). Chi dien created_at khi con null
+     * nen test/seed van dat duoc moc thoi gian rieng de kiem sap xep theo created_at.
+     */
+    @PrePersist
+    void onPersist() {
+        LocalDateTime now = LocalDateTime.now();
+        if (createdAt == null) {
+            createdAt = now;
+        }
+        if (updatedAt == null) {
+            updatedAt = now;
+        }
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        updatedAt = LocalDateTime.now();
+    }
 
     public Long getId() {
         return id;

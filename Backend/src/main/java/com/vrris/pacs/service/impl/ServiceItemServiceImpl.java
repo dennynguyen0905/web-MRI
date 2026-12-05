@@ -2,7 +2,7 @@ package com.vrris.pacs.service.impl;
 
 import com.vrris.pacs.dao.ServiceItemDao;
 import com.vrris.pacs.dto.response.ServiceItemResponse;
-import com.vrris.pacs.enu.Modality;
+import com.vrris.pacs.enums.Modality;
 import com.vrris.pacs.mapper.ServiceItemMapper;
 import com.vrris.pacs.service.ServiceItemService;
 import org.springframework.stereotype.Service;

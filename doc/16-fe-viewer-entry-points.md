@@ -81,7 +81,7 @@ Người dùng bấm "Xem ảnh"
 
 `doc/13` mục 8 ghi: `GET /studies/{id}` đang khai `x-audit: READ`, trong khi mở viewer phải là `VIEW_IMAGE`. Hai thứ này là **hai hành vi khác nhau** — xem thông tin ca chụp ≠ xem ảnh bệnh nhân. Hướng B ở trên tự giải quyết: `VIEW_IMAGE` gắn vào endpoint viewer-link riêng, `READ` giữ nguyên ở `GET /studies/{id}`.
 
-`enu.AuditAction` của backend **đã có** `VIEW_IMAGE`; `openapi.yaml` trước đây thiếu — đã bổ sung cùng đợt này.
+`enums.AuditAction` của backend **đã có** `VIEW_IMAGE`; `openapi.yaml` trước đây thiếu — đã bổ sung cùng đợt này.
 
 ## 4. Những gì frontend đã sẵn sàng
 

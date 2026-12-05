@@ -1,4 +1,4 @@
-package com.vrris.pacs.enu;
+package com.vrris.pacs.enums;
 
 /**
  * Cac phan in duoc cua phieu ket qua (Task 5). Tuong ung 5 tab lam sang o README muc 3.3.

@@ -5,6 +5,8 @@ import { STATUS_META } from '@/shared/lib/status'
 import { TRANSITIONS, canEditReport, transitionsFrom } from '@/shared/lib/stateMachine'
 import type { AppUser, ReportStatus, StudyStatus, WorklistRow } from '@/shared/lib/types'
 import { StatusChip } from '@/shared/ui/StatusChip'
+import { useConfirmClose } from '@/shared/ui/ConfirmDialog'
+import { useToast } from '@/shared/ui/Toast'
 import { Button, Modal, Tag, Textarea } from '@/shared/ui/controls'
 import { Check, Clock, FileText, Warning } from '@/shared/ui/Icon'
 import { type ReportDraft, draftFromReport, useStudyReport } from '../hooks/useStudyReport'
@@ -82,6 +84,13 @@ export function ReportModal({ open, onClose, row, user, onChanged }: {
     })
   }, [])
 
+  const toast = useToast()
+  // Nội dung báo cáo đã gõ mà chưa "Lưu nháp" thì hỏi trước khi thoát (X, Esc, bấm ra ngoài, "Đóng").
+  const guard = useConfirmClose(open, dirty, onClose, {
+    title: 'Thoát mà chưa lưu báo cáo?',
+    message: 'Nội dung báo cáo bạn vừa nhập chưa được lưu nháp. Thoát bây giờ thì phần đó sẽ mất.',
+  })
+
   if (!open || !row) return null
 
   const status = row.study.status
@@ -103,21 +112,30 @@ export function ReportModal({ open, onClose, row, user, onChanged }: {
     setDirty(true)
   }
 
-  const run = async (fn: () => Promise<StudyStatus | undefined>) => {
+  /** `label` là tên thao tác hiện trên nút ("Lưu nháp", "Chốt đọc"…), dùng làm tiêu đề thông báo. */
+  const run = async (fn: () => Promise<StudyStatus | undefined>, label: string) => {
     try {
       const nextStatus = await fn()
       setDirty(false)
       setReason('')
       onChanged(nextStatus)
-    } catch {
-      // Thông điệp lỗi đã nằm trong `error` của hook, không cần xử lý thêm ở đây.
+      toast.success(`${label}: thành công`, [
+        `Ca ${row.study.accessionNumber} — ${row.patient.fullName}`,
+        ...(nextStatus ? [`Trạng thái ca: ${STATUS_META[nextStatus].label}`] : []),
+      ])
+    } catch (err) {
+      // Lỗi cũng nằm trong `error` của hook (hiện trong modal); thêm thông báo nổi để không bỏ sót.
+      toast.error(`${label}: không thực hiện được`, [
+        err instanceof Error && err.message ? err.message : 'Thao tác không thành công.',
+      ])
     }
   }
 
   return (
+    <>
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={guard.requestClose}
       title="Báo cáo kết quả"
       icon={<FileText size={14} className="text-brand-600" />}
       width={820}
@@ -125,12 +143,12 @@ export function ReportModal({ open, onClose, row, user, onChanged }: {
       footer={
         <>
           {dirty && <span className="mr-auto text-[11px] text-[#b45309]">Có thay đổi chưa lưu</span>}
-          <Button variant="ghost" onClick={onClose}>Đóng</Button>
+          <Button variant="ghost" onClick={guard.requestClose}>Đóng</Button>
           <Button
             variant="outline"
             disabled={!editable || saving}
             title={editable ? undefined : deniedReason('report.write')}
-            onClick={() => void run(() => saveDraft(draft, status))}
+            onClick={() => void run(() => saveDraft(draft, status), 'Lưu nháp')}
           >
             Lưu nháp
           </Button>
@@ -152,7 +170,7 @@ export function ReportModal({ open, onClose, row, user, onChanged }: {
                       ? 'Cần nhập Kỹ thuật và Kết luận trước khi lưu báo cáo chính thức'
                       : undefined
                 }
-                onClick={() => void run(() => transition(t.to, draft, t.exceptional ? reason.trim() : null, status))}
+                onClick={() => void run(() => transition(t.to, draft, t.exceptional ? reason.trim() : null, status), label)}
               >
                 {label}
               </Button>
@@ -276,6 +294,8 @@ export function ReportModal({ open, onClose, row, user, onChanged }: {
         </div>
       </div>
     </Modal>
+    {guard.dialog}
+    </>
   )
 }
 

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useReferenceData } from '@/features/worklist/hooks/useWorklist'
+import { useBeds, useReferenceData, useRooms } from '@/features/worklist/hooks/useWorklist'
 import { ApiError } from '@/shared/api/http'
 import { can, deniedReason } from '@/shared/lib/auth'
 import { dash, formatAge, formatDob, genderLabel, todayInput } from '@/shared/lib/format'
+import { bedOptions, findRoom, roomOptions } from '@/shared/lib/roomBed'
 import type { AppUser, DobPrecision, Gender, Patient, PatientClass } from '@/shared/lib/types'
 import { Button, Input, Modal, Radio, Select, cx } from '@/shared/ui/controls'
 import { Edit, Lock, Plus, Search, User, Warning } from '@/shared/ui/Icon'
+import { useConfirmClose } from '@/shared/ui/ConfirmDialog'
 import { useToast } from '@/shared/ui/Toast'
 import { createImagingOrder, createPatient, searchPatients, updatePatient } from '../api/studiesApi'
 
@@ -55,6 +57,8 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
   const [mode, setMode] = useState<PatientMode>('NEW')
   const [known, setKnown] = useState<Patient | null>(null)
   const [form, setForm] = useState(() => emptyForm())
+  // Bản form "nguyên trạng" lúc mở: so với `form` để biết người dùng đã nhập gì chưa (để hỏi khi thoát).
+  const [pristine, setPristine] = useState(form)
   const [searchResults, setSearchResults] = useState<Patient[] | null>(null)
   const [searching, setSearching] = useState(false)
   const [savingPatient, setSavingPatient] = useState(false)
@@ -67,7 +71,9 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
     if (!open) return
     setMode(patient ? 'LOCKED' : 'NEW')
     setKnown(patient)
-    setForm(patient ? formFromPatient(patient, user) : emptyForm(user))
+    const initialForm = patient ? formFromPatient(patient, user) : emptyForm(user)
+    setForm(initialForm)
+    setPristine(initialForm)
     setSearchResults(null)
     setEditDoctor(false)
     setError(null)
@@ -82,11 +88,24 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
     if (!open || !user.departmentId || departments.length === 0) return
     const mine = departments.find(d => d.id === user.departmentId)
     if (!mine) return
+    // Khoa mặc định không phải do người dùng nhập: cập nhật cả bản nguyên trạng để không tính là thay đổi.
     setForm(f => (f.departmentId ? f : { ...f, departmentId: String(mine.id) }))
+    setPristine(p => (p.departmentId ? p : { ...p, departmentId: String(mine.id) }))
   }, [open, user.departmentId, departments])
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm(f => ({ ...f, [key]: value }))
+
+  // Khoa → Buồng → Giường: chọn trong danh mục (`doc/17`), không gõ tay. Chỉ nội trú mới có giường,
+  // và chỉ vai trò có quyền `bed.assign` (ADMIN, CLINICIAN) mới chọn được.
+  const canPickBed = can(user, 'bed.assign')
+  const isInpatient = form.patientClass === 'INPATIENT'
+  const pickEnabled = open && isInpatient && canPickBed
+  // `open ? 1 : 0` đổi mỗi lần mở hộp thoại nên danh sách (cờ hết chỗ / giường có người) luôn mới.
+  const reloadKey = open ? 1 : 0
+  const rooms = useRooms(form.departmentId ? Number(form.departmentId) : null, pickEnabled, reloadKey)
+  const selectedRoom = findRoom(rooms.data ?? [], form.room)
+  const beds = useBeds(selectedRoom?.id ?? null, pickEnabled, reloadKey)
 
   const missing = useMemo(() => {
     const out: string[] = []
@@ -98,10 +117,17 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
     }
     if (!form.departmentId) out.push('Khoa chỉ định')
     if (!form.orderingDoctorName.trim()) out.push('Bác sĩ chỉ định')
+    if (form.room && !form.bed) out.push('Giường (đã chọn buồng nhưng chưa chọn giường)')
     if (!form.serviceItemId) out.push('Dịch vụ chụp')
     if (!form.scheduledAt) out.push('Thời gian chụp dự kiến')
     return out
   }, [mode, known, form])
+
+  const dirty = (Object.keys(form) as (keyof typeof form)[]).some(k => form[k] !== pristine[k])
+  const guard = useConfirmClose(open, dirty && !busy, onClose, {
+    title: 'Thoát mà không tạo chỉ định?',
+    message: 'Thông tin bạn đã nhập chưa được lưu. Thoát bây giờ thì sẽ mất.',
+  })
 
   if (!open) return null
 
@@ -232,6 +258,12 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
           err.details.filter(d => d.field).map(d => [d.field!, d.issue ?? 'không hợp lệ']),
         ))
         toast.error('Chưa hoàn thành được chỉ định', [msg])
+        // Giường vừa bị người khác xếp (hoặc buồng vừa đầy): lấy lại danh sách để ô chọn hiện đúng.
+        if (BED_ERROR_CODES.has(err.code)) {
+          rooms.reload()
+          beds.reload()
+          setForm(f => ({ ...f, bed: '' }))
+        }
       } else {
         setError('Không gọi được máy chủ, thử lại.')
         toast.error('Chưa hoàn thành được chỉ định', ['Không gọi được máy chủ, thử lại.'])
@@ -242,14 +274,15 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
   }
 
   return (
+    <>
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={guard.requestClose}
       title="THÊM CA CHỤP"
       width={620}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>Hủy</Button>
+          <Button variant="ghost" onClick={guard.requestClose} disabled={busy}>Hủy</Button>
           <Button
             icon={<Plus size={12} />}
             // Chỉ khóa khi đang gửi hoặc không đủ quyền. Thiếu trường **không** khóa nút nữa —
@@ -366,7 +399,7 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
           <Row>
             <Field label="Mã bệnh nhân *" error={fieldErrors.patient_code}>
               <Input
-                placeholder="Ví dụ: TEST0009"
+                placeholder="Ví dụ: BN2608650"
                 value={form.patientCode}
                 // `PATCH /patients/{id}` không đổi được `patient_code` — khóa lại khi sửa hồ sơ cũ.
                 disabled={mode === 'EDIT'}
@@ -447,14 +480,19 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
         departmentOptions={departments.map(d => ({ value: String(d.id), label: d.name }))}
         departmentId={form.departmentId}
         onToggleEdit={() => setEditDoctor(v => !v)}
-        onDepartmentChange={v => set('departmentId', v)}
+        onDepartmentChange={v => setForm(f => ({ ...f, departmentId: v, room: '', bed: '' }))}
         onDoctorChange={v => set('orderingDoctorName', v)}
         onReset={() => {
-          setForm(f => ({
-            ...f,
-            orderingDoctorName: user.fullName,
-            departmentId: user.departmentId ? String(user.departmentId) : f.departmentId,
-          }))
+          setForm(f => {
+            const departmentId = user.departmentId ? String(user.departmentId) : f.departmentId
+            // Đổi khoa thì buồng/giường cũ không còn thuộc khoa đó: bỏ chọn.
+            return {
+              ...f,
+              orderingDoctorName: user.fullName,
+              departmentId,
+              ...(departmentId !== f.departmentId ? { room: '', bed: '' } : {}),
+            }
+          })
           setEditDoctor(false)
         }}
       />
@@ -463,15 +501,44 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
         <Field label="Loại bệnh nhân">
           <Select
             value={form.patientClass}
-            onChange={e => set('patientClass', e.target.value as PatientClass)}
+            onChange={e => {
+              const patientClass = e.target.value as PatientClass
+              // Ngoại trú không có buồng/giường: bỏ chọn cũ để không gửi nhầm lên backend (422).
+              setForm(f => ({ ...f, patientClass, ...(patientClass === 'OUTPATIENT' ? { room: '', bed: '' } : {}) }))
+            }}
             options={[
               { value: 'OUTPATIENT', label: 'Ngoại trú' },
               { value: 'INPATIENT', label: 'Nội trú' },
             ]}
           />
         </Field>
-        <Field label="Buồng"><Input value={form.room} onChange={e => set('room', e.target.value)} /></Field>
-        <Field label="Giường"><Input value={form.bed} onChange={e => set('bed', e.target.value)} /></Field>
+        <Field label="Buồng" error={fieldErrors.room}>
+          <Select
+            data-testid="room-select"
+            placeholder={roomPlaceholder({
+              isInpatient, canPickBed, hasDepartment: !!form.departmentId, loading: rooms.loading,
+              empty: (rooms.data ?? []).length === 0, noneFree: roomOptions(rooms.data ?? []).length === 0,
+            })}
+            value={form.room}
+            disabled={!pickEnabled || !form.departmentId}
+            title={canPickBed ? undefined : deniedReason('bed.assign')}
+            onChange={e => setForm(f => ({ ...f, room: e.target.value, bed: '' }))}
+            options={roomOptions(rooms.data ?? [])}
+          />
+        </Field>
+        <Field label="Giường" error={fieldErrors.bed}>
+          <Select
+            data-testid="bed-select"
+            placeholder={form.room
+              ? (beds.loading ? 'Đang tải…' : bedOptions(beds.data ?? []).length === 0 ? 'Hết giường trống' : 'Chọn giường')
+              : 'Chọn buồng trước'}
+            value={form.bed}
+            disabled={!pickEnabled || !selectedRoom}
+            title={canPickBed ? undefined : deniedReason('bed.assign')}
+            onChange={e => set('bed', e.target.value)}
+            options={bedOptions(beds.data ?? [])}
+          />
+        </Field>
       </Row>
 
       <Row>
@@ -515,6 +582,8 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
         </div>
       )}
     </Modal>
+    {guard.dialog}
+    </>
   )
 }
 
@@ -699,9 +768,46 @@ function formFromPatient(p: Patient, user: AppUser): FormState {
   return { ...emptyForm(user), ...patientFields(p) }
 }
 
+/** Mã lỗi liên quan buồng/giường: gặp thì tải lại danh sách vì dữ liệu đã đổi (`doc/17` mục 5). */
+const BED_ERROR_CODES = new Set([
+  'BED_OCCUPIED', 'BED_INACTIVE', 'BED_NOT_FOUND', 'ROOM_NOT_FOUND', 'BED_ASSIGNMENT_CONFLICT',
+])
+
+/** Chữ gợi ý của ô Buồng theo từng tình huống (không chọn được thì nói rõ vì sao). */
+function roomPlaceholder(s: {
+  isInpatient: boolean; canPickBed: boolean; hasDepartment: boolean
+  loading: boolean; empty: boolean; noneFree: boolean
+}): string {
+  if (!s.isInpatient) return 'Chỉ dành cho nội trú'
+  if (!s.canPickBed) return 'Không đủ quyền chọn'
+  if (!s.hasDepartment) return 'Chọn khoa trước'
+  if (s.loading) return 'Đang tải…'
+  if (s.empty) return 'Khoa chưa có buồng'
+  if (s.noneFree) return 'Hết chỗ'
+  return 'Chọn buồng'
+}
+
 /** Dịch mã lỗi của backend sang câu người dùng đọc được (`doc/api/openapi.yaml` bảng mã lỗi). */
 export function messageFor(err: ApiError): string {
   switch (err.code) {
+    case 'BED_OCCUPIED':
+      return 'Giường này vừa có bệnh nhân khác nằm. Chọn giường khác.'
+    case 'BED_ASSIGNMENT_CONFLICT':
+      return 'Vị trí giường của bệnh nhân vừa bị người khác thay đổi. Mở lại hộp thoại rồi thử lại.'
+    case 'BED_INACTIVE':
+      return 'Giường này đã ngừng sử dụng. Chọn giường khác.'
+    case 'ROOM_NOT_IN_DEPARTMENT':
+      return 'Buồng đã chọn không thuộc khoa chỉ định. Chọn lại buồng.'
+    case 'ORDER_LOCATION_ONLY_INPATIENT':
+      return 'Chỉ bệnh nhân nội trú mới được chọn buồng và giường.'
+    case 'ORDER_LOCATION_INCOMPLETE':
+      return 'Phải chọn đủ cả buồng và giường.'
+    case 'ROOM_CODE_INVALID':
+    case 'BED_CODE_INVALID':
+    case 'BED_NOT_IN_ROOM':
+    case 'ROOM_NOT_FOUND':
+    case 'BED_NOT_FOUND':
+      return `Buồng/giường không hợp lệ. ${err.message}`
     case 'PATIENT_DUPLICATE_CODE':
       return 'Mã bệnh nhân đã tồn tại. Chọn mã khác, hoặc bấm "Tìm bệnh nhân đã có" rồi chọn đúng hồ sơ cũ.'
     case 'PATIENT_SUSPECTED_DUPLICATE':

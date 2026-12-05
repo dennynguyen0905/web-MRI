@@ -251,7 +251,7 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 | Tuần dự kiến | 6 |
 | Trạng thái story | Done (2026-11-07) |
 
-- Given danh sách có nhiều bệnh nhân dữ liệu giả (`TEST0001`, `TEST0002`, theo ràng buộc `R-03`), When người dùng bấm "Tải danh sách" (`GET /patients/export` hoặc `GET /studies/export`), Then hệ thống trả `200` kèm file `text/csv; charset=UTF-8` có byte BOM (`\uFEFF`) ở đầu, cột `Tuổi` hiển thị đúng (`~68` khi `dob_precision != DAY`, `—` khi chưa có ngày sinh, không bao giờ là `0`), và ghi một dòng `audit_log` với `action = EXPORT`, `patient_id = NULL` (`09-bao-mat-toan-ven-du-lieu.md` mục 2.2).
+- Given danh sách có nhiều bệnh nhân dữ liệu giả (`BN2608436`, `BN2608473`, theo ràng buộc `R-03`), When người dùng bấm "Tải danh sách" (`GET /patients/export` hoặc `GET /studies/export`), Then hệ thống trả `200` kèm file `text/csv; charset=UTF-8` có byte BOM (`\uFEFF`) ở đầu, cột `Tuổi` hiển thị đúng (`~68` khi `dob_precision != DAY`, `—` khi chưa có ngày sinh, không bao giờ là `0`), và ghi một dòng `audit_log` với `action = EXPORT`, `patient_id = NULL` (`09-bao-mat-toan-ven-du-lieu.md` mục 2.2).
 - Given bộ lọc tìm kiếm (`q` hoặc `patient_code`) chỉ khớp đúng **một** bệnh nhân, When gọi `GET /patients/export` hoặc `GET /studies/export`, Then dòng `audit_log` (`action = EXPORT`) ghi `patient_id` bằng đúng ID của bệnh nhân đó (truy vết theo `patient_id`, `09-…` mục 2.2 & 2.4).
 - Given người dùng chưa đăng nhập (không gửi JWT token) hoặc gửi tham số `sort`/`status` không hợp lệ, When gọi `GET /patients/export` hoặc `GET /studies/export`, Then hệ thống trả `401` (chưa đăng nhập) hoặc `400` (`VALIDATION_ERROR`), không xuất dữ liệu.
 

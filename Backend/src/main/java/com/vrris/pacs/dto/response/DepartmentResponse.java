@@ -1,6 +1,6 @@
 package com.vrris.pacs.dto.response;
 
-import com.vrris.pacs.enu.DepartmentType;
+import com.vrris.pacs.enums.DepartmentType;
 /**
  * Khop dung schema "Department" trong doc/api/openapi.yaml (khong co is_active).
  * JSON dung snake_case qua spring.jackson.property-naming-strategy=SNAKE_CASE.

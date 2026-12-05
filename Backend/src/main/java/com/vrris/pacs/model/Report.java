@@ -1,7 +1,7 @@
 package com.vrris.pacs.model;
 
-import com.vrris.pacs.enu.ReportOrigin;
-import com.vrris.pacs.enu.ReportStatus;
+import com.vrris.pacs.enums.ReportOrigin;
+import com.vrris.pacs.enums.ReportStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -9,6 +9,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
@@ -18,7 +19,7 @@ import java.time.LocalDateTime;
  * Mapping dung bang "report" trong database/migrations/V4__workflow.sql.
  * KHONG doi ten cot / them cot o day - muon doi schema phai them migration V9+ (database/README.md).
  *
- * status/origin la enu.ReportStatus/enu.ReportOrigin, luu ten (name()) vao cot VARCHAR qua @Enumerated(EnumType.STRING) - CSDL khong doi, khong can migration.
+ * status/origin la enums.ReportStatus/enums.ReportOrigin, luu ten (name()) vao cot VARCHAR qua @Enumerated(EnumType.STRING) - CSDL khong doi, khong can migration.
  * created_by_user_id/approved_by_user_id giu la Long thuan vi chua co model.AppUser.
  *
  * Ban ghi "hien hanh" la ban co version lon nhat cua mot study (UK(study_id, version)) -
@@ -77,6 +78,17 @@ public class Report {
     @Version
     @Column(name = "row_version", nullable = false)
     private Long rowVersion;
+
+
+    /**
+     * created_at la cot ky thuat - de JPA tu dien khi chua co gia tri (xem model.Study.onPersist).
+     */
+    @PrePersist
+    void onPersist() {
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now();
+        }
+    }
 
     public Long getId() {
         return id;

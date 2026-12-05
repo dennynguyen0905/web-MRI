@@ -7,7 +7,7 @@ import org.mapstruct.Mapper;
 import java.util.List;
 
 /**
- * model.Device.modality va DeviceResponse.modality deu la enu.Modality - MapStruct map enum -> enum theo
+ * model.Device.modality va DeviceResponse.modality deu la enums.Modality - MapStruct map enum -> enum theo
  * ten, khong can @Mapping rieng.
  */
 @Mapper(componentModel = "spring")

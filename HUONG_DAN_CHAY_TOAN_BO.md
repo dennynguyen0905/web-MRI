@@ -60,7 +60,7 @@ Chép file `model_brats_gli_dice0.9017.pt` vào `ai-panel\inference-server\model
 
 ## 4. Nạp 2 ca MRI u não vào PACS (một lần)
 
-Orthanc còn trống nên cần ảnh để AI có cái đọc. Script này tải 2 ca công khai (~22 MB) rồi tạo đúng hai ca của RIS: **TEST0009 Nguyễn Hải Linh** và **TEST0010 Nguyễn Khánh**:
+Orthanc còn trống nên cần ảnh để AI có cái đọc. Script này tải 2 ca công khai (~22 MB) rồi tạo đúng hai ca của RIS: **BN2608650 Nguyễn Thị Ngọc Ánh** và **BN2608680 Trần Minh Khang**:
 
 ```powershell
 cd ai-panel\inference-server
@@ -88,11 +88,11 @@ Phải thấy `"cuda_available":true`, `"model_loaded":true`, `"pacs_reachable":
 ## 6. Dùng thử
 
 1. Vào http://localhost:8090, đăng nhập `bscdha` / `123456`.
-2. Chọn ca **Nguyễn Hải Linh** (TEST0009) hoặc **Nguyễn Khánh** (TEST0010) → **Xem ảnh** → OHIF mở ra.
+2. Chọn ca **Nguyễn Thị Ngọc Ánh** (BN2608650) hoặc **Trần Minh Khang** (BN2608680) → **Xem ảnh** → OHIF mở ra.
 3. Tab **AI** bên phải → **▶ Chạy phân tích AI** (khoảng 10 giây trên GPU).
 4. Xong, panel hiện nhãn đề xuất, thể tích (mL) và nội dung nháp cho báo cáo. Bật công tắc **"Hiện vùng AI đánh dấu"** để tô lên ảnh: đỏ = bắt thuốc, xanh dương = hoại tử, xanh lá = phù. Thanh trượt chỉnh độ trong suốt.
 
-Mở thẳng không qua RIS: http://localhost:8043/viewer/1.2.826.0.1.3680043.8.498.10000007 (TEST0009) hoặc `…10000008` (TEST0010).
+Mở thẳng không qua RIS: http://localhost:8043/viewer/1.2.826.0.1.3680043.8.498.10000007 (BN2608650) hoặc `…10000008` (BN2608680).
 
 ## 7. Sự cố thường gặp
 

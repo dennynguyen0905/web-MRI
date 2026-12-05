@@ -2,7 +2,7 @@ package com.vrris.pacs.rest;
 
 import com.vrris.pacs.dto.request.PrintEventRequest;
 import com.vrris.pacs.dto.response.PrintDocumentResponse;
-import com.vrris.pacs.enu.PrintSection;
+import com.vrris.pacs.enums.PrintSection;
 import com.vrris.pacs.service.PrintService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;

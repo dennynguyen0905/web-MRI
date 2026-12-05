@@ -1,6 +1,6 @@
 package com.vrris.pacs.integration;
 
-import com.vrris.pacs.enu.DobPrecision;
+import com.vrris.pacs.enums.DobPrecision;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -39,6 +39,7 @@ public interface HisGateway {
             String phone,               // PID-13, nullable
             String visitCode,           // PV1-19, nullable
             String patientClass,        // PV1-2, da chuan hoa INPATIENT|OUTPATIENT
+            String pointOfCare,         // PV1-3 component 1 - ma khoa (department.code), nullable
             String room,                // PV1-3 component 2, nullable
             String bed,                 // PV1-3 component 3, nullable
             String orderingDoctorName,  // PV1-8

@@ -1,4 +1,4 @@
-package com.vrris.pacs.enu;
+package com.vrris.pacs.enums;
 
 /**
  * Gia tri tham so "time_field" cua GET /studies va GET /studies/status-counts (doc/api/openapi.yaml):

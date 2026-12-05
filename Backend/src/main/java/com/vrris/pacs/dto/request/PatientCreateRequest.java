@@ -1,7 +1,7 @@
 package com.vrris.pacs.dto.request;
 
-import com.vrris.pacs.enu.DobPrecision;
-import com.vrris.pacs.enu.Gender;
+import com.vrris.pacs.enums.DobPrecision;
+import com.vrris.pacs.enums.Gender;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 

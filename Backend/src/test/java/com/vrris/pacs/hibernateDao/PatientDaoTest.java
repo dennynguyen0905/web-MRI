@@ -1,8 +1,8 @@
 package com.vrris.pacs.hibernateDao;
 
 import com.vrris.pacs.dao.PatientDao;
-import com.vrris.pacs.enu.DobPrecision;
-import com.vrris.pacs.enu.Gender;
+import com.vrris.pacs.enums.DobPrecision;
+import com.vrris.pacs.enums.Gender;
 import com.vrris.pacs.model.Patient;
 import com.vrris.pacs.support.AbstractIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;

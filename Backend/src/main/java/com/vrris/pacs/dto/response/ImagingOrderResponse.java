@@ -1,8 +1,8 @@
 package com.vrris.pacs.dto.response;
 
-import com.vrris.pacs.enu.OrderSource;
-import com.vrris.pacs.enu.PatientClass;
-import com.vrris.pacs.enu.SyncStatus;
+import com.vrris.pacs.enums.OrderSource;
+import com.vrris.pacs.enums.PatientClass;
+import com.vrris.pacs.enums.SyncStatus;
 
 import java.time.LocalDateTime;
 import java.util.List;

@@ -1,4 +1,4 @@
-package com.vrris.pacs.enu;
+package com.vrris.pacs.enums;
 
 /**
  * Khop schema "ReportOrigin" trong doc/api/openapi.yaml. AI_DRAFT/AI_DRAFT_EDITED chi de cho giai

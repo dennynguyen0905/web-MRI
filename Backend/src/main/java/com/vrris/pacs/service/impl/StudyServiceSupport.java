@@ -2,8 +2,8 @@ package com.vrris.pacs.service.impl;
 
 import com.vrris.pacs.dao.ImagingOrderDao;
 import com.vrris.pacs.dao.StudyDao;
-import com.vrris.pacs.enu.StudyStatus;
-import com.vrris.pacs.enu.UserRole;
+import com.vrris.pacs.enums.StudyStatus;
+import com.vrris.pacs.enums.UserRole;
 import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.model.ImagingOrder;
 import com.vrris.pacs.model.Study;
@@ -12,7 +12,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 
 import java.util.EnumSet;
-import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -50,7 +49,7 @@ final class StudyServiceSupport {
     }
 
     /**
-     * Trang thai hien tai cua ca chup. Model da map cot study.status sang enu.StudyStatus
+     * Trang thai hien tai cua ca chup. Model da map cot study.status sang enums.StudyStatus
      * (@Enumerated) nen chi con phai chan truong hop NULL (du lieu lech, cot NOT NULL trong DB).
      */
     static StudyStatus parseStoredStatus(Study study) {
@@ -62,8 +61,8 @@ final class StudyServiceSupport {
         return status;
     }
 
-    /** Cac vai tro (enu.UserRole) cua nguoi dang dang nhap; rong neu chua dang nhap. */
-    // Lấy tập vai trò (enu.UserRole) của người đang đăng nhập từ Authentication; trả tập rỗng nếu chưa đăng nhập.
+    /** Cac vai tro (enums.UserRole) cua nguoi dang dang nhap; rong neu chua dang nhap. */
+    // Lấy tập vai trò (enums.UserRole) của người đang đăng nhập từ Authentication; trả tập rỗng nếu chưa đăng nhập.
     static Set<UserRole> rolesOf(Authentication auth) {
         Set<UserRole> roles = EnumSet.noneOf(UserRole.class);
         if (auth == null) {

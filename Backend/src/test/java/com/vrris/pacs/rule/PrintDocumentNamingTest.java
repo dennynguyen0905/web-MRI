@@ -1,6 +1,6 @@
 package com.vrris.pacs.rule;
 
-import com.vrris.pacs.enu.PrintSection;
+import com.vrris.pacs.enums.PrintSection;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;

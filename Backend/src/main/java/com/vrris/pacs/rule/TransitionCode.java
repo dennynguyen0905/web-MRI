@@ -1,6 +1,6 @@
 package com.vrris.pacs.rule;
 
-import com.vrris.pacs.enu.StudyStatus;
+import com.vrris.pacs.enums.StudyStatus;
 
 /**
  * Cac buoc chuyen trang thai ca chup T2..T10 (doc/03-state-machine.md muc 2.2). T1 (tao ca, trang

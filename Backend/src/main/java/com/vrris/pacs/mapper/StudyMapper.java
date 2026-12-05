@@ -7,7 +7,7 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
 /**
- * status o model va dto deu la enu.StudyStatus - MapStruct map enum -> enum theo ten.
+ * status o model va dto deu la enums.StudyStatus - MapStruct map enum -> enum theo ten.
  */
 @Mapper(componentModel = "spring")
 public interface StudyMapper {

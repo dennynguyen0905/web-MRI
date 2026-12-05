@@ -29,10 +29,10 @@ public final class Accounts {
 
     /** Benh nhan seed theo do chinh xac ngay sinh (TC-09). */
     public static final Map<String, Object> SEED_PATIENTS = Map.of(
-            "dobDay", "TEST0001",
-            "dobMonth", "TEST0003",
-            "dobYear", List.of("TEST0002", "TEST0008"),
-            "dobNull", "TEST0005");
+            "dobDay", "BN2608436",
+            "dobMonth", "BN2608484",
+            "dobYear", List.of("BN2608473", "BN2608618"),
+            "dobNull", "BN2608553");
 
     private Accounts() {}
 }

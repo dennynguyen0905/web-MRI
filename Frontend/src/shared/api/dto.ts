@@ -39,6 +39,33 @@ export interface DepartmentDto {
   sort_order: number
 }
 
+export interface RoomDto {
+  id: number
+  code: string
+  floor_no: number
+  department_id: number
+  is_full: boolean
+}
+
+export interface BedDto {
+  id: number
+  room_id: number
+  code: string
+  bed_no: number
+  is_occupied: boolean
+}
+
+export interface BedAssignmentDto {
+  id: number
+  bed_id: number
+  bed_code: string
+  room_code: string
+  patient_id: number
+  visit_code: string | null
+  assigned_at: string
+  released_at: string | null
+}
+
 export interface DeviceDto {
   id: number
   code: string

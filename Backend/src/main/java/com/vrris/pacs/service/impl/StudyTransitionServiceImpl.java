@@ -13,11 +13,11 @@ import com.vrris.pacs.dto.response.ReportResponse;
 import com.vrris.pacs.dto.response.StatusHistoryEntry;
 import com.vrris.pacs.dto.response.TransitionResponse;
 import com.vrris.pacs.dto.response.UserRefResponse;
-import com.vrris.pacs.enu.AuditAction;
-import com.vrris.pacs.enu.AuditEntityType;
-import com.vrris.pacs.enu.ReportOrigin;
-import com.vrris.pacs.enu.ReportStatus;
-import com.vrris.pacs.enu.StudyStatus;
+import com.vrris.pacs.enums.AuditAction;
+import com.vrris.pacs.enums.AuditEntityType;
+import com.vrris.pacs.enums.ReportOrigin;
+import com.vrris.pacs.enums.ReportStatus;
+import com.vrris.pacs.enums.StudyStatus;
 import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.mapper.ReportMapper;
 import com.vrris.pacs.mapper.StudyMapper;
@@ -34,6 +34,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -71,12 +72,13 @@ public class StudyTransitionServiceImpl implements StudyTransitionService {
     private final StudyLookupDao studyLookupDao;
     private final StudyMapper studyMapper;
     private final ReportMapper reportMapper;
+    private final Clock clock;
 
     // Khởi tạo service với các DAO/mapper cần cho việc chuyển trạng thái ca chụp và ghi lịch sử.
     public StudyTransitionServiceImpl(StudyDao studyDao, ImagingOrderDao imagingOrderDao, ReportDao reportDao,
                                       AppUserDao appUserDao, StudyStatusHistoryDao studyStatusHistoryDao,
                                       StudyLookupDao studyLookupDao, StudyMapper studyMapper,
-                                      ReportMapper reportMapper) {
+                                      ReportMapper reportMapper, Clock clock) {
         this.studyDao = studyDao;
         this.imagingOrderDao = imagingOrderDao;
         this.reportDao = reportDao;
@@ -85,6 +87,7 @@ public class StudyTransitionServiceImpl implements StudyTransitionService {
         this.studyLookupDao = studyLookupDao;
         this.studyMapper = studyMapper;
         this.reportMapper = reportMapper;
+        this.clock = clock;
     }
 
     // Chuyển trạng thái một ca chụp (T2..T10): xác định bước chuyển hợp lệ qua StudyStateMachine, kiểm quyền/điều kiện qua TransitionPolicy, áp dụng thay đổi rồi ghi lịch sử chuyển trạng thái.
@@ -117,9 +120,8 @@ public class StudyTransitionServiceImpl implements StudyTransitionService {
                     throw toApiException(violation);
                 });
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(clock);
         Report resultReport = applyEffects(code, study, currentReport, caller.getId(), now);
-        study.setUpdatedAt(now);
         Study savedStudy = studyDao.save(study);
 
         StudyStatusHistory history = new StudyStatusHistory();
@@ -244,7 +246,6 @@ public class StudyTransitionServiceImpl implements StudyTransitionService {
             r.setRecommendation(template.getRecommendation());
         }
         r.setCreatedByUserId(createdByUserId);
-        r.setCreatedAt(now);
         return r;
     }
 

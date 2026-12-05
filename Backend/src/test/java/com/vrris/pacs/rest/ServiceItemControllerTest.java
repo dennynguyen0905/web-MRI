@@ -1,7 +1,7 @@
 package com.vrris.pacs.rest;
 
 import com.vrris.pacs.dao.ServiceItemDao;
-import com.vrris.pacs.enu.Modality;
+import com.vrris.pacs.enums.Modality;
 import com.vrris.pacs.model.ServiceItem;
 import com.vrris.pacs.security.JwtService;
 import com.vrris.pacs.support.AbstractIntegrationTest;

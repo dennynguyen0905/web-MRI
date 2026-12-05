@@ -30,6 +30,8 @@ export type Permission =
   | 'list.print'          // in / tải danh sách
   | 'report.print'        // in phiếu kết quả của một bệnh nhân (khác list.print)
   | 'study.viewImage'     // xem ảnh DICOM trong OHIF Viewer (IN-19, IN-23, doc/06-rbac-matrix.md)
+  | 'bed.assign'          // chọn / chuyển giường khi tạo hoặc sửa chỉ định nội trú (doc/17)
+  | 'bed.release'         // trả giường (xuất viện / rời giường) — chưa có nút, API đã có (doc/17)
   | 'config.system'       // popover cấu hình hệ thống
 
 /**
@@ -48,9 +50,12 @@ const PERMISSIONS: Record<RoleCode, Permission[]> = {
   ADMIN: [
     'patient.create', 'patient.update', 'order.sync', 'clinical.view',
     'study.markReceived', 'study.reopen', 'study.cancel', 'study.release', 'conflict.resolve', 'audit.view',
-    'list.print', 'report.print', 'study.viewImage', 'config.system',
+    'list.print', 'report.print', 'study.viewImage', 'bed.assign', 'bed.release', 'config.system',
   ],
-  CLINICIAN: ['patient.create', 'patient.update', 'order.sync', 'clinical.view', 'list.print', 'report.print', 'study.viewImage'],
+  CLINICIAN: [
+    'patient.create', 'patient.update', 'order.sync', 'clinical.view', 'list.print', 'report.print',
+    'study.viewImage', 'bed.assign', 'bed.release',
+  ],
   TECHNICIAN: [
     'patient.create', 'patient.update', 'order.sync', 'clinical.view', 'study.markReceived',
     'study.cancel', 'conflict.resolve', 'list.print', 'report.print', 'study.viewImage',

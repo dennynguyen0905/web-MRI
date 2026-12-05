@@ -1,0 +1,136 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC
+        "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+        "https://checkstyle.org/dtds/configuration_1_3.dtd">
+
+<!--
+  Bo luat Checkstyle toi thieu cho Backend/ (doc/15-kien-truc-backend.md muc 5).
+
+  Phan chia trach nhiem:
+  - ArchUnit (src/test/.../architecture/LayeredArchitectureTest.java) lo KIEN TRUC: huong phu thuoc
+    giua cac tang, ten lop theo tang (L1-L9).
+  - Checkstyle (file nay) lo QUY UOC VIET CODE: thu muc khop package, do dai dong/ham, khoi rong,
+    import thua, so magic... Nhung thu ArchUnit khong thay duoc.
+  - Spotless (pom.xml) lo DINH DANG: thu tu import, khoang trang cuoi dong, dong cuoi file.
+
+  Nguyen tac khi them luat: chi them luat ma code HIEN TAI da thoa man, hoac sua code truoc roi
+  moi bat luat. `mvn verify` phai xanh - mot luat bat ngay lam build do thi se bi tat di, khong con
+  tac dung gi.
+-->
+<module name="Checker">
+    <property name="severity" value="warning"/>
+    <property name="charset" value="UTF-8"/>
+    <property name="fileExtensions" value="java"/>
+
+    <!-- Bo qua kiem tra o file sinh tu dong (MapStruct sinh *MapperImpl vao target/). -->
+    <module name="BeforeExecutionExclusionFileFilter">
+        <property name="fileNamePattern" value="[\\/]target[\\/]"/>
+    </module>
+
+    <!--
+      Luat quan trong nhat trong bo nay: bat dung truong hop thu muc enums/ nhung package khai bao
+      la enu (gap that 2026-12-05, javac khong bao vi Maven quet ca src/main/java).
+    -->
+    <module name="TreeWalker">
+        <module name="PackageDeclaration"/>
+        <module name="OuterTypeFilename"/>
+
+        <!-- Import -->
+        <module name="UnusedImports">
+            <property name="processJavadoc" value="true"/>
+        </module>
+        <module name="RedundantImport"/>
+        <module name="AvoidStarImport"/>
+        <!--
+          Thu tu import cua du an: nhom thuong (com/io/jakarta/org...) -> nhom java/javax -> static,
+          cach nhau mot dong trong. Spotless chi XOA import thua, khong sap xep lai (xem pom.xml).
+        -->
+        <module name="CustomImportOrder">
+            <property name="customImportOrderRules"
+                      value="THIRD_PARTY_PACKAGE###STANDARD_JAVA_PACKAGE###STATIC"/>
+            <property name="standardPackageRegExp" value="^javax?\."/>
+            <property name="sortImportsInGroupAlphabetically" value="true"/>
+            <property name="separateLineBetweenGroups" value="true"/>
+        </module>
+        <module name="IllegalImport">
+            <!-- Log qua SLF4J, khong dung java.util.logging; khong dung lib bi loai bo. -->
+            <property name="illegalPkgs" value="java.util.logging,sun,junit.framework"/>
+        </module>
+
+        <!-- Khoi lenh / dau ngoac -->
+        <module name="EmptyBlock">
+            <property name="option" value="text"/>
+            <property name="tokens" value="LITERAL_TRY,LITERAL_FINALLY,LITERAL_IF,LITERAL_ELSE,
+                                           LITERAL_FOR,LITERAL_WHILE,LITERAL_DO,LITERAL_SYNCHRONIZED,
+                                           INSTANCE_INIT,STATIC_INIT"/>
+        </module>
+        <module name="NeedBraces">
+            <!-- Cho phep `if (x) return;` mot dong (code hien tai dung nhieu), chan `if (x)` roi
+                 xuong dong khong ngoac - day moi la cho de them lenh thu hai ma quen ngoac. -->
+            <property name="allowSingleLineStatement" value="true"/>
+        </module>
+        <module name="LeftCurly"/>
+        <module name="RightCurly"/>
+        <module name="UpperEll"/>
+        <module name="ArrayTypeStyle"/>
+        <module name="FallThrough"/>
+        <!--
+          KHONG bat MissingSwitchDefault: switch tren enum o day viet dang "switch (x) { case A -> ...}"
+          va liet ke du moi gia tri. Java 21 bao loi bien dich khi them gia tri enum moi ma thieu
+          nhanh - them "default" se LAM MAT canh bao do (xem PrintServiceImpl, StudyDaoImpl.timeFieldPath).
+        -->
+        <module name="DefaultComesLast"/>
+        <module name="OneStatementPerLine"/>
+        <module name="StringLiteralEquality"/>
+        <module name="EqualsHashCode"/>
+        <module name="SimplifyBooleanExpression"/>
+        <module name="SimplifyBooleanReturn"/>
+        <module name="NoFinalizer"/>
+
+        <!-- Ten -->
+        <module name="PackageName">
+            <property name="format" value="^[a-z]+(\.[a-zA-Z][a-zA-Z0-9]*)*$"/>
+        </module>
+        <module name="TypeName"/>
+        <module name="MethodName"/>
+        <module name="LocalVariableName"/>
+        <module name="MemberName"/>
+        <module name="ParameterName"/>
+        <!-- Cho phep `private static final Logger log` (quy uoc SLF4J pho bien, dang dung o 5 file). -->
+        <module name="ConstantName">
+            <property name="format" value="^(log|[A-Z][A-Z0-9]*(_[A-Z0-9]+)*)$"/>
+        </module>
+
+        <!-- Kich co: ngan "ham 300 dong / 20 tham so" tro lai. Gia tri dat ngay tren muc hien tai
+             cua code de build xanh, siet dan ve sau. -->
+        <module name="MethodLength">
+            <property name="max" value="120"/>
+        </module>
+        <module name="ParameterNumber">
+            <!-- 16: StudyController.listStudies van can 16 @RequestParam vi hop dong query param
+                 cua doc/api/openapi.yaml dung snake_case (department_id, page_size...). Tang
+                 service/dao da gom lai thanh WorklistFilterRequest/FilterCriteria. -->
+            <property name="max" value="16"/>
+            <property name="tokens" value="METHOD_DEF,CTOR_DEF"/>
+        </module>
+    </module>
+
+    <!--
+      Ten method test viet snake_case tieng Viet (vi du `tra_404_khi_khong_tim_thay`) la quy uoc co
+      y cua du an: ten test doc nhu mot cau mo ta hanh vi. Chi ap MethodName cho src/main.
+    -->
+    <module name="SuppressionSingleFilter">
+        <property name="checks" value="MethodName"/>
+        <property name="files" value="src.test.java"/>
+    </module>
+
+    <!-- Dinh dang file -->
+    <module name="NewlineAtEndOfFile">
+        <property name="lineSeparator" value="lf_cr_crlf"/>
+    </module>
+    <module name="FileTabCharacter"/>
+    <module name="LineLength">
+        <property name="max" value="180"/>
+        <property name="ignorePattern" value="^\s*(\*|//).*$"/>
+    </module>
+</module>

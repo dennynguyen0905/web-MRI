@@ -97,7 +97,7 @@ ngoài repo (ví dụ `C:\Denny\mri\public_data`). File gốc là `Task01_BrainT
 **Gắn vào ca có sẵn của RIS** (để bấm "Xem ảnh" từ RIS sang OHIF là AI Panel chạy được): `--into-study <StudyInstanceUID>` thêm 4
 chuỗi vào chính study đó trên Orthanc — giữ nguyên mã/tên bệnh nhân giả, ngày chụp và chuỗi sẵn có (không xóa gì), nối tiếp số
 chuỗi. `--remove-from-study <uid>` gỡ lại đúng 4 chuỗi đã thêm (nhận qua `Manufacturer`; SEG do AI ghi và bản ghi trong `work/`
-không bị xóa). Ca demo `…10000007` (TEST0009) và `…10000008` (TEST0010) đã được gắn BRATS_001 / BRATS_002 theo cách này.
+không bị xóa). Ca demo `…10000007` (BN2608650) và `…10000008` (BN2608680) đã được gắn BRATS_001 / BRATS_002 theo cách này.
 
 Kết quả đo ngày 2026-11-30 trên RTX 2000 Ada (ROI 224×224×144, 8–14 s/ca), so với nhãn chuẩn của MSD (MSD: 1 phù, 2 hoại tử,
 3 bắt thuốc; model: 1 hoại tử, 2 phù, 3 bắt thuốc — đã đổi cho khớp):

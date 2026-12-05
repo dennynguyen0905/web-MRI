@@ -1,6 +1,6 @@
 package com.vrris.pacs.security;
 
-import com.vrris.pacs.enu.UserRole;
+import com.vrris.pacs.enums.UserRole;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

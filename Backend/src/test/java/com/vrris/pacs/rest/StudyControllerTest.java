@@ -1,5 +1,6 @@
 package com.vrris.pacs.rest;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vrris.pacs.dao.DepartmentDao;
 import com.vrris.pacs.dao.DeviceDao;
@@ -8,16 +9,16 @@ import com.vrris.pacs.dao.PatientDao;
 import com.vrris.pacs.dao.ReportDao;
 import com.vrris.pacs.dao.ServiceItemDao;
 import com.vrris.pacs.dao.StudyDao;
-import com.vrris.pacs.enu.DepartmentType;
-import com.vrris.pacs.enu.DobPrecision;
-import com.vrris.pacs.enu.Gender;
-import com.vrris.pacs.enu.Modality;
-import com.vrris.pacs.enu.OrderSource;
-import com.vrris.pacs.enu.PatientClass;
-import com.vrris.pacs.enu.ReportOrigin;
-import com.vrris.pacs.enu.ReportStatus;
-import com.vrris.pacs.enu.StudyStatus;
-import com.vrris.pacs.enu.SyncStatus;
+import com.vrris.pacs.enums.DepartmentType;
+import com.vrris.pacs.enums.DobPrecision;
+import com.vrris.pacs.enums.Gender;
+import com.vrris.pacs.enums.Modality;
+import com.vrris.pacs.enums.OrderSource;
+import com.vrris.pacs.enums.PatientClass;
+import com.vrris.pacs.enums.ReportOrigin;
+import com.vrris.pacs.enums.ReportStatus;
+import com.vrris.pacs.enums.StudyStatus;
+import com.vrris.pacs.enums.SyncStatus;
 import com.vrris.pacs.model.Department;
 import com.vrris.pacs.model.Device;
 import com.vrris.pacs.model.ImagingOrder;
@@ -34,6 +35,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -520,6 +523,91 @@ class StudyControllerTest extends AbstractIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(2));
+    }
+
+    /**
+     * Bat bien cua lan gop bo loc (2026-12-05): GET /studies va GET /studies/status-counts phai
+     * dong y nhau tren CUNG mot bo loc. Truoc do StudyDaoImpl co HAI nhanh dung predicate rieng
+     * (predicates(SearchCriteria) va predicates(StatusCountCriteria)) - them mot bo loc moi ma quen
+     * mot nhanh thi worklist va day so dem lech nhau im lang. Nay ca hai di qua
+     * commonPredicates(FilterCriteria) duy nhat; test nay la thu khoa dieu do lai.
+     *
+     * Bo loc dung o day co y dung het cac nhanh: khoa (gom nhanh con) + may + modality +
+     * patient_class + khoang ngay theo time_field + 4 chuoi tim (ma BN, ho ten, ma LSVV, ma phieu).
+     */
+    @Test
+    void listStudies_va_statusCounts_dong_y_nhau_tren_cung_mot_bo_loc_day_du() throws Exception {
+        Long nhomId = saveDepartment("N02", departmentId).getId();
+        Long orderKhop = saveOrder("PH20261031010", patientId, nhomId, PatientClass.OUTPATIENT, "LSVV010").getId();
+        saveStudy("2026103100010", orderKhop, serviceItemId, deviceId, StudyStatus.UNREAD,
+                LocalDateTime.of(2026, 10, 31, 9, 0), null);
+        saveStudy("2026103100011", orderKhop, serviceItemId, deviceId, StudyStatus.READ,
+                LocalDateTime.of(2026, 10, 31, 10, 0), null);
+        // Ca nhieu 1: giong het ca khop, CHI khac may - de bo loc device_id la thu duy nhat loai no
+        // ra. Neu mot trong hai endpoint quen ap device_id thi so dem lech ngay (dung lo cu da co:
+        // hai nhanh predicate rieng trong StudyDaoImpl).
+        Long device2Id = saveDevice("CT09", departmentId, Modality.CT).getId();
+        saveStudy("2026103100012", orderKhop, serviceItemId, device2Id, StudyStatus.APPROVED,
+                LocalDateTime.of(2026, 10, 31, 11, 0), null);
+        // Ca nhieu 2: ngoai khoang ngay, khac patient_class, khong gan may.
+        Long orderKhongKhop = saveOrder("PH20261031011", patientId, departmentId, PatientClass.INPATIENT, "LSVV011").getId();
+        saveStudy("2026103100013", orderKhongKhop, serviceItemId, null, StudyStatus.UNREAD,
+                LocalDateTime.of(2026, 11, 30, 9, 0), null);
+
+        MultiValueMap<String, String> filter = new LinkedMultiValueMap<>();
+        filter.add("department_id", departmentId.toString());
+        filter.add("device_id", deviceId.toString());
+        filter.add("modality", "CT");
+        filter.add("patient_class", "OUTPATIENT");
+        filter.add("time_field", "SCHEDULED");
+        filter.add("date_from", "2026-10-31");
+        filter.add("date_to", "2026-10-31");
+        filter.add("patient_code", "TEST0001");
+        filter.add("full_name", "benh nhan");
+        filter.add("visit_code", "LSVV010");
+        filter.add("order_code", "PH20261031010");
+
+        String worklist = mockMvc.perform(get("/studies").params(filter)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String counts = mockMvc.perform(get("/studies/status-counts").params(filter)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        long worklistTotal = objectMapper.readTree(worklist).get("total").asLong();
+        JsonNode countsNode = objectMapper.readTree(counts);
+        long countsTotal = countsNode.get("total").asLong();
+        long tongTheoNhom = 0;
+        for (JsonNode value : countsNode.get("by_status")) {
+            tongTheoNhom += value.asLong();
+        }
+
+        assertThat(worklistTotal).isEqualTo(2);
+        assertThat(countsTotal).isEqualTo(worklistTotal);
+        assertThat(tongTheoNhom).isEqualTo(worklistTotal);
+        assertThat(countsNode.get("by_status").get("UNREAD").asLong()).isEqualTo(1);
+        assertThat(countsNode.get("by_status").get("READ").asLong()).isEqualTo(1);
+        // Ca cua may khac phai bi loai o CA HAI endpoint.
+        assertThat(countsNode.get("by_status").get("APPROVED").asLong()).isZero();
+    }
+
+    /** Cung bat bien, phia con lai: bo loc khong khop gi thi ca hai endpoint deu tra 0. */
+    @Test
+    void listStudies_va_statusCounts_deu_tra_0_khi_bo_loc_khong_khop_gi() throws Exception {
+        MultiValueMap<String, String> filter = new LinkedMultiValueMap<>();
+        filter.add("patient_code", "KHONG_TON_TAI");
+
+        mockMvc.perform(get("/studies").params(filter)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0));
+        mockMvc.perform(get("/studies/status-counts").params(filter)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0))
+                .andExpect(jsonPath("$.by_status.SCHEDULED").value(0));
     }
 
     @Test

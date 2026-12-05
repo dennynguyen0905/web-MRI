@@ -25,4 +25,3 @@ public record ListExportEventRequest(
         Long patientId
 ) {
 }
-

@@ -1,4 +1,4 @@
-# Dung du lieu demo AI cho 2 ca MRI so nao cua RIS (TEST0009, TEST0010) tren Orthanc cua MAY NAY.
+# Dung du lieu demo AI cho 2 ca MRI so nao cua RIS (BN2608650, BN2608680) tren Orthanc cua MAY NAY.
 # Can: Orthanc dang chay (docker compose ... up -d), .venv cua inference-server da cai (xem README.md).
 # Chay tu bat ky dau:  ai-panel\inference-server\tools\setup_demo.ps1
 # Ca da gan roi thi bo qua (chay lai khong nhan doi). Gan lai: import_msd_brats.py --remove-from-study <uid>.
@@ -21,8 +21,8 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
 # UID + ma/ten BN GIA khop seed cua RIS (Frontend/src/shared/api/mock/seed.ts)
 $cases = @(
-    @{ Uid = '1.2.826.0.1.3680043.8.498.10000007'; Case = 'BRATS_001'; Pid = 'TEST0009'; Name = 'Nguyen^Hai^Linh' },
-    @{ Uid = '1.2.826.0.1.3680043.8.498.10000008'; Case = 'BRATS_002'; Pid = 'TEST0010'; Name = 'Nguyen^Khanh' }
+    @{ Uid = '1.2.826.0.1.3680043.8.498.10000007'; Case = 'BRATS_001'; Pid = 'BN2608650'; Name = 'Nguyen^Thi Ngoc Anh' },
+    @{ Uid = '1.2.826.0.1.3680043.8.498.10000008'; Case = 'BRATS_002'; Pid = 'BN2608680'; Name = 'Tran^Minh Khang' }
 )
 Write-Host "== 2/2 Day vao Orthanc"
 foreach ($c in $cases) {
@@ -31,4 +31,4 @@ foreach ($c in $cases) {
         --orthanc $Orthanc --into-study $c.Uid --patient-id $c.Pid --patient-name $c.Name --study-date 20261108
     # exit 1 tu "da gan roi" la binh thuong khi chay lai
 }
-Write-Host "Xong. Bat dich vu AI (run.ps1) roi mo http://localhost:8090 -> ca TEST0009 / TEST0010 -> Xem anh."
+Write-Host "Xong. Bat dich vu AI (run.ps1) roi mo http://localhost:8090 -> ca BN2608650 / BN2608680 -> Xem anh."

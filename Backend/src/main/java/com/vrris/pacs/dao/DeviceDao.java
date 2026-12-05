@@ -1,6 +1,6 @@
 package com.vrris.pacs.dao;
 
-import com.vrris.pacs.enu.Modality;
+import com.vrris.pacs.enums.Modality;
 import com.vrris.pacs.model.Device;
 
 import java.util.List;

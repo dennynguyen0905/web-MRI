@@ -1,7 +1,7 @@
 package com.vrris.pacs.service;
 
 import com.vrris.pacs.dto.response.PrintDocumentResponse;
-import com.vrris.pacs.enu.PrintSection;
+import com.vrris.pacs.enums.PrintSection;
 
 import java.util.List;
 

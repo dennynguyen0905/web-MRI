@@ -1,7 +1,7 @@
 package com.vrris.pacs.dto.response;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.vrris.pacs.enu.SnapshotSource;
+import com.vrris.pacs.enums.SnapshotSource;
 
 import java.time.LocalDateTime;
 

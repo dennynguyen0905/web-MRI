@@ -2,8 +2,8 @@ package com.vrris.pacs.audit;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vrris.pacs.dao.AuditLogDao;
-import com.vrris.pacs.enu.AuditAction;
-import com.vrris.pacs.enu.AuditEntityType;
+import com.vrris.pacs.enums.AuditAction;
+import com.vrris.pacs.enums.AuditEntityType;
 import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.model.AuditLog;
 import org.junit.jupiter.api.AfterEach;
@@ -16,6 +16,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.PlatformTransactionManager;
 
+import java.time.Clock;
+import java.time.ZoneId;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -77,10 +79,15 @@ class AuditLogAspectTest {
         }
     }
 
+    /** Moc thoi gian co dinh - audit_log.occurred_at khong con phu thuoc gio chay test. */
+    private static final Clock FIXED_CLOCK =
+            Clock.fixed(java.time.Instant.parse("2026-12-05T08:30:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"));
+
     @BeforeEach
     void setUp() {
         auditLogDao = mock(AuditLogDao.class);
-        AuditLogAspect aspect = new AuditLogAspect(auditLogDao, new ObjectMapper(), mock(PlatformTransactionManager.class));
+        AuditLogAspect aspect = new AuditLogAspect(auditLogDao, new ObjectMapper(),
+                mock(PlatformTransactionManager.class), FIXED_CLOCK);
         FakeService target = new FakeService();
         AspectJProxyFactory factory = new AspectJProxyFactory(target);
         factory.setProxyTargetClass(true);

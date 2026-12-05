@@ -8,7 +8,7 @@ Tài liệu con của `README.md`, mục 2.5 (known issue lệch dữ liệu b�
 | Trạng thái tài liệu | Mọi điểm gắn [CHƯA CHỐT] là **đề xuất, chờ nhóm xác nhận**. Chưa có điểm nào được xác nhận |
 | Phạm vi 8 tuần | Quy tắc áp dụng **đầy đủ kể cả khi chưa có HIS** (IN-05): nguồn "HIS" là `HisGateway` đọc file JSON giả, và nguồn "MANUAL" là nhập tay. Parser HL7 thật, MLLP, `his_message_log` là [HOÃN] (H-03) |
 
-**Dữ liệu trong tài liệu này đều là dữ liệu giả.** Mã `TEST0001…`, tên có hậu tố "Giả". Không dùng tên hay mã bệnh nhân thật ở bất kỳ đâu (nguyên tắc bất biến của dự án).
+**Dữ liệu trong tài liệu này đều là dữ liệu giả.** Mã `BN26…` và họ tên là dữ liệu hư cấu (V13, 2026-12-05), không thuộc người thật nào. Không dùng tên hay mã bệnh nhân thật ở bất kỳ đâu (nguyên tắc bất biến của dự án).
 
 ## Tóm tắt
 
@@ -122,7 +122,7 @@ Chi tiết hơn bảng ở `02-erd.md` 4.9. Cột cuối nói điều gì xảy 
 | **ORC-2** | `imaging_order.his_order_id` | Giữ nguyên, bỏ khoảng trắng | Bản tin lặp cùng ORC-2 → **cập nhật**, không tạo phiếu mới (idempotent). Cùng ORC-2 nhưng PID-3 khác → conflict mức cao |
 | **ORC-3** | `imaging_order.order_code` | Do RIS sinh. HIS không gửi ORC-3 trong ORM^O01; RIS điền khi trả ORU^R01 | Nếu HIS gửi giá trị khác `order_code` đã có → từ chối |
 | **PV1-2** | `imaging_order.patient_class` | `I`→`INPATIENT`, `O`→`OUTPATIENT`; `E` (cấp cứu)→`OUTPATIENT` [CHƯA CHỐT] | Giá trị khác → từ chối trường |
-| **PV1-3** (PL) | `imaging_order.room`, `imaging_order.bed` | Thành phần 2 (phòng) → `room`, thành phần 3 (giường) → `bed`; thành phần 1 (point of care) → ánh xạ `ordering_department_id` theo `department.code` [CHƯA CHỐT] | Không ánh xạ được khoa → ghi cảnh báo, để `ordering_department_id` do người dùng chọn |
+| **PV1-3** (PL) | `imaging_order.room`, `imaging_order.bed` | Thành phần 2 (phòng) → `room`, thành phần 3 (giường) → `bed`, **tra theo danh mục** `room.code` / `bed.code` (quy tắc mã ở `17-quan-ly-buong-giuong.md` mục 2); thành phần 1 (point of care) → ánh xạ `ordering_department_id` theo `department.code`, nếu không khớp thì suy khoa từ `room.department_id` ([NHÁP] đã cài ở `HisLocationMappingService` 2026-12-04, `17` mục 6; chưa có đường gọi vì `HisGateway` là bản giả lập; còn [CHƯA CHỐT] chờ nhóm xác nhận) | Không ánh xạ được khoa → ghi cảnh báo, để `ordering_department_id` do người dùng chọn. Mã buồng/giường không có trong danh mục hoặc sai quy tắc → **không** tự tạo mới, để trống vị trí cho bác sĩ chọn lại bằng dropdown |
 
 ### 6.2. Chuẩn hóa
 
@@ -150,23 +150,23 @@ Dữ liệu hoàn toàn giả. Chia theo yêu cầu README 2.5: lệch họ tên
 
 | ID | Trường hợp | Đầu vào | Kết quả mong đợi |
 |---|---|---|---|
-| RC-01 | Lệch họ tên | RIS: `TEST0001`, "Nguyễn Văn Giả A". Đến (HIS): `TEST0001`, "Nguyễn Văn Giả B" | 1 dòng `identity_conflict` (`full_name`, `PENDING`). `patient.full_name` **không đổi**. Chỉ định không vào worklist. Có `audit_log` |
-| RC-02 | Lệch ngày sinh (cùng ca README 2.5) | RIS: `TEST0002`, `1958-03-15`, DAY. HIS: `TEST0002`, PID-7 = `1952` | Conflict (`date_of_birth`, `ris_value = 1958-03-15`, `his_value = 1952`). `date_of_birth` **không** thành 1952. Tuổi tính từ 1958-03-15. **Không có "Tuổi 0"** |
-| RC-03 | Thiếu ngày sinh — bệnh nhân mới | HIS: `TEST0003`, "Lê Thị Giả B", PID-7 rỗng | Tạo `patient` với `date_of_birth = NULL`. UI hiển thị "—" cho ngày sinh và tuổi, **không "0"**. Ghi log để rà soát [CHƯA CHỐT] |
-| RC-04 | Thiếu ngày sinh phía HIS — RIS đã có | RIS: `TEST0002`, `1958-03-15`. HIS: `TEST0002`, PID-7 rỗng | `date_of_birth` **giữ** `1958-03-15` (không ghi đè bằng rỗng). Không chặn. Log mức thấp |
-| RC-05 | Trùng mã bệnh nhân — nhập tay | RIS đã có `TEST0001`. Nhập tay bệnh nhân mới `TEST0001` | Từ chối (trùng `patient_code`). Không tạo bản ghi, không ghi conflict |
-| RC-06 | Trùng mã khác người | RIS: `TEST0001`, `his_patient_id = H-1`. HIS: `TEST0001`, `his_patient_id = H-9` | Chặn. Conflict mức cao (trường hợp D). Không gắn chỉ định |
-| RC-07 | BHXH khớp bệnh nhân khác | RIS: `TEST0004`, BHXH `GIA0000000001`. HIS: `TEST0005` (chưa có), cùng BHXH `GIA0000000001` | Không tạo `patient` mới. Conflict (trường hợp C), `patient_id` = `TEST0004`, `resolution = PENDING` |
-| RC-08 | HIS gửi tuổi, không có ngày sinh | HIS: `TEST0006`, PID-7 rỗng, kèm tuổi "67" ở trường khác | Từ chối trường tuổi. `date_of_birth = NULL`. Có conflict ghi nhận giá trị tuổi nhận được. Ngày sinh **không** được suy ra từ tuổi |
+| RC-01 | Lệch họ tên | RIS: `BN2608436`, "Nguyễn Văn Hùng". Đến (HIS): `BN2608436`, "Nguyễn Văn Hưng" | 1 dòng `identity_conflict` (`full_name`, `PENDING`). `patient.full_name` **không đổi**. Chỉ định không vào worklist. Có `audit_log` |
+| RC-02 | Lệch ngày sinh (cùng ca README 2.5) | RIS: `BN2608473`, `1958-03-15`, DAY. HIS: `BN2608473`, PID-7 = `1952` | Conflict (`date_of_birth`, `ris_value = 1958-03-15`, `his_value = 1952`). `date_of_birth` **không** thành 1952. Tuổi tính từ 1958-03-15. **Không có "Tuổi 0"** |
+| RC-03 | Thiếu ngày sinh — bệnh nhân mới | HIS: `BN2608484`, "Lê Thị Hương", PID-7 rỗng | Tạo `patient` với `date_of_birth = NULL`. UI hiển thị "—" cho ngày sinh và tuổi, **không "0"**. Ghi log để rà soát [CHƯA CHỐT] |
+| RC-04 | Thiếu ngày sinh phía HIS — RIS đã có | RIS: `BN2608473`, `1958-03-15`. HIS: `BN2608473`, PID-7 rỗng | `date_of_birth` **giữ** `1958-03-15` (không ghi đè bằng rỗng). Không chặn. Log mức thấp |
+| RC-05 | Trùng mã bệnh nhân — nhập tay | RIS đã có `BN2608436`. Nhập tay bệnh nhân mới `BN2608436` | Từ chối (trùng `patient_code`). Không tạo bản ghi, không ghi conflict |
+| RC-06 | Trùng mã khác người | RIS: `BN2608436`, `his_patient_id = H-1`. HIS: `BN2608436`, `his_patient_id = H-9` | Chặn. Conflict mức cao (trường hợp D). Không gắn chỉ định |
+| RC-07 | BHXH khớp bệnh nhân khác | RIS: `BN2608516`, BHXH `HT4011213593422`. HIS: `BN2608553` (chưa có), cùng BHXH `HT4011213593422` | Không tạo `patient` mới. Conflict (trường hợp C), `patient_id` = `BN2608516`, `resolution = PENDING` |
+| RC-08 | HIS gửi tuổi, không có ngày sinh | HIS: `BN2608575`, PID-7 rỗng, kèm tuổi "67" ở trường khác | Từ chối trường tuổi. `date_of_birth = NULL`. Có conflict ghi nhận giá trị tuổi nhận được. Ngày sinh **không** được suy ra từ tuổi |
 | RC-09 | Độ chính xác ngày sinh | PID-7 = `1960`, `196004`, `19600415` cho ba bệnh nhân mới | `dob_precision` = YEAR / MONTH / DAY; `date_of_birth` = `1960-01-01` / `1960-04-01` / `1960-04-15`; UI hiển thị `1960` / `04/1960` / `15/04/1960`; tuổi xấp xỉ cho hai trường hợp đầu |
 | RC-10 | Ghép PID-5 | XPN: family "Nguyễn", given "Hoa", middle "Thị". RIS: "NGUYỄN  THỊ HOA" | Ghép "Nguyễn Thị Hoa", **không** lệch. Đổi RIS thành "Nguyen Thi Hoa" → **lệch** |
 | RC-11 | Tương thích độ chính xác | RIS: `1958-03-15` (DAY). HIS: `1958` (YEAR) | Không conflict; giữ RIS |
-| RC-12 | Lệch giới tính | RIS: `TEST0007`, `F`. HIS: `M` | Conflict (`gender`), chặn |
-| RC-13 | Sửa tay rồi đồng bộ lại | Tay sửa `address` của `TEST0002` thành "Địa chỉ A (giả)". HIS gửi "Địa chỉ B (giả)" | **Không** ghi đè. Conflict mới (`source = HIS`, `ris_value` = giá trị sửa tay). Có `audit_log` cho lần sửa tay |
+| RC-12 | Lệch giới tính | RIS: `BN2608587`, `F`. HIS: `M` | Conflict (`gender`), chặn |
+| RC-13 | Sửa tay rồi đồng bộ lại | Tay sửa `address` của `BN2608473` thành "Địa chỉ A (giả)". HIS gửi "Địa chỉ B (giả)" | **Không** ghi đè. Conflict mới (`source = HIS`, `ris_value` = giá trị sửa tay). Có `audit_log` cho lần sửa tay |
 | RC-14 | Địa chỉ lệch, chưa sửa tay | RIS: `address` do lần đồng bộ trước ghi. HIS gửi địa chỉ khác | Tự đồng bộ; ghi `audit_log` (`before_value`, `after_value`); không conflict |
 | RC-15 | Xử lý conflict | Với mỗi conflict ở RC-01, RC-02, RC-12: lần lượt chọn `KEEP_RIS`, `TAKE_HIS`, `MANUAL_EDIT` | Cập nhật `resolution`, `resolved_by_user_id`, `resolved_at`. `TAKE_HIS`/`MANUAL_EDIT` đổi `patient` và ghi `audit_log` trước/sau. Chỉ định đang giữ được tạo `study` |
 | RC-16 | Chỉ định lặp | Hai bản tin cùng ORC-2 và cùng PID-3 | Chỉ một `imaging_order`; lần hai cập nhật, không nhân đôi |
-| RC-17 | ORC-2 trùng, PID-3 khác | ORC-2 đã gắn `TEST0001`; bản tin mới cùng ORC-2 nhưng PID-3 = `TEST0008` | Conflict mức cao; không đổi bệnh nhân của chỉ định |
+| RC-17 | ORC-2 trùng, PID-3 khác | ORC-2 đã gắn `BN2608436`; bản tin mới cùng ORC-2 nhưng PID-3 = `BN2608618` | Conflict mức cao; không đổi bệnh nhân của chỉ định |
 | RC-18 | Quyền xử lý | `RADIOLOGIST` thử xử lý một conflict | Bị từ chối (`403`) [CHƯA CHỐT] theo mục 2 |
 | RC-19 | Quan sát danh sách | Xem danh sách `identity_conflict` | Ghi `audit_log` (`READ`) |
 

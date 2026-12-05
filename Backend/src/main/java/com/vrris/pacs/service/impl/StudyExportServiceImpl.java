@@ -1,14 +1,15 @@
 package com.vrris.pacs.service.impl;
 
+import com.vrris.pacs.audit.AuditContext;
 import com.vrris.pacs.audit.Audited;
 import com.vrris.pacs.dao.StudyDao;
 import com.vrris.pacs.dao.StudyLookupDao;
 import com.vrris.pacs.dto.response.ExportDocumentResponse;
-import com.vrris.pacs.enu.AuditAction;
-import com.vrris.pacs.enu.AuditEntityType;
-import com.vrris.pacs.enu.DobPrecision;
-import com.vrris.pacs.enu.StudyStatus;
-import com.vrris.pacs.enu.WorklistTimeField;
+import com.vrris.pacs.enums.AuditAction;
+import com.vrris.pacs.enums.AuditEntityType;
+import com.vrris.pacs.enums.DobPrecision;
+import com.vrris.pacs.enums.StudyStatus;
+import com.vrris.pacs.enums.WorklistTimeField;
 import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.model.Device;
 import com.vrris.pacs.model.ImagingOrder;
@@ -22,6 +23,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -56,11 +58,13 @@ public class StudyExportServiceImpl implements StudyExportService {
 
     private final StudyDao studyDao;
     private final StudyLookupDao studyLookupDao;
+    private final Clock clock;
 
     // Khởi tạo service với DAO ca chụp và DAO tra cứu theo lô (StudyLookupDao).
-    public StudyExportServiceImpl(StudyDao studyDao, StudyLookupDao studyLookupDao) {
+    public StudyExportServiceImpl(StudyDao studyDao, StudyLookupDao studyLookupDao, Clock clock) {
         this.studyDao = studyDao;
         this.studyLookupDao = studyLookupDao;
+        this.clock = clock;
     }
 
     // Xuất danh sách ca chụp (worklist) ra CSV: lấy ca chụp theo điều kiện, nạp theo lô dữ liệu liên quan (chỉ định, bệnh nhân, dịch vụ, máy, báo cáo) để tránh N+1, rồi lọc và dựng từng dòng.
@@ -106,8 +110,11 @@ public class StudyExportServiceImpl implements StudyExportService {
                     devices.get(study.getDeviceId()), reports.get(study.getId())));
         }
 
+        // Nhu PatientServiceImpl.exportCsv: chi gan patient_id khi danh sach xuat thuoc dung mot
+        // benh nhan. Khai bao ro, khong de AuditLogAspect suy ra tu DTO tra ve.
         Long singlePatientId = distinctPatientIds.size() == 1 ? distinctPatientIds.iterator().next() : null;
-        LocalDate today = LocalDate.now();
+        AuditContext.recordPatientId(singlePatientId);
+        LocalDate today = LocalDate.now(clock);
         return new ExportDocumentResponse(
                 PatientListCsvExporter.studyListFileName(today),
                 "text/csv;charset=UTF-8",
@@ -128,13 +135,12 @@ public class StudyExportServiceImpl implements StudyExportService {
     // Tìm ca chụp theo điều kiện lọc qua DAO; báo lỗi 422 nếu số dòng khớp vượt giới hạn xuất tối đa.
     private List<Study> searchStudies(StudyStatus status, Long deviceId, String patientCode, String fullName,
                                       SortSpec sortSpec) {
-        StudyDao.SearchCriteria criteria = new StudyDao.SearchCriteria(
-                status == null ? null : List.of(status),
-                null,
-                deviceId == null ? null : List.of(deviceId),
-                null, null,
+        StudyDao.FilterCriteria filter = new StudyDao.FilterCriteria(
+                null, deviceId == null ? null : List.of(deviceId), null, null,
                 blankToNull(patientCode), blankToNull(fullName), null, null,
-                DEFAULT_TIME_FIELD, null, null,
+                DEFAULT_TIME_FIELD, null, null);
+        StudyDao.SearchCriteria criteria = new StudyDao.SearchCriteria(
+                filter, status == null ? null : List.of(status),
                 1, MAX_EXPORT_ROWS, sortSpec.field(), sortSpec.ascending());
         StudyDao.SearchResult result = studyDao.search(criteria);
         if (result.total() > MAX_EXPORT_ROWS) {

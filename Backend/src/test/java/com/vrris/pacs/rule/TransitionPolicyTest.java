@@ -1,6 +1,6 @@
 package com.vrris.pacs.rule;
 
-import com.vrris.pacs.enu.UserRole;
+import com.vrris.pacs.enums.UserRole;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

@@ -1,6 +1,6 @@
 package com.vrris.pacs.rule;
 
-import com.vrris.pacs.enu.StudyStatus;
+import com.vrris.pacs.enums.StudyStatus;
 
 import java.util.Arrays;
 import java.util.List;
@@ -10,7 +10,7 @@ import java.util.List;
  * Nguon duy nhat cho "cap (from, to) nao hop le" la enum TransitionCode; lop nay chi tra cuu.
  * "Ai duoc lam va can dieu kien gi" nam o rule.TransitionPolicy.
  *
- * R-05: rule/ chi phu thuoc enu va JDK.
+ * R-05: rule/ chi phu thuoc enums va JDK.
  */
 public final class StudyStateMachine {
 

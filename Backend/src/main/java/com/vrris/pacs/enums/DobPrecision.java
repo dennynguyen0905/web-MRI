@@ -1,4 +1,4 @@
-package com.vrris.pacs.enu;
+package com.vrris.pacs.enums;
 
 /**
  * Khop cot "patient.dob_precision" (doc/02-erd.md muc 4.2): HIS tuyen duoi thuong chi co nam sinh,

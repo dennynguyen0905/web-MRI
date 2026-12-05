@@ -1,4 +1,4 @@
-package com.vrris.pacs.enu;
+package com.vrris.pacs.enums;
 
 /**
  * Khop schema "Modality" trong doc/api/openapi.yaml.

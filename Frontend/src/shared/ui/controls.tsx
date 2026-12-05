@@ -1,6 +1,6 @@
 import {
   type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref,
-  type SelectHTMLAttributes, type TextareaHTMLAttributes, useEffect, useId, useRef, useState,
+  type SelectHTMLAttributes, type TextareaHTMLAttributes, useEffect, useId, useLayoutEffect, useRef, useState,
 } from 'react'
 import { ChevronDown, Search, X } from './Icon'
 
@@ -300,9 +300,13 @@ export function Modal({ open, onClose, title, icon, width = 520, children, foote
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
+  // useLayoutEffect: gắn bộ lắng nghe phím ngay lúc commit, trước khi trình duyệt vẽ — dùng useEffect thì có
+  // một khoảng ngắn hộp thoại đã hiện mà Esc/Tab chưa có tác dụng (và Esc bấm nhanh bị bỏ rơi).
+  useLayoutEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
+      // Đang có hộp xác nhận (ConfirmDialog) nổi lên trên: phím thuộc về nó, không phải hộp thoại này.
+      if (document.querySelector('[data-confirm-dialog]')) return
       if (e.key === 'Escape') { onClose(); return }
       // Bẫy focus: Tab không được đi ra ngoài hộp thoại (A11Y-01). Không có bước này, người dùng
       // bàn phím Tab ra sau lớp nền và không biết mình đang ở đâu.
