@@ -1,5 +1,6 @@
 import { type Permission, can, deniedReason } from '@/shared/lib/auth'
 import { dash, formatAge, formatDateTime, formatDob, genderLabel } from '@/shared/lib/format'
+import { holderBlockReason } from '@/shared/lib/transitionHolder'
 import type { AppUser, Report, WorklistRow } from '@/shared/lib/types'
 import { Button } from '@/shared/ui/controls'
 import {
@@ -74,6 +75,23 @@ export function PatientPanel({
       : undefined
 
   const reportReadyForT5 = Boolean(technique?.trim() && conclusion?.trim())
+
+  /*
+   * KHOA MEM: ai dang giu ca. Luat o `shared/lib/transitionHolder.ts` — dung chung voi
+   * `ReportModal`, de hai man hinh khong lech nhau. Backend van la noi chot.
+   */
+  const holderCtx = { user, study: row.study, reportAuthor: report?.createdBy ?? null }
+  const readingHolder = row.study.readingUser
+  const approvingHolder = row.study.approvingUser
+  const isReadingHolder = readingHolder?.id === user.id
+  const isApprovingHolder = approvingHolder?.id === user.id
+
+  const abandonReadingDenied = holderBlockReason('T4', holderCtx)
+  const finishReadingDenied = holderBlockReason('T5', holderCtx)
+    ?? (reportReadyForT5 ? undefined : 'Cần nhập Kỹ thuật và Kết luận trong mục Báo cáo trước khi chốt đọc')
+  const startApprovingDenied = holderBlockReason('T6', holderCtx)
+  const approveDenied = holderBlockReason('T7', holderCtx)
+  const returnForRevisionDenied = holderBlockReason('T8', holderCtx)
 
   return (
     <aside className="flex w-[260px] shrink-0 flex-col overflow-hidden border-l border-line bg-white desktop:w-[300px]">
@@ -150,8 +168,8 @@ export function PatientPanel({
                 <Button
                   variant="primary"
                   icon={<Check size={12} />}
-                  disabled={!reportReadyForT5}
-                  title={reportReadyForT5 ? undefined : 'Cần nhập Kỹ thuật và Kết luận trong mục Báo cáo trước khi chốt đọc'}
+                  disabled={Boolean(finishReadingDenied)}
+                  title={finishReadingDenied}
                   onClick={onFinishReading}
                 >
                   Chốt đọc
@@ -159,6 +177,8 @@ export function PatientPanel({
                 <Button
                   variant="danger"
                   icon={<Warning size={12} />}
+                  disabled={Boolean(abandonReadingDenied)}
+                  title={abandonReadingDenied}
                   onClick={onAbandonReading}
                 >
                   Bỏ dở
@@ -181,6 +201,8 @@ export function PatientPanel({
               <Button
                 variant="primary"
                 icon={<Check size={12} />}
+                disabled={Boolean(startApprovingDenied)}
+                title={startApprovingDenied}
                 onClick={onStartApproving}
               >
                 Mở ca để duyệt
@@ -193,6 +215,8 @@ export function PatientPanel({
                 <Button
                   variant="primary"
                   icon={<Check size={12} />}
+                  disabled={Boolean(approveDenied)}
+                  title={approveDenied}
                   onClick={onApproveStudy}
                 >
                   Duyệt
@@ -200,6 +224,8 @@ export function PatientPanel({
                 <Button
                   variant="danger"
                   icon={<Warning size={12} />}
+                  disabled={Boolean(returnForRevisionDenied)}
+                  title={returnForRevisionDenied}
                   onClick={onReturnForRevision}
                 >
                   Trả lại để sửa
@@ -246,6 +272,34 @@ export function PatientPanel({
           <Field label="Chỉ định" value={row.service.name} multiline />
           <Field label="Máy chụp" value={row.device?.name ?? '—'} />
         </Group>
+
+        {/*
+          Ai dang giu ca. Khong co dong nay thi nut "Duyệt"/"Chốt đọc" bi khoa ma nguoi dung
+          khong hieu vi sao — phai ro chuot vao nut moi doc duoc ly do.
+        */}
+        {(status === 'READING' || status === 'APPROVING') && (
+          <Group>
+            {status === 'READING' && (
+              <Field
+                label="Đang đọc"
+                value={readingHolder?.fullName ?? '—'}
+                hint={isReadingHolder ? undefined : 'Chỉ người đang giữ ca mới chốt đọc hoặc bỏ dở được'}
+                strong={isReadingHolder}
+              />
+            )}
+            {status === 'APPROVING' && (
+              <>
+                <Field label="Đã đọc" value={readingHolder?.fullName ?? '—'} />
+                <Field
+                  label="Đang duyệt"
+                  value={approvingHolder?.fullName ?? '—'}
+                  hint={isApprovingHolder ? undefined : 'Chỉ người đã mở duyệt mới duyệt hoặc trả lại được'}
+                  strong={isApprovingHolder}
+                />
+              </>
+            )}
+          </Group>
+        )}
 
         <Group>
           <Field label="Kỹ thuật" value={dash(technique)} multiline />
@@ -297,7 +351,8 @@ function Field({ label, value, strong, multiline, hint }: {
   hint?: string
 }) {
   return (
-    <div className="flex gap-2 text-[11.5px] leading-snug desktop:text-[12px]">
+    // `data-field` de bo kiem thu doc duoc gia tri theo nhan, khong phai do theo thu tu DOM.
+    <div data-field={label} className="flex gap-2 text-[11.5px] leading-snug desktop:text-[12px]">
       <span className="w-[92px] shrink-0 text-ink-4 desktop:w-[104px]">{label}</span>
       <span className={multiline ? 'flex-1 break-words' : 'flex-1 truncate'} title={hint ?? value}>
         <span className={strong ? 'font-semibold text-ink' : 'text-ink-2'}>{value}</span>
