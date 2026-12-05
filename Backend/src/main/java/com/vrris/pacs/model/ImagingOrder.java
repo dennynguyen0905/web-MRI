@@ -18,12 +18,10 @@ import jakarta.persistence.Version;
 import java.time.LocalDateTime;
 
 /**
- * Mapping dung bang "imaging_order" trong database/migrations/V3__patient_order_study.sql.
- * KHONG doi ten cot / them cot o day - muon doi schema phai them migration V8+ (database/README.md).
+ * Entity của bảng "imaging_order". Không đổi tên cột hay thêm cột ở đây — muốn đổi schema thì thêm một
+ * file migration mới.
  *
- * source/sync_status/patient_class la enums.OrderSource/SyncStatus/PatientClass, luu ten (name()) vao cot VARCHAR qua @Enumerated(EnumType.STRING) - CSDL khong doi, khong can migration.
- *
- * Bang nay khong co created_by/updated_by (khac patient) - dung theo dung cot trong V3, khong them.
+ * Các trường enum lưu TÊN hằng vào cột VARCHAR, nên thêm giá trị mới không cần migration.
  */
 @Entity
 @Table(name = "imaging_order")
@@ -81,17 +79,14 @@ public class ImagingOrder {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
-    /** Khoa lac quan (V9, cot row_version) - hai yeu cau dong thoi khong cung ghi duoc (doc/03 muc 2.4 dieu 5). */
+    /** Khóa lạc quan: hai yêu cầu đồng thời không cùng ghi được lên một bản ghi. */
     @Version
     @Column(name = "row_version", nullable = false)
     private Long rowVersion;
 
 
-    /**
-     * created_at/updated_at la cot ky thuat - de JPA tu dien thay vi moi service tu goi
-     * setCreatedAt/setUpdatedAt (quen mot cho la du lieu thieu). Chi dien created_at khi con null
-     * nen test/seed van dat duoc moc thoi gian rieng de kiem sap xep theo created_at.
-     */
+    /** Cột kỹ thuật created_at và updated_at: để JPA tự điền khi chưa có giá trị, nên test và seed vẫn
+     * đặt được mốc thời gian riêng. */
     @PrePersist
     void onPersist() {
         LocalDateTime now = LocalDateTime.now();

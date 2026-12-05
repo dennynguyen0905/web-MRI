@@ -50,16 +50,16 @@ import static com.vrris.pacs.service.impl.StudyServiceSupport.resolvePatientId;
 import static com.vrris.pacs.service.impl.StudyServiceSupport.rolesOf;
 
 /**
- * Chuyen trang thai ca chup T2..T10 (doc/03-state-machine.md muc 2.2).
+ * Chuyển trạng thái ca chụp (T2..T10).
  *
- * Phan chia trach nhiem:
- * - rule.StudyStateMachine: cap (from, to) nao hop le -> TransitionCode (409 INVALID_TRANSITION neu khong).
- * - rule.TransitionPolicy: ai duoc lam, dieu kien gi (403 / 409 / 422).
- * - lop nay: doc du lieu, goi hai rule tren, ap dung thay doi (applyEffects), ghi lich su.
+ * Phân chia trách nhiệm:
+ * - StudyStateMachine: cặp (from, to) nào là bước chuyển hợp lệ, trả về TransitionCode;
+ *   không hợp lệ thì 409 INVALID_TRANSITION.
+ * - TransitionPolicy: ai được làm và cần điều kiện gì, trả về vi phạm 403 / 409 / 422.
+ * - Lớp này: đọc dữ liệu, gọi hai lớp luật trên, áp dụng thay đổi, ghi lịch sử.
  *
- * Dong thoi: study/report co @Version (cot row_version, V9) - hai yeu cau cung luc tren mot ca
- * (vi du hai bac si cung T3) thi yeu cau commit sau that bai voi ObjectOptimisticLockingFailureException
- * (doc/03 muc 2.4 dieu 5, SM-16).
+ * Về đồng thời: study và report có cột row_version (khóa lạc quan), nên hai yêu cầu cùng lúc trên
+ * một ca (ví dụ hai bác sĩ cùng mở đọc) thì yêu cầu commit sau sẽ thất bại thay vì ghi đè nhau.
  */
 @Service
 public class StudyTransitionServiceImpl implements StudyTransitionService {
@@ -74,7 +74,7 @@ public class StudyTransitionServiceImpl implements StudyTransitionService {
     private final ReportMapper reportMapper;
     private final Clock clock;
 
-    // Khởi tạo service với các DAO/mapper cần cho việc chuyển trạng thái ca chụp và ghi lịch sử.
+    /** Khởi tạo với các DAO và mapper cần cho việc chuyển trạng thái và ghi lịch sử. */
     public StudyTransitionServiceImpl(StudyDao studyDao, ImagingOrderDao imagingOrderDao, ReportDao reportDao,
                                       AppUserDao appUserDao, StudyStatusHistoryDao studyStatusHistoryDao,
                                       StudyLookupDao studyLookupDao, StudyMapper studyMapper,
@@ -90,7 +90,12 @@ public class StudyTransitionServiceImpl implements StudyTransitionService {
         this.clock = clock;
     }
 
-    // Chuyển trạng thái một ca chụp (T2..T10): xác định bước chuyển hợp lệ qua StudyStateMachine, kiểm quyền/điều kiện qua TransitionPolicy, áp dụng thay đổi rồi ghi lịch sử chuyển trạng thái.
+    /**
+     * Chuyển trạng thái một ca chụp.
+     *
+     * Trình tự: xác định bước chuyển hợp lệ qua StudyStateMachine, kiểm vai trò và điều kiện qua
+     * TransitionPolicy, áp dụng thay đổi dữ liệu, rồi ghi một dòng lịch sử.
+     */
     @Override
     @Transactional
     @Audited(action = AuditAction.STATUS_CHANGE, entityType = AuditEntityType.STUDY, entityIdArg = 0)
@@ -139,7 +144,7 @@ public class StudyTransitionServiceImpl implements StudyTransitionService {
         return new TransitionResponse(studyMapper.toResponse(savedStudy), entry, reportRes);
     }
 
-    // Lấy lịch sử chuyển trạng thái của một ca chụp, kèm thông tin người thực hiện từng bước.
+    /** Lịch sử chuyển trạng thái của một ca, kèm thông tin người thực hiện từng bước. */
     @Override
     @Transactional(readOnly = true)
     @Audited(action = AuditAction.READ, entityType = AuditEntityType.STUDY, entityIdArg = 0)
@@ -158,21 +163,20 @@ public class StudyTransitionServiceImpl implements StudyTransitionService {
                 .toList();
     }
 
-    /* ----------------------------------------- Thay doi du lieu cua tung buoc T2..T10 */
+    /* ------------------------------------- Thay đổi dữ liệu của từng bước T2..T10 */
 
     /**
-     * Ap dung thay doi cua buoc chuyen (cot "Hành động kèm theo" doc/03 muc 2.2). Tra ve bao cao
-     * hien hanh sau buoc chuyen (de tra kem response), co the null.
+     * Áp dụng thay đổi dữ liệu của từng bước chuyển.
+     *
+     * Trả về báo cáo hiện hành sau bước chuyển để gửi kèm response; có thể null.
      */
-    // Áp dụng thay đổi dữ liệu tương ứng với từng bước chuyển trạng thái T2..T10 (cập nhật ca chụp và báo cáo liên quan).
     private Report applyEffects(TransitionCode code, Study study, Report currentReport, Long callerId,
                                 LocalDateTime now) {
         study.setStatus(code.to());
         return switch (code) {
             case T2 -> {
-                // doc/03 muc 2.2 T2 + openapi Study.completed_at: "Ket thuc chup, dat khi chuyen
-                // SCHEDULED -> UNREAD". completed_at/started_at la thoi gian CHUP, nen T3 (mo doc) khong
-                // dat started_at, T7 (duyet) khong ghi de completed_at, T9 (mo lai) khong xoa no.
+                // completed_at là thời điểm KẾT THÚC CHỤP, đặt ở bước này. Vì vậy T3 (mở đọc) không
+                // đặt started_at, T7 (duyệt) không ghi đè completed_at, T9 (mở lại) không xóa nó.
                 if (study.getCompletedAt() == null) {
                     study.setCompletedAt(now);
                 }
@@ -194,7 +198,7 @@ public class StudyTransitionServiceImpl implements StudyTransitionService {
                 yield currentReport;
             }
             case T5 -> {
-                // TransitionPolicy da dam bao currentReport != null.
+                // TransitionPolicy đã bảo đảm currentReport khác null.
                 currentReport.setStatus(ReportStatus.FINAL);
                 yield reportDao.save(currentReport);
             }
@@ -203,7 +207,7 @@ public class StudyTransitionServiceImpl implements StudyTransitionService {
                 yield currentReport;
             }
             case T7 -> {
-                // TransitionPolicy da dam bao currentReport != null.
+                // TransitionPolicy đã bảo đảm currentReport khác null.
                 currentReport.setStatus(ReportStatus.APPROVED);
                 currentReport.setApprovedByUserId(callerId);
                 currentReport.setApprovedAt(now);
@@ -222,8 +226,8 @@ public class StudyTransitionServiceImpl implements StudyTransitionService {
                 if (currentReport == null) {
                     yield null;
                 }
-                // doc/02-erd.md 4.10: ban APPROVED cu giu nguyen; ban moi version + 1, DRAFT, khong ke
-                // thua approved_by/approved_at, noi dung sao chep tu ban cu lam diem xuat phat.
+                // Bản APPROVED cũ giữ nguyên để truy vết. Bản mới có version + 1, trạng thái DRAFT,
+                // không kế thừa approved_by/approved_at, nội dung sao chép từ bản cũ làm điểm xuất phát.
                 Long authorId = study.getReadingUserId() != null ? study.getReadingUserId() : callerId;
                 yield reportDao.save(newDraft(study.getId(), currentReport.getVersion() + 1, currentReport, authorId, now));
             }
@@ -231,7 +235,7 @@ public class StudyTransitionServiceImpl implements StudyTransitionService {
         };
     }
 
-    // Tạo một phiên bản báo cáo DRAFT mới cho ca chụp, có thể sao chép nội dung từ một báo cáo mẫu (khi mở lại ca đã duyệt).
+    /** Tạo một phiên bản báo cáo DRAFT mới, có thể sao chép nội dung từ bản mẫu khi mở lại ca đã duyệt. */
     private Report newDraft(Long studyId, int version, Report template, Long createdByUserId, LocalDateTime now) {
         Report r = new Report();
         r.setStudyId(studyId);
@@ -249,21 +253,21 @@ public class StudyTransitionServiceImpl implements StudyTransitionService {
         return r;
     }
 
-    /* ------------------------------------------------------------ Tien ich noi bo */
+    /* ------------------------------------------------------ Tiện ích nội bộ */
 
-    // Trích các thông tin cần thiết của ca chụp để TransitionPolicy kiểm điều kiện chuyển trạng thái.
+    /** Trích các trường của ca chụp mà TransitionPolicy cần đọc. */
     private static TransitionPolicy.StudyFacts studyFacts(Study study) {
         return new TransitionPolicy.StudyFacts(
                 study.getStudyInstanceUid(), study.getReadingUserId(), study.getApprovingUserId());
     }
 
-    // Trích các thông tin cần thiết của báo cáo hiện hành để TransitionPolicy kiểm điều kiện chuyển trạng thái; trả null nếu chưa có báo cáo.
+    /** Trích các trường của báo cáo hiện hành mà TransitionPolicy cần đọc; null nếu chưa có báo cáo. */
     private static TransitionPolicy.ReportFacts reportFacts(Report report) {
         return report == null ? null
                 : new TransitionPolicy.ReportFacts(report.getTechnique(), report.getConclusion(), report.getCreatedByUserId());
     }
 
-    // Chuyển một vi phạm điều kiện chuyển trạng thái (TransitionPolicy.Violation) thành ApiException với mã lỗi HTTP tương ứng.
+    /** Đổi một vi phạm của TransitionPolicy thành ApiException với HTTP status tương ứng. */
     private static ApiException toApiException(TransitionPolicy.Violation violation) {
         HttpStatus status = switch (violation.kind()) {
             case FORBIDDEN -> HttpStatus.FORBIDDEN;
@@ -273,7 +277,7 @@ public class StudyTransitionServiceImpl implements StudyTransitionService {
         return new ApiException(status, violation.code(), violation.message());
     }
 
-    // Chuyển một dòng lịch sử chuyển trạng thái (entity) sang DTO, kèm thông tin người thực hiện.
+    /** Map một dòng lịch sử sang DTO, kèm thông tin người thực hiện. */
     private StatusHistoryEntry toStatusHistoryEntry(StudyStatusHistory h, AppUser user, String transitionCode) {
         String username = user == null ? null : user.getUsername();
         UserRefResponse changedBy = user != null
@@ -286,8 +290,11 @@ public class StudyTransitionServiceImpl implements StudyTransitionService {
                 h.getChangedAt(), h.getReason(), h.getNote());
     }
 
-    /** Ma buoc chuyen cho dong lich su; "T1" cho dong tao ca (from_status NULL); null neu du lieu la. */
-    // Suy ra mã bước chuyển (T1..T10) cho một dòng lịch sử, dựa trên trạng thái trước/sau; trả null nếu dữ liệu lịch sử không hợp lệ.
+    /**
+     * Suy mã bước chuyển cho một dòng lịch sử.
+     *
+     * Trả "T1" cho dòng tạo ca (trạng thái trước là NULL); null nếu dữ liệu lịch sử không hợp lệ.
+     */
     private String resolveHistoryTransitionCode(StudyStatusHistory h) {
         StudyStatus from = h.getFromStatus();
         StudyStatus to = h.getToStatus();

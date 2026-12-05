@@ -23,7 +23,7 @@ import static com.vrris.pacs.rest.RestSupport.READ_ROLES;
 
 @RestController
 @RequestMapping("/studies/{studyId}/reports")
-@Tag(name = "reports", description = "Bao cao ket qua ca chup")
+@Tag(name = "reports", description = "Báo cáo kết quả ca chụp")
 public class ReportController {
 
     private final ReportService reportService;
@@ -33,27 +33,27 @@ public class ReportController {
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Moi version bao cao cua ca chup")
-    @ApiResponse(responseCode = "200", description = "Danh sach bao cao")
+    @Operation(summary = "Mọi phiên bản báo cáo của ca chụp")
+    @ApiResponse(responseCode = "200", description = "Danh sách báo cáo")
     @PreAuthorize(READ_ROLES)
     public List<ReportResponse> listReports(@PathVariable Long studyId) {
         return reportService.listVersions(studyId);
     }
 
     @GetMapping(path = "/current", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Bao cao hien hanh")
-    @ApiResponse(responseCode = "200", description = "Bao cao hien hanh")
-    @ApiResponse(responseCode = "404", description = "Ca chup chua co bao cao")
+    @Operation(summary = "Báo cáo hiện hành")
+    @ApiResponse(responseCode = "200", description = "Báo cáo hiện hành")
+    @ApiResponse(responseCode = "404", description = "Ca chụp chưa có báo cáo")
     @PreAuthorize(READ_ROLES)
     public ReportResponse getCurrentReport(@PathVariable Long studyId) {
         return reportService.getCurrent(studyId);
     }
 
     @PutMapping(path = "/current", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Luu nhap bao cao hien hanh")
-    @ApiResponse(responseCode = "200", description = "Da luu nhap")
-    @ApiResponse(responseCode = "403", description = "Khong phai RADIOLOGIST dang giu ca")
-    @ApiResponse(responseCode = "409", description = "Ca khong o READING hoac bao cao khong con la DRAFT/RETURNED")
+    @Operation(summary = "Lưu nháp báo cáo hiện hành")
+    @ApiResponse(responseCode = "200", description = "Đã lưu nháp")
+    @ApiResponse(responseCode = "403", description = "Không phải bác sĩ chẩn đoán hình ảnh đang giữ ca")
+    @ApiResponse(responseCode = "409", description = "Ca không ở trạng thái đang đọc, hoặc báo cáo không còn được sửa")
     @PreAuthorize(RADIOLOGIST_ROLE)
     public ReportResponse saveCurrentReportDraft(@PathVariable Long studyId,
                                                    @Valid @RequestBody ReportWriteRequest request) {

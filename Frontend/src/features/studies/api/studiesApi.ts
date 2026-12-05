@@ -14,7 +14,11 @@ import type {
 
 /** Thân `POST /patients` (backend: `dto.request.PatientCreateRequest`, JSON snake_case). */
 export interface PatientCreateInput {
-  patientCode: string
+  /**
+   * Bỏ trống (mặc định) thì backend tự cấp mã theo thứ tự bệnh nhân trong ngày
+   * (`rule.PatientCodeGenerator`). Chỉ truyền khi nhập lại hồ sơ đã có mã sẵn từ HIS.
+   */
+  patientCode?: string
   fullName: string
   dateOfBirth: string | null
   dobPrecision: DobPrecision
@@ -28,7 +32,11 @@ export interface PatientCreateInput {
 export type PatientUpdateInput = Partial<Omit<PatientCreateInput, 'patientCode'>>
 
 const patientBody = (input: PatientCreateInput | PatientUpdateInput) => ({
-  patient_code: (input as PatientCreateInput).patientCode,
+  // Không có mã thì **không gửi khóa này** — gửi `undefined` sẽ bị `JSON.stringify` bỏ, nhưng viết rõ
+  // ở đây để người đọc thấy "để backend cấp mã" là chủ ý, không phải quên.
+  ...((input as PatientCreateInput).patientCode
+    ? { patient_code: (input as PatientCreateInput).patientCode }
+    : {}),
   full_name: input.fullName,
   date_of_birth: input.dateOfBirth,
   dob_precision: input.dobPrecision,

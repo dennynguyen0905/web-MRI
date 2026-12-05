@@ -1,18 +1,29 @@
 package com.vrris.pacs.enums;
 
 /**
- * Canh bao khi anh xa vi tri HIS (PV1-3) sang danh muc RIS (doc/17-quan-ly-buong-giuong.md muc 6).
- * Day la canh bao, khong phai loi: vi tri khong anh xa duoc thi bo trong de bac si RIS tu chon.
+ * Cảnh báo khi ánh xạ vị trí bệnh nhân do HIS gửi sang danh mục buồng/giường của RIS.
+ *
+ * Đây là cảnh báo, không phải lỗi: vị trí không ánh xạ được thì bỏ trống để bác sĩ RIS tự chọn.
  */
 public enum HisLocationWarning {
-    POINT_OF_CARE_UNKNOWN,     // 0 - PV1-3 thanh phan 1 khong trung khoa nao dang dung (department.code, type KHOA)
-    ROOM_CODE_INVALID,         // 1 - ma buong sai quy tac dat ten (vi du A305)
-    ROOM_NOT_FOUND,            // 2 - ma buong dung quy tac nhung khong co / da ngung trong danh muc
-    BED_CODE_INVALID,          // 3 - ma giuong sai quy tac dat ten (vi du 12)
-    BED_NOT_FOUND,             // 4 - ma giuong dung quy tac nhung khong co / da ngung trong danh muc
-    BED_NOT_IN_ROOM,           // 5 - giuong khong thuoc buong HIS gui
-    BED_WITHOUT_ROOM,          // 6 - co giuong nhung khong xac dinh duoc buong
-    ROOM_WITHOUT_BED,          // 7 - co buong nhung khong co giuong hop le (RIS chi nhan du ca hai)
-    DEPARTMENT_ROOM_MISMATCH,  // 8 - khoa theo PV1-3 thanh phan 1 khac khoa quan ly buong
-    DEPARTMENT_UNRESOLVED      // 9 - khong suy ra duoc khoa; nguoi dung chon khoa chi dinh
+    /** Mã khoa HIS gửi không trùng khoa nào đang dùng. */
+    POINT_OF_CARE_UNKNOWN,
+    /** Mã buồng sai quy tắc đặt tên. */
+    ROOM_CODE_INVALID,
+    /** Mã buồng đúng quy tắc nhưng không có hoặc đã ngừng dùng. */
+    ROOM_NOT_FOUND,
+    /** Mã giường sai quy tắc đặt tên. */
+    BED_CODE_INVALID,
+    /** Mã giường đúng quy tắc nhưng không có hoặc đã ngừng dùng. */
+    BED_NOT_FOUND,
+    /** Giường không thuộc buồng mà HIS gửi. */
+    BED_NOT_IN_ROOM,
+    /** Có giường nhưng không xác định được buồng. */
+    BED_WITHOUT_ROOM,
+    /** Có buồng nhưng không có giường hợp lệ — RIS chỉ nhận khi đủ cả hai. */
+    ROOM_WITHOUT_BED,
+    /** Khoa theo mã HIS khác khoa đang quản lý buồng. */
+    DEPARTMENT_ROOM_MISMATCH,
+    /** Không suy ra được khoa; người dùng phải tự chọn khoa chỉ định. */
+    DEPARTMENT_UNRESOLVED
 }

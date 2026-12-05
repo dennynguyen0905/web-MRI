@@ -32,7 +32,7 @@ import static com.vrris.pacs.rest.RestSupport.attachment;
 
 @RestController
 @RequestMapping("/patients")
-@Tag(name = "patients", description = "Quan ly benh nhan")
+@Tag(name = "patients", description = "Quản lý bệnh nhân")
 public class PatientController {
 
     private final PatientService patientService;
@@ -42,8 +42,8 @@ public class PatientController {
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Tim benh nhan")
-    @ApiResponse(responseCode = "200", description = "Danh sach benh nhan")
+    @Operation(summary = "Tìm bệnh nhân")
+    @ApiResponse(responseCode = "200", description = "Danh sách bệnh nhân")
     @PreAuthorize(READ_ROLES)
     public PatientPageResponse listPatients(
             @RequestParam(required = false) String q,
@@ -57,8 +57,8 @@ public class PatientController {
     }
 
     @GetMapping(path = "/export", produces = "text/csv;charset=UTF-8")
-    @Operation(summary = "Xuat danh sach benh nhan dang CSV (UTF-8 kem BOM)")
-    @ApiResponse(responseCode = "200", description = "File CSV (UTF-8 kem BOM)")
+    @Operation(summary = "Xuất danh sách bệnh nhân ra CSV")
+    @ApiResponse(responseCode = "200", description = "File CSV, UTF-8 kèm BOM")
     @PreAuthorize(READ_ROLES)
     public ResponseEntity<Resource> exportPatients(
             @RequestParam(required = false) String q,
@@ -72,16 +72,16 @@ public class PatientController {
 
     @PostMapping(path = "/export-events", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Ghi nhan mot lan xuat hoac in danh sach tu trinh duyet")
-    @ApiResponse(responseCode = "204", description = "Da ghi nhan")
+    @Operation(summary = "Ghi nhận một lần xuất hoặc in danh sách")
+    @ApiResponse(responseCode = "204", description = "Đã ghi nhận")
     @PreAuthorize(READ_ROLES)
     public void recordExportEvent(@Valid @RequestBody ListExportEventRequest request) {
         patientService.recordExportEvent(request);
     }
 
     @GetMapping(path = "/{patientId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Chi tiet benh nhan")
-    @ApiResponse(responseCode = "200", description = "Benh nhan")
+    @Operation(summary = "Chi tiết bệnh nhân")
+    @ApiResponse(responseCode = "200", description = "Bệnh nhân")
     @PreAuthorize(READ_ROLES)
     public PatientResponse getPatient(@PathVariable Long patientId) {
         return patientService.getById(patientId);
@@ -89,16 +89,16 @@ public class PatientController {
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Tao benh nhan")
-    @ApiResponse(responseCode = "201", description = "Da tao")
+    @Operation(summary = "Tạo bệnh nhân")
+    @ApiResponse(responseCode = "201", description = "Đã tạo")
     @PreAuthorize(WRITE_ORDER_ROLES)
     public PatientResponse createPatient(@Valid @RequestBody PatientCreateRequest request) {
         return patientService.create(request);
     }
 
     @PatchMapping(path = "/{patientId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Sua thong tin benh nhan")
-    @ApiResponse(responseCode = "200", description = "Da cap nhat")
+    @Operation(summary = "Sửa thông tin bệnh nhân")
+    @ApiResponse(responseCode = "200", description = "Đã cập nhật")
     @PreAuthorize(WRITE_ORDER_ROLES)
     public PatientResponse updatePatient(@PathVariable Long patientId, @Valid @RequestBody PatientUpdateRequest request) {
         return patientService.update(patientId, request);

@@ -120,6 +120,46 @@ class PatientControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.age_approximate").value(false));
     }
 
+    /**
+     * Tiep nhan khong phai go ma benh nhan: khong gui patient_code thi he thong cap ma theo thu tu
+     * trong ngay (rule.PatientCodeGenerator) - "BN" + YYMMDD + 3 chu so tang dan.
+     */
+    @Test
+    void create_tu_cap_patient_code_tang_dan_khi_khong_gui_ma() throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("full_name", "Benh Nhan Khong Ma");
+        body.put("dob_precision", "DAY");
+        body.put("gender", "F");
+        body.put("phone", "0912345678");
+
+        String first = mockMvc.perform(post("/patients")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.patient_code").value(org.hamcrest.Matchers.startsWith("BN")))
+                .andExpect(jsonPath("$.phone").value("0912345678"))
+                .andReturn().getResponse().getContentAsString();
+
+        body.put("full_name", "Benh Nhan Khong Ma Hai");
+        String second = mockMvc.perform(post("/patients")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        String firstCode = objectMapper.readTree(first).get("patient_code").asText();
+        String secondCode = objectMapper.readTree(second).get("patient_code").asText();
+        // "BN" + YYMMDD + 3 chu so = 11 ky tu, phan sau tien to la so.
+        org.assertj.core.api.Assertions.assertThat(firstCode).hasSize(11);
+        org.assertj.core.api.Assertions.assertThat(firstCode.substring(2)).containsOnlyDigits();
+        // Cung tien to ngay, so thu tu sau lon hon so truoc dung mot.
+        org.assertj.core.api.Assertions.assertThat(secondCode.substring(0, 8)).isEqualTo(firstCode.substring(0, 8));
+        org.assertj.core.api.Assertions.assertThat(Integer.parseInt(secondCode.substring(8)))
+                .isEqualTo(Integer.parseInt(firstCode.substring(8)) + 1);
+    }
+
     @Test
     void create_tra_409_khi_trung_patient_code() throws Exception {
         Map<String, Object> body = new LinkedHashMap<>();
@@ -153,10 +193,14 @@ class PatientControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.code").value("PATIENT_SUSPECTED_DUPLICATE"));
     }
 
+    /**
+     * Thieu truong bat buoc THAT (ho ten) van la 400. Luu y: thieu patient_code KHONG con la loi -
+     * he thong tu cap ma, xem create_tu_cap_patient_code_tang_dan_khi_khong_gui_ma.
+     */
     @Test
     void create_tra_400_khi_thieu_truong_bat_buoc() throws Exception {
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("full_name", "Thieu Ma Benh Nhan");
+        body.put("patient_code", "TEST0013");
         body.put("dob_precision", "YEAR");
         body.put("gender", "F");
 

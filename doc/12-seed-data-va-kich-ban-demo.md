@@ -89,16 +89,16 @@ Cột **Nguồn**: trỏ đúng mục đã đặc tả cơ chế (không lặp l
 |---|---|---|
 | `department`, `service_item`, `device`, `room`, `bed` | Không đổi (V1, V11, V12) | TC-17 |
 | `role`, `app_user`, `user_role` | Không đổi: 5 vai trò, **7 tài khoản** (`admin`, `bslamsang`, `ktv`, `bscdha`, `bscdha2`, `bsduyet`, `bsduyet2`), mật khẩu `123456` | TC-01, TC-20, TC-22 |
-| `patient` | **30 bệnh nhân** (`BN2608436`…`BN2609088`), đủ 4 trường hợp `dob_precision`: id 1 đủ ngày, id 2 chỉ năm, id 3 chỉ tháng, id 5 không có ngày sinh (cùng vai trò như trước). Hai bệnh nhân HIS trong TC-21 (`BN2609124`, `BN2609135`) **không** có dòng `patient` — đúng bản chất "chưa có trong RIS" | TC-09, TC-21 |
-| `imaging_order` | 30 chỉ định (id = id bệnh nhân, riêng id 5 thuộc bệnh nhân 8 và id 6 thuộc bệnh nhân 5 như cũ); **`ordering_doctor_name`** của đơn `id=4` vẫn khớp `bslamsang` (D34); **`his_order_id`** điền cho 5 đơn (`id=1,2,3,7,8`); 7 chỉ định nội trú | TC-20, TC-21 |
-| `study` | **33 ca**, đủ 7 trạng thái: `APPROVED` 9, `UNREAD` 6, `SCHEDULED` 7, `READ` 3, `APPROVING` 3, `READING` 3, `CANCELLED` 2 (id 12 và 25). Ca 10, 11 giữ nguyên `accession_number` + `study_instance_uid` trỏ tới ảnh DICOM thật trong Orthanc cục bộ | TC-12, TC-16 |
-| `study_status_history` | 113 dòng, đủ chuỗi chuyển trạng thái cho mọi ca | TC-12 |
-| `report` | 18 báo cáo: `DRAFT` 3 (một bản `AI_DRAFT`), `FINAL` 6, `APPROVED` 9; nội dung kỹ thuật / mô tả / kết luận theo từng dịch vụ (CT sọ não, X-quang ngực, MRI, siêu âm…) | TC-05, TC-10 |
+| `patient` | **33 bệnh nhân** (`BN2608436`…`BN2609216`), đủ 4 trường hợp `dob_precision`: id 1 đủ ngày, id 2 chỉ năm, id 3 chỉ tháng, id 5 không có ngày sinh (cùng vai trò như trước). Hai bệnh nhân HIS trong TC-21 (`BN2609124`, `BN2609135`) **không** có dòng `patient` — đúng bản chất "chưa có trong RIS" | TC-09, TC-21 |
+| `imaging_order` | 33 chỉ định (id = id bệnh nhân, riêng id 5 thuộc bệnh nhân 8 và id 6 thuộc bệnh nhân 5 như cũ); **`ordering_doctor_name`** của đơn `id=4` vẫn khớp `bslamsang` (D34); **`his_order_id`** điền cho 5 đơn (`id=1,2,3,7,8`); 10 chỉ định nội trú (id 2, 3, 12, 15, 19, 21, 24, 31, 32, 33) | TC-20, TC-21 |
+| `study` | **36 ca**, đủ 7 trạng thái: `APPROVED` 10, `UNREAD` 7, `SCHEDULED` 8, `READ` 3, `APPROVING` 3, `READING` 3, `CANCELLED` 2 (id 12 và 25). Ca 10, 11 giữ nguyên `accession_number` + `study_instance_uid` trỏ tới ảnh DICOM thật trong Orthanc cục bộ | TC-12, TC-16 |
+| `study_status_history` | 122 dòng, đủ chuỗi chuyển trạng thái cho mọi ca | TC-12 |
+| `report` | 19 báo cáo: `DRAFT` 3 (một bản `AI_DRAFT`), `FINAL` 6, `APPROVED` 10; nội dung kỹ thuật / mô tả / kết luận theo từng dịch vụ (CT sọ não, X-quang ngực, MRI, siêu âm…) | TC-05, TC-10 |
 | `identity_conflict` | 3 dòng `PENDING`: bệnh nhân 2 lệch ngày sinh, bệnh nhân 3 lệch họ tên, bệnh nhân 7 lệch giới tính | TC-08, TC-13 |
-| `clinical_snapshot` | **30 dòng** (mọi chỉ định): tab Tổng quan (lý do khám, bệnh sử, tiền sử, dị ứng, sinh hiệu, khám lâm sàng, chẩn đoán, hướng xử trí), tab Xét nghiệm (kèm giá trị và đánh giá), tab Đơn thuốc; tab Phẫu thuật vẫn "chờ HIS" | IN-11 |
-| `bed_assignment` | 7 bệnh nhân nội trú đang nằm: `201.3`, `202.1`, `202.3`, `204.4`, `301.3`, `302.3`, `101.4` | IN-26 |
+| `clinical_snapshot` | **33 dòng** (mọi chỉ định): tab Tổng quan (lý do khám, bệnh sử, tiền sử, dị ứng, sinh hiệu, khám lâm sàng, chẩn đoán, hướng xử trí), tab Xét nghiệm (kèm giá trị và đánh giá), tab Đơn thuốc; tab Phẫu thuật vẫn "chờ HIS" | IN-11 |
+| `bed_assignment` | 10 bệnh nhân nội trú đang nằm: `201.3`, `202.1`, `202.3`, `204.4`, `301.3`, `302.3`, `101.4`, và 3 giường thêm ngày 2026-12-05 — `204.2` (id 31), `102.2` (id 32), `302.1` (id 33); các giường này được chọn vì không test nào dùng | IN-26 |
 
-Tổng sau V13: **7 tài khoản**, **30 bệnh nhân RIS** (+2 "bệnh nhân HIS" chỉ tồn tại trong `his-orders.json`, chưa vào RIS), **30 chỉ định**, **33 ca chụp** (7 trạng thái), **3 `identity_conflict`**.
+Tổng sau V13: **7 tài khoản**, **33 bệnh nhân RIS** (+2 "bệnh nhân HIS" chỉ tồn tại trong `his-orders.json`, chưa vào RIS), **33 chỉ định**, **36 ca chụp** (7 trạng thái), **3 `identity_conflict`**.
 
 Ba nơi chứa cùng bộ dữ liệu này và phải khớp nhau: `database/migrations/V13__reseed_vietnamese_demo_data.sql`, `Frontend/src/shared/api/mock/seed.ts` (chế độ mock) và `Backend/src/main/resources/his-mock/his-orders.json` (phía HIS).
 

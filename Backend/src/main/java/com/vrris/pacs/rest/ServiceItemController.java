@@ -18,7 +18,7 @@ import static com.vrris.pacs.rest.RestSupport.READ_ROLES;
 
 @RestController
 @RequestMapping("/service-items")
-@Tag(name = "reference-data", description = "Khoa, may, danh muc dich vu")
+@Tag(name = "reference-data", description = "Khoa, máy, danh mục dịch vụ")
 public class ServiceItemController {
 
     private final ServiceItemService serviceItemService;
@@ -28,8 +28,8 @@ public class ServiceItemController {
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Danh muc dich vu CDHA")
-    @ApiResponse(responseCode = "200", description = "Danh sach dich vu")
+    @Operation(summary = "Danh mục dịch vụ chẩn đoán hình ảnh")
+    @ApiResponse(responseCode = "200", description = "Danh sách dịch vụ")
     @PreAuthorize(READ_ROLES)
     public List<ServiceItemResponse> listServiceItems(@RequestParam(required = false) String modality) {
         return serviceItemService.listServiceItems(modality);

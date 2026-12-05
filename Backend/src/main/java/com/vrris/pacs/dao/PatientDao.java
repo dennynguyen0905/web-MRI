@@ -9,19 +9,17 @@ public interface PatientDao extends BaseDao<Patient, Long> {
 
     Optional<Patient> findByPatientCode(String patientCode);
 
-    /**
-     * Dung de phat hien "nghi trung nguoi" khi BHXH khop mot benh nhan khac
-     * (doc/04-his-ris-reconciliation.md muc 1.1, truong hop C).
-     */
+    /** Dùng để phát hiện nghi trùng người khi số BHXH đã khớp một bệnh nhân khác. */
     Optional<Patient> findBySocialInsuranceNo(String socialInsuranceNo);
 
     SearchResult search(SearchCriteria criteria);
 
     /**
-     * q: tim tu do tren patient_code/full_name/social_insurance_no (GET /patients?q=...).
-     * patientCode/fullName: loc rieng tung truong, ket hop AND voi q neu ca hai cung co.
-     * sortField: ten field CUA ENTITY (vi du "fullName", khong phai "full_name") - service da validate
-     * va doi ten truoc khi goi xuong day, DAO khong tu doan ten cot.
+     * Điều kiện tìm bệnh nhân.
+     *
+     * q: tìm tự do trên mã bệnh nhân, họ tên và số BHXH. patientCode và fullName lọc riêng từng trường,
+     * kết hợp AND với q nếu cùng có. sortField là tên field CỦA ENTITY, ví dụ "fullName" chứ không phải
+     * "full_name"; tầng service đã kiểm tra và đổi tên trước khi gọi xuống đây.
      */
     record SearchCriteria(String q, String patientCode, String fullName,
                            int page, int pageSize, String sortField, boolean ascending) {

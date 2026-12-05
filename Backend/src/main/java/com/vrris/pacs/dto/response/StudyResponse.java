@@ -4,12 +4,7 @@ import com.vrris.pacs.enums.StudyStatus;
 
 import java.time.LocalDateTime;
 
-/**
- * Khop phan lon schema "Study" trong doc/api/openapi.yaml, TRU performed_by/reading_user/
- * approving_user: schema goc tra ve UserRef (join app_user), nhung model.AppUser/dao.AppUserDao
- * chua co trong pham vi lan nay (chi patient/imaging_order/study) - tra id tho
- * (performedByUserId/readingUserId/approvingUserId), lam sau khi co AppUser.
- */
+/** Một ca chụp. Người thực hiện, người đọc và người duyệt trả về id thô, không join ra tên người dùng. */
 public record StudyResponse(
         Long id,
         String accessionNumber,

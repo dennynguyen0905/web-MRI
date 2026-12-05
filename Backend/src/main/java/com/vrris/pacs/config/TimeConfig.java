@@ -6,15 +6,14 @@ import org.springframework.context.annotation.Configuration;
 import java.time.Clock;
 
 /**
- * Dong ho dung chung cho tang service.
+ * Đồng hồ dùng chung cho tầng service.
  *
- * Vi sao khong goi thang LocalDateTime.now(): moc thoi gian la DAU VAO cua nghiep vu (han doc phim
- * due_at, tuoi benh nhan theo doc/01-scope.md muc 6 buoc 10, ten file phieu in theo ngay). Goi
- * now() truc tiep trong service.impl thi test khong the dat "hom nay la ngay X" ma khong doi gio he
- * thong - phai tiem Clock de test thay bang Clock.fixed(...).
+ * Vì sao không gọi thẳng LocalDateTime.now(): mốc thời gian là ĐẦU VÀO của nghiệp vụ — hạn đọc phim,
+ * tuổi bệnh nhân, tên file phiếu in theo ngày. Gọi now() trực tiếp trong service thì test không thể
+ * đặt "hôm nay là ngày X" mà không đổi giờ hệ thống; tiêm Clock thì test thay bằng một đồng hồ cố định.
  *
- * Cac cot ky thuat created_at/updated_at KHONG dung Clock nay: entity tu dien qua
- * {@code @PrePersist}/{@code @PreUpdate} (xem model.Study.onPersist) vi entity khong phai bean Spring.
+ * Hai cột created_at và updated_at KHÔNG dùng đồng hồ này: entity tự điền qua @PrePersist và
+ * @PreUpdate, vì entity không phải bean Spring.
  */
 @Configuration
 public class TimeConfig {

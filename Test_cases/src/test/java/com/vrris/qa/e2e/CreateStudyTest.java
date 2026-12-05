@@ -64,8 +64,12 @@ class CreateStudyTest extends BaseE2ETest {
         Worklist.login(page, Accounts.TECHNICIAN.username());
         Locator dlg = openAddFromTopBar();
 
-        assertThat(dlg.getByLabel("Mã bệnh nhân *")).isVisible();
+        // Ma benh nhan do he thong cap theo thu tu trong ngay -> KHONG con o nhap, chi la o chi doc.
+        assertEquals(0, dlg.getByLabel("Mã bệnh nhân *").count(),
+                "Ma benh nhan khong duoc la o nhap bat buoc nua");
+        assertThat(dlg.getByTestId("patient-code-box")).containsText("Tự cấp khi lưu");
         assertThat(dlg.getByLabel("Họ tên *")).isVisible();
+        assertThat(dlg.getByLabel("Điện thoại")).isVisible();
         assertThat(dlg.getByRole(AriaRole.BUTTON,
                 new Locator.GetByRoleOptions().setName("Tìm bệnh nhân đã có"))).isVisible();
 
@@ -100,8 +104,7 @@ class CreateStudyTest extends BaseE2ETest {
     void missingFieldsShowToastAndDoNotSubmit() {
         Worklist.login(page, Accounts.TECHNICIAN.username());
         Locator dlg = openAddFromTopBar();
-        dlg.getByLabel("Mã bệnh nhân *").fill("TEST9001");
-        // Chua dien Ho ten / Dich vu chup.
+        // Chua dien Ho ten / Dich vu chup (ma benh nhan khong con phai dien).
         dlg.getByRole(AriaRole.BUTTON,
                 new Locator.GetByRoleOptions().setName("Tạo mới").setExact(true)).click();
 
@@ -136,7 +139,6 @@ class CreateStudyTest extends BaseE2ETest {
     void whitespaceOnlyNameCountsAsMissing() {
         Worklist.login(page, Accounts.TECHNICIAN.username());
         Locator dlg = openAddFromTopBar();
-        dlg.getByLabel("Mã bệnh nhân *").fill("TEST8103");
         dlg.getByLabel("Họ tên *").fill("      ");
         fillOrder(dlg);
         dlg.getByRole(AriaRole.BUTTON,
@@ -209,8 +211,9 @@ class CreateStudyTest extends BaseE2ETest {
         assertThat(dlg.getByLabel("Điện thoại")).isVisible();
         assertThat(dlg.getByRole(AriaRole.BUTTON,
                 new Locator.GetByRoleOptions().setName("Lưu thông tin bệnh nhân"))).isVisible();
-        // `PATCH /patients/{id}` khong doi duoc `patient_code` nen o nay phai khoa.
-        assertThat(dlg.getByLabel("Mã bệnh nhân *")).isDisabled();
+        // `PATCH /patients/{id}` khong doi duoc `patient_code`: o nay la o chi doc, hien ma hien tai.
+        assertEquals(0, dlg.getByLabel("Mã bệnh nhân *").count());
+        assertThat(dlg.getByTestId("patient-code-box")).containsText("BN");
         shot("tc02-sua-thong-tin-benh-nhan");
     }
 

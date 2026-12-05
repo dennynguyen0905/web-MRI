@@ -17,7 +17,7 @@ import static com.vrris.pacs.rest.RestSupport.READ_ROLES;
 
 @RestController
 @RequestMapping("/departments")
-@Tag(name = "reference-data", description = "Khoa, may, danh muc dich vu")
+@Tag(name = "reference-data", description = "Khoa, máy, danh mục dịch vụ")
 public class DepartmentController {
 
     private final DepartmentService departmentService;
@@ -27,8 +27,8 @@ public class DepartmentController {
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Cay khoa -> nhom")
-    @ApiResponse(responseCode = "200", description = "Danh sach khoa va nhom")
+    @Operation(summary = "Cây khoa và nhóm")
+    @ApiResponse(responseCode = "200", description = "Danh sách khoa và nhóm")
     @PreAuthorize(READ_ROLES)
     public List<DepartmentResponse> listDepartments() {
         return departmentService.listDepartments();

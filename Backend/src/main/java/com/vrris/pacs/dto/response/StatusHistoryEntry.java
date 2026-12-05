@@ -5,9 +5,10 @@ import com.vrris.pacs.enums.StudyStatus;
 import java.time.LocalDateTime;
 
 /**
- * Mot ban ghi lich su trang thai ca chup (GET /studies/{id}/status-history va POST /studies/{id}/transitions).
- * Kèm ca changedBy (UserRefResponse -> JSON changed_by) khop Frontend/src/shared/api/dto.ts
- * (StatusHistoryEntryDto.changed_by) va changedByUserId/changedByUsername de tuong thich nguoc.
+ * Một bản ghi lịch sử trạng thái của ca chụp.
+ *
+ * Có cả đối tượng người thực hiện và hai trường id, tên đăng nhập dạng phẳng, để tương thích ngược
+ * với các bản frontend cũ.
  */
 public record StatusHistoryEntry(
         Long id,

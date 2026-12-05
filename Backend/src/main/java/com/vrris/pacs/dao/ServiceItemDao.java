@@ -7,6 +7,6 @@ import java.util.List;
 
 public interface ServiceItemDao extends BaseDao<ServiceItem, Long> {
 
-    /** modality la filter tuy chon tren GET /service-items (doc/api/openapi.yaml). */
+    /** Tìm dịch vụ; modality bằng null nghĩa là không lọc theo loại máy. */
     List<ServiceItem> search(Modality modality);
 }

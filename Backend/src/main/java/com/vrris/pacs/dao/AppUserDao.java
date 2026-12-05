@@ -6,6 +6,6 @@ import java.util.Optional;
 
 public interface AppUserDao extends BaseDao<AppUser, Long> {
 
-    /** Dung de doi username (claim "sub" cua JWT) sang id, so sanh voi Study.readingUserId (IN-10). */
+    /** Dùng để đổi tên đăng nhập trong JWT sang id, rồi so với người đang giữ ca chụp. */
     Optional<AppUser> findByUsername(String username);
 }

@@ -6,8 +6,9 @@ import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * Frontend (Frontend/vite.config.ts, port 5173) goi truc tiep API backend (port 8080),
- * khong qua proxy -> can mo CORS cho GET trong 3 endpoint tra cuu nay.
+ * Mở CORS cho các endpoint tra cứu danh mục.
+ *
+ * Frontend lúc dev chạy ở cổng riêng và gọi trực tiếp API backend, không qua proxy.
  */
 @Configuration
 public class CorsConfig implements WebMvcConfigurer {

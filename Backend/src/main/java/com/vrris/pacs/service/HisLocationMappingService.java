@@ -5,22 +5,27 @@ import com.vrris.pacs.enums.HisLocationWarning;
 import java.util.List;
 
 /**
- * Anh xa vi tri HIS (HL7 PV1-3: point of care ^ phong ^ giuong) sang khoa + buong + giuong trong danh muc RIS
- * (doc/17-quan-ly-buong-giuong.md muc 6, doc/04 muc 6.1). Khong ghi database; khong tu tao buong/giuong moi.
+ * Ánh xạ vị trí bệnh nhân do HIS gửi (khoa ^ buồng ^ giường) sang khoa, buồng, giường trong danh mục RIS.
+ *
+ * Chỉ đọc danh mục: không ghi CSDL và không tự tạo buồng/giường mới.
  */
 public interface HisLocationMappingService {
 
     /**
-     * @param pointOfCare PV1-3 thanh phan 1 (ma khoa), nullable
-     * @param room        PV1-3 thanh phan 2, nullable
-     * @param bed         PV1-3 thanh phan 3, nullable
+     * Ánh xạ một vị trí HIS sang danh mục RIS.
+     *
+     * @param pointOfCare mã khoa do HIS gửi, có thể null
+     * @param room        mã buồng do HIS gửi, có thể null
+     * @param bed         mã giường do HIS gửi, có thể null
      */
     ResolvedLocation resolve(String pointOfCare, String room, String bed);
 
     /**
-     * Ket qua anh xa. {@code room} va {@code bed} hoac cung co hoac cung null (RIS chi xep giuong khi co du
-     * ca hai, doc/17 muc 4.1) va khi co thi chac chan thuoc {@code departmentId}. {@code departmentId} null
-     * nghia la chua suy ra duoc khoa. {@code warnings} theo thu tu phat hien, khong trung.
+     * Kết quả ánh xạ.
+     *
+     * {@code room} và {@code bed} hoặc cùng có hoặc cùng null — RIS chỉ xếp giường khi có đủ cả hai —
+     * và khi có thì chắc chắn thuộc {@code departmentId}. {@code departmentId} null nghĩa là chưa suy ra
+     * được khoa. {@code warnings} theo thứ tự phát hiện, không trùng.
      */
     record ResolvedLocation(Long departmentId, String room, String bed, List<HisLocationWarning> warnings) {
 

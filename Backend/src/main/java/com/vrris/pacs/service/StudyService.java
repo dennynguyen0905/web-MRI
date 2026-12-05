@@ -11,70 +11,65 @@ import com.vrris.pacs.dto.response.ViewerLinkResponse;
 
 import java.util.List;
 
+/** Worklist, chi tiết, tạo và sửa ca chụp, deep-link xem ảnh. Chuyển trạng thái ở StudyTransitionService. */
 public interface StudyService {
 
     /**
-     * Worklist IN-07 (GET /studies, ban rut gon - response van la StudyResponse, chua ghep
-     * patient/order/service_item/device/report nhu WorklistRow day du cua doc/api/openapi.yaml,
-     * xem Javadoc StudyController). Moi truong null/rong cua filter (hoac danh sach rong) = khong
-     * loc theo dieu kien do - xem Javadoc dto.request.WorklistFilterRequest.
+     * Worklist ca chụp, có phân trang và sắp xếp. Mọi trường null hoặc rỗng của bộ lọc nghĩa là không
+     * lọc theo điều kiện đó.
      *
-     * filter.tab: "PENDING" (chi SCHEDULED) | "DONE" (cac trang thai con lai) | null (ca hai, dung
-     * cho "cac ca khac cua cung benh nhan"). Ket hop AND voi filter.status neu ca hai cung co.
-     * filter.timeField: "SCHEDULED" | "ORDERED" | "COMPLETED" (mac dinh SCHEDULED khi rong), quyet
-     * dinh cot nao dung voi dateFrom/dateTo (ca hai gom luon ngay bien, theo gio dia phuong).
-     * filter.departmentId: id khoa/nhom, tu dong gom nhanh con (rule.DepartmentTreeExpander).
-     * Gia tri enum sai (tab/status/modality/patientClass/timeField) -> ApiException
-     * (VALIDATION_ERROR, 400), giong cach da lam voi status o ban rut gon truoc day.
+     * tab: PENDING chỉ lấy SCHEDULED, DONE lấy các trạng thái còn lại, null lấy cả hai; kết hợp AND với
+     * status nếu cả hai cùng có. timeField chọn cột thời gian áp cho dateFrom/dateTo (mặc định
+     * SCHEDULED, cả hai mốc đều gồm ngày biên). departmentId tự động gồm cả nhánh khoa con.
+     * Giá trị enum sai: ApiException (VALIDATION_ERROR, 400).
      */
     StudyPageResponse search(WorklistFilterRequest filter, Integer page, Integer pageSize, String sort);
 
     /**
-     * IN-09 (GET /studies/status-counts): dem so ca theo 7 nhom trang thai cua enums.StudyStatus, ap
-     * dung CUNG bo dieu kien loc voi search() TRU tab/status/page/pageSize/sort (khop doc/api/openapi.yaml
-     * operationId getStudyStatusCounts: "ap dung cung bo filter voi GET /studies, tru status va
-     * tab"). Nhan cung WorklistFilterRequest voi search() va chuan hoa theo cach giong nhau
-     * (department gom nhanh con, modality/patientClass/timeField validate theo enum); hai truong
-     * filter.tab/filter.status bi BO QUA o day. Trang thai khong co ca nao van tra 0 (khong bi
-     * thieu key trong by_status).
+     * Đếm số ca theo từng trạng thái, dùng CÙNG bộ điều kiện lọc với search() nhưng BỎ QUA tab, status,
+     * page, pageSize và sort.
+     *
+     * Chuẩn hóa bộ lọc theo đúng một nhánh code với search(), nên hai endpoint không thể lệch nhau.
+     * Trạng thái không có ca nào vẫn trả 0, không thiếu khóa trong kết quả.
      */
     StatusCountsResponse getStatusCounts(WorklistFilterRequest filter);
 
     /**
-     * Chi tiet mot ca chup (IN-08, GET /studies/{id}), khop schema "StudyDetail" doc/api/openapi.yaml:
-     * ghep them patient (qua order.patient_id)/order/service_item/device (nullable)/current_report
-     * (nullable) vao cung cac truong cua StudyResponse. Mot so luong truy van CO DINH, khong phu
-     * thuoc kich thuoc bat ky danh sach nao (khong N+1) - xem Javadoc impl.
-     * Khong tim thay -> ApiException (STUDY_NOT_FOUND, 404).
+     * Chi tiết một ca chụp: ghép thêm bệnh nhân, chỉ định, dịch vụ, máy chụp (có thể null) và báo cáo
+     * hiện hành (có thể null) vào các trường của StudyResponse.
+     *
+     * Số lượng truy vấn CỐ ĐỊNH, không phụ thuộc kích thước danh sách nào (không N+1).
+     * Không tìm thấy: 404 STUDY_NOT_FOUND.
      */
     StudyDetailResponse getDetailById(Long id);
 
     /**
-     * Sinh deep-link xem anh OHIF (IN-19, IN-23).
-     * Khong tim thay -> ApiException (STUDY_NOT_FOUND, 404).
-     * study_instance_uid null -> ApiException (STUDY_NO_DICOM_IMAGE, 422).
+     * Sinh deep-link mở ảnh ca chụp trên OHIF Viewer.
+     *
+     * Không tìm thấy ca: 404 STUDY_NOT_FOUND. Ca chưa có ảnh trong PACS: 422 STUDY_NO_DICOM_IMAGE.
      */
     ViewerLinkResponse getViewerLink(Long id);
 
-    /** Dung noi bo de ghep ImagingOrderResponse.studies - khong tu ghi audit rieng (xem Javadoc impl). */
+    /** Dùng nội bộ để ghép danh sách ca chụp vào response của chỉ định; không tự ghi audit riêng. */
     List<StudyResponse> listByOrderId(Long orderId);
 
     /**
-     * Them mot ca chup vao chi dinh da co (IN-02, operationId addStudyToOrder). Trang thai luon
-     * SCHEDULED, accession_number sinh tu dong, nguyen tu (dao.DailySequenceDao + rule.AccessionNumberGenerator).
-     * Het so trong ngay -> ApiException (ACCESSION_SEQUENCE_EXHAUSTED, 409).
-     * Khong tim thay chi dinh -> ApiException (IMAGING_ORDER_NOT_FOUND, 404).
-     * service_item_id/device_id khong ton tai -> ApiException (STUDY_SERVICE_ITEM_NOT_FOUND /
-     * STUDY_DEVICE_NOT_FOUND, 422).
+     * Thêm một ca chụp vào chỉ định đã có. Trạng thái luôn là SCHEDULED; accession_number sinh tự động
+     * và nguyên tử.
+     *
+     * Hết số trong ngày: 409 ACCESSION_SEQUENCE_EXHAUSTED. Không tìm thấy chỉ định:
+     * 404 IMAGING_ORDER_NOT_FOUND. serviceItemId hoặc deviceId không tồn tại:
+     * 422 (STUDY_SERVICE_ITEM_NOT_FOUND / STUDY_DEVICE_NOT_FOUND).
      */
     StudyResponse addToOrder(Long orderId, StudyCreateRequest request);
 
     /**
-     * Sua thong tin ca chup (PATCH /studies/{id}, operationId updateStudy).
-     * Chi TECHNICIAN va ADMIN duoc dat study_instance_uid; CLINICIAN dat truong nay se bi chan 403 (RBAC-13).
-     * Ca da APPROVED hoac CANCELLED -> ApiException (STUDY_NOT_EDITABLE, 409) ❓ (doc/03, doc/05 chua
-     * chot trang thai nao duoc sua - tam chan hai trang thai cuoi/da khoa).
-     * study_instance_uid da gan cho ca khac -> ApiException (STUDY_INSTANCE_UID_DUPLICATE, 409).
+     * Sửa thông tin ca chụp; trường null trong request được bỏ qua.
+     *
+     * Chỉ TECHNICIAN và ADMIN được đặt studyInstanceUid, vai trò khác đặt trường này sẽ bị chặn 403.
+     * Ca đã APPROVED hoặc CANCELLED: 409 STUDY_NOT_EDITABLE — danh sách trạng thái được phép sửa
+     * CHƯA được nhóm chốt, hiện tạm chặn hai trạng thái cuối. studyInstanceUid đã gán cho ca khác:
+     * 409 STUDY_INSTANCE_UID_DUPLICATE.
      */
     StudyResponse update(Long id, StudyUpdateRequest request);
 }

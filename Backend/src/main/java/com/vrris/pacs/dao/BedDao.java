@@ -7,27 +7,25 @@ import java.util.Optional;
 
 public interface BedDao extends BaseDao<Bed, Long> {
 
-    /**
-     * Giuong dang dung (is_active = 1) cua mot buong, sap theo so giuong. Chi lay giuong trong khi
-     * onlyFree = true (is_occupied = 0).
-     */
+    /** Giường đang dùng của một buồng, sắp theo số giường; onlyFree chỉ lấy giường còn trống. */
     List<Bed> findActiveByRoomId(Long roomId, boolean onlyFree);
 
     Optional<Bed> findByCode(String code);
 
     /**
-     * Chi lay room_id (truy van vo huong, KHONG dua entity vao persistence context) - dung de biet can
-     * khoa buong nao truoc khi doc giuong bang {@link #findByIdForUpdate(Long)}.
+     * Chỉ lấy id buồng, KHÔNG đưa entity giường vào persistence context — dùng để biết cần khóa buồng nào
+     * trước khi đọc giường kèm khóa.
      */
     Optional<Long> findRoomIdByBedId(Long bedId);
 
     /**
-     * Doc giuong KEM khoa ghi, du lieu moi nhat da commit. Goi SAU KHI da khoa buong cua giuong
-     * (RoomDao.findByIdForUpdate) va CHUA tung doc entity nay bang truy van thuong trong cung giao
-     * dich, neu khong MySQL REPEATABLE READ co the tra ban cu tu snapshot.
+     * Đọc giường KÈM khóa ghi, lấy dữ liệu mới nhất đã commit.
+     *
+     * Phải gọi SAU KHI đã khóa buồng của giường đó, và trước đó chưa từng đọc entity này bằng truy vấn
+     * thường trong cùng giao dịch, nếu không MySQL có thể trả bản cũ từ snapshot.
      */
     Optional<Bed> findByIdForUpdate(Long id);
 
-    /** Moi giuong cua buong (ke ca ngung dung) kem khoa ghi - de tinh lai room.is_full. */
+    /** Mọi giường của buồng, kể cả giường ngừng dùng, kèm khóa ghi — để tính lại cờ buồng hết chỗ. */
     List<Bed> findByRoomIdForUpdate(Long roomId);
 }

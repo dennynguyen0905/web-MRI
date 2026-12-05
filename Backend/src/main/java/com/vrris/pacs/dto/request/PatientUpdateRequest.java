@@ -6,13 +6,10 @@ import com.vrris.pacs.enums.Gender;
 import java.time.LocalDate;
 
 /**
- * Khop schema "PatientUpdate" trong doc/api/openapi.yaml: cap nhat tung phan, khong co "patient_code"
- * (khong doi duoc) va khong co "age". mapper.PatientMapper.updateEntityFromRequest bo qua field null
- * (NullValuePropertyMappingStrategy.IGNORE) - field khong gui trong JSON = giu nguyen gia tri cu.
+ * Body sửa bệnh nhân; trường không gửi thì giữ nguyên giá trị cũ. Không đổi được mã bệnh nhân.
  *
- * Don gian hoa co chu dich: field gui gia tri null tuong minh (vi du muon xoa date_of_birth) cung bi
- * coi la "khong doi", vi record thuan khong phan biet duoc "thieu field" voi "field = null" khi bind
- * JSON. Chua can JsonNullable<T> cho pham vi 4 endpoint nay.
+ * Đơn giản hóa CÓ CHỦ ĐÍCH: gửi null tường minh, ví dụ muốn xóa ngày sinh, cũng bị coi là "không
+ * đổi", vì record thuần không phân biệt được "thiếu field" với "field bằng null" khi bind JSON.
  */
 public record PatientUpdateRequest(
         String fullName,

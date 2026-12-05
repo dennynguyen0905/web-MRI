@@ -5,9 +5,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 
-/**
- * Ghi nhan su kien xuat hoac in danh sach benh nhan / ca chup tu trinh duyet (IN-25).
- */
+/** Body ghi nhận một lần người dùng xuất hoặc in danh sách từ trình duyệt. */
 public record ListExportEventRequest(
         @NotBlank(message = "target khong duoc de trong")
         @Pattern(regexp = "PATIENTS|STUDIES", message = "target phai la PATIENTS hoac STUDIES")

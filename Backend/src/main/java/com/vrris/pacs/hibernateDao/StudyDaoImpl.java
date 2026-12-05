@@ -63,10 +63,11 @@ public class StudyDaoImpl extends AbstractHibernateDao<Study, Long> implements S
     }
 
     /**
-     * Study khong co @ManyToOne toi ImagingOrder/Patient/ServiceItem (xem Javadoc model.Study) -
-     * join bang nhieu Root + dieu kien bang (cross join + predicate = INNER JOIN dung, vi
-     * study.order_id/service_item_id va imaging_order.patient_id la NOT NULL nen moi Study luon
-     * khop dung 1 dong ImagingOrder/Patient/ServiceItem, khong lam phinh/mat ket qua).
+     * Tìm ca chụp cho worklist.
+     *
+     * Study không khai báo quan hệ @ManyToOne tới chỉ định, bệnh nhân hay dịch vụ, nên ở đây join bằng
+     * nhiều Root cộng điều kiện bằng. Cách này cho kết quả đúng như INNER JOIN vì các khóa liên quan đều
+     * NOT NULL, mỗi ca luôn khớp đúng một dòng ở mỗi bảng, không làm phình cũng không mất kết quả.
      */
     @Override
     public SearchResult search(SearchCriteria criteria) {
@@ -97,7 +98,7 @@ public class StudyDaoImpl extends AbstractHibernateDao<Study, Long> implements S
         return new SearchResult(items, total);
     }
 
-    /** IN-09: group by status, cung dieu kien loc voi search() tru statuses/page/sort (xem Javadoc dao.StudyDao). */
+    /** Nhóm theo trạng thái, dùng cùng điều kiện lọc với search() trừ trạng thái, phân trang, sắp xếp. */
     @Override
     public Map<StudyStatus, Long> countByStatus(FilterCriteria criteria) {
         CriteriaBuilder cb = criteriaBuilder();
@@ -120,14 +121,14 @@ public class StudyDaoImpl extends AbstractHibernateDao<Study, Long> implements S
         return result;
     }
 
-    /** Dieu kien loc cua search(): phan dung chung + phan theo status. */
+    /** Điều kiện lọc của search(): phần dùng chung cộng phần theo trạng thái. */
     private Predicate[] predicates(CriteriaBuilder cb, CriteriaQuery<?> query, Root<Study> studyRoot,
                                     Root<ImagingOrder> orderRoot, Root<Patient> patientRoot,
                                     Root<ServiceItem> serviceItemRoot, SearchCriteria criteria) {
         List<Predicate> predicates = commonPredicates(cb, query, studyRoot, orderRoot, patientRoot, serviceItemRoot,
                 criteria.filter());
         if (criteria.statuses() != null) {
-            // null = khong loc; rong = khong khop dong nao (xem Javadoc dao.StudyDao.SearchCriteria).
+            // null nghĩa là không lọc; rỗng nghĩa là không khớp dòng nào.
             predicates.add(criteria.statuses().isEmpty()
                     ? cb.disjunction()
                     : studyRoot.get("status").in(criteria.statuses()));
@@ -136,8 +137,9 @@ public class StudyDaoImpl extends AbstractHibernateDao<Study, Long> implements S
     }
 
     /**
-     * Dieu kien loc dung chung cho search() va countByStatus() - mot nhanh code duy nhat, nen hai
-     * truy van khong the lech nhau khi them bo loc moi (IN-07/IN-09).
+     * Điều kiện lọc dùng chung cho search() và countByStatus().
+     *
+     * Một nhánh code duy nhất, nên thêm bộ lọc mới thì hai truy vấn không thể lệch nhau.
      */
     private List<Predicate> commonPredicates(CriteriaBuilder cb, CriteriaQuery<?> query, Root<Study> studyRoot,
                                                Root<ImagingOrder> orderRoot, Root<Patient> patientRoot,
@@ -175,7 +177,7 @@ public class StudyDaoImpl extends AbstractHibernateDao<Study, Long> implements S
         return predicates;
     }
 
-    /** Them dieu kien LIKE '%value%' khi value co gia tri; bo qua khi null/blank. */
+    /** Thêm điều kiện "chứa chuỗi" khi value có giá trị; bỏ qua khi null hoặc rỗng. */
     private void addContains(List<Predicate> predicates, CriteriaBuilder cb,
                              Expression<String> path, String value) {
         if (value != null && !value.isBlank()) {
@@ -193,9 +195,10 @@ public class StudyDaoImpl extends AbstractHibernateDao<Study, Long> implements S
     }
 
     /**
-     * Khop department: dung nhanh ordering_department_id (imaging_order) HOAC nhanh
-     * device.department_id (device thuc hien, co the NULL - dung subquery EXISTS de khong lam
-     * mat cac Study chua gan may khi loc theo nhanh cua order).
+     * Khớp khoa theo nhánh khoa chỉ định của phiếu HOẶC nhánh khoa của máy thực hiện.
+     *
+     * Máy có thể chưa gán nên dùng subquery EXISTS, để không làm mất những ca chưa có máy khi lọc theo
+     * nhánh khoa chỉ định.
      */
     private Predicate departmentPredicate(CriteriaBuilder cb, CriteriaQuery<?> query, Root<Study> studyRoot,
                                            Root<ImagingOrder> orderRoot, Set<Long> departmentIds) {

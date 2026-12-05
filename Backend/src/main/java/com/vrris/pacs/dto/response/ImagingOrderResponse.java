@@ -8,10 +8,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * Khop schema "ImagingOrder" trong doc/api/openapi.yaml. "studies" KHONG duoc MapStruct sinh
- * (mapper.ImagingOrderMapper bo qua field nay) - service.impl.ImagingOrderServiceImpl ghep vao sau
- * bang StudyService.listByOrderId, giong cach PatientResponse ghep "age" (R-05: logic nghiep vu nam
- * o service, khong nam o mapper).
+ * Một chỉ định chụp.
+ *
+ * Danh sách ca chụp do service ghép vào sau, không do mapper sinh: logic nghiệp vụ nằm ở service.
  */
 public record ImagingOrderResponse(
         Long id,

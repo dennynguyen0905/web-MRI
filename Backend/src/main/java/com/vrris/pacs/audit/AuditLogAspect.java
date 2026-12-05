@@ -36,35 +36,27 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Ghi audit_log bang AOP, DONG BO (xac nhan 2026-11-05, doc/15-kien-truc-backend.md muc 10) -
- * chay trong cung thread voi method nghiep vu, truoc khi request tra ve. Khong goi tay trong
- * service.impl (quy uoc 7 muc 5 cua doc/15-kien-truc-backend.md).
+ * Ghi audit_log bằng AOP, ĐỒNG BỘ: chạy trong cùng luồng với method nghiệp vụ, trước khi request trả về.
+ * Không gọi tay trong tầng service.
  *
- * Transaction khi ghi dong audit thanh cong:
- * <ul>
- *   <li>method nghiep vu chay trong transaction GHI -> ghi cung transaction do (audit va du lieu
- *       cung commit/rollback, nhu quyet dinh doc/15 muc 10);</li>
- *   <li>method chay trong transaction readOnly (moi method doc @Transactional(readOnly = true), ke
- *       ca login) -> ghi bang transaction rieng REQUIRES_NEW, van dong bo truoc khi tra ket qua.
- *       Ly do: Spring dat connection JDBC o che do read-only, MySQL Connector/J tu choi INSERT
- *       ("Connection is read-only. Queries leading to data modification are not allowed") -> moi
- *       endpoint doc co @Audited va POST /auth/login tung tra 500 khi chay that (test @Transactional
- *       khong phat hien duoc, xem AuditLogCommittedTransactionTest). Method doc khong co du lieu
- *       nghiep vu nao can commit chung, nen tach transaction khong lam mat tinh nguyen tu.</li>
- * </ul>
+ * <p><b>Transaction khi ghi thành công.</b> Method nghiệp vụ chạy trong transaction GHI thì ghi audit
+ * cùng transaction đó, nên dữ liệu và audit cùng commit hoặc cùng rollback. Method chạy trong
+ * transaction chỉ-đọc (mọi method đọc, kể cả đăng nhập) thì ghi bằng một transaction riêng
+ * REQUIRES_NEW, vẫn đồng bộ trước khi trả kết quả. Lý do: Spring đặt connection JDBC ở chế độ
+ * read-only và MySQL từ chối INSERT, nên trước đây mọi endpoint đọc có @Audited và cả đăng nhập đều
+ * trả 500 khi chạy trên MySQL thật — test dùng @Transactional KHÔNG phát hiện được lỗi này. Method
+ * đọc không có dữ liệu nghiệp vụ nào cần commit chung nên tách transaction không làm mất tính nguyên tử.
  *
- * Hanh vi that bai: chi ghi khi that bai vi ly do BAO MAT - dang nhap sai (ApiException 401 tren
- * method action=LOGIN -> LOGIN_FAILED) va bi tu choi quyen o tang service (ApiException 403 hoac
- * AccessDeniedException -> ACCESS_DENIED). Dong nay ghi bang REQUIRES_NEW vi transaction nghiep vu
- * se rollback cung exception; loi khi ghi chi log canh bao, khong che exception goc. Cac that bai
- * khac (404, 409, 422...) khong ghi, giu hanh vi cu. Tu choi boi @PreAuthorize o controller xay ra
- * TRUOC khi vao service nen khong di qua aspect nay (chua ghi - no ky thuat).
+ * <p><b>Khi thao tác thất bại.</b> Chỉ ghi nếu thất bại vì lý do BẢO MẬT: đăng nhập sai (401 trên
+ * method đăng nhập, ghi LOGIN_FAILED) và bị từ chối quyền ở tầng service (403, ghi ACCESS_DENIED).
+ * Dòng này ghi bằng transaction riêng vì transaction nghiệp vụ sẽ rollback cùng exception; lỗi khi
+ * ghi chỉ log cảnh báo, không che exception gốc. Các thất bại khác (404, 409, 422) không ghi.
+ * Từ chối bởi @PreAuthorize ở controller xảy ra TRƯỚC khi vào service nên không đi qua aspect này,
+ * trường hợp đó hiện chưa ghi được — nợ kỹ thuật đã biết.
  *
- * patient_id: CHI tu tham so method (Audited.patientIdArg) hoac AuditContext.recordPatientId(...) -
- * khong suy luan bang reflection (xem Javadoc resolvePatientId).
- * entity_id: tham so (Audited.entityIdArg) -> AuditContext.recordEntityId(...) -> thuoc tinh cua
- * gia tri tra ve. before_value / after_value (IN-10): lay tu
- * AuditContext.recordBefore/recordAfter, serialize JSON bang ObjectMapper cua Spring Boot.
+ * <p><b>Nguồn của patient_id:</b> CHỈ từ tham số method hoặc từ AuditContext, không suy luận.
+ * entity_id: tham số, rồi AuditContext, rồi thuộc tính của giá trị trả về. Giá trị trước và sau khi
+ * sửa lấy từ AuditContext và được serialize sang JSON.
  */
 @Aspect
 @Component
@@ -72,7 +64,7 @@ public class AuditLogAspect {
 
     private static final Logger log = LoggerFactory.getLogger(AuditLogAspect.class);
 
-    /** Khop do dai cot audit_log (V5__audit_and_conflict.sql). */
+    /** Khớp độ dài cột tương ứng trong bảng audit_log. */
     private static final int MAX_USERNAME_LENGTH = 100;
     private static final int MAX_IP_LENGTH = 45;
 
@@ -183,14 +175,14 @@ public class AuditLogAspect {
     }
 
     /**
-     * patient_id chi den tu hai nguon TUONG MINH: tham so method (Audited.patientIdArg) hoac
-     * AuditContext.recordPatientId(...) do service goi.
+     * patient_id chỉ đến từ hai nguồn TƯỜNG MINH: tham số của method, hoặc service tự khai báo qua
+     * AuditContext.
      *
-     * Truoc 2026-12-05 con hai nguon suy luan bang reflection: doc thuoc tinh "patientId" cua gia
-     * tri TRA VE, va quet moi THAM SO tim thuoc tinh cung ten. Da bo: nhu vay noi dung audit_log
-     * phu thuoc vao ten truong cua DTO - them mot truong patientId vao mot DTO khong lien quan la
-     * du doi gia tri ghi vao audit_log cua method khac, khong ai sua gi trong audit/ va khong test
-     * nao do. Voi du lieu benh nhan (nguyen tac bat bien) thi phai doc code la biet, khong doan.
+     * Trước đây còn hai nguồn suy luận bằng reflection: đọc thuộc tính "patientId" của giá trị TRẢ VỀ,
+     * và quét mọi THAM SỐ tìm thuộc tính cùng tên. Đã bỏ, vì như vậy nội dung audit_log phụ thuộc vào
+     * tên trường của DTO: thêm một trường patientId vào một DTO không liên quan là đủ để đổi giá trị
+     * ghi vào audit_log của method khác, mà không ai sửa gì ở đây và không test nào đỏ. Với dữ liệu
+     * bệnh nhân thì phải đọc code là biết, không đoán.
      */
     private Long resolvePatientId(ProceedingJoinPoint joinPoint, Audited audited) {
         Long id = longArg(joinPoint, audited.patientIdArg());
@@ -198,10 +190,11 @@ public class AuditLogAspect {
     }
 
     /**
-     * entity_id: tham so (Audited.entityIdArg) -> AuditContext.recordEntityId(...) -> thuoc tinh
-     * cua chinh gia tri TRA VE cua method. Nhanh cuoi van la reflection nhung bo hep o gia tri tra
-     * ve cua dung method do (khong quet cac tham so nhu patient_id truoc day) va id cua resource
-     * vua tao/doc la khong nhap nhang - vi du StudyResponse.id sau khi POST.
+     * entity_id lấy theo thứ tự: tham số của method, rồi AuditContext, rồi thuộc tính của chính giá trị
+     * TRẢ VỀ.
+     *
+     * Nhánh cuối vẫn là reflection nhưng bó hẹp ở giá trị trả về của đúng method đó, và id của resource
+     * vừa tạo hoặc vừa đọc là không nhập nhằng.
      */
     private Long resolveEntityId(ProceedingJoinPoint joinPoint, Audited audited, Object result) {
         Long id = longArg(joinPoint, audited.entityIdArg());
@@ -215,8 +208,10 @@ public class AuditLogAspect {
     }
 
     /**
-     * Doc thuoc tinh so dang record accessor (name()) hoac getter (getName()). Chi bo qua loi
-     * "khong co method" / khong goi duoc qua reflection; loi that ben trong accessor van ghi log.
+     * Đọc một thuộc tính số theo kiểu accessor của record hoặc getter thông thường.
+     *
+     * Chỉ bỏ qua lỗi "không có method" hoặc không gọi được qua reflection; lỗi thật bên trong accessor
+     * vẫn được ghi log.
      */
     private static Long extractLongProperty(Object target, String... names) {
         if (target == null) {
@@ -249,13 +244,13 @@ public class AuditLogAspect {
                     return method;
                 }
             } catch (NoSuchMethodException ignored) {
-                // thu ten tiep theo
+                // Thu tiep ten con lai.
             }
         }
         return null;
     }
 
-    /** Lay tham so thu `index` cua method duoi dang Long; null khi khong co hoac khong phai so. */
+    /** Tham số thứ `index` của method dưới dạng Long; null nếu không có hoặc không phải số. */
     private static Long longArg(ProceedingJoinPoint joinPoint, int index) {
         if (index < 0) {
             return null;
@@ -278,9 +273,11 @@ public class AuditLogAspect {
     }
 
     /**
-     * X-Forwarded-For chi duoc tin khi request den tu proxy noi bo (loopback/dai IP rieng - nginx
-     * cua ris-frontend, ingress trong cum k8s local). Request den thang tu IP cong khai co the tu
-     * dat header nay de gia mao IP trong audit_log, nen khi do dung remoteAddr.
+     * Địa chỉ IP của người gọi.
+     *
+     * Header X-Forwarded-For chỉ được tin khi request đến từ proxy nội bộ (loopback hoặc dải IP riêng).
+     * Request đến thẳng từ IP công khai có thể tự đặt header này để giả mạo IP trong audit_log, nên khi
+     * đó dùng địa chỉ kết nối thật.
      */
     private static String currentIpAddress() {
         if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes)) {
@@ -290,7 +287,7 @@ public class AuditLogAspect {
         String remoteAddr = request.getRemoteAddr();
         String forwarded = request.getHeader("X-Forwarded-For");
         if (forwarded != null && !forwarded.isBlank() && isTrustedProxy(remoteAddr)) {
-            // IP dau tien: client that; cac IP sau la proxy.
+            // IP đầu tiên là client thật; các IP sau là proxy.
             return forwarded.split(",")[0].trim();
         }
         return remoteAddr;
@@ -305,14 +302,14 @@ public class AuditLogAspect {
             if (address.isLoopbackAddress() || address.isSiteLocalAddress() || address.isLinkLocalAddress()) {
                 return true;
             }
-            // IPv6 unique local fc00::/7 (Java khong coi la site-local).
+            // Dải IPv6 nội bộ fc00::/7 — Java không coi là site-local nên phải tự kiểm.
             return address instanceof Inet6Address && (address.getAddress()[0] & 0xfe) == 0xfc;
         } catch (UnknownHostException ex) {
             return false;
         }
     }
 
-    /** Tranh InetAddress.getByName tra DNS khi remoteAddr la ten mien (chi chap nhan IP literal). */
+    /** Chỉ nhận IP dạng số, để InetAddress không đi tra DNS khi giá trị là một tên miền. */
     private static boolean looksLikeIpLiteral(String value) {
         return value.chars().allMatch(c -> Character.digit(c, 16) >= 0 || c == '.' || c == ':');
     }

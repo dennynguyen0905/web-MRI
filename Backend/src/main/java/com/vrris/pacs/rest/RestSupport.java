@@ -10,8 +10,9 @@ import org.springframework.http.ResponseEntity;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Hang so phan quyen RBAC va tien ich dung chung cho tang REST controller (R-05: chi phu thuoc
- * Spring Web, khong phu thuoc dao/model).
+ * Hằng số phân quyền và tiện ích dùng chung cho tầng controller.
+ *
+ * Gom một chỗ để mỗi endpoint chỉ trỏ tới một hằng, không viết lại biểu thức quyền ở từng method.
  */
 final class RestSupport {
 
@@ -19,7 +20,7 @@ final class RestSupport {
             "hasAnyAuthority('ROLE_ADMIN','ROLE_CLINICIAN','ROLE_TECHNICIAN','ROLE_RADIOLOGIST','ROLE_APPROVER')";
     static final String WRITE_ORDER_ROLES =
             "hasAnyAuthority('ROLE_ADMIN','ROLE_CLINICIAN','ROLE_TECHNICIAN')";
-    /** Quyen bed.assign / bed.release (doc/06-rbac-matrix.md): chi bac si lam sang va quan tri. */
+    /** Quyền xếp và trả giường: chỉ bác sĩ lâm sàng và quản trị. */
     static final String BED_ROLES =
             "hasAnyAuthority('ROLE_ADMIN','ROLE_CLINICIAN')";
     static final String TECH_OR_ADMIN_ROLES =

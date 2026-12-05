@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 
-/** Da dang nhap nhung khong co vai tro hop le cho endpoint -> 403, dung schema Error chung. */
+/** Đã đăng nhập nhưng không có vai trò hợp lệ cho endpoint: trả 403 theo cùng dạng JSON lỗi chung. */
 @Component
 public class RestAccessDeniedHandler implements AccessDeniedHandler {
 

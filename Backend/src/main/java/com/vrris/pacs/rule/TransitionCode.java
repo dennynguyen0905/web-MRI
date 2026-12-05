@@ -3,11 +3,12 @@ package com.vrris.pacs.rule;
 import com.vrris.pacs.enums.StudyStatus;
 
 /**
- * Cac buoc chuyen trang thai ca chup T2..T10 (doc/03-state-machine.md muc 2.2). T1 (tao ca, trang
- * thai dau SCHEDULED) khong di qua POST /studies/{id}/transitions nen khong co o day - lich su ghi
- * from_status = NULL cho buoc nay.
+ * Các bước chuyển trạng thái ca chụp, T2 đến T10.
  *
- * reasonRequired: cac nhanh ngoai le T4, T8, T9, T10 bat buoc co ly do (doc/03 muc 2.4 dieu 6).
+ * T1 (tạo ca, trạng thái đầu SCHEDULED) không đi qua endpoint chuyển trạng thái nên không có ở đây;
+ * lịch sử ghi from_status = NULL cho bước đó.
+ *
+ * reasonRequired đánh dấu các nhánh ngoại lệ (T4, T8, T9, T10) bắt buộc phải có lý do.
  */
 public enum TransitionCode {
     T2(StudyStatus.SCHEDULED, StudyStatus.UNREAD, false),
@@ -38,7 +39,7 @@ public enum TransitionCode {
         return to;
     }
 
-    /** true voi nhanh ngoai le (T4, T8, T9, T10): bat buoc ly do khong rong. */
+    /** true với các nhánh ngoại lệ (T4, T8, T9, T10): bắt buộc lý do không rỗng. */
     public boolean reasonRequired() {
         return reasonRequired;
     }

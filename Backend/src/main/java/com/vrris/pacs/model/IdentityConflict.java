@@ -14,15 +14,13 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
 /**
- * Mapping dung bang "identity_conflict" trong database/migrations/V5__audit_and_conflict.sql
- * (IN-05, doc/04-his-ris-reconciliation.md). KHONG doi ten cot / them cot o day - muon doi schema
- * phai them migration V9+ (database/README.md).
+ * Entity của bảng "identity_conflict". Không đổi tên cột hay thêm cột ở đây — muốn đổi schema thì thêm một
+ * file migration mới.
  *
- * source/resolution la enums.ConflictSource/enums.ConflictResolution, luu ten (name()) vao cot VARCHAR qua @Enumerated(EnumType.STRING) - CSDL khong doi, khong can migration.
+ * Các trường enum lưu TÊN hằng vào cột VARCHAR, nên thêm giá trị mới không cần migration.
  *
- * Pipeline phat hien/tao dong identity_conflict (doi chieu HIS <-> RIS luc dong bo chi dinh) CHUA
- * co trong pham vi nay (xem comment o ImagingOrderServiceImpl) - entity nay chi phuc vu doc/xu ly
- * cac dong da co (GET/POST /identity-conflicts*).
+ * Phần tự PHÁT HIỆN lệch dữ liệu lúc đồng bộ chỉ định CHƯA có; entity này hiện chỉ phục vụ đọc và xử
+ * lý những dòng đã có.
  */
 @Entity
 @Table(name = "identity_conflict")

@@ -10,11 +10,11 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
 /**
- * Mapping dung bang "bed_assignment" trong database/migrations/V11__room_bed_catalog.sql.
- * KHONG doi ten cot / them cot o day - muon doi schema phai them migration moi (database/README.md).
+ * Entity của bảng "bed_assignment". Không đổi tên cột hay thêm cột ở đây — muốn đổi schema thì thêm một
+ * file migration mới.
  *
- * Hai cot sinh tu dong open_bed_id / open_patient_id (UNIQUE: mot giuong, mot benh nhan chi co toi da
- * mot dot dang nam) KHONG map o day - database tu tinh, Hibernate khong duoc ghi vao.
+ * Hai cột open_bed_id và open_patient_id do CSDL tự sinh, dùng cho ràng buộc "mỗi giường và mỗi bệnh
+ * nhân chỉ có tối đa một đợt đang nằm", nên KHÔNG map ở đây và Hibernate không được ghi vào.
  */
 @Entity
 @Table(name = "bed_assignment")

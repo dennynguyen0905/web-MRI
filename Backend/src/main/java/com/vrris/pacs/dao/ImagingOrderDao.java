@@ -9,16 +9,16 @@ public interface ImagingOrderDao extends BaseDao<ImagingOrder, Long> {
 
     Optional<ImagingOrder> findByOrderCode(String orderCode);
 
-    /** Dung de sinh order_code tiep theo trong ngay (rule.OrderCodeGenerator). */
+    /** Dùng khi cần suy số order_code tiếp theo trong ngày. */
     long countByOrderCodeStartingWith(String prefix);
 
     SearchResult search(SearchCriteria criteria);
 
     /**
-     * patientId/orderCode/visitCode: null = khong loc theo dieu kien do. Khop tham so
-     * patient_id/order_code/visit_code cua GET /imaging-orders (doc/api/openapi.yaml).
-     * sortField: ten field CUA ENTITY (vi du "orderedAt") - service da validate/doi ten truoc khi
-     * goi xuong day, giong cach dao.PatientDao.SearchCriteria dang lam.
+     * Điều kiện tìm chỉ định; tham số null nghĩa là không lọc theo điều kiện đó.
+     *
+     * sortField là tên field CỦA ENTITY, ví dụ "orderedAt"; tầng service đã kiểm tra và đổi tên trước
+     * khi gọi xuống đây.
      */
     record SearchCriteria(Long patientId, String orderCode, String visitCode,
                            int page, int pageSize, String sortField, boolean ascending) {

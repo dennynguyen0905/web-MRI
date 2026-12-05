@@ -3,8 +3,9 @@ package com.vrris.pacs.dto.response;
 import java.time.LocalDateTime;
 
 /**
- * Khop schema "BedAssignment" trong doc/api/openapi.yaml: mot dot benh nhan nam mot giuong.
- * releasedAt = null khi benh nhan con nam. bedCode/roomCode do service tra cuu roi truyen cho mapper.
+ * Một đợt bệnh nhân nằm một giường. releasedAt bằng null khi bệnh nhân còn nằm.
+ *
+ * Mã buồng và mã giường do service tra cứu rồi truyền cho mapper.
  */
 public record BedAssignmentResponse(
         Long id,

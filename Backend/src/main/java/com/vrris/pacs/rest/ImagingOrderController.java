@@ -31,7 +31,7 @@ import static com.vrris.pacs.rest.RestSupport.WRITE_ORDER_ROLES;
 
 @RestController
 @RequestMapping("/imaging-orders")
-@Tag(name = "imaging-orders", description = "Quan ly chi dinh")
+@Tag(name = "imaging-orders", description = "Quản lý chỉ định chụp")
 public class ImagingOrderController {
 
     private final ImagingOrderService imagingOrderService;
@@ -43,8 +43,8 @@ public class ImagingOrderController {
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Danh sach chi dinh")
-    @ApiResponse(responseCode = "200", description = "Danh sach chi dinh")
+    @Operation(summary = "Danh sách chỉ định")
+    @ApiResponse(responseCode = "200", description = "Danh sách chỉ định")
     @PreAuthorize(READ_ROLES)
     public ImagingOrderPageResponse listImagingOrders(
             @RequestParam(name = "patient_id", required = false) Long patientId,
@@ -58,8 +58,8 @@ public class ImagingOrderController {
     }
 
     @GetMapping(path = "/{orderId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Chi tiet chi dinh")
-    @ApiResponse(responseCode = "200", description = "Chi dinh kem cac ca chup")
+    @Operation(summary = "Chi tiết chỉ định")
+    @ApiResponse(responseCode = "200", description = "Chỉ định kèm các ca chụp")
     @PreAuthorize(READ_ROLES)
     public ImagingOrderResponse getImagingOrder(@PathVariable Long orderId) {
         return imagingOrderService.getById(orderId);
@@ -67,24 +67,24 @@ public class ImagingOrderController {
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Tao chi dinh (tao tay)")
-    @ApiResponse(responseCode = "201", description = "Da tao")
+    @Operation(summary = "Tạo chỉ định nhập tay")
+    @ApiResponse(responseCode = "201", description = "Đã tạo")
     @PreAuthorize(WRITE_ORDER_ROLES)
     public ImagingOrderResponse createImagingOrder(@Valid @RequestBody ImagingOrderCreateRequest request) {
         return imagingOrderService.create(request);
     }
 
     @PatchMapping(path = "/{orderId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Sua chi dinh")
-    @ApiResponse(responseCode = "200", description = "Da cap nhat")
+    @Operation(summary = "Sửa chỉ định")
+    @ApiResponse(responseCode = "200", description = "Đã cập nhật")
     @PreAuthorize(WRITE_ORDER_ROLES)
     public ImagingOrderResponse updateImagingOrder(@PathVariable Long orderId, @Valid @RequestBody ImagingOrderUpdateRequest request) {
         return imagingOrderService.update(orderId, request);
     }
 
     @GetMapping(path = "/{orderId}/clinical-snapshot", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Thong tin lam sang cua chi dinh (JSON)")
-    @ApiResponse(responseCode = "200", description = "Snapshot lam sang")
+    @Operation(summary = "Thông tin lâm sàng của chỉ định")
+    @ApiResponse(responseCode = "200", description = "Dữ liệu lâm sàng")
     @PreAuthorize(READ_ROLES)
     public ClinicalSnapshotResponse getClinicalSnapshot(@PathVariable Long orderId) {
         return imagingOrderService.getClinicalSnapshot(orderId);
@@ -92,8 +92,8 @@ public class ImagingOrderController {
 
     @PostMapping(path = "/{orderId}/studies", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Them ca chup vao chi dinh")
-    @ApiResponse(responseCode = "201", description = "Da tao ca chup")
+    @Operation(summary = "Thêm ca chụp vào chỉ định")
+    @ApiResponse(responseCode = "201", description = "Đã tạo ca chụp")
     @PreAuthorize(WRITE_ORDER_ROLES)
     public StudyResponse addStudyToOrder(@PathVariable Long orderId, @Valid @RequestBody StudyCreateRequest request) {
         return studyService.addToOrder(orderId, request);

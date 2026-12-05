@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/auth")
-@Tag(name = "auth", description = "Đăng nhập, đăng xuất, người dùng hiện tại (IN-13)")
+@Tag(name = "auth", description = "Đăng nhập, đăng xuất, người dùng hiện tại")
 public class AuthController {
 
     private final AuthService authService;

@@ -107,7 +107,7 @@ class ConfirmExitAndToastTest extends BaseE2ETest {
     }
 
     @Test
-    @DisplayName("THEM CA CHUP: da nhap ma benh nhan thi hoi khi thoat; de trong thi dong ngay")
+    @DisplayName("THEM CA CHUP: da nhap ho ten thi hoi khi thoat; de trong thi dong ngay")
     void addModalAsksWhenFilled() {
         Worklist.login(page, Accounts.TECHNICIAN.username());
         page.getByTitle("Thêm bệnh nhân").click();
@@ -119,7 +119,8 @@ class ConfirmExitAndToastTest extends BaseE2ETest {
         assertThat(dlg).isHidden();
 
         page.getByTitle("Thêm bệnh nhân").click();
-        page.getByLabel("Mã bệnh nhân *").fill("TEST7777");
+        // Ma benh nhan nay do he thong cap, khong con o nhap -> go ho ten de form "co thay doi".
+        page.getByLabel("Họ tên *").fill("Nguoi Dang Nhap Do");
         page.keyboard().press("Escape");
         assertThat(confirmDialog()).isVisible();
         assertThat(confirmDialog()).containsText("Thoát mà không tạo chỉ định?");

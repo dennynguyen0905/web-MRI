@@ -13,17 +13,14 @@ import org.mapstruct.NullValuePropertyMappingStrategy;
 
 import java.util.List;
 
-/**
- * source/sync_status/patient_class o model va dto deu la enum (enums.OrderSource/SyncStatus/PatientClass)
- * - MapStruct map enum -> enum theo ten.
- */
+/** Map chỉ định giữa entity và DTO. Các trường enum được MapStruct map theo tên. */
 @Mapper(componentModel = "spring")
 public interface ImagingOrderMapper {
 
     /**
-     * Mot cho duy nhat dung ImagingOrderResponse (truoc day ImagingOrderServiceImpl va
-     * StudyServiceImpl moi noi chep tay 17 truong). "studies" do service lay qua
-     * StudyService.listByOrderId roi truyen vao.
+     * Một chỗ duy nhất dựng ImagingOrderResponse, thay cho việc trước đây hai service chép tay 17 trường.
+     *
+     * Danh sách ca chụp do service lấy rồi truyền vào.
      */
     @Mapping(target = "studies", source = "studies")
     ImagingOrderResponse toResponse(ImagingOrder order, List<StudyResponse> studies);

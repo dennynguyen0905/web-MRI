@@ -466,9 +466,25 @@ function requireFields(body: Record<string, unknown>, fields: string[]) {
   }
 }
 
+/**
+ * Mã bệnh nhân kế tiếp của ngày — chép đúng `rule.PatientCodeGenerator` của backend:
+ * "BN" + YYMMDD + 3 chữ số tăng dần trong ngày. Bỏ qua mã đã có trong seed.
+ */
+function nextPatientCode(): string {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const prefix = `BN${String(d.getFullYear()).slice(2)}${pad(d.getMonth() + 1)}${pad(d.getDate())}`
+  for (let seq = 1; seq <= 999; seq++) {
+    const candidate = `${prefix}${String(seq).padStart(3, '0')}`
+    if (!patients.some(p => p.patient_code === candidate)) return candidate
+  }
+  throw new ApiError(409, 'PATIENT_CODE_SEQUENCE_EXHAUSTED', 'Đã hết số mã bệnh nhân trong ngày.')
+}
+
 function createPatient(body: Record<string, unknown>) {
-  requireFields(body, ['patient_code', 'full_name', 'dob_precision', 'gender'])
-  const code = str(body.patient_code)!
+  requireFields(body, ['full_name', 'dob_precision', 'gender'])
+  // `patient_code` là TÙY CHỌN: không gửi thì mock cấp mã theo thứ tự trong ngày, giống backend.
+  const code = str(body.patient_code) ?? nextPatientCode()
 
   // Cùng mã lỗi backend trả (service/impl/PatientServiceImpl) để Frontend xử lý giống nhau
   // ở cả hai chế độ.

@@ -1879,12 +1879,16 @@ components:
           readOnly: true
     PatientCreate:
       type: object
-      description: Không có `age`
-      required: [patient_code, full_name, dob_precision, gender]
+      description: >-
+        Không có `age`. `patient_code` là tùy chọn: bỏ trống thì hệ thống tự cấp mã theo thứ tự
+        bệnh nhân trong ngày (`rule.PatientCodeGenerator`, dạng `BN` + `YYMMDD` + 3 chữ số).
+        Chỉ gửi mã khi nhập lại hồ sơ đã có mã sẵn từ HIS.
+      required: [full_name, dob_precision, gender]
       properties:
         patient_code:
           type: string
-          example: BN2608436
+          description: Tùy chọn — bỏ trống để hệ thống cấp mã theo thứ tự trong ngày.
+          example: BN261205001
         full_name:
           type: string
           example: Nguyễn Văn Hùng

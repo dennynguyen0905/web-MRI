@@ -1,10 +1,10 @@
 package com.vrris.pacs.rule;
 
 /**
- * Buong con cho hay het cho (doc/17-quan-ly-buong-giuong.md muc 4). Cot room.is_full chi la ban luu
- * nhanh - gia tri dung luon duoc tinh lai bang ham nay tu so giuong, moi lan co nguoi vao/ra giuong.
+ * Buồng còn chỗ hay hết chỗ.
  *
- * Thuan Java (luat L5): khong import Spring/Hibernate/model/dao/service.
+ * Cột room.is_full chỉ là bản lưu nhanh — giá trị đúng luôn được tính lại bằng hàm này từ số giường,
+ * mỗi lần có người vào hoặc ra giường.
  */
 public final class RoomOccupancyRule {
 
@@ -12,12 +12,12 @@ public final class RoomOccupancyRule {
     }
 
     /**
-     * Buong het cho khi co it nhat mot giuong dang dung va MOI giuong dang dung deu co nguoi.
-     * Buong khong co giuong dang dung nao (moi giuong ngung dung, hoac chua khai bao) KHONG phai
-     * "het cho": no khong co cho de xep nhung cung khong duoc bao day.
+     * Buồng hết chỗ khi có ít nhất một giường đang dùng và MỌI giường đang dùng đều có người.
+     * Buồng không có giường đang dùng nào thì KHÔNG phải "hết chỗ": nó không có chỗ để xếp,
+     * nhưng cũng không được báo đầy.
      *
-     * @param activeBeds         so giuong dang dung (is_active = 1) cua buong
-     * @param occupiedActiveBeds so giuong dang dung va dang co nguoi; phai nam trong 0..activeBeds
+     * @param activeBeds         số giường đang dùng của buồng
+     * @param occupiedActiveBeds số giường đang dùng và đang có người; phải nằm trong 0..activeBeds
      */
     public static boolean isFull(int activeBeds, int occupiedActiveBeds) {
         if (activeBeds < 0 || occupiedActiveBeds < 0 || occupiedActiveBeds > activeBeds) {
@@ -27,7 +27,7 @@ public final class RoomOccupancyRule {
         return activeBeds > 0 && occupiedActiveBeds == activeBeds;
     }
 
-    /** So giuong dang dung va con trong. */
+    /** Số giường đang dùng và còn trống. */
     public static int freeBeds(int activeBeds, int occupiedActiveBeds) {
         isFull(activeBeds, occupiedActiveBeds);
         return activeBeds - occupiedActiveBeds;

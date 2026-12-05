@@ -5,13 +5,10 @@ import java.time.format.DateTimeFormatter;
 import java.util.Objects;
 
 /**
- * Sinh accession_number cho study, theo quy uoc doc/02-erd.md muc 4.3: YYYYMMDD + 5 chu so tang dan
- * trong ngay (vi du "2026103100001"). Day la khoa noi RIS - DICOM (0008,0050), sinh ngay khi tao
- * study, ke ca khi chua co anh.
+ * Sinh accession_number cho ca chụp: YYYYMMDD + 5 chữ số tăng dần trong ngày (ví dụ "2026103100001").
+ * Đây là khóa nối RIS với DICOM, sinh ngay khi tạo ca, kể cả khi chưa có ảnh.
  *
- * Lop nay chi format chuoi (thuan Java, khong dung DB) - viec cap sequenceOfDay tiep theo
- * thuoc ve service (dao.DailySequenceDao, bang daily_sequence V9), khong thuoc ve
- * day (ArchUnit L5: rule/ khong duoc phu thuoc dao/model/service).
+ * Lớp này chỉ ghép chuỗi; việc cấp số thứ tự tiếp theo thuộc về tầng service.
  */
 public final class AccessionNumberGenerator {
 
@@ -21,16 +18,13 @@ public final class AccessionNumberGenerator {
     private AccessionNumberGenerator() {
     }
 
-    /** Tien to ngay (YYYYMMDD) cua accession_number. */
+    /** Tiền tố ngày (YYYYMMDD) của accession_number. */
     public static String datePrefix(LocalDate date) {
         Objects.requireNonNull(date, "date");
         return date.format(DATE_PREFIX);
     }
 
-    /**
-     * Khoa trong bang daily_sequence (V9) cho ngay nay - dao.DailySequenceDao cap so tiep theo
-     * nguyen tu theo khoa nay (khop cach khoi tao trong database/migrations/V9).
-     */
+    /** Khóa dòng trong bảng daily_sequence cho ngày này, dùng để cấp số thứ tự nguyên tử. */
     public static String sequenceKey(LocalDate date) {
         return "ACC:" + datePrefix(date);
     }

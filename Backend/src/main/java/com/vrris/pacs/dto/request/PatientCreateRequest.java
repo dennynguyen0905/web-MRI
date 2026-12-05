@@ -8,11 +8,13 @@ import jakarta.validation.constraints.NotNull;
 import java.time.LocalDate;
 
 /**
- * Khop schema "PatientCreate" trong doc/api/openapi.yaml: khong co "age", khong co "patient_code"
- * trung (kiem o service.impl.PatientServiceImpl -> 409 PATIENT_DUPLICATE_CODE, khong phai @Valid).
+ * Body tạo bệnh nhân. Không nhận tuổi (tính từ ngày sinh); trùng mã bệnh nhân bị chặn ở service.
+ *
+ * {@code patientCode} là TÙY CHỌN: để trống thì service tự cấp mã theo thứ tự bệnh nhân trong ngày
+ * ({@code rule.PatientCodeGenerator}). Chỉ gửi mã khi cần nhập lại hồ sơ đã có mã sẵn từ HIS.
  */
 public record PatientCreateRequest(
-        @NotBlank String patientCode,
+        String patientCode,
         @NotBlank String fullName,
         LocalDate dateOfBirth,
         @NotNull DobPrecision dobPrecision,

@@ -40,17 +40,17 @@ import static com.vrris.pacs.service.impl.ServiceSupport.currentUser;
 import static com.vrris.pacs.service.impl.ServiceSupport.hasAnyAuthority;
 
 /**
- * Nghiep vu xep / chuyen / tra giuong (doc/17-quan-ly-buong-giuong.md muc 4).
+ * Nghiệp vụ xếp, chuyển và trả giường.
  *
- * <p><b>Khoa va thu tu khoa.</b> Moi thao tac doi chu giuong deu: (1) tra room_id cua cac giuong lien
- * quan bang truy van vo huong, (2) khoa cac BUONG theo id tang dan (khong deadlock), (3) doc lai giuong
- * va dot nam bang truy van co khoa (du lieu moi nhat, khong phu thuoc snapshot REPEATABLE READ), (4) sua,
- * (5) tinh lai room.is_full. Khoa o muc buong nen hai bac si cung chon giuong trong cuoi cua mot buong
- * se xep hang, nguoi den sau nhan 409 BED_OCCUPIED. UNIQUE open_bed_id / open_patient_id o database la
- * lop chan cuoi neu co duong ghi nao quen khoa.
+ * <p><b>Khóa và thứ tự khóa.</b> Mọi thao tác đổi chủ giường đều theo đúng năm bước: (1) tra room_id
+ * của các giường liên quan bằng truy vấn không khóa, (2) khóa các BUỒNG theo id tăng dần nên không
+ * deadlock, (3) đọc lại giường và đợt nằm bằng truy vấn có khóa để lấy dữ liệu mới nhất, (4) sửa,
+ * (5) tính lại cờ buồng hết chỗ. Khóa ở mức buồng nên hai người cùng chọn giường trống cuối cùng của
+ * một buồng sẽ xếp hàng, người đến sau nhận 409 BED_OCCUPIED. Ràng buộc UNIQUE ở CSDL là lớp chặn
+ * cuối nếu có đường ghi nào quên khóa.
  *
- * <p>Cac co bed.is_occupied / room.is_full chi la ban luu nhanh, luon duoc dat lai trong CUNG giao dich
- * voi bed_assignment. Audit ghi bang AOP (@Audited), khong ghi tay.
+ * <p>Hai cờ bed.is_occupied và room.is_full chỉ là bản lưu nhanh, luôn được đặt lại trong CÙNG giao
+ * dịch với bed_assignment. Audit ghi bằng AOP, không gọi tay.
  */
 @Service
 public class BedAssignmentServiceImpl implements BedAssignmentService {
@@ -63,7 +63,7 @@ public class BedAssignmentServiceImpl implements BedAssignmentService {
     private final BedAssignmentMapper bedAssignmentMapper;
     private final Clock clock;
 
-    // Khoi tao service voi cac DAO/mapper lien quan den buong, giuong va dot nam.
+    /** Khởi tạo với các DAO và mapper liên quan đến buồng, giường và đợt nằm. */
     public BedAssignmentServiceImpl(BedDao bedDao, RoomDao roomDao, BedAssignmentDao bedAssignmentDao,
                                     PatientDao patientDao, AppUserDao appUserDao,
                                     BedAssignmentMapper bedAssignmentMapper, Clock clock) {
@@ -76,7 +76,7 @@ public class BedAssignmentServiceImpl implements BedAssignmentService {
         this.clock = clock;
     }
 
-    // Xep benh nhan vao giuong (hoac chuyen giuong neu dang nam giuong khac); 409 khi giuong co nguoi khac.
+    /** Xếp bệnh nhân vào giường, hoặc chuyển giường nếu đang nằm giường khác; giường có người khác thì 409. */
     @Override
     @Transactional
     @Audited(action = AuditAction.CREATE, entityType = AuditEntityType.BED_ASSIGNMENT)
@@ -85,12 +85,12 @@ public class BedAssignmentServiceImpl implements BedAssignmentService {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "BED_ASSIGNMENT_PATIENT_NOT_FOUND",
                     "Khong tim thay benh nhan id=" + request.patientId());
         }
-        // audit_log.patient_id: khai bao ro, khong de AuditLogAspect suy ra tu DTO tra ve.
+        // Khai báo patient_id cho audit, không để aspect tự suy ra.
         AuditContext.recordPatientId(request.patientId());
         return placeInBed(request.patientId(), blankToNull(request.visitCode()), bedId);
     }
 
-    // Tra giuong: dong dot nam dang mo, dat lai co giuong trong va tinh lai co buong het cho.
+    /** Trả giường: đóng đợt nằm đang mở, đặt lại cờ giường trống và tính lại cờ buồng hết chỗ. */
     @Override
     @Transactional
     @Audited(action = AuditAction.UPDATE, entityType = AuditEntityType.BED_ASSIGNMENT)
@@ -100,7 +100,7 @@ public class BedAssignmentServiceImpl implements BedAssignmentService {
         return released;
     }
 
-    // Tra giuong cho benh nhan khi chi dinh chuyen sang ngoai tru, chi khi ho dang nam dung giuong do.
+    /** Trả giường cho bệnh nhân khi chỉ định chuyển sang ngoại trú, chỉ khi họ đang nằm đúng giường đó. */
     @Override
     @Transactional
     @Audited(action = AuditAction.UPDATE, entityType = AuditEntityType.BED_ASSIGNMENT, patientIdArg = 0)
@@ -121,14 +121,14 @@ public class BedAssignmentServiceImpl implements BedAssignmentService {
             return Optional.of(doRelease(currentBed.get().getId()));
         } catch (ApiException e) {
             if ("BED_NOT_OCCUPIED".equals(e.getCode())) {
-                // Nguoi khac vua tra giuong giua luc doc va luc khoa: muc tieu da dat, khong phai loi.
+                // Người khác vừa trả giường giữa lúc đọc và lúc khóa: mục tiêu đã đạt, không phải lỗi.
                 return Optional.empty();
             }
             throw e;
         }
     }
 
-    // Loi chung cua tra giuong: khoa buong -> khoa giuong/dot nam -> dong dot -> tinh lai co.
+    /** Lõi của việc trả giường: khóa buồng, khóa giường và đợt nằm, đóng đợt, rồi tính lại cờ. */
     private BedAssignmentResponse doRelease(Long bedId) {
         Long roomId = bedDao.findRoomIdByBedId(bedId).orElseThrow(() -> bedNotFound(bedId));
         Room room = lockRoom(roomId);
@@ -149,13 +149,13 @@ public class BedAssignmentServiceImpl implements BedAssignmentService {
         return bedAssignmentMapper.toResponse(open, bed.getCode(), room.getCode());
     }
 
-    // Kiem tra cap (buong, giuong) cua chi dinh roi xep / chuyen benh nhan noi tru vao giuong do.
+    /** Kiểm cặp mã buồng/giường của chỉ định rồi xếp hoặc chuyển bệnh nhân nội trú vào giường đó. */
     @Override
     @Transactional
     @Audited(action = AuditAction.UPDATE, entityType = AuditEntityType.BED_ASSIGNMENT, patientIdArg = 0)
     public BedAssignmentResponse placePatientForOrder(Long patientId, String visitCode, Long orderingDepartmentId,
                                                       PatientClass patientClass, String roomCode, String bedCode) {
-        // Thu tu kiem: vai tro (403) -> dinh dang/nghiep vu (422) -> tranh chap (409), theo doc/06 muc 4.
+        // Thứ tự kiểm: vai trò (403), rồi định dạng và nghiệp vụ (422), rồi tranh chấp (409).
         requireBedPermission();
 
         String room = blankToNull(roomCode);
@@ -196,15 +196,13 @@ public class BedAssignmentServiceImpl implements BedAssignmentService {
         return placeInBed(patientId, blankToNull(visitCode), bedEntity.getId());
     }
 
-    /**
-     * Loi chung cua xep va chuyen giuong. Xem javadoc lop ve thu tu khoa.
-     */
+    /** Lõi của việc xếp và chuyển giường; thứ tự khóa xem javadoc của lớp. */
     private BedAssignmentResponse placeInBed(Long patientId, String visitCode, Long bedId) {
         Long roomId = bedDao.findRoomIdByBedId(bedId).orElseThrow(() -> bedNotFound(bedId));
         Optional<Long> currentRoomId = bedAssignmentDao.findOpenBedIdByPatientId(patientId)
                 .flatMap(bedDao::findRoomIdByBedId);
 
-        // Khoa theo id tang dan (TreeSet) de hai chuyen giuong cheo nhau khong deadlock.
+        // Khóa theo id tăng dần để hai lượt chuyển giường chéo nhau không deadlock.
         TreeSet<Long> roomIds = new TreeSet<>();
         roomIds.add(roomId);
         currentRoomId.ifPresent(roomIds::add);
@@ -222,13 +220,13 @@ public class BedAssignmentServiceImpl implements BedAssignmentService {
         Bed from = null;
         if (mine.isPresent()) {
             if (mine.get().getBedId().equals(bedId)) {
-                // Da nam dung giuong nay (vi du tao them chi dinh moi cho cung dot dieu tri): khong doi gi.
+                // Đã nằm đúng giường này (ví dụ tạo thêm chỉ định cho cùng đợt điều trị): không đổi gì.
                 return bedAssignmentMapper.toResponse(mine.get(), bed.getCode(), room.getCode());
             }
             from = bedDao.findByIdForUpdate(mine.get().getBedId())
                     .orElseThrow(() -> bedNotFound(mine.get().getBedId()));
             if (!lockedRooms.containsKey(from.getRoomId())) {
-                // Giua luc doc va luc khoa, nguoi khac vua chuyen giuong cho benh nhan nay.
+                // Giữa lúc đọc và lúc khóa, người khác vừa chuyển giường cho bệnh nhân này.
                 throw new ApiException(HttpStatus.CONFLICT, "BED_ASSIGNMENT_CONFLICT",
                         "Vi tri giuong cua benh nhan vua bi nguoi khac thay doi, hay thu lai.");
             }
@@ -242,7 +240,7 @@ public class BedAssignmentServiceImpl implements BedAssignmentService {
         LocalDateTime now = LocalDateTime.now(clock);
         Long userId = currentUserId();
         if (mine.isPresent()) {
-            // Chuyen giuong: dong dot cu va FLUSH truoc khi them dot moi (xem BedAssignmentDao.flush).
+            // Chuyển giường: đóng đợt cũ và FLUSH trước khi thêm đợt mới, nếu không ràng buộc UNIQUE sẽ vỡ.
             BedAssignment old = mine.get();
             old.setReleasedAt(now);
             old.setReleasedBy(userId);
@@ -268,8 +266,9 @@ public class BedAssignmentServiceImpl implements BedAssignmentService {
     }
 
     /**
-     * Tinh lai room.is_full tu cac giuong (da khoa) bang rule.RoomOccupancyRule - ban luu nhanh luon
-     * duoc dat lai tu so giuong that, khong cong don +1/-1 de khong bi lech theo thoi gian.
+     * Tính lại cờ buồng hết chỗ từ các giường đã khóa.
+     *
+     * Luôn đặt lại từ số giường thật, không cộng dồn +1/-1, để cờ không bị lệch tích lũy theo thời gian.
      */
     private void recomputeRoomFull(Room room) {
         List<Bed> beds = bedDao.findByRoomIdForUpdate(room.getId());
@@ -287,14 +286,14 @@ public class BedAssignmentServiceImpl implements BedAssignmentService {
         roomDao.save(room);
     }
 
-    // Khoa mot buong (doc lai du lieu moi nhat); 404 khi buong khong ton tai.
+    /** Khóa một buồng và đọc lại dữ liệu mới nhất; buồng không tồn tại thì trả 404. */
     private Room lockRoom(Long roomId) {
         return roomDao.findByIdForUpdate(roomId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ROOM_NOT_FOUND",
                         "Khong tim thay buong id=" + roomId));
     }
 
-    // Chi ADMIN va CLINICIAN duoc xep/chuyen giuong (quyen bed.assign, doc/06-rbac-matrix.md).
+    /** Chỉ ADMIN và CLINICIAN được xếp hoặc chuyển giường. */
     private void requireBedPermission() {
         if (!hasAnyAuthority(currentAuth(), UserRole.ADMIN.authority(), UserRole.CLINICIAN.authority())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
@@ -302,7 +301,7 @@ public class BedAssignmentServiceImpl implements BedAssignmentService {
         }
     }
 
-    // id nguoi dung dang dang nhap; null khi tai khoan khong co trong bang app_user (vi du token thu nghiem).
+    /** Id người đang đăng nhập; null nếu tài khoản không có trong bảng app_user. */
     private Long currentUserId() {
         return currentUser(appUserDao).map(AppUser::getId).orElse(null);
     }

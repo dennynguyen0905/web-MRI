@@ -4,8 +4,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * CRUD co ban dung chung cho moi DAO tu viet (R-05 quyet dinh 2 - khong dung Spring Data JPA).
- * Trien khai duy nhat o hibernateDao.AbstractHibernateDao bang EntityManager + Criteria API.
+ * CRUD cơ bản dùng chung cho mọi DAO tự viết.
+ *
+ * Chỉ có một bản cài duy nhất là AbstractHibernateDao, dùng EntityManager và Criteria API.
  */
 public interface BaseDao<T, ID> {
 

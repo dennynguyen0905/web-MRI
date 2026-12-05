@@ -1,14 +1,13 @@
 package com.vrris.pacs.dao;
 
 /**
- * Bo dem tuan tu theo khoa (bang daily_sequence, V9) - dung de sinh accession_number va order_code
- * NGUYEN TU, thay cach "dem so ban ghi trong ngay + 1" (hai request dong thoi sinh trung so).
+ * Bộ đếm tuần tự theo khóa, dùng để sinh accession_number và order_code NGUYÊN TỬ.
  *
- * Phai goi trong mot transaction dang mo (service.impl @Transactional): hai cau SQL ben duoi dung
- * cung connection.
+ * Thay cho cách cũ "đếm số bản ghi trong ngày rồi cộng một", vì hai request đồng thời sẽ sinh trùng số.
+ * Phải gọi trong một transaction đang mở: hai câu SQL bên dưới dùng cùng connection.
  */
 public interface DailySequenceDao {
 
-    /** Tang va tra ve gia tri tiep theo cua khoa (bat dau tu 1 neu khoa chua co). */
+    /** Tăng và trả về giá trị tiếp theo của khóa; bắt đầu từ 1 nếu khóa chưa có. */
     int next(String sequenceKey);
 }

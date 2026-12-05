@@ -2,10 +2,7 @@ package com.vrris.pacs.exception;
 
 import java.util.List;
 
-/**
- * Khop dung schema "Error" trong doc/api/openapi.yaml (components.schemas.Error):
- * required [code, message], "details" la danh sach tuy chon.
- */
+/** Dạng JSON lỗi dùng chung của toàn bộ API: mã lỗi, thông báo, và danh sách chi tiết tùy chọn. */
 public record ApiError(String code, String message, List<ApiErrorDetail> details) {
 
     public static ApiError of(String code, String message) {

@@ -60,9 +60,9 @@ public class BedDaoImpl extends AbstractHibernateDao<Bed, Long> implements BedDa
     }
 
     /**
-     * find(..., PESSIMISTIC_WRITE) tren entity DA nam trong persistence context chi khoa hang chu khong
-     * doc lai du lieu; refresh(..., PESSIMISTIC_WRITE) luon SELECT ... FOR UPDATE va ghi de bang du lieu
-     * moi nhat da commit (khong phu thuoc snapshot REPEATABLE READ cua giao dich hien tai).
+     * Dùng refresh kèm khóa ghi, không dùng find: find trên entity ĐÃ nằm trong persistence context chỉ
+     * khóa hàng mà không đọc lại dữ liệu, còn refresh luôn đọc lại và ghi đè bằng dữ liệu mới nhất đã
+     * commit, không phụ thuộc snapshot của giao dịch hiện tại.
      */
     private Optional<Bed> lockLatest(Bed bed) {
         if (bed == null) {

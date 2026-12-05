@@ -10,8 +10,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 /**
- * Day la du lieu seed/danh muc, khong phai du lieu benh nhan -> khong ghi audit_log
- * (doc/02-erd.md, doc/15-kien-truc-backend.md muc 10).
+ * Danh mục khoa và nhóm/phòng.
+ *
+ * Đây là dữ liệu danh mục, không phải dữ liệu bệnh nhân, nên KHÔNG ghi audit_log.
  */
 @Service
 public class DepartmentServiceImpl implements DepartmentService {
@@ -19,13 +20,13 @@ public class DepartmentServiceImpl implements DepartmentService {
     private final DepartmentDao departmentDao;
     private final DepartmentMapper departmentMapper;
 
-    // Khởi tạo service với DAO và mapper của khoa/phòng.
+    /** Khởi tạo với DAO và mapper của khoa. */
     public DepartmentServiceImpl(DepartmentDao departmentDao, DepartmentMapper departmentMapper) {
         this.departmentDao = departmentDao;
         this.departmentMapper = departmentMapper;
     }
 
-    // Lấy danh sách khoa/phòng đang hoạt động, sắp theo cấu trúc cây (cha trước, rồi theo sortOrder).
+    /** Khoa đang hoạt động, sắp theo cấu trúc cây: khoa cha trước, rồi theo sortOrder. */
     @Override
     @Transactional(readOnly = true)
     public List<DepartmentResponse> listDepartments() {

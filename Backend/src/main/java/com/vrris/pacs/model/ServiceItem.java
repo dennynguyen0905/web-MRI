@@ -11,7 +11,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * Mapping dung bang "service_item" trong database/migrations/V1__ref_data.sql.
+ * Entity của bảng "service_item". Không đổi tên cột hay thêm cột ở đây — muốn đổi schema thì thêm một
+ * file migration mới.
  */
 @Entity
 @Table(name = "service_item")

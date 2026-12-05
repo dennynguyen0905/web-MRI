@@ -6,18 +6,17 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * State machine ca chup (doc/03-state-machine.md muc 2.2, Frontend/src/shared/lib/stateMachine.ts).
- * Nguon duy nhat cho "cap (from, to) nao hop le" la enum TransitionCode; lop nay chi tra cuu.
- * "Ai duoc lam va can dieu kien gi" nam o rule.TransitionPolicy.
+ * State machine của ca chụp: trả lời "cặp (from, to) này có phải một bước chuyển hợp lệ không".
  *
- * R-05: rule/ chi phu thuoc enums va JDK.
+ * Nguồn duy nhất của các cặp hợp lệ là enum TransitionCode; lớp này chỉ tra cứu.
+ * Câu hỏi "ai được làm và cần điều kiện gì" thuộc về TransitionPolicy.
  */
 public final class StudyStateMachine {
 
     private StudyStateMachine() {
     }
 
-    /** Ma buoc chuyen cho cap (from, to); null neu cap nay khong hop le (hoac tham so null). */
+    /** Mã bước chuyển của cặp (from, to); null nếu cặp không hợp lệ hoặc tham số null. */
     public static TransitionCode resolveTransitionCode(StudyStatus from, StudyStatus to) {
         if (from == null || to == null) {
             return null;
@@ -30,7 +29,7 @@ public final class StudyStateMachine {
         return null;
     }
 
-    /** Cac buoc chuyen co the di tu mot trang thai (rong voi CANCELLED - trang thai cuoi). */
+    /** Các bước chuyển có thể đi từ một trạng thái; rỗng với CANCELLED vì đó là trạng thái cuối. */
     public static List<TransitionCode> transitionsFrom(StudyStatus from) {
         return Arrays.stream(TransitionCode.values())
                 .filter(code -> code.from() == from)

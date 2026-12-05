@@ -27,7 +27,7 @@ import static com.vrris.pacs.rest.RestSupport.TECH_OR_ADMIN_ROLES;
 
 @RestController
 @RequestMapping("/identity-conflicts")
-@Tag(name = "identity-conflicts", description = "Doi chieu danh tinh HIS <-> RIS")
+@Tag(name = "identity-conflicts", description = "Đối chiếu danh tính giữa HIS và RIS")
 public class IdentityConflictController {
 
     private final IdentityConflictService identityConflictService;
@@ -37,8 +37,8 @@ public class IdentityConflictController {
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Danh sach lech du lieu HIS <-> RIS")
-    @ApiResponse(responseCode = "200", description = "Danh sach conflict")
+    @Operation(summary = "Danh sách lệch dữ liệu giữa HIS và RIS")
+    @ApiResponse(responseCode = "200", description = "Danh sách bản ghi lệch dữ liệu")
     @PreAuthorize(TECH_OR_ADMIN_ROLES)
     public IdentityConflictPageResponse listIdentityConflicts(
             @RequestParam(required = false) ConflictResolution resolution,
@@ -56,16 +56,16 @@ public class IdentityConflictController {
     }
 
     @GetMapping(path = "/{conflictId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Chi tiet mot lech du lieu")
-    @ApiResponse(responseCode = "200", description = "Conflict")
+    @Operation(summary = "Chi tiết một bản ghi lệch dữ liệu")
+    @ApiResponse(responseCode = "200", description = "Bản ghi lệch dữ liệu")
     @PreAuthorize(TECH_OR_ADMIN_ROLES)
     public IdentityConflictResponse getIdentityConflict(@PathVariable Long conflictId) {
         return identityConflictService.getById(conflictId);
     }
 
     @PostMapping(path = "/{conflictId}/resolution", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Xu ly mot lech du lieu")
-    @ApiResponse(responseCode = "200", description = "Da xu ly")
+    @Operation(summary = "Xử lý một bản ghi lệch dữ liệu")
+    @ApiResponse(responseCode = "200", description = "Đã xử lý")
     @PreAuthorize(TECH_OR_ADMIN_ROLES)
     public IdentityConflictResponse resolveIdentityConflict(@PathVariable Long conflictId,
                                                               @Valid @RequestBody ConflictResolutionRequest request) {

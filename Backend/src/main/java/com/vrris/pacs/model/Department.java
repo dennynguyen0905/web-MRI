@@ -11,8 +11,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * Mapping dung bang "department" trong database/migrations/V1__ref_data.sql.
- * KHONG doi ten cot / them cot o day - muon doi schema phai them migration V8+ (database/README.md).
+ * Entity của bảng "department". Không đổi tên cột hay thêm cột ở đây — muốn đổi schema thì thêm một
+ * file migration mới.
  */
 @Entity
 @Table(name = "department")

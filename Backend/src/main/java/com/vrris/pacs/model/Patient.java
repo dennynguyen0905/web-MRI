@@ -17,14 +17,14 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * Mapping dung bang "patient" trong database/migrations/V3__patient_order_study.sql.
- * KHONG doi ten cot / them cot o day - muon doi schema phai them migration V8+ (database/README.md).
+ * Entity của bảng "patient". Không đổi tên cột hay thêm cột ở đây — muốn đổi schema thì thêm một
+ * file migration mới.
  *
- * dob_precision/gender la enums.DobPrecision/enums.Gender, luu ten (name()) vao cot VARCHAR qua @Enumerated(EnumType.STRING) - CSDL khong doi, khong can migration.
+ * Các trường enum lưu TÊN hằng vào cột VARCHAR, nên thêm giá trị mới không cần migration.
  *
- * created_at/updated_at/created_by/updated_by do service.impl.PatientServiceImpl dat truc tiep
- * (khong de Hibernate phu thuoc DEFAULT/ON UPDATE CURRENT_TIMESTAMP cua MySQL) - don gian hon cho
- * skeleton nay va tranh lech du lieu do first-level cache khong tu refresh gia tri DB sinh ra.
+ * Bốn cột created_at, updated_at, created_by, updated_by do tầng service đặt trực tiếp, không dựa vào
+ * giá trị mặc định của MySQL: như vậy tránh lệch dữ liệu do cache tầng một của Hibernate không tự đọc
+ * lại giá trị do CSDL sinh.
  */
 @Entity
 @Table(name = "patient")
@@ -76,11 +76,8 @@ public class Patient {
     private String updatedBy;
 
 
-    /**
-     * created_at/updated_at la cot ky thuat - de JPA tu dien thay vi moi service tu goi
-     * setCreatedAt/setUpdatedAt (quen mot cho la du lieu thieu). Chi dien created_at khi con null
-     * nen test/seed van dat duoc moc thoi gian rieng de kiem sap xep theo created_at.
-     */
+    /** Cột kỹ thuật created_at và updated_at: để JPA tự điền khi chưa có giá trị, nên test và seed vẫn
+     * đặt được mốc thời gian riêng. */
     @PrePersist
     void onPersist() {
         LocalDateTime now = LocalDateTime.now();

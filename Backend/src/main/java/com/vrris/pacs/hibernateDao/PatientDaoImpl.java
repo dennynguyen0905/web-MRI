@@ -67,7 +67,7 @@ public class PatientDaoImpl extends AbstractHibernateDao<Patient, Long> implemen
             predicates.add(cb.equal(root.get("patientCode"), criteria.patientCode()));
         }
         if (criteria.fullName() != null && !criteria.fullName().isBlank()) {
-            // Collation utf8mb4_0900_ai_ci da khong phan biet hoa thuong - chi can escape wildcard.
+            // Collation của CSDL đã không phân biệt hoa thường, nên chỉ cần escape ký tự wildcard.
             predicates.add(cb.like(root.get("fullName"), containsPattern(criteria.fullName()), LIKE_ESCAPE));
         }
         if (criteria.q() != null && !criteria.q().isBlank()) {

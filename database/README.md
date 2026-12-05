@@ -56,7 +56,7 @@ Mật khẩu của cả 5 tài khoản đều là `123456`, chỉ dùng để de
 | `bscdha` | `RADIOLOGIST` |
 | `bsduyet` | `APPROVER` |
 
-30 bệnh nhân mẫu (mã `BN26…`, họ tên kiểu phổ biến ở Việt Nam, số điện thoại và số BHXH sinh ngẫu nhiên đúng định dạng — nạp bởi `V13`) là **dữ liệu hư cấu**. Tuyệt đối không nhập dữ liệu bệnh nhân thật vào database này (nguyên tắc bất biến của dự án).
+33 bệnh nhân mẫu (mã `BN26…`, họ tên kiểu phổ biến ở Việt Nam, số điện thoại và số BHXH sinh ngẫu nhiên đúng định dạng — nạp bởi `V13`) là **dữ liệu hư cấu**. Tuyệt đối không nhập dữ liệu bệnh nhân thật vào database này (nguyên tắc bất biến của dự án).
 
 ## Các bảng
 
@@ -74,7 +74,7 @@ Mật khẩu của cả 5 tài khoản đều là `123456`, chỉ dùng để de
 | `V10__normalize_audit_entity_type.sql` | chỉ `UPDATE`: đổi `audit_log.entity_type`/`action` viết thường cũ (ví dụ `'study'` do bản cũ của `PrintServiceImpl` ghi) thành chữ hoa, vì model nay map hai cột này sang enum Java (phân biệt hoa/thường). Không tạo bảng/cột. [NHÁP] Mới chạy trên MySQL 8.0.36 (Testcontainers) |
 | `V11__room_bed_catalog.sql` | `room`, `bed`, `bed_assignment` — danh mục buồng/giường, hai cờ `is_full`/`is_occupied`, ràng buộc `CHECK` quy tắc mã (`103`, `103.2`) và `UNIQUE` trên cột sinh `open_bed_id`/`open_patient_id` (một giường một bệnh nhân đang nằm). Xem `doc/17-quan-ly-buong-giuong.md` |
 | `V12__seed_room_bed.sql` | chỉ dữ liệu giả: 10 buồng (tầng 1 Cấp cứu, tầng 2 Nội, tầng 3 Ngoại), 40 giường, `UPDATE` hai chỉ định nội trú cũ từ `P101`/`3`, `P102`/`1` sang `201`/`201.3`, `202`/`202.1`, hai bản ghi `bed_assignment` mở. Bị bỏ qua trong test (`SchemaMigrationsAfterSeedConfig`) như V7/V8 |
-| `V13__reseed_vietnamese_demo_data.sql` | chỉ dữ liệu giả: **xóa sạch** bệnh nhân / chỉ định / ca chụp / báo cáo / lịch sử trạng thái / lệch HIS / snapshot lâm sàng / xếp giường của V7, V8, V12 rồi nạp lại 30 bệnh nhân hư cấu theo kiểu tên, số điện thoại, ngày sinh, hồ sơ lâm sàng thật hơn (33 ca chụp đủ 7 trạng thái, 7 bệnh nhân nội trú đang nằm giường). Không đụng tài khoản, khoa, máy, danh mục dịch vụ, danh mục buồng/giường và `audit_log`. Bị bỏ qua trong test (`SchemaMigrationsAfterSeedConfig.SEED_VERSIONS`). Nội dung khớp từng dòng với `Frontend/src/shared/api/mock/seed.ts` và `Backend/src/main/resources/his-mock/his-orders.json` |
+| `V13__reseed_vietnamese_demo_data.sql` | chỉ dữ liệu giả: **xóa sạch** bệnh nhân / chỉ định / ca chụp / báo cáo / lịch sử trạng thái / lệch HIS / snapshot lâm sàng / xếp giường của V7, V8, V12 rồi nạp lại 33 bệnh nhân hư cấu theo kiểu tên, số điện thoại, ngày sinh, hồ sơ lâm sàng thật hơn (36 ca chụp đủ 7 trạng thái, 10 bệnh nhân nội trú đang nằm giường). Không đụng tài khoản, khoa, máy, danh mục dịch vụ, danh mục buồng/giường và `audit_log`. Bị bỏ qua trong test (`SchemaMigrationsAfterSeedConfig.SEED_VERSIONS`). Nội dung khớp từng dòng với `Frontend/src/shared/api/mock/seed.ts` và `Backend/src/main/resources/his-mock/his-orders.json` |
 
 Ngoài 14 bảng trên (và `daily_sequence` từ V9, `room`/`bed`/`bed_assignment` từ V11), Flyway tự tạo thêm bảng `flyway_schema_history` để ghi nhớ đã chạy file nào. Đừng sửa bảng này.
 

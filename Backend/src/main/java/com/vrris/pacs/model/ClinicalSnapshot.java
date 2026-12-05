@@ -13,10 +13,11 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
 /**
- * Mapping dung bang "clinical_snapshot" trong database/migrations/V6__clinical_snapshot.sql.
+ * Entity của bảng "clinical_snapshot". Không đổi tên cột hay thêm cột ở đây — muốn đổi schema thì thêm một
+ * file migration mới.
  *
- * payload la cot JSON, co y giu nguyen dang String o day: cau truc 5 tab lam sang do HIS quyet dinh,
- * KHONG mo hinh hoa thanh bang (doc/02-erd.md muc 5). Tang tren tu parse khi can.
+ * Cột payload là JSON và CÓ Ý giữ nguyên dạng chuỗi ở đây: cấu trúc dữ liệu lâm sàng do HIS quyết
+ * định, không mô hình hóa thành bảng. Tầng trên tự parse khi cần.
  */
 @Entity
 @Table(name = "clinical_snapshot")

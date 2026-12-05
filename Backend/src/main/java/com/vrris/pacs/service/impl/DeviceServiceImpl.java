@@ -18,13 +18,13 @@ public class DeviceServiceImpl implements DeviceService {
     private final DeviceDao deviceDao;
     private final DeviceMapper deviceMapper;
 
-    // Khởi tạo service với DAO và mapper của máy chụp.
+    /** Khởi tạo với DAO và mapper của máy chụp. */
     public DeviceServiceImpl(DeviceDao deviceDao, DeviceMapper deviceMapper) {
         this.deviceDao = deviceDao;
         this.deviceMapper = deviceMapper;
     }
 
-    // Lấy danh sách máy chụp, có thể lọc theo khoa và modality.
+    /** Máy chụp, lọc theo khoa và modality khi có; modality sai thì trả lỗi 400. */
     @Override
     @Transactional(readOnly = true)
     public List<DeviceResponse> listDevices(Long departmentId, String modality) {

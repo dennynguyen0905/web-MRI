@@ -15,13 +15,14 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * CRUD co ban dung EntityManager (JPA Criteria API, Hibernate la JPA provider phia duoi) - R-05
- * quyet dinh 2: DAO tu viet, khong dung interface Spring Data JPA (JpaRepository/CrudRepository).
- * Truy van dong (bo loc worklist, cay khoa...) viet them o tung XxxDaoImpl bang Criteria API.
+ * CRUD cơ bản bằng EntityManager và JPA Criteria API.
+ *
+ * Dự án chọn tự viết DAO, không dùng interface của Spring Data JPA. Truy vấn động như bộ lọc worklist
+ * hay cây khoa được viết thêm ở từng lớp XxxDaoImpl.
  */
 public abstract class AbstractHibernateDao<T, ID> implements BaseDao<T, ID> {
 
-    /** Ky tu escape dung chung cho moi menh de LIKE tim kiem tu do (xem {@link #containsPattern}). */
+    /** Ký tự escape dùng chung cho mọi mệnh đề LIKE tìm kiếm tự do. */
     protected static final char LIKE_ESCAPE = '\\';
 
     protected final EntityManager entityManager;
@@ -47,10 +48,10 @@ public abstract class AbstractHibernateDao<T, ID> implements BaseDao<T, ID> {
     }
 
     /**
-     * Id sinh boi IDENTITY (xem model/*.java): id == null -> entity moi -> persist. Id khac null ->
-     * entity da co trong DB (managed hoac detached) -> merge. Truoc day dua vao
-     * entityManager.contains(): entity detached co id bi persist nham va nem EntityExistsException.
-     * Tra ve ban managed - noi goi phai dung gia tri tra ve, khong dung tham so truyen vao.
+     * Lưu entity: id bằng null thì là bản mới nên persist, id khác null thì đã có trong CSDL nên merge.
+     *
+     * Trước đây dựa vào entityManager.contains(), khiến entity detached bị persist nhầm và ném lỗi.
+     * Trả về bản managed — nơi gọi phải dùng GIÁ TRỊ TRẢ VỀ, không dùng tham số truyền vào.
      */
     @Override
     public T save(T entity) {
@@ -76,8 +77,9 @@ public abstract class AbstractHibernateDao<T, ID> implements BaseDao<T, ID> {
     }
 
     /**
-     * Chuoi "%value%" da escape % _ \ do nguoi dung nhap - nhap "_" hay "%" phai tim dung ky tu do,
-     * khong bien thanh wildcard khop moi dong. Dung kem {@link #LIKE_ESCAPE} trong cb.like(...).
+     * Dựng chuỗi "%value%" đã escape các ký tự % _ và dấu chéo ngược mà người dùng nhập.
+     *
+     * Người dùng nhập "_" hay "%" thì phải tìm đúng ký tự đó, không biến thành wildcard khớp mọi dòng.
      */
     protected static String containsPattern(String value) {
         StringBuilder sb = new StringBuilder(value.length() + 2).append('%');
@@ -90,14 +92,16 @@ public abstract class AbstractHibernateDao<T, ID> implements BaseDao<T, ID> {
         return sb.append('%').toString();
     }
 
-    /** LIKE '%value%' (da escape), khong phan biet hoa thuong. */
+    /** Điều kiện "chứa chuỗi", đã escape, không phân biệt hoa thường. */
     protected Predicate containsIgnoreCase(CriteriaBuilder cb, Expression<String> path, String value) {
         return cb.like(cb.lower(path), containsPattern(value.toLowerCase(Locale.ROOT)), LIKE_ESCAPE);
     }
 
     /**
-     * Sap xep theo truong nguoi dung chon roi theo id cung chieu - cot phu duy nhat de phan trang on
-     * dinh (khong lap/mat dong giua cac trang khi nhieu dong trung gia tri sap xep).
+     * Sắp xếp theo trường người dùng chọn rồi theo id cùng chiều.
+     *
+     * Cột phụ theo id làm cho phân trang ổn định: không lặp hay mất dòng giữa các trang khi nhiều dòng
+     * trùng giá trị sắp xếp.
      */
     protected Order[] orderWithIdTieBreaker(CriteriaBuilder cb, Path<?> sortPath, Path<?> idPath, boolean ascending) {
         return ascending

@@ -5,12 +5,12 @@ import com.vrris.pacs.dto.response.RoomResponse;
 
 import java.util.List;
 
-/** Danh muc buong / giuong cho dropdown "Khoa -> Buong -> Giuong" (doc/17-quan-ly-buong-giuong.md). */
+/** Danh mục buồng và giường, dùng cho dropdown chọn "Khoa → Buồng → Giường". */
 public interface RoomService {
 
-    /** Buong dang dung, loc theo khoa khi departmentId khac null; availableOnly = chi buong con cho. */
+    /** Buồng đang dùng; lọc theo khoa khi departmentId khác null; availableOnly chỉ lấy buồng còn chỗ. */
     List<RoomResponse> listRooms(Long departmentId, boolean availableOnly);
 
-    /** Giuong dang dung cua mot buong; availableOnly = chi giuong dang trong. 404 khi buong khong ton tai. */
+    /** Giường đang dùng của một buồng; availableOnly chỉ lấy giường trống. Buồng không tồn tại: 404. */
     List<BedResponse> listBeds(Long roomId, boolean availableOnly);
 }
