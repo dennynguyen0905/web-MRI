@@ -16,14 +16,12 @@ import jakarta.persistence.Version;
 import java.time.LocalDateTime;
 
 /**
- * Mapping dung bang "report" trong database/migrations/V4__workflow.sql.
- * KHONG doi ten cot / them cot o day - muon doi schema phai them migration V9+ (database/README.md).
+ * Entity của bảng "report". Không đổi tên cột hay thêm cột ở đây — muốn đổi schema thì thêm một
+ * file migration mới.
  *
- * status/origin la enums.ReportStatus/enums.ReportOrigin, luu ten (name()) vao cot VARCHAR qua @Enumerated(EnumType.STRING) - CSDL khong doi, khong can migration.
- * created_by_user_id/approved_by_user_id giu la Long thuan vi chua co model.AppUser.
+ * Các trường enum lưu TÊN hằng vào cột VARCHAR, nên thêm giá trị mới không cần migration.
  *
- * Ban ghi "hien hanh" la ban co version lon nhat cua mot study (UK(study_id, version)) -
- * xem dao.ReportDao.findCurrentByStudyId.
+ * Bản ghi "hiện hành" là bản có số version lớn nhất của một ca chụp; bản cũ không bị sửa hay ghi đè.
  */
 @Entity
 @Table(name = "report")
@@ -74,15 +72,13 @@ public class Report {
     @Column(name = "approved_at")
     private LocalDateTime approvedAt;
 
-    /** Khoa lac quan (V9, cot row_version) - hai yeu cau dong thoi khong cung ghi duoc (doc/03 muc 2.4 dieu 5). */
+    /** Khóa lạc quan: hai yêu cầu đồng thời không cùng ghi được lên một bản ghi. */
     @Version
     @Column(name = "row_version", nullable = false)
     private Long rowVersion;
 
 
-    /**
-     * created_at la cot ky thuat - de JPA tu dien khi chua co gia tri (xem model.Study.onPersist).
-     */
+    /** Cột kỹ thuật created_at: để JPA tự điền khi chưa có giá trị. */
     @PrePersist
     void onPersist() {
         if (createdAt == null) {

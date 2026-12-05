@@ -8,8 +8,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * Mapping dung bang "room" trong database/migrations/V11__room_bed_catalog.sql.
- * KHONG doi ten cot / them cot o day - muon doi schema phai them migration moi (database/README.md).
+ * Entity của bảng "room". Không đổi tên cột hay thêm cột ở đây — muốn đổi schema thì thêm một
+ * file migration mới.
  */
 @Entity
 @Table(name = "room")

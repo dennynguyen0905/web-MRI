@@ -17,9 +17,10 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Tien ich noi bo dung chung cho tang service.impl: chuan hoa phan trang, sap xep, chuoi tim kiem,
- * truy xuat nguoi dung dang dang nhap tu SecurityContext va anh xa PatientResponse kem tuoi.
- * Đặt package-private trong service.impl để giữ nguyên kiến trúc phân tầng R-05 (ArchUnit L1-L9).
+ * Tiện ích nội bộ dùng chung cho tầng service: chuẩn hóa phân trang, sắp xếp, chuỗi tìm kiếm,
+ * lấy người đang đăng nhập và map bệnh nhân sang DTO kèm tuổi.
+ *
+ * Để package-private trong service.impl để không phá kiến trúc phân tầng.
  */
 final class ServiceSupport {
 
@@ -30,36 +31,35 @@ final class ServiceSupport {
     record SortSpec(String field, boolean ascending) {
     }
 
-    // Không cho khởi tạo instance — class chỉ chứa hàm tiện ích static.
     private ServiceSupport() {
     }
 
-    // Chuẩn hóa số trang: null hoặc nhỏ hơn 1 thì trả về trang 1.
+    /** Số trang: null hoặc nhỏ hơn 1 thì trả về trang 1. */
     static int safePage(Integer page) {
         return (page == null || page < 1) ? 1 : page;
     }
 
-    // Chuẩn hóa kích thước trang theo mặc định và giới hạn tối đa dùng chung toàn hệ thống.
+    /** Kích thước trang theo mặc định và giới hạn chung của hệ thống. */
     static int safePageSize(Integer pageSize) {
         return safePageSize(pageSize, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE);
     }
 
-    // Chuẩn hóa kích thước trang: null hoặc nhỏ hơn 1 thì dùng giá trị mặc định, lớn hơn giới hạn thì cắt về giới hạn.
+    /** Null hoặc nhỏ hơn 1 thì dùng mặc định; lớn hơn giới hạn thì cắt về giới hạn. */
     static int safePageSize(Integer pageSize, int defaultSize, int maxSize) {
         return (pageSize == null || pageSize < 1) ? defaultSize : Math.min(pageSize, maxSize);
     }
 
-    // Chuyển chuỗi rỗng/blank thành null, có trim nếu còn giá trị.
+    /** Chuỗi rỗng hoặc chỉ có khoảng trắng thành null; còn lại thì trim. */
     static String blankToNull(String value) {
         return (value == null || value.isBlank()) ? null : value.trim();
     }
 
-    // Chuẩn hóa chuỗi về dạng viết thường không khoảng trắng dư, trả null nếu rỗng.
+    /** Chuỗi về dạng viết thường đã trim; null nếu rỗng. */
     static String normalizeLower(String value) {
         return (value == null || value.isBlank()) ? null : value.trim().toLowerCase(Locale.ROOT);
     }
 
-    // Parse tham số "sort" dạng "truong,chieu" thành SortSpec; báo lỗi 400 nếu trường hoặc chiều không hợp lệ.
+    /** Parse tham số sort dạng "trường,chiều"; trường ngoài whitelist hoặc chiều sai thì báo lỗi 400. */
     static SortSpec parseSort(String sort, Map<String, String> sortableFields,
                               String defaultField, boolean defaultAscending) {
         if (sort == null || sort.isBlank()) {
@@ -80,7 +80,7 @@ final class ServiceSupport {
         return new SortSpec(entityField, direction.equals("asc"));
     }
 
-    // Parse chuỗi thành hằng số enum hợp lệ, trả null nếu rỗng, báo lỗi 400 nếu giá trị không thuộc enum.
+    /** Chuỗi thành hằng enum; rỗng thì trả null; giá trị không thuộc enum thì báo lỗi 400. */
     static <E extends Enum<E>> E parseEnumOrNull(String raw, Class<E> enumType, String paramName) {
         if (raw == null || raw.isBlank()) {
             return null;
@@ -93,18 +93,18 @@ final class ServiceSupport {
         }
     }
 
-    // Lấy Authentication hiện tại từ SecurityContext.
+    /** Authentication hiện tại trong SecurityContext. */
     static Authentication currentAuth() {
         return SecurityContextHolder.getContext().getAuthentication();
     }
 
-    // Lấy username của người đang đăng nhập; trả "system" nếu chưa xác thực.
+    /** Username người đang đăng nhập; trả "system" nếu chưa xác thực. */
     static String currentUsername() {
         Authentication auth = currentAuth();
         return (auth == null || auth.getPrincipal() == null) ? "system" : String.valueOf(auth.getPrincipal());
     }
 
-    // Lấy entity AppUser của người đang đăng nhập từ DAO, trả Optional.empty() nếu chưa xác thực.
+    /** Bản ghi app_user của người đang đăng nhập; rỗng nếu chưa xác thực. */
     static Optional<AppUser> currentUser(AppUserDao appUserDao) {
         Authentication auth = currentAuth();
         if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getPrincipal())) {
@@ -113,13 +113,13 @@ final class ServiceSupport {
         return appUserDao.findByUsername(auth.getName());
     }
 
-    // Kiểm tra Authentication có chứa một quyền (authority) cụ thể hay không.
+    /** Người gọi có quyền này hay không. */
     static boolean hasAuthority(Authentication auth, String authority) {
         return auth != null && auth.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals(authority));
     }
 
-    // Kiểm tra Authentication có chứa bất kỳ quyền nào trong danh sách truyền vào hay không.
+    /** Người gọi có ít nhất một trong các quyền truyền vào hay không. */
     static boolean hasAnyAuthority(Authentication auth, String... authorities) {
         if (auth == null) {
             return false;
@@ -133,9 +133,10 @@ final class ServiceSupport {
     }
 
     /**
-     * Chuyen entity Patient sang DTO PatientResponse va tinh kem tuoi theo ngay sinh/do chinh xac.
-     * `today` do noi goi truyen vao (LocalDate.now(clock)) - khong goi LocalDate.now() o day de
-     * test dat duoc "hom nay la ngay X" (xem config.TimeConfig).
+     * Map bệnh nhân sang DTO và tính kèm tuổi theo ngày sinh cùng độ chính xác của nó.
+     *
+     * {@code today} do nơi gọi truyền vào, không gọi LocalDate.now() ở đây, để test đặt được
+     * "hôm nay là ngày X" mà không phải đổi giờ hệ thống.
      */
     static PatientResponse toPatientResponseWithAge(Patient patient, PatientMapper patientMapper, LocalDate today) {
         PatientResponse base = patientMapper.toResponse(patient);

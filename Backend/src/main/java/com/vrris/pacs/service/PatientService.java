@@ -7,43 +7,46 @@ import com.vrris.pacs.dto.response.ExportDocumentResponse;
 import com.vrris.pacs.dto.response.PatientPageResponse;
 import com.vrris.pacs.dto.response.PatientResponse;
 
+/** Tra cứu, tạo, sửa và xuất danh sách bệnh nhân. */
 public interface PatientService {
 
     /**
-     * q/patientCode/fullName: tham so loc, null = khong loc theo dieu kien do (GET /patients).
-     * page/pageSize/sort: null = dung mac dinh (xem service.impl.PatientServiceImpl).
-     * sort khong dung dinh dang "<field>,<asc|desc>" hoac field khong nam trong danh sach cho phep
-     * -> nem ApiException (VALIDATION_ERROR, 400), giong cach DeviceServiceImpl xu ly modality sai.
+     * Tra cứu bệnh nhân, có phân trang và sắp xếp. Kết quả kèm tuổi tính từ ngày sinh.
+     *
+     * q, patientCode, fullName: null nghĩa là không lọc theo điều kiện đó. page, pageSize, sort:
+     * null thì dùng giá trị mặc định. sort phải theo dạng "field,asc|desc" và field phải nằm trong
+     * danh sách cho phép, nếu không thì ném ApiException (VALIDATION_ERROR, 400).
      */
     PatientPageResponse search(String q, String patientCode, String fullName,
                                 Integer page, Integer pageSize, String sort);
 
-    /** Khong tim thay -> ApiException (PATIENT_NOT_FOUND, 404). */
+    /** Chi tiết một bệnh nhân, kèm tuổi. Không tìm thấy: ApiException (PATIENT_NOT_FOUND, 404). */
     PatientResponse getById(Long id);
 
     /**
-     * Trung patient_code -> ApiException (PATIENT_DUPLICATE_CODE, 409, IN-01).
-     * BHXH da gan benh nhan khac -> ApiException (PATIENT_SUSPECTED_DUPLICATE, 409,
-     * doc/04-his-ris-reconciliation.md muc 1.1 truong hop C).
+     * Tạo bệnh nhân mới.
+     *
+     * Trùng patient_code: ApiException (PATIENT_DUPLICATE_CODE, 409). Số BHXH đã gắn với bệnh nhân khác:
+     * ApiException (PATIENT_SUSPECTED_DUPLICATE, 409) — dấu hiệu nghi trùng người.
      */
     PatientResponse create(PatientCreateRequest request);
 
     /**
-     * Khong tim thay -> ApiException (PATIENT_NOT_FOUND, 404).
-     * Doi social_insurance_no sang gia tri da gan benh nhan khac -> ApiException
-     * (PATIENT_SUSPECTED_DUPLICATE, 409) - ap dung lai cung quy tac nhu create.
+     * Sửa thông tin bệnh nhân; trường null trong request được bỏ qua.
+     *
+     * Không tìm thấy: 404 PATIENT_NOT_FOUND. Đổi số BHXH sang giá trị đã gắn bệnh nhân khác:
+     * 409 PATIENT_SUSPECTED_DUPLICATE (cùng quy tắc với create). CLINICIAN sửa các trường định danh
+     * (họ tên, ngày sinh, giới tính, số BHXH): 403.
      */
     PatientResponse update(Long id, PatientUpdateRequest request);
 
     /**
-     * Xuat danh sach benh nhan ra file CSV UTF-8 kem BOM (IN-25, GET /patients/export).
-     * Ghi audit_log action EXPORT (patient_id co neu ket qua chi co 1 benh nhan, NULL neu nhieu -
-     * doc/09-bao-mat-toan-ven-du-lieu.md muc 2.2).
+     * Xuất danh sách bệnh nhân ra file CSV UTF-8 kèm BOM và ghi audit_log hành động EXPORT.
+     *
+     * patient_id trong audit chỉ được gán khi kết quả chỉ có một bệnh nhân, NULL nếu nhiều.
      */
     ExportDocumentResponse exportCsv(String q, String patientCode, String fullName, String sort);
 
-    /**
-     * Ghi nhan mot lan xuat hoac in danh sach tu trinh duyet (IN-25, POST /patients/export-events).
-     */
+    /** Ghi nhận một lần người dùng xuất hoặc in danh sách bằng trình duyệt (chỉ ghi audit, không trả file). */
     void recordExportEvent(ListExportEventRequest request);
 }

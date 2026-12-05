@@ -7,22 +7,18 @@ import java.time.Period;
 import java.util.Objects;
 
 /**
- * Tinh tuoi tu ngay sinh (README 2.5: khong luu cot tuoi, tranh loi "Tuoi 0").
+ * Tính tuổi từ ngày sinh. Hệ thống không lưu cột tuổi, để không bao giờ hiển thị "Tuổi 0" vì thiếu dữ liệu.
  *
- * Quy tac theo doc/02-erd.md muc 4.2 (da chot): khi dob_precision = YEAR, date_of_birth duoc luu
- * la YYYY-01-01 va tuoi hien thi la XAP XI (vi khong biet da qua sinh nhat hay chua), API tra them
- * co "age_approximate".
- *
- * SUY LUAN (02-erd.md muc 4.2 chi noi ro truong hop YEAR): ap dung CUNG quy tac xap xi cho
- * dob_precision = MONTH, vi ngay trong thang van khong biet - cung ly do khong chac da qua "sinh
- * nhat trong thang" hay chua. Chua co nguoi xac nhan rieng cho truong hop MONTH.
+ * Khi chỉ biết năm sinh, ngày sinh được lưu là YYYY-01-01 nên tuổi chỉ là XẤP XỈ (không biết đã qua
+ * sinh nhật hay chưa) và API trả thêm cờ age_approximate. Áp dụng cùng quy tắc xấp xỉ khi chỉ biết
+ * năm và tháng, vì ngày trong tháng vẫn không biết. Trường hợp này CHƯA được nhóm xác nhận riêng.
  */
 public final class AgeCalculator {
 
     private AgeCalculator() {
     }
 
-    /** approximate = true khi dob_precision khac DAY (xem Javadoc lop nay). */
+    /** approximate = true khi ngày sinh không chính xác tới ngày. */
     public record Result(int years, boolean approximate) {
 
         public String format() {

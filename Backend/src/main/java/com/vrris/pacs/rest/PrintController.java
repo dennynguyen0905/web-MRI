@@ -28,7 +28,7 @@ import static com.vrris.pacs.rest.RestSupport.attachment;
 
 @RestController
 @RequestMapping("/patients/{patientId}")
-@Tag(name = "printing", description = "In phieu ket qua cua benh nhan")
+@Tag(name = "printing", description = "In phiếu kết quả của bệnh nhân")
 public class PrintController {
 
     private final PrintService printService;
@@ -38,21 +38,21 @@ public class PrintController {
     }
 
     @GetMapping(path = "/print-documents", produces = MediaType.APPLICATION_PDF_VALUE)
-    @Operation(summary = "Tai mot phan phieu ket qua dang PDF")
+    @Operation(summary = "Tải một phần phiếu kết quả dạng PDF")
     @ApiResponse(responseCode = "200", description = "File PDF")
     @PreAuthorize(READ_ROLES)
     public ResponseEntity<Resource> printDocument(
             @PathVariable Long patientId,
-            @Parameter(description = "Ca chup can in") @RequestParam(name = "study_id") Long studyId,
-            @Parameter(description = "Phan can in") @RequestParam PrintSection section
+            @Parameter(description = "Ca chụp cần in") @RequestParam(name = "study_id") Long studyId,
+            @Parameter(description = "Phần cần in") @RequestParam PrintSection section
     ) {
         PrintDocumentResponse doc = printService.render(patientId, studyId, section);
         return attachment(doc.fileName(), MediaType.APPLICATION_PDF_VALUE, doc.content());
     }
 
     @PostMapping(path = "/print-events", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Ghi nhan mot lan in bang hop thoai cua trinh duyet")
-    @ApiResponse(responseCode = "204", description = "Da ghi nhan")
+    @Operation(summary = "Ghi nhận một lần in bằng hộp thoại trình duyệt")
+    @ApiResponse(responseCode = "204", description = "Đã ghi nhận")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize(READ_ROLES)
     public void recordPrintEvent(@PathVariable Long patientId, @Valid @RequestBody PrintEventRequest request) {

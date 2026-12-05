@@ -5,10 +5,11 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Mo rong danh sach department_id duoc loc theo cay khoa -> nhom thanh "gom ca nhanh con"
- * (GET /studies?department_id=..., doc/api/openapi.yaml). Nhan vao cap (id, parent_id) thuan -
- * khong phu thuoc model.Department (ArchUnit L5: rule/ chi duoc phu thuoc enums/ va JDK) - service
- * tu chuyen doi List<Department> sang Node truoc khi goi.
+ * Mở rộng danh sách khoa được lọc thành "gồm cả nhánh con": chọn một khoa thì lấy luôn các nhóm/phòng
+ * trực thuộc.
+ *
+ * Nhận vào cặp (id, parentId) thuần, không phụ thuộc entity Department — tầng service tự chuyển đổi
+ * trước khi gọi.
  */
 public final class DepartmentTreeExpander {
 
@@ -18,7 +19,7 @@ public final class DepartmentTreeExpander {
     public record Node(Long id, Long parentId) {
     }
 
-    /** Diem dung: lap cho den khi khong them duoc id nao (cay co the sau hon 2 cap). */
+    /** Lặp cho đến khi không thêm được id nào, nên cây sâu hơn hai cấp vẫn đúng. */
     public static Set<Long> expand(Collection<Node> allNodes, Collection<Long> requestedIds) {
         Set<Long> result = new HashSet<>(requestedIds);
         boolean added = true;

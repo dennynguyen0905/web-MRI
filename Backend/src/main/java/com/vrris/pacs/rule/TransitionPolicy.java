@@ -7,24 +7,23 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Luat "ai duoc thuc hien buoc chuyen Tx va can dieu kien gi" (doc/03-state-machine.md muc 2.2,
- * 2.4, 2.5; doc/06-rbac-matrix.md muc 4). Thuan Java (R-05 L5: chi phu thuoc enums va JDK) de unit
- * test truc tiep, khong can Spring/DB.
+ * Luật "ai được thực hiện bước chuyển Tx và cần điều kiện gì". Thuần Java để unit test trực tiếp,
+ * không cần Spring hay CSDL.
  *
- * Thu tu kiem theo doc/06 muc 4: vai tro (403) -> dieu kien nghiep vu (422 hoac 409). Tra ve vi
- * pham DAU TIEN gap phai, hoac Optional.empty() neu duoc phep. Service.impl doi Kind sang HTTP
- * status va nem ApiException; viec thay doi du lieu (effect cua tung buoc) van nam o service.impl.
+ * Thứ tự kiểm: vai trò (403) trước, điều kiện nghiệp vụ (409 hoặc 422) sau. Trả về vi phạm ĐẦU TIÊN
+ * gặp phải, hoặc Optional.empty() nếu được phép. Tầng service đổi Kind sang HTTP status và ném
+ * ApiException; việc thay đổi dữ liệu của từng bước vẫn nằm ở tầng service.
  *
- * Cac diem dang la DE XUAT ❓ trong doc/03 (chua duoc nhom xac nhan) nhung da duoc cai o day:
- * ADMIN giai phong khoa o T4, ADMIN/APPROVER o T9, ADMIN/TECHNICIAN o T10, nguoi duyet khac nguoi
- * doc (T6, T7), technique + conclusion bat buoc o T5.
+ * Những điểm sau đã cài ở đây nhưng CHƯA được nhóm xác nhận: ADMIN giải phóng khóa ở T4,
+ * ADMIN/APPROVER ở T9, ADMIN/TECHNICIAN ở T10, người duyệt phải khác người đọc (T6, T7),
+ * bắt buộc có technique và conclusion ở T5.
  */
 public final class TransitionPolicy {
 
     private TransitionPolicy() {
     }
 
-    /** Loai vi pham - service.impl doi sang HTTP status (403 / 409 / 422). */
+    /** Loại vi phạm — tầng service đổi sang HTTP status 403 / 409 / 422. */
     public enum Kind {
         FORBIDDEN, CONFLICT, UNPROCESSABLE
     }
@@ -32,7 +31,7 @@ public final class TransitionPolicy {
     public record Violation(Kind kind, String code, String message) {
     }
 
-    /** Nguoi goi: id app_user va cac vai tro (lay tu JWT). */
+    /** Người gọi: id người dùng và các vai trò, lấy từ JWT. */
     public record Actor(Long userId, Set<UserRole> roles) {
 
         public Actor {
@@ -45,7 +44,7 @@ public final class TransitionPolicy {
         }
     }
 
-    /** Cac truong cua ca chup ma luat can doc. */
+    /** Các trường của ca chụp mà luật cần đọc. */
     public record StudyFacts(String studyInstanceUid, Long readingUserId, Long approvingUserId) {
 
         boolean hasImage() {
@@ -53,7 +52,7 @@ public final class TransitionPolicy {
         }
     }
 
-    /** Bao cao hien hanh (null neu ca chua co bao cao). */
+    /** Báo cáo hiện hành; null nếu ca chưa có báo cáo. */
     public record ReportFacts(String technique, String conclusion, Long createdByUserId) {
     }
 
@@ -149,7 +148,7 @@ public final class TransitionPolicy {
         return Optional.empty();
     }
 
-    /** doc/03 muc 2.4 dieu 5: khi APPROVING, chi nguoi dang giu khoa duyet thao tac duoc tren ca. */
+    /** Khi ca đang APPROVING, chỉ người đang giữ khóa duyệt mới thao tác được trên ca. */
     private static Optional<Violation> checkT8(Actor actor, StudyFacts study, String reason) {
         if (!actor.has(UserRole.APPROVER)) {
             return forbidden("Chi APPROVER duoc tra lai ca chup de sua");

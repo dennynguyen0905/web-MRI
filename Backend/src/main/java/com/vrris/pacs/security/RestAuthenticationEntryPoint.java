@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 
-/** Khong co token hoac token khong hop le -> 401, dung schema Error chung (doc/api/openapi.yaml). */
+/** Không có token hoặc token không hợp lệ: trả 401 theo cùng dạng JSON lỗi chung. */
 @Component
 public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
 

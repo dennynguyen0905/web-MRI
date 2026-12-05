@@ -352,6 +352,57 @@ describe('mock: PATCH khớp luật định danh của backend', () => {
 })
 
 /**
+ * Mã bệnh nhân do hệ thống cấp, không gõ tay (`rule.PatientCodeGenerator` của backend):
+ * "BN" + YYMMDD + 3 chữ số tăng dần trong ngày. Mock phải cấp giống backend, nếu không thì giao diện
+ * chạy được ở chế độ `mock` mà hỏng khi nối thật.
+ */
+describe('mock: POST /patients tự cấp mã theo thứ tự trong ngày', () => {
+  let client: Client
+
+  const expectedPrefix = () => {
+    const d = new Date()
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return `BN${String(d.getFullYear()).slice(2)}${pad(d.getMonth() + 1)}${pad(d.getDate())}`
+  }
+
+  beforeEach(() => {
+    resetMockState()
+    client = createMockClient()
+  })
+
+  it('không gửi patient_code vẫn tạo được, mã tăng dần trong ngày', async () => {
+    await loginAs(client, 'ktv')
+    const body = { full_name: 'Nguyễn Văn Test', dob_precision: 'DAY', gender: 'M', phone: '0912345678' }
+    const first = await client.request<{ patient_code: string; phone: string }>({
+      method: 'POST', path: '/patients', body,
+    })
+    const second = await client.request<{ patient_code: string }>({
+      method: 'POST', path: '/patients', body: { ...body, full_name: 'Trần Thị Test' },
+    })
+
+    expect(first.patient_code).toBe(`${expectedPrefix()}001`)
+    expect(second.patient_code).toBe(`${expectedPrefix()}002`)
+    expect(first.phone).toBe('0912345678')
+  })
+
+  it('vẫn nhận patient_code gửi kèm (hồ sơ đã có mã từ HIS) và vẫn chặn trùng mã', async () => {
+    await loginAs(client, 'ktv')
+    const body = { patient_code: 'BN9999001', full_name: 'Lê Văn Test', dob_precision: 'DAY', gender: 'M' }
+    const created = await client.request<{ patient_code: string }>({ method: 'POST', path: '/patients', body })
+    expect(created.patient_code).toBe('BN9999001')
+    await expectApiError(
+      client.request({ method: 'POST', path: '/patients', body }), 409, 'PATIENT_DUPLICATE_CODE')
+  })
+
+  it('thiếu họ tên vẫn là 400 VALIDATION_ERROR', async () => {
+    await loginAs(client, 'ktv')
+    await expectApiError(
+      client.request({ method: 'POST', path: '/patients', body: { dob_precision: 'DAY', gender: 'M' } }),
+      400, 'VALIDATION_ERROR')
+  })
+})
+
+/**
  * Mock buồng / giường khớp backend (`doc/17-quan-ly-buong-giuong.md`): cùng mã lỗi, cùng thứ tự kiểm
  * với `BedAssignmentServiceImpl` — khi mock lệch backend thì giao diện chạy được ở mock nhưng hỏng khi
  * nối thật. Backend có bộ test tương ứng ở `BedControllerTest` và `ImagingOrderBedLocationTest`.

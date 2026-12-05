@@ -1,9 +1,6 @@
 package com.vrris.pacs.dto.response;
 
-/**
- * Khop schema "Bed" trong doc/api/openapi.yaml. isOccupied = giuong dang co benh nhan.
- * Khong import model (luat L2) - mapper.BedMapper lam viec do.
- */
+/** Một giường trong danh mục; isOccupied nghĩa là giường đang có bệnh nhân. */
 public record BedResponse(
         Long id,
         Long roomId,

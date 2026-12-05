@@ -10,9 +10,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * Khop schema "ImagingOrderCreate" trong doc/api/openapi.yaml: tao imaging_order (source = MANUAL,
- * IN-02) kem it nhat mot study (service.impl.ImagingOrderServiceImpl.create goi StudyService.addToOrder
- * cho tung phan tu cua "studies"). Khong co order_code (sinh tu dong, rule.OrderCodeGenerator).
+ * Body tạo chỉ định nhập tay, kèm ít nhất một ca chụp.
+ *
+ * Không có mã phiếu: order_code do server sinh.
  */
 public record ImagingOrderCreateRequest(
         @NotNull Long patientId,

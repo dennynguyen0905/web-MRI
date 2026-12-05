@@ -6,10 +6,10 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 
 /**
- * Dat ten file PDF cua phieu in. Thuan Java (luat ArchUnit L5: rule/ chi phu thuoc enums + JDK).
+ * Đặt tên file PDF của phiếu in.
  *
- * Moi phan in la MOT file rieng (yeu cau cua Task 5), nen ten file phai mang ca ma benh nhan,
- * ma ho so va phan in de nguoi dung khong nham khi tai nhieu file cung luc.
+ * Mỗi phần in là MỘT file riêng, nên tên file phải mang cả mã bệnh nhân, mã hồ sơ và tên phần in
+ * để người dùng không lẫn khi tải nhiều file cùng lúc.
  */
 public final class PrintDocumentNaming {
 
@@ -38,13 +38,13 @@ public final class PrintDocumentNaming {
         };
     }
 
-    /** Vi du: phieu_BN2608436_2026102900001_chan-doan-chuc-nang_20261106.pdf */
+    /** Ví dụ: phieu_BN2608436_2026102900001_chan-doan-chuc-nang_20261106.pdf */
     public static String fileName(String patientCode, String accessionNumber, PrintSection section, LocalDate printedOn) {
         return "phieu_%s_%s_%s_%s.pdf".formatted(
                 sanitize(patientCode), sanitize(accessionNumber), slug(section), DATE.format(printedOn));
     }
 
-    /** Bo moi ky tu khong an toan cho ten file; giu chu, so, gach ngang, gach duoi. */
+    /** Bỏ mọi ký tự không an toàn cho tên file; chỉ giữ chữ, số, gạch ngang, gạch dưới. */
     static String sanitize(String raw) {
         if (raw == null || raw.isBlank()) {
             return "khong-ro";

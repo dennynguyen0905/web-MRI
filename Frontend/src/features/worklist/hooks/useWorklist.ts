@@ -58,6 +58,15 @@ export function useRooms(departmentId: number | null, enabled: boolean, reloadKe
   )
 }
 
+/**
+ * Toàn bộ danh mục buồng (không lọc khoa). Dùng để nói rõ "khoa nào mới có buồng" khi khoa chỉ định
+ * chưa khai báo buồng nào — **không** dùng để cho chọn buồng của khoa khác: backend chặn việc đó
+ * (`422 ROOM_NOT_IN_DEPARTMENT`, `service/impl/BedAssignmentServiceImpl`).
+ */
+export function useAllRooms(enabled: boolean, reloadKey = 0) {
+  return useAsync<Room[]>(signal => fetchRooms(null, signal), [reloadKey], { enabled })
+}
+
 /** Giường của một buồng; xem {@link useRooms} về `enabled` và `reloadKey`. */
 export function useBeds(roomId: number | null, enabled: boolean, reloadKey = 0) {
   return useAsync<Bed[]>(

@@ -31,6 +31,7 @@ import java.util.Set;
 
 import static com.vrris.pacs.service.impl.ServiceSupport.currentUser;
 
+/** Đọc và lưu báo cáo kết quả của một ca chụp. */
 @Service
 public class ReportServiceImpl implements ReportService {
 
@@ -43,7 +44,7 @@ public class ReportServiceImpl implements ReportService {
     private final AppUserDao appUserDao;
     private final ReportMapper reportMapper;
 
-    // Khởi tạo service với các DAO liên quan (báo cáo, ca chụp, chỉ định, người dùng) và mapper báo cáo.
+    /** Khởi tạo với các DAO liên quan và mapper của báo cáo. */
     public ReportServiceImpl(ReportDao reportDao, StudyDao studyDao, ImagingOrderDao imagingOrderDao,
                               AppUserDao appUserDao, ReportMapper reportMapper) {
         this.reportDao = reportDao;
@@ -54,11 +55,11 @@ public class ReportServiceImpl implements ReportService {
     }
 
     /**
-     * Doc NHIEU version bao cao cua mot ca - khong co mot report.id duy nhat de lam entity_id, nen
-     * ghi entity_type = STUDY, entity_id = studyId (quy uoc: entity_id luon la id cua dung loai
-     * entity_type; truoc day ghi entity_type = REPORT nhung entity_id lai la studyId).
+     * Toàn bộ các phiên bản báo cáo của một ca chụp.
+     *
+     * Audit ghi theo đối tượng STUDY với entity_id là id ca chụp: đọc nhiều phiên bản thì không có một
+     * report.id duy nhất để làm entity_id, và entity_id luôn phải là id của đúng loại entity_type.
      */
-    // Lấy toàn bộ các phiên bản báo cáo của một ca chụp.
     @Override
     @Transactional(readOnly = true)
     @Audited(action = AuditAction.READ, entityType = AuditEntityType.STUDY, entityIdArg = 0)
@@ -68,8 +69,7 @@ public class ReportServiceImpl implements ReportService {
         return reportDao.findAllByStudyId(studyId).stream().map(reportMapper::toResponse).toList();
     }
 
-    /** Doc bao cao hien hanh: entity_type = REPORT, entity_id = report.id (khong phai studyId). */
-    // Lấy phiên bản báo cáo hiện hành (mới nhất) của một ca chụp.
+    /** Phiên bản báo cáo hiện hành. Audit ghi theo đối tượng REPORT với entity_id là id báo cáo. */
     @Override
     @Transactional(readOnly = true)
     @Audited(action = AuditAction.READ, entityType = AuditEntityType.REPORT)
@@ -81,7 +81,12 @@ public class ReportServiceImpl implements ReportService {
         return reportMapper.toResponse(current);
     }
 
-    // Lưu nội dung báo cáo hiện hành; chỉ cho người đang giữ ca (readingUserId) khi ca ở READING và báo cáo đang DRAFT/RETURNED.
+    /**
+     * Lưu nội dung báo cáo hiện hành.
+     *
+     * Chỉ cho phép khi người gọi đang giữ ca, ca ở trạng thái READING và bản hiện hành còn được sửa.
+     * Ghi lại giá trị trước và sau vào audit_log.
+     */
     @Override
     @Transactional
     @Audited(action = AuditAction.UPDATE, entityType = AuditEntityType.REPORT)
@@ -121,28 +126,28 @@ public class ReportServiceImpl implements ReportService {
         return reportMapper.toResponse(saved);
     }
 
-    // Tìm ca chụp theo id, báo lỗi 404 nếu không tồn tại.
+    /** Tìm ca chụp theo id; không có thì trả 404. */
     private Study findStudyOrThrow(Long studyId) {
         return studyDao.findById(studyId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "STUDY_NOT_FOUND",
                         "Khong tim thay ca chup id=" + studyId));
     }
 
-    // Tìm báo cáo hiện hành của một ca chụp, báo lỗi 404 nếu ca chưa có báo cáo nào.
+    /** Tìm báo cáo hiện hành của một ca; ca chưa có báo cáo nào thì trả 404. */
     private Report findCurrentOrThrow(Long studyId) {
         return reportDao.findCurrentByStudyId(studyId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "REPORT_NOT_FOUND",
                         "Ca chup id=" + studyId + " chua co bao cao"));
     }
 
-    // Tra ra id bệnh nhân của một ca chụp thông qua chỉ định chụp liên quan.
+    /** Suy id bệnh nhân của một ca chụp qua chỉ định của nó. */
     private Long resolvePatientId(Study study) {
         return imagingOrderDao.findById(study.getOrderId())
                 .map(ImagingOrder::getPatientId)
                 .orElse(null);
     }
 
-    // Chụp lại (snapshot) các trường nội dung của báo cáo để dùng làm giá trị trước/sau khi ghi audit_log.
+    /** Chụp lại các trường nội dung của báo cáo, dùng làm giá trị trước/sau khi ghi audit_log. */
     private Map<String, Object> snapshot(Report report) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("status", report.getStatus());

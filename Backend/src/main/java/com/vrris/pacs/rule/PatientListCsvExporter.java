@@ -13,13 +13,13 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
- * Sinh file CSV (UTF-8 kem BOM) cho chuc nang "Tai danh sach" benh nhan va ca chup (IN-25).
+ * Sinh file CSV (UTF-8 kèm BOM) cho chức năng tải danh sách bệnh nhân và danh sách ca chụp.
  *
- * Thuan Java (luat ArchUnit L5: rule/ chi phu thuoc rule, enums va JDK):
- * - Them UTF-8 BOM (\uFEFF) o dau file de Microsoft Excel tren Windows mo tieng Viet khong loi dau.
- * - Cot Tuoi luon tinh qua AgeCalculator: "~68" khi dob_precision != DAY, "—" khi chua co ngay sinh,
- *   tuyet doi khong bao gio tra "0" vi thieu du lieu (doc/01-scope.md muc 6 buoc 10).
- * - Escape theo RFC 4180 va chan CSV Formula Injection khi chuoi bat dau bang '=', '+', '-', '@'.
+ * Ba điểm phải giữ:
+ * - Thêm UTF-8 BOM ở đầu file để Excel trên Windows mở tiếng Việt không lỗi dấu.
+ * - Cột Tuổi luôn tính qua AgeCalculator: "~68" khi ngày sinh không chính xác tới ngày, "—" khi
+ *   chưa có ngày sinh — tuyệt đối không bao giờ trả "0" vì thiếu dữ liệu.
+ * - Escape theo RFC 4180 và chặn CSV formula injection khi ô bắt đầu bằng '=', '+', '-', '@'.
  */
 public final class PatientListCsvExporter {
 

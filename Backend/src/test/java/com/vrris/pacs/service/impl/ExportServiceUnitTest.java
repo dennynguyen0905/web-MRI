@@ -89,7 +89,8 @@ class ExportServiceUnitTest {
         AuditLogAspect aspect = new AuditLogAspect(auditLogDao, new ObjectMapper(),
                 mock(org.springframework.transaction.PlatformTransactionManager.class), FIXED_CLOCK);
 
-        PatientServiceImpl rawPatientService = new PatientServiceImpl(patientDao, mock(PatientMapper.class), FIXED_CLOCK);
+        PatientServiceImpl rawPatientService = new PatientServiceImpl(patientDao, mock(PatientMapper.class),
+                mock(com.vrris.pacs.dao.DailySequenceDao.class), FIXED_CLOCK);
         AspectJProxyFactory patientProxyFactory = new AspectJProxyFactory(rawPatientService);
         patientProxyFactory.addAspect(aspect);
         proxiedPatientService = patientProxyFactory.getProxy();

@@ -44,12 +44,14 @@ import static com.vrris.pacs.service.impl.ServiceSupport.parseEnumOrNull;
 import static com.vrris.pacs.service.impl.ServiceSupport.parseSort;
 
 /**
- * Xuat CSV worklist (IN-25). So truy van CO DINH (khong N+1): 1 truy van tim ca chup (hoac theo
- * order_id), roi moi loai order/patient/service_item/device/report nap theo lo bang StudyLookupDao.
+ * Xuất worklist ca chụp ra CSV.
  *
- * Khong cat bot im lang: neu bo loc khop nhieu hon MAX_EXPORT_ROWS dong -> 422 EXPORT_TOO_MANY_ROWS.
- * Tham so q van loc trong bo nho (StudyDao.SearchCriteria chua co dieu kien "q" OR nhieu cot), nhung
- * vi da chan truong hop vuot gioi han nen khong con mat dong.
+ * Số truy vấn CỐ ĐỊNH, không N+1: một truy vấn tìm ca chụp (hoặc lấy theo chỉ định), rồi mỗi loại
+ * dữ liệu liên quan được nạp theo lô qua StudyLookupDao.
+ *
+ * Không cắt bớt âm thầm: nếu bộ lọc khớp nhiều hơn giới hạn xuất thì trả 422 EXPORT_TOO_MANY_ROWS.
+ * Tham số q vẫn lọc trong bộ nhớ vì DAO chưa có điều kiện OR nhiều cột, nhưng vì đã chặn trường hợp
+ * vượt giới hạn nên không mất dòng.
  */
 @Service
 public class StudyExportServiceImpl implements StudyExportService {
@@ -60,14 +62,14 @@ public class StudyExportServiceImpl implements StudyExportService {
     private final StudyLookupDao studyLookupDao;
     private final Clock clock;
 
-    // Khởi tạo service với DAO ca chụp và DAO tra cứu theo lô (StudyLookupDao).
+    /** Khởi tạo với DAO ca chụp và DAO tra cứu theo lô. */
     public StudyExportServiceImpl(StudyDao studyDao, StudyLookupDao studyLookupDao, Clock clock) {
         this.studyDao = studyDao;
         this.studyLookupDao = studyLookupDao;
         this.clock = clock;
     }
 
-    // Xuất danh sách ca chụp (worklist) ra CSV: lấy ca chụp theo điều kiện, nạp theo lô dữ liệu liên quan (chỉ định, bệnh nhân, dịch vụ, máy, báo cáo) để tránh N+1, rồi lọc và dựng từng dòng.
+    /** Xuất worklist ra CSV: lấy ca chụp, nạp theo lô dữ liệu liên quan, rồi lọc và dựng từng dòng. */
     @Override
     @Transactional
     @Audited(action = AuditAction.EXPORT, entityType = AuditEntityType.STUDY)
@@ -110,8 +112,8 @@ public class StudyExportServiceImpl implements StudyExportService {
                     devices.get(study.getDeviceId()), reports.get(study.getId())));
         }
 
-        // Nhu PatientServiceImpl.exportCsv: chi gan patient_id khi danh sach xuat thuoc dung mot
-        // benh nhan. Khai bao ro, khong de AuditLogAspect suy ra tu DTO tra ve.
+        // Chỉ gán patient_id khi danh sách xuất thuộc đúng một bệnh nhân.
+        // Khai báo rõ ở đây, không để aspect tự suy ra.
         Long singlePatientId = distinctPatientIds.size() == 1 ? distinctPatientIds.iterator().next() : null;
         AuditContext.recordPatientId(singlePatientId);
         LocalDate today = LocalDate.now(clock);
@@ -123,8 +125,7 @@ public class StudyExportServiceImpl implements StudyExportService {
                 singlePatientId);
     }
 
-    /** order_id: lay toan bo ca cua chi dinh (so luong nho) roi loc status/device trong bo nho. */
-    // Lấy toàn bộ ca chụp của một chỉ định rồi lọc theo trạng thái/máy trong bộ nhớ.
+    /** Lấy toàn bộ ca của một chỉ định (số lượng nhỏ) rồi lọc trạng thái và máy trong bộ nhớ. */
     private List<Study> findByOrder(Long orderId, StudyStatus status, Long deviceId) {
         return studyDao.findByOrderId(orderId).stream()
                 .filter(s -> status == null || status == s.getStatus())
@@ -132,7 +133,7 @@ public class StudyExportServiceImpl implements StudyExportService {
                 .toList();
     }
 
-    // Tìm ca chụp theo điều kiện lọc qua DAO; báo lỗi 422 nếu số dòng khớp vượt giới hạn xuất tối đa.
+    /** Tìm ca chụp qua DAO; số dòng khớp vượt giới hạn xuất thì trả 422. */
     private List<Study> searchStudies(StudyStatus status, Long deviceId, String patientCode, String fullName,
                                       SortSpec sortSpec) {
         StudyDao.FilterCriteria filter = new StudyDao.FilterCriteria(
@@ -151,17 +152,17 @@ public class StudyExportServiceImpl implements StudyExportService {
         return result.items();
     }
 
-    // Lấy danh sách id (không null, không trùng) từ một tập đối tượng theo hàm lấy id truyền vào.
+    /** Lấy danh sách id không null, không trùng từ một tập đối tượng. */
     private static <T> List<Long> collect(Collection<T> items, Function<T, Long> idGetter) {
         return items.stream().map(idGetter).filter(Objects::nonNull).distinct().toList();
     }
 
-    // Dựng map tra nhanh theo id từ một danh sách đối tượng.
+    /** Dựng map tra nhanh theo id. */
     private static <T> Map<Long, T> byId(List<T> items, Function<T, Long> idGetter) {
         return items.stream().collect(Collectors.toMap(idGetter, Function.identity(), (a, b) -> a));
     }
 
-    // Dựng một dòng CSV worklist từ ca chụp cùng các dữ liệu liên quan (chỉ định, bệnh nhân, dịch vụ, máy, báo cáo).
+    /** Dựng một dòng CSV từ ca chụp cùng các dữ liệu liên quan. */
     private PatientListCsvExporter.StudyWorklistRow toCsvRow(Study study, ImagingOrder order, Patient patient,
                                                              ServiceItem service, Device device, Report report) {
         return new PatientListCsvExporter.StudyWorklistRow(
@@ -189,7 +190,7 @@ public class StudyExportServiceImpl implements StudyExportService {
                 study.getCompletedAt());
     }
 
-    // Kiểm tra một ca chụp có khớp các điều kiện tìm kiếm theo mã/tên bệnh nhân, mã phiếu, số accession hay không.
+    /** Ca chụp có khớp điều kiện tìm theo mã, tên bệnh nhân, mã phiếu hoặc mã hồ sơ hay không. */
     private boolean matchesPatientFilters(Study study, ImagingOrder order, Patient patient,
                                           String normQ, String normCode, String normName) {
         String pCode = lower(patient == null ? null : patient.getPatientCode());
@@ -203,7 +204,7 @@ public class StudyExportServiceImpl implements StudyExportService {
                 || oCode.contains(normQ) || accNo.contains(normQ);
     }
 
-    // Chuyển chuỗi về dạng viết thường để so sánh không phân biệt hoa/thường, trả chuỗi rỗng nếu null.
+    /** Về chữ thường để so sánh không phân biệt hoa thường; null thành chuỗi rỗng. */
     private static String lower(String value) {
         return value == null ? "" : value.toLowerCase(Locale.ROOT);
     }

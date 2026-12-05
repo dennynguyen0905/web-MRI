@@ -8,7 +8,7 @@ import org.mapstruct.Mapping;
 @Mapper(componentModel = "spring")
 public interface BedAssignmentMapper {
 
-    /** bedCode/roomCode khong nam trong bed_assignment - service lay tu Bed/Room roi truyen vao. */
+    /** Mã buồng và mã giường không nằm trong bảng đợt nằm; service tra cứu rồi truyền vào. */
     @Mapping(target = "bedCode", source = "bedCode")
     @Mapping(target = "roomCode", source = "roomCode")
     BedAssignmentResponse toResponse(BedAssignment assignment, String bedCode, String roomCode);

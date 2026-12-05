@@ -19,7 +19,7 @@ import static com.vrris.pacs.rest.RestSupport.ADMIN_ROLE;
 
 @RestController
 @RequestMapping("/audit-logs")
-@Tag(name = "audit-logs", description = "Nhat ky truy vet he thong")
+@Tag(name = "audit-logs", description = "Nhật ký truy vết hệ thống")
 public class AuditLogController {
 
     private final AuditLogService auditLogService;
@@ -29,8 +29,8 @@ public class AuditLogController {
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Xem nhat ky truy vet (IN-15)")
-    @ApiResponse(responseCode = "200", description = "Mot trang nhat ky")
+    @Operation(summary = "Xem nhật ký truy vết")
+    @ApiResponse(responseCode = "200", description = "Một trang nhật ký")
     @PreAuthorize(ADMIN_ROLE)
     public AuditLogPageResponse listAuditLogs(
             @RequestParam(name = "patient_id", required = false) Long patientId,

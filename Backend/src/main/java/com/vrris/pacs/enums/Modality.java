@@ -1,12 +1,10 @@
 package com.vrris.pacs.enums;
 
-/**
- * Khop schema "Modality" trong doc/api/openapi.yaml.
- */
+/** Loại thiết bị chẩn đoán hình ảnh theo chuẩn DICOM. */
 public enum Modality {
-    CT,  // 0
-    MR,  // 1
-    CR,  // 2
-    DX,  // 3
-    US   // 4
+    CT,
+    MR,
+    CR,
+    DX,
+    US
 }

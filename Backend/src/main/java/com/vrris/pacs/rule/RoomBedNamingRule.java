@@ -5,18 +5,15 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Quy tac dat ma buong / giuong (doc/17-quan-ly-buong-giuong.md muc 2) - mot nguon duy nhat o phia
- * Java, khop cac rang buoc CHECK trong database/migrations/V11__room_bed_catalog.sql.
+ * Quy tắc đặt mã buồng và mã giường — một nguồn duy nhất ở phía Java, khớp ràng buộc CHECK của CSDL.
  *
  * <ul>
- *   <li>Buong = {@code <so tang><so phong viet du 2 chu so>}: tang 1 phong 3 -&gt; {@code 103}, tang 1
- *       phong 10 -&gt; {@code 110}, tang 11 phong 3 -&gt; {@code 1103}. Phong 01..99.</li>
- *   <li>Giuong = {@code <ma buong>.<so giuong>}: giuong 2 buong 103 -&gt; {@code 103.2}, giuong 10 -&gt;
- *       {@code 103.10}.</li>
+ *   <li>Buồng = số tầng + số phòng viết đủ 2 chữ số: tầng 1 phòng 3 -&gt; {@code 103},
+ *       tầng 1 phòng 10 -&gt; {@code 110}, tầng 11 phòng 3 -&gt; {@code 1103}. Phòng từ 01 đến 99.</li>
+ *   <li>Giường = mã buồng + dấu chấm + số giường: giường 2 của buồng 103 -&gt; {@code 103.2},
+ *       giường 10 -&gt; {@code 103.10}.</li>
  * </ul>
- * Viet du 2 chu so cho so phong de {@code 111} khong the vua la tang 1 phong 11 vua la tang 11 phong 1.
- *
- * Thuan Java (luat L5): khong import Spring/Hibernate/model/dao/service.
+ * Viết đủ 2 chữ số cho số phòng để {@code 111} không thể vừa là tầng 1 phòng 11 vừa là tầng 11 phòng 1.
  */
 public final class RoomBedNamingRule {
 
@@ -28,17 +25,17 @@ public final class RoomBedNamingRule {
     private RoomBedNamingRule() {
     }
 
-    /** Ma buong dung quy tac (khong khoang trang, khong so 0 dau, 2 chu so cuoi la so phong 01..99). */
+    /** Mã buồng đúng quy tắc: không khoảng trắng, không số 0 ở đầu, hai chữ số cuối là số phòng 01..99. */
     public static boolean isValidRoomCode(String code) {
         return code != null && ROOM_CODE.matcher(code).matches();
     }
 
-    /** Ma giuong dung quy tac {@code <ma buong>.<so giuong>}. */
+    /** Mã giường đúng quy tắc "mã buồng.số giường". */
     public static boolean isValidBedCode(String code) {
         return code != null && BED_CODE.matcher(code).matches();
     }
 
-    /** Dung ma buong tu so tang (&gt;= 1) va so phong (1..99): {@code roomCode(1, 3)} = "103". */
+    /** Dựng mã buồng từ số tầng và số phòng: {@code roomCode(1, 3)} = "103". */
     public static String roomCode(int floorNo, int roomNo) {
         if (floorNo < 1) {
             throw new IllegalArgumentException("So tang phai >= 1: " + floorNo);
@@ -49,7 +46,7 @@ public final class RoomBedNamingRule {
         return floorNo + String.format("%02d", roomNo);
     }
 
-    /** Dung ma giuong tu ma buong da hop le va so giuong (&gt;= 1): {@code bedCode("103", 2)} = "103.2". */
+    /** Dựng mã giường từ mã buồng hợp lệ và số giường: {@code bedCode("103", 2)} = "103.2". */
     public static String bedCode(String roomCode, int bedNo) {
         if (!isValidRoomCode(roomCode)) {
             throw new IllegalArgumentException("Ma buong khong hop le: " + roomCode);
@@ -60,7 +57,7 @@ public final class RoomBedNamingRule {
         return roomCode + "." + bedNo;
     }
 
-    /** So tang suy ra tu ma buong: "103" -&gt; 1, "1103" -&gt; 11. */
+    /** Số tầng suy ra từ mã buồng: "103" -&gt; 1, "1103" -&gt; 11. */
     public static int floorOf(String roomCode) {
         if (!isValidRoomCode(roomCode)) {
             throw new IllegalArgumentException("Ma buong khong hop le: " + roomCode);
@@ -68,7 +65,7 @@ public final class RoomBedNamingRule {
         return Integer.parseInt(roomCode.substring(0, roomCode.length() - 2));
     }
 
-    /** Ma buong chua giuong: "103.2" -&gt; "103"; rong khi ma giuong sai quy tac. */
+    /** Mã buồng chứa giường: "103.2" -&gt; "103"; rỗng nếu mã giường sai quy tắc. */
     public static Optional<String> roomCodeOfBed(String bedCode) {
         if (bedCode == null) {
             return Optional.empty();
@@ -77,7 +74,7 @@ public final class RoomBedNamingRule {
         return m.matches() ? Optional.of(m.group(1)) : Optional.empty();
     }
 
-    /** So giuong trong ma giuong: "103.10" -&gt; 10; rong khi ma sai quy tac. */
+    /** Số giường trong mã giường: "103.10" -&gt; 10; rỗng nếu mã sai quy tắc. */
     public static Optional<Integer> bedNoOf(String bedCode) {
         if (bedCode == null) {
             return Optional.empty();
@@ -86,7 +83,7 @@ public final class RoomBedNamingRule {
         return m.matches() ? Optional.of(Integer.parseInt(m.group(2))) : Optional.empty();
     }
 
-    /** Giuong co thuoc dung buong khong - so khop theo ma, ca hai phai dung quy tac. */
+    /** Giường có thuộc đúng buồng không — so khớp theo mã, cả hai mã phải đúng quy tắc. */
     public static boolean bedBelongsToRoom(String bedCode, String roomCode) {
         return isValidRoomCode(roomCode) && roomCodeOfBed(bedCode).filter(roomCode::equals).isPresent();
     }

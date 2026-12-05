@@ -6,10 +6,9 @@ import com.vrris.pacs.enums.SnapshotSource;
 import java.time.LocalDateTime;
 
 /**
- * Khop schema "ClinicalSnapshot" trong doc/api/openapi.yaml (operationId getClinicalSnapshot,
- * IN-11). "payload" tra ve dang object JSON (khong phai String) - service.impl.ImagingOrderServiceImpl
- * parse cot clinical_snapshot.payload (luu String trong model.ClinicalSnapshot) bang ObjectMapper
- * truoc khi dung record nay, giong cach PrintServiceImpl.snapshotNode doc payload.
+ * Dữ liệu lâm sàng của một chỉ định.
+ *
+ * payload trả về dạng object JSON, không phải chuỗi: service parse cột payload trước khi dựng record này.
  */
 public record ClinicalSnapshotResponse(
         Long orderId,

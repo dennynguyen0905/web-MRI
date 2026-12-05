@@ -6,11 +6,10 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDateTime;
 
 /**
- * PATCH /studies/{id}: truong null = giu nguyen.
+ * Body sửa ca chụp; trường null nghĩa là giữ nguyên.
  *
- * study_instance_uid: DICOM UID (0020,000D) - chi gom chu so va dau cham, toi da 64 ky tu
- * (DICOM PS3.5 muc 9.1; cot study.study_instance_uid VARCHAR(64)). Chuoi rong bi tu choi thay vi
- * luu "" (truoc day "" lan thu hai lam vo UNIQUE uk_study_instance_uid -> 500).
+ * study_instance_uid là UID theo chuẩn DICOM: chỉ gồm chữ số và dấu chấm, tối đa 64 ký tự. Chuỗi rỗng
+ * bị từ chối thay vì lưu vào CSDL — trước đây chuỗi rỗng thứ hai làm vỡ ràng buộc UNIQUE và trả 500.
  */
 public record StudyUpdateRequest(
         Long serviceItemId,

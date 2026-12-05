@@ -6,16 +6,18 @@ import com.vrris.pacs.dto.response.TransitionResponse;
 
 import java.util.List;
 
-/** Chuyen trang thai ca chup T2..T10 va lich su trang thai (doc/03-state-machine.md). */
+/** Chuyển trạng thái ca chụp (T2..T10) và đọc lịch sử chuyển trạng thái. */
 public interface StudyTransitionService {
 
     /**
-     * POST /studies/{id}/transitions (operationId transitionStudy). Luat vai tro/dieu kien o
-     * rule.TransitionPolicy; khong hop le -> ApiException 403/409/422. Hai yeu cau dong thoi tren
-     * cung ca: yeu cau den sau that bai do khoa lac quan (study.row_version).
+     * Chuyển ca chụp sang trạng thái mới.
+     *
+     * Cặp (trạng thái hiện tại, trạng thái mới) không hợp lệ: 409 INVALID_TRANSITION. Luật vai trò và
+     * điều kiện nghiệp vụ nằm ở TransitionPolicy; vi phạm thì ném ApiException 403, 409 hoặc 422.
+     * Hai yêu cầu đồng thời trên cùng một ca: yêu cầu commit sau thất bại vì khóa lạc quan.
      */
     TransitionResponse transition(Long id, TransitionRequest request);
 
-    /** GET /studies/{id}/status-history. */
+    /** Lịch sử chuyển trạng thái của một ca, kèm tên người thực hiện từng bước. */
     List<StatusHistoryEntry> listStatusHistory(Long studyId);
 }

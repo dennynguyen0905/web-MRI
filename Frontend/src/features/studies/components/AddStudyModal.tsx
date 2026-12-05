@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useBeds, useReferenceData, useRooms } from '@/features/worklist/hooks/useWorklist'
+import { useAllRooms, useBeds, useReferenceData, useRooms } from '@/features/worklist/hooks/useWorklist'
 import { ApiError } from '@/shared/api/http'
 import { can, deniedReason } from '@/shared/lib/auth'
 import { dash, formatAge, formatDob, genderLabel, todayInput } from '@/shared/lib/format'
@@ -107,10 +107,21 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
   const selectedRoom = findRoom(rooms.data ?? [], form.room)
   const beds = useBeds(selectedRoom?.id ?? null, pickEnabled, reloadKey)
 
+  // Khoa chỉ định không có buồng nào trong danh mục (ví dụ khoa CĐHA): ô chọn buồng rỗng, trước đây
+  // người dùng chỉ thấy một ô xám và tưởng phải gõ tay. Nạp cả danh mục để nói rõ khoa nào mới có
+  // buồng — buồng khoa khác KHÔNG được chọn vì backend chặn (`422 ROOM_NOT_IN_DEPARTMENT`).
+  const departmentHasNoRoom = pickEnabled && !!form.departmentId && !rooms.loading
+    && !rooms.error && (rooms.data ?? []).length === 0
+  const roomCatalog = useAllRooms(departmentHasNoRoom, reloadKey)
+  const wardDepartmentNames = useMemo(() => {
+    const ids = new Set((roomCatalog.data ?? []).map(r => r.departmentId))
+    return departments.filter(d => ids.has(d.id)).map(d => d.name)
+  }, [roomCatalog.data, departments])
+
   const missing = useMemo(() => {
     const out: string[] = []
     if (mode === 'NEW') {
-      if (!form.patientCode.trim()) out.push('Mã bệnh nhân')
+      // Mã bệnh nhân KHÔNG còn nằm trong danh sách bắt buộc: backend tự cấp theo thứ tự trong ngày.
       if (!form.fullName.trim()) out.push('Họ tên')
     } else if (!known) {
       out.push('Bệnh nhân (chưa chọn hồ sơ nào)')
@@ -214,9 +225,11 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
     setError(null)
     setFieldErrors({})
     try {
-      const patientId = mode === 'NEW'
-        ? (await createPatient({
-          patientCode: form.patientCode.trim(),
+      // Hồ sơ mới: `createPatient` KHÔNG gửi `patient_code` — backend cấp mã theo thứ tự tiếp nhận
+      // trong ngày (`rule.PatientCodeGenerator`). Giữ lại mã vừa cấp để hiện trong thông báo, vì
+      // người dùng không còn tự biết mã của bệnh nhân mình vừa tạo.
+      const created = mode === 'NEW'
+        ? await createPatient({
           fullName: form.fullName.trim(),
           dateOfBirth: form.dateOfBirth || null,
           dobPrecision: form.dobPrecision,
@@ -224,8 +237,10 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
           socialInsuranceNo: form.socialInsuranceNo.trim() || null,
           phone: form.phone.trim() || null,
           address: form.address.trim() || null,
-        })).id
-        : known!.id
+        })
+        : null
+      const patientId = created ? created.id : known!.id
+      const createdCode = created?.patientCode ?? null
 
       await createImagingOrder({
         patientId,
@@ -247,6 +262,7 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
 
       toast.success('Đã tạo chỉ định và ca chụp', [
         `Bệnh nhân: ${form.fullName.trim() || known?.fullName || ''}`,
+        ...(createdCode ? [`Mã bệnh nhân hệ thống cấp: ${createdCode}`] : []),
       ])
       onCreated()
       onClose()
@@ -396,19 +412,46 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
 
       {(mode === 'NEW' || mode === 'EDIT') && (
         <>
+          {/*
+            Mã bệnh nhân KHÔNG còn là ô nhập. Nghiệp vụ tiếp nhận vốn cấp mã theo thứ tự bệnh nhân
+            trong ngày, nên để người dùng gõ tay là vừa chậm vừa dễ trùng (409 PATIENT_DUPLICATE_CODE).
+            - `NEW`  — chưa có mã, hiện chữ "hệ thống tự cấp"; backend sinh lúc `POST /patients`.
+            - `EDIT` — hồ sơ đã có mã, hiện chỉ đọc (`PATCH /patients/{id}` không đổi được mã).
+            Ba trường người dùng thật sự phải nhập (họ tên, điện thoại, giới tính) đưa lên trên cùng.
+          */}
           <Row>
-            <Field label="Mã bệnh nhân *" error={fieldErrors.patient_code}>
-              <Input
-                placeholder="Ví dụ: BN2608650"
-                value={form.patientCode}
-                // `PATCH /patients/{id}` không đổi được `patient_code` — khóa lại khi sửa hồ sơ cũ.
-                disabled={mode === 'EDIT'}
-                className={mode === 'EDIT' ? 'bg-line-soft text-ink-3' : undefined}
-                onChange={e => set('patientCode', e.target.value)}
-              />
-            </Field>
             <Field label="Họ tên *" span={2} error={fieldErrors.full_name}>
               <Input placeholder="Nhập họ tên" value={form.fullName} onChange={e => set('fullName', e.target.value)} />
+            </Field>
+            <Field label="Điện thoại">
+              <Input
+                type="tel"
+                inputMode="tel"
+                placeholder="Ví dụ: 0912345678"
+                value={form.phone}
+                onChange={e => set('phone', e.target.value)}
+              />
+            </Field>
+          </Row>
+
+          <Row>
+            <Field label="Giới tính">
+              <Select
+                value={form.gender}
+                onChange={e => set('gender', e.target.value as Gender)}
+                options={[
+                  { value: 'M', label: 'Nam' },
+                  { value: 'F', label: 'Nữ' },
+                  { value: 'O', label: 'Khác' },
+                  { value: 'U', label: 'Không rõ' },
+                ]}
+              />
+            </Field>
+            <Field label="Mã bệnh nhân" error={fieldErrors.patient_code}>
+              <PatientCodeBox code={mode === 'EDIT' ? form.patientCode : null} />
+            </Field>
+            <Field label="Mã BHXH">
+              <Input value={form.socialInsuranceNo} onChange={e => set('socialInsuranceNo', e.target.value)} />
             </Field>
           </Row>
 
@@ -432,27 +475,6 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
                   { value: 'YEAR', label: 'Chỉ năm' },
                 ]}
               />
-            </Field>
-            <Field label="Giới tính">
-              <Select
-                value={form.gender}
-                onChange={e => set('gender', e.target.value as Gender)}
-                options={[
-                  { value: 'M', label: 'Nam' },
-                  { value: 'F', label: 'Nữ' },
-                  { value: 'O', label: 'Khác' },
-                  { value: 'U', label: 'Không rõ' },
-                ]}
-              />
-            </Field>
-          </Row>
-
-          <Row>
-            <Field label="Mã BHXH">
-              <Input value={form.socialInsuranceNo} onChange={e => set('socialInsuranceNo', e.target.value)} />
-            </Field>
-            <Field label="Điện thoại">
-              <Input value={form.phone} onChange={e => set('phone', e.target.value)} />
             </Field>
             <Field label="Địa chỉ">
               <Input value={form.address} onChange={e => set('address', e.target.value)} />
@@ -541,6 +563,14 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
         </Field>
       </Row>
 
+      <LocationHint
+        isInpatient={isInpatient}
+        canPickBed={canPickBed}
+        departmentName={departmentName}
+        departmentHasNoRoom={departmentHasNoRoom}
+        wardDepartmentNames={wardDepartmentNames}
+      />
+
       <Row>
         <Field label="Mã LSVV"><Input value={form.visitCode} onChange={e => set('visitCode', e.target.value)} /></Field>
         <Field label="Chẩn đoán ban đầu" span={2}>
@@ -608,6 +638,58 @@ function PatientCard({ patient }: { patient: Patient }) {
         <Cell label="Mã BHXH" value={dash(patient.socialInsuranceNo)} />
         <Cell label="Địa chỉ" value={dash(patient.address)} />
       </dl>
+    </div>
+  )
+}
+
+/**
+ * Một dòng giải thích dưới ô Buồng/Giường. Hai ô đó bị khóa trong khá nhiều tình huống hợp lệ
+ * (ngoại trú, không đủ quyền, khoa chưa có buồng) mà chữ gợi ý trong ô chọn lại mờ và dễ bỏ qua —
+ * người dùng tưởng hệ thống bắt gõ tay. Nói rõ lý do và cách làm tiếp.
+ */
+function LocationHint({ isInpatient, canPickBed, departmentName, departmentHasNoRoom, wardDepartmentNames }: {
+  isInpatient: boolean
+  canPickBed: boolean
+  departmentName: string | null
+  departmentHasNoRoom: boolean
+  wardDepartmentNames: string[]
+}) {
+  let text: string | null = null
+  if (!canPickBed) {
+    text = `Buồng và giường chọn trong danh mục, không gõ tay. ${deniedReason('bed.assign')}.`
+  } else if (!isInpatient) {
+    text = 'Buồng và giường chỉ dành cho bệnh nhân nội trú — chọn "Nội trú" ở ô "Loại bệnh nhân" rồi hai ô bên cạnh sẽ cho chọn trong danh mục.'
+  } else if (departmentHasNoRoom) {
+    text = `Khoa ${departmentName ?? 'chỉ định'} chưa khai báo buồng nào nên không xếp được giường.`
+      + (wardDepartmentNames.length > 0
+        ? ` Khoa có buồng: ${wardDepartmentNames.join(', ')} — bệnh nhân nằm ở khoa nào thì đổi "Khoa chỉ định" sang khoa đó (buồng phải thuộc khoa chỉ định).`
+        : '')
+  }
+  if (!text) return null
+  return (
+    <p data-testid="location-hint" className="-mt-1 mb-2.5 text-[11px] leading-snug text-ink-4">{text}</p>
+  )
+}
+
+/**
+ * Ô "Mã bệnh nhân" ở dạng chỉ đọc. `code === null` nghĩa là hồ sơ mới, mã do backend cấp theo thứ tự
+ * bệnh nhân trong ngày (`rule.PatientCodeGenerator`) khi bấm "Tạo mới".
+ */
+function PatientCodeBox({ code }: { code: string | null }) {
+  return (
+    <div
+      data-testid="patient-code-box"
+      className="flex h-7 items-center gap-1.5 overflow-hidden rounded-md border border-line bg-line-soft px-2.5 text-[12px]"
+      title={code ? undefined : 'Hệ thống cấp mã theo thứ tự bệnh nhân trong ngày khi lưu hồ sơ.'}
+    >
+      {code
+        ? <span className="truncate font-medium text-ink-2">{code}</span>
+        : (
+          <>
+            <Lock size={11} className="shrink-0 text-ink-4" />
+            <span className="truncate text-ink-4">Tự cấp khi lưu</span>
+          </>
+        )}
     </div>
   )
 }
@@ -715,7 +797,6 @@ type PatientFields = Pick<
 
 /** Tên trường trong thông báo "còn thiếu" → khóa `fieldErrors` để tô đỏ đúng ô. */
 const FIELD_KEY: Record<string, string> = {
-  'Mã bệnh nhân': 'patient_code',
   'Họ tên': 'full_name',
 }
 

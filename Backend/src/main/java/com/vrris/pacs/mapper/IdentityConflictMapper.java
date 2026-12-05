@@ -6,8 +6,7 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
 /**
- * source/resolution o model va dto deu la enums.ConflictSource/enums.ConflictResolution - MapStruct map
- * enum -> enum theo ten.
+ * Hai bên đều dùng cùng enum, nên MapStruct map theo tên hằng.
  */
 @Mapper(componentModel = "spring")
 public interface IdentityConflictMapper {

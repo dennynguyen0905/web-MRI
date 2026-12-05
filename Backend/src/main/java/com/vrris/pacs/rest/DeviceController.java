@@ -18,7 +18,7 @@ import static com.vrris.pacs.rest.RestSupport.READ_ROLES;
 
 @RestController
 @RequestMapping("/devices")
-@Tag(name = "reference-data", description = "Khoa, may, danh muc dich vu")
+@Tag(name = "reference-data", description = "Khoa, máy, danh mục dịch vụ")
 public class DeviceController {
 
     private final DeviceService deviceService;
@@ -28,8 +28,8 @@ public class DeviceController {
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Danh sach may chup")
-    @ApiResponse(responseCode = "200", description = "Danh sach may")
+    @Operation(summary = "Danh sách máy chụp")
+    @ApiResponse(responseCode = "200", description = "Danh sách máy chụp")
     @PreAuthorize(READ_ROLES)
     public List<DeviceResponse> listDevices(
             @RequestParam(name = "department_id", required = false) Long departmentId,

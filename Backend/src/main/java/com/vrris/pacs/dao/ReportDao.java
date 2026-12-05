@@ -7,15 +7,13 @@ import java.util.Optional;
 
 public interface ReportDao extends BaseDao<Report, Long> {
 
-    /**
-     * Bao cao hien hanh cua mot ca chup: ban co version lon nhat (UK(study_id, version),
-     * doc/api/openapi.yaml operationId getCurrentReport).
-     */
+    /** Báo cáo hiện hành của một ca chụp, tức bản có số version lớn nhất. */
     Optional<Report> findCurrentByStudyId(Long studyId);
 
     /**
-     * Moi version cua mot ca chup, version lon nhat truoc (doc/api/openapi.yaml operationId
-     * listStudyReports, IN-10) - moi version la mot ban ghi rieng, ban cu khong bi sua/ghi de.
+     * Mọi phiên bản báo cáo của một ca, version lớn nhất trước.
+     *
+     * Mỗi phiên bản là một bản ghi riêng; bản cũ không bị sửa hay ghi đè.
      */
     List<Report> findAllByStudyId(Long studyId);
 }

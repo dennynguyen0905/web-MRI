@@ -12,8 +12,10 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Cay khoa -> nhom: cha (parent_id NULL) truoc, roi theo sort_order, id.
- * Tren MySQL, ORDER BY ... ASC dua NULL len truoc nen khoa goc (KHOA) luon o truoc nhom con (NHOM).
+ * Truy vấn danh mục khoa.
+ *
+ * Thứ tự trả về: khoa gốc trước, sau đó theo thứ tự sắp xếp rồi id. MySQL đưa giá trị NULL lên trước
+ * khi sắp tăng dần, nên khoa gốc luôn đứng trước nhóm con của nó.
  */
 @Repository
 public class DepartmentDaoImpl extends AbstractHibernateDao<Department, Long> implements DepartmentDao {
@@ -42,7 +44,7 @@ public class DepartmentDaoImpl extends AbstractHibernateDao<Department, Long> im
         CriteriaBuilder cb = criteriaBuilder();
         CriteriaQuery<Department> query = cb.createQuery(Department.class);
         Root<Department> root = query.from(Department.class);
-        // Collation utf8mb4_0900_ai_ci vua khong phan biet hoa thuong, nhung so sanh tay de khong phu thuoc DB.
+        // Collation của CSDL vốn đã không phân biệt hoa thường, nhưng so sánh tay để không phụ thuộc CSDL.
         query.select(root).where(
                 cb.equal(cb.upper(root.get("code")), code.toUpperCase(java.util.Locale.ROOT)),
                 cb.isTrue(root.get("isActive")));

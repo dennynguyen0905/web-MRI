@@ -1,7 +1,5 @@
 package com.vrris.pacs.exception;
 
-/**
- * Khop field "details[]" cua schema Error trong doc/api/openapi.yaml.
- */
+/** Một chi tiết lỗi: trường nào và sai thế nào. */
 public record ApiErrorDetail(String field, String issue) {
 }

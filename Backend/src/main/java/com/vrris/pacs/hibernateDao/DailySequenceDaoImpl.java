@@ -5,9 +5,9 @@ import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Repository;
 
 /**
- * MySQL: INSERT ... ON DUPLICATE KEY UPDATE seq_value = LAST_INSERT_ID(seq_value + 1) khoa dong
- * cua khoa (row lock InnoDB) den het transaction, nen hai transaction dong thoi nhan hai so khac
- * nhau. LAST_INSERT_ID() doc lai gia tri vua dat tren CUNG connection.
+ * Câu INSERT kèm cập nhật khi trùng khóa sẽ khóa đúng hàng của khóa đó đến hết transaction, nên hai
+ * transaction đồng thời nhận hai số khác nhau. Câu đọc lại giá trị vừa đặt phải chạy trên CÙNG
+ * connection, vì vậy cả hai câu nằm trong một transaction đang mở.
  */
 @Repository
 public class DailySequenceDaoImpl implements DailySequenceDao {

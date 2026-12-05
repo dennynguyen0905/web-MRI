@@ -23,16 +23,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Dung file PDF cua mot phan phieu in.
+ * Dựng file PDF cho một phần của phiếu in.
  *
- * FONT: cac font dung san trong PDF (Helvetica...) dung bang ma WinAnsi, KHONG co dau tieng Viet.
- * Phai nhung mot font TTF Unicode. Thu tu tim:
- *   1. app.print.font-path trong application.yml (neu dat)
- *   2. cac duong dan pho bien tren Linux (DejaVu/Noto/Liberation) va Windows (Segoe UI/Arial)
- * Khong tim thay thi tra 503 kem huong dan, KHONG im lang xuat ra PDF mat dau - phieu ket qua sai
- * dau tieng Viet la sai noi dung y te.
- *
- * Image backend cai font qua deploy/docker/backend.Dockerfile (apk add ttf-dejavu).
+ * Về FONT: các font có sẵn trong PDF (Helvetica...) dùng bảng mã WinAnsi, KHÔNG có dấu tiếng Việt,
+ * nên phải nhúng một font TTF Unicode. Thứ tự tìm: đường dẫn trong cấu hình app.print.font-path nếu
+ * có, rồi các đường dẫn phổ biến trên Linux và Windows. Không tìm thấy thì trả 503 kèm hướng dẫn,
+ * TUYỆT ĐỐI không âm thầm xuất PDF mất dấu — phiếu kết quả sai dấu tiếng Việt là sai nội dung y tế.
  */
 @Component
 public class PdfPrintRenderer {
@@ -51,28 +47,29 @@ public class PdfPrintRenderer {
 
     private final String configuredFontPath;
 
-    // Khởi tạo renderer với đường dẫn font Unicode được cấu hình (nếu có) qua app.print.font-path.
+    /** Khởi tạo với đường dẫn font Unicode được cấu hình, nếu có. */
     public PdfPrintRenderer(@Value("${app.print.font-path:}") String configuredFontPath) {
         this.configuredFontPath = configuredFontPath;
     }
 
-    /** Mot dong "nhan : gia tri" trong phieu. */
+    /** Một dòng "nhãn : giá trị" trong phiếu. */
     public record Line(String label, String value) {
     }
 
-    /** Mot bang trong phieu (dung cho danh sach xet nghiem, don thuoc...). */
+    /** Một bảng trong phiếu, dùng cho danh sách xét nghiệm, đơn thuốc... */
     public record Table(List<String> headers, List<List<String>> rows) {
     }
 
     /**
-     * @param title      tieu de phieu (ten phan in)
-     * @param patient    khoi thong tin benh nhan
-     * @param body       noi dung phan in dang "nhan : gia tri"; rong thi in ghi chu chua co du lieu
-     * @param table      bang kem theo, co the null
-     * @param emptyNote  ghi chu khi khong co du lieu
-     * @param footer     dong chan trang (nguoi in, thoi diem in)
+     * Dựng một file PDF phiếu in hoàn chỉnh: tiêu đề, thông tin bệnh nhân, nội dung, bảng, chân trang.
+     *
+     * @param title      tiêu đề phiếu, tức tên phần in
+     * @param patient    khối thông tin bệnh nhân
+     * @param body       nội dung dạng "nhãn : giá trị"; rỗng thì in ghi chú chưa có dữ liệu
+     * @param table      bảng kèm theo, có thể null
+     * @param emptyNote  ghi chú khi không có dữ liệu
+     * @param footer     dòng chân trang: người in, thời điểm in
      */
-    // Dựng và xuất một file PDF phiếu in hoàn chỉnh (tiêu đề, thông tin bệnh nhân, nội dung, bảng, chân trang).
     public byte[] render(String title, List<Line> patient, List<Line> body, Table table,
                          String emptyNote, String footer) {
         BaseFont base = loadBaseFont();
@@ -122,7 +119,7 @@ public class PdfPrintRenderer {
         return out.toByteArray();
     }
 
-    // Tạo một đoạn tiêu đề phần (section) trong phiếu, có khoảng cách trên/dưới chuẩn.
+    /** Một đoạn tiêu đề phần trong phiếu, có khoảng cách trên dưới chuẩn. */
     private Paragraph section(String text, Font font) {
         Paragraph p = new Paragraph(text, font);
         p.setSpacingBefore(12f);
@@ -130,7 +127,7 @@ public class PdfPrintRenderer {
         return p;
     }
 
-    // Dựng bảng 2 cột dạng "nhãn : giá trị" không viền, dùng cho các khối thông tin trong phiếu.
+    /** Bảng hai cột dạng "nhãn : giá trị" không viền, dùng cho các khối thông tin. */
     private PdfPTable lineTable(List<Line> lines, Font font) {
         PdfPTable table = new PdfPTable(new float[]{1f, 2.2f});
         table.setWidthPercentage(100);
@@ -141,7 +138,7 @@ public class PdfPrintRenderer {
         return table;
     }
 
-    // Tạo một cell PDF không viền, thay giá trị rỗng/null bằng dấu gạch ngang.
+    /** Một ô không viền; giá trị rỗng thay bằng dấu gạch ngang. */
     private PdfPCell borderless(String text, Font font) {
         PdfPCell cell = new PdfPCell(new Paragraph(text, font));
         cell.setBorder(com.lowagie.text.Rectangle.NO_BORDER);
@@ -149,7 +146,7 @@ public class PdfPrintRenderer {
         return cell;
     }
 
-    // Dựng bảng dữ liệu nhiều cột (ví dụ danh sách xét nghiệm/thuốc) kèm dòng tiêu đề.
+    /** Bảng dự liệu nhiều cột kèm dòng tiêu đề. */
     private PdfPTable dataTable(Table data, Font normal, Font header) {
         PdfPTable table = new PdfPTable(data.headers().size());
         table.setWidthPercentage(100);
@@ -169,10 +166,13 @@ public class PdfPrintRenderer {
         return table;
     }
 
-    // Tìm và nạp font Unicode TTF theo thứ tự ưu tiên (cấu hình trước, rồi các đường dẫn hệ thống); báo lỗi 503 nếu không có font nào dùng được.
+    /**
+     * Tìm và nạp font Unicode theo thứ tự ưu tiên: đường dẫn được cấu hình, rồi các đường dẫn hệ thống.
+     * Không có font nào dùng được thì trả 503.
+     */
     private BaseFont loadBaseFont() {
-        // Dat app.print.font-path tuc la chi dinh ro font nao - khong am tham dung font khac,
-        // vi font sai co the ra phieu mat dau tieng Viet ma khong ai biet.
+        // Đã cấu hình app.print.font-path tức là chỉ định rõ font nào: không âm thầm dùng font khác,
+        // vì font sai có thể ra phiếu mất dấu tiếng Việt mà không ai biết.
         List<String> candidates = new ArrayList<>();
         if (configuredFontPath != null && !configuredFontPath.isBlank()) {
             candidates.add(configuredFontPath);

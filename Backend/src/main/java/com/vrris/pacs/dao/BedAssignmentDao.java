@@ -6,19 +6,20 @@ import java.util.Optional;
 
 public interface BedAssignmentDao extends BaseDao<BedAssignment, Long> {
 
-    /** Dot nam dang mo (released_at IS NULL) cua giuong, doc kem khoa ghi. Toi da mot dong (UNIQUE open_bed_id). */
+    /** Đợt nằm đang mở của một giường, đọc kèm khóa ghi. Tối đa một dòng. */
     Optional<BedAssignment> findOpenByBedIdForUpdate(Long bedId);
 
-    /** Dot nam dang mo cua benh nhan, doc kem khoa ghi. Toi da mot dong (UNIQUE open_patient_id). */
+    /** Đợt nằm đang mở của một bệnh nhân, đọc kèm khóa ghi. Tối đa một dòng. */
     Optional<BedAssignment> findOpenByPatientIdForUpdate(Long patientId);
 
-    /** Giuong benh nhan dang nam - truy van vo huong, KHONG khoa, khong dua entity vao persistence context. */
+    /** Giường bệnh nhân đang nằm; truy vấn không khóa, không đưa entity vào persistence context. */
     Optional<Long> findOpenBedIdByPatientId(Long patientId);
 
     /**
-     * Ghi xuong database ngay. Doi giuong phai dong dot cu (UPDATE released_at) TRUOC khi them dot moi
-     * (INSERT); Hibernate mac dinh thuc thi INSERT truoc UPDATE nen se vi pham UNIQUE open_patient_id
-     * neu khong flush o giua.
+     * Ghi xuống CSDL ngay.
+     *
+     * Chuyển giường phải đóng đợt cũ TRƯỚC khi thêm đợt mới; Hibernate mặc định thực thi INSERT trước
+     * UPDATE nên sẽ vi phạm ràng buộc "mỗi bệnh nhân chỉ có một đợt đang mở" nếu không flush ở giữa.
      */
     void flush();
 }

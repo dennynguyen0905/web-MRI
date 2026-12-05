@@ -19,7 +19,7 @@ import static com.vrris.pacs.rest.RestSupport.BED_ROLES;
 
 @RestController
 @RequestMapping("/beds")
-@Tag(name = "beds", description = "Xep, chuyen, tra giuong")
+@Tag(name = "beds", description = "Xếp, chuyển, trả giường")
 public class BedController {
 
     private final BedAssignmentService bedAssignmentService;
@@ -30,16 +30,16 @@ public class BedController {
 
     @PostMapping(path = "/{bedId}/assignments", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Xep benh nhan vao giuong (hoac chuyen giuong)")
-    @ApiResponse(responseCode = "200", description = "Dot nam hien tai cua benh nhan tai giuong nay")
+    @Operation(summary = "Xếp bệnh nhân vào giường, hoặc chuyển giường")
+    @ApiResponse(responseCode = "200", description = "Đợt nằm hiện tại của bệnh nhân tại giường này")
     @PreAuthorize(BED_ROLES)
     public BedAssignmentResponse assign(@PathVariable Long bedId, @Valid @RequestBody BedAssignRequest request) {
         return bedAssignmentService.assign(bedId, request);
     }
 
     @PostMapping(path = "/{bedId}/release", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Tra giuong (xuat vien / roi giuong)")
-    @ApiResponse(responseCode = "200", description = "Dot nam vua dong (co released_at)")
+    @Operation(summary = "Trả giường khi bệnh nhân xuất viện hoặc rời giường")
+    @ApiResponse(responseCode = "200", description = "Đợt nằm vừa đóng, đã có thời điểm trả giường")
     @PreAuthorize(BED_ROLES)
     public BedAssignmentResponse release(@PathVariable Long bedId) {
         return bedAssignmentService.release(bedId);

@@ -43,7 +43,7 @@ import static com.vrris.pacs.rest.RestSupport.attachment;
 
 @RestController
 @RequestMapping("/studies")
-@Tag(name = "studies", description = "Quan ly ca chup")
+@Tag(name = "studies", description = "Quản lý ca chụp")
 public class StudyController {
 
     private final StudyService studyService;
@@ -58,25 +58,25 @@ public class StudyController {
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Worklist ca chup (IN-07)")
-    @ApiResponse(responseCode = "200", description = "Mot trang worklist")
+    @Operation(summary = "Worklist ca chụp")
+    @ApiResponse(responseCode = "200", description = "Một trang worklist")
     @PreAuthorize(READ_ROLES)
     public StudyPageResponse listStudies(
             @Parameter(description = "PENDING | DONE") @RequestParam(required = false) String tab,
-            @Parameter(description = "Loc theo mot hoac nhieu trang thai") @RequestParam(required = false) List<String> status,
-            @Parameter(description = "Khoa/nhom; gom ca nhanh con") @RequestParam(name = "department_id", required = false) List<Long> departmentId,
-            @Parameter(description = "Loc theo may") @RequestParam(name = "device_id", required = false) List<Long> deviceId,
-            @Parameter(description = "Loc theo modality") @RequestParam(required = false) String modality,
-            @Parameter(description = "Loc theo patient_class") @RequestParam(name = "patient_class", required = false) String patientClass,
+            @Parameter(description = "Lọc theo một hoặc nhiều trạng thái") @RequestParam(required = false) List<String> status,
+            @Parameter(description = "Khoa hoặc nhóm, gồm cả nhánh con") @RequestParam(name = "department_id", required = false) List<Long> departmentId,
+            @Parameter(description = "Lọc theo máy chụp") @RequestParam(name = "device_id", required = false) List<Long> deviceId,
+            @Parameter(description = "Lọc theo loại máy") @RequestParam(required = false) String modality,
+            @Parameter(description = "Lọc theo loại bệnh nhân") @RequestParam(name = "patient_class", required = false) String patientClass,
             @Parameter(description = "SCHEDULED | ORDERED | COMPLETED") @RequestParam(name = "time_field", required = false) String timeField,
-            @Parameter(description = "Tu ngay") @RequestParam(name = "date_from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
-            @Parameter(description = "Den ngay") @RequestParam(name = "date_to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
-            @Parameter(description = "Tim theo ma benh nhan") @RequestParam(name = "patient_code", required = false) String patientCode,
-            @Parameter(description = "Tim theo ho ten benh nhan") @RequestParam(name = "full_name", required = false) String fullName,
-            @Parameter(description = "Tim theo ma LSVV") @RequestParam(name = "visit_code", required = false) String visitCode,
-            @Parameter(description = "Tim theo ma phieu chi dinh") @RequestParam(name = "order_code", required = false) String orderCode,
-            @Parameter(description = "So trang, bat dau tu 1") @RequestParam(required = false) Integer page,
-            @Parameter(description = "So dong moi trang") @RequestParam(name = "page_size", required = false) Integer pageSize,
+            @Parameter(description = "Từ ngày") @RequestParam(name = "date_from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
+            @Parameter(description = "Đến ngày") @RequestParam(name = "date_to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
+            @Parameter(description = "Tìm theo mã bệnh nhân") @RequestParam(name = "patient_code", required = false) String patientCode,
+            @Parameter(description = "Tìm theo họ tên bệnh nhân") @RequestParam(name = "full_name", required = false) String fullName,
+            @Parameter(description = "Tìm theo mã lần khám") @RequestParam(name = "visit_code", required = false) String visitCode,
+            @Parameter(description = "Tìm theo mã phiếu chỉ định") @RequestParam(name = "order_code", required = false) String orderCode,
+            @Parameter(description = "Số trang, bắt đầu từ 1") @RequestParam(required = false) Integer page,
+            @Parameter(description = "Số dòng mỗi trang") @RequestParam(name = "page_size", required = false) Integer pageSize,
             @Parameter(description = "<field>,<asc|desc>") @RequestParam(required = false) String sort
     ) {
         WorklistFilterRequest filter = new WorklistFilterRequest(tab, status, departmentId, deviceId, modality,
@@ -85,32 +85,32 @@ public class StudyController {
     }
 
     @GetMapping(path = "/status-counts", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Dem so ca theo nhom trang thai (IN-09)")
-    @ApiResponse(responseCode = "200", description = "So dem theo trang thai")
+    @Operation(summary = "Đếm số ca theo từng trạng thái")
+    @ApiResponse(responseCode = "200", description = "Số ca theo từng trạng thái")
     @PreAuthorize(READ_ROLES)
     public StatusCountsResponse getStatusCounts(
-            @Parameter(description = "Khoa/nhom; gom ca nhanh con") @RequestParam(name = "department_id", required = false) List<Long> departmentId,
-            @Parameter(description = "Loc theo may") @RequestParam(name = "device_id", required = false) List<Long> deviceId,
-            @Parameter(description = "Loc theo modality") @RequestParam(required = false) String modality,
-            @Parameter(description = "Loc theo patient_class") @RequestParam(name = "patient_class", required = false) String patientClass,
+            @Parameter(description = "Khoa hoặc nhóm, gồm cả nhánh con") @RequestParam(name = "department_id", required = false) List<Long> departmentId,
+            @Parameter(description = "Lọc theo máy chụp") @RequestParam(name = "device_id", required = false) List<Long> deviceId,
+            @Parameter(description = "Lọc theo loại máy") @RequestParam(required = false) String modality,
+            @Parameter(description = "Lọc theo loại bệnh nhân") @RequestParam(name = "patient_class", required = false) String patientClass,
             @Parameter(description = "SCHEDULED | ORDERED | COMPLETED") @RequestParam(name = "time_field", required = false) String timeField,
-            @Parameter(description = "Tu ngay") @RequestParam(name = "date_from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
-            @Parameter(description = "Den ngay") @RequestParam(name = "date_to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
-            @Parameter(description = "Tim theo ma benh nhan") @RequestParam(name = "patient_code", required = false) String patientCode,
-            @Parameter(description = "Tim theo ho ten benh nhan") @RequestParam(name = "full_name", required = false) String fullName,
-            @Parameter(description = "Tim theo ma LSVV") @RequestParam(name = "visit_code", required = false) String visitCode,
-            @Parameter(description = "Tim theo ma phieu chi dinh") @RequestParam(name = "order_code", required = false) String orderCode
+            @Parameter(description = "Từ ngày") @RequestParam(name = "date_from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
+            @Parameter(description = "Đến ngày") @RequestParam(name = "date_to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
+            @Parameter(description = "Tìm theo mã bệnh nhân") @RequestParam(name = "patient_code", required = false) String patientCode,
+            @Parameter(description = "Tìm theo họ tên bệnh nhân") @RequestParam(name = "full_name", required = false) String fullName,
+            @Parameter(description = "Tìm theo mã lần khám") @RequestParam(name = "visit_code", required = false) String visitCode,
+            @Parameter(description = "Tìm theo mã phiếu chỉ định") @RequestParam(name = "order_code", required = false) String orderCode
     ) {
-        // tab/status khong co o endpoint nay (openapi: "tru status va tab") -> truyen null.
+        // Endpoint này không nhận tab và trạng thái, nên truyền null.
         WorklistFilterRequest filter = new WorklistFilterRequest(null, null, departmentId, deviceId, modality,
                 patientClass, timeField, dateFrom, dateTo, patientCode, fullName, visitCode, orderCode);
         return studyService.getStatusCounts(filter);
     }
 
     @GetMapping(path = "/export", produces = "text/csv;charset=UTF-8")
-    @Operation(summary = "Xuat danh sach ca chup dang CSV (UTF-8 kem BOM)")
-    @ApiResponse(responseCode = "200", description = "File CSV (UTF-8 kem BOM)")
-    @ApiResponse(responseCode = "422", description = "Bo loc khop qua nhieu dong (EXPORT_TOO_MANY_ROWS)")
+    @Operation(summary = "Xuất danh sách ca chụp ra CSV")
+    @ApiResponse(responseCode = "200", description = "File CSV, UTF-8 kèm BOM")
+    @ApiResponse(responseCode = "422", description = "Bộ lọc khớp quá nhiều dòng so với giới hạn xuất")
     @PreAuthorize(READ_ROLES)
     public ResponseEntity<Resource> exportStudies(
             @RequestParam(name = "order_id", required = false) Long orderId,
@@ -126,44 +126,44 @@ public class StudyController {
     }
 
     @GetMapping(path = "/{studyId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Chi tiet mot ca chup (IN-08)")
-    @ApiResponse(responseCode = "200", description = "Chi tiet ca chup")
+    @Operation(summary = "Chi tiết một ca chụp")
+    @ApiResponse(responseCode = "200", description = "Chi tiết ca chụp")
     @PreAuthorize(READ_ROLES)
     public StudyDetailResponse getStudy(@PathVariable Long studyId) {
         return studyService.getDetailById(studyId);
     }
 
     @GetMapping(path = "/{studyId}/viewer-link", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Lay link mo OHIF Viewer cho ca chup")
-    @ApiResponse(responseCode = "200", description = "Link mo OHIF Viewer")
-    @ApiResponse(responseCode = "422", description = "Ca chup chua co anh trong PACS")
+    @Operation(summary = "Lấy link mở ảnh trên OHIF Viewer")
+    @ApiResponse(responseCode = "200", description = "Link mở ảnh trên OHIF Viewer")
+    @ApiResponse(responseCode = "422", description = "Ca chụp chưa có ảnh trong PACS")
     @PreAuthorize(READ_ROLES)
     public ViewerLinkResponse getViewerLink(@PathVariable Long studyId) {
         return studyService.getViewerLink(studyId);
     }
 
     @PatchMapping(path = "/{studyId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Sua thong tin ca chup")
-    @ApiResponse(responseCode = "200", description = "Da cap nhat")
-    @ApiResponse(responseCode = "400", description = "study_instance_uid khong dung dinh dang DICOM UID")
-    @ApiResponse(responseCode = "403", description = "CLINICIAN dat study_instance_uid hoac sai vai tro")
-    @ApiResponse(responseCode = "409", description = "Ca da APPROVED/CANCELLED hoac study_instance_uid trung ca khac")
+    @Operation(summary = "Sửa thông tin ca chụp")
+    @ApiResponse(responseCode = "200", description = "Đã cập nhật")
+    @ApiResponse(responseCode = "400", description = "study_instance_uid không đúng định dạng UID của DICOM")
+    @ApiResponse(responseCode = "403", description = "Sai vai trò, hoặc bác sĩ lâm sàng đặt study_instance_uid")
+    @ApiResponse(responseCode = "409", description = "Ca đã duyệt hoặc đã hủy, hoặc study_instance_uid trùng ca khác")
     @PreAuthorize(WRITE_ORDER_ROLES)
     public StudyResponse updateStudy(@PathVariable Long studyId, @Valid @RequestBody StudyUpdateRequest request) {
         return studyService.update(studyId, request);
     }
 
     @PostMapping(path = "/{studyId}/transitions", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Chuyen trang thai ca chup (T2..T10)")
-    @ApiResponse(responseCode = "200", description = "Da chuyen trang thai")
+    @Operation(summary = "Chuyển trạng thái ca chụp")
+    @ApiResponse(responseCode = "200", description = "Đã chuyển trạng thái")
     @PreAuthorize(TRANSITION_ROLES)
     public TransitionResponse transitionStudy(@PathVariable Long studyId, @Valid @RequestBody TransitionRequest request) {
         return studyTransitionService.transition(studyId, request);
     }
 
     @GetMapping(path = "/{studyId}/status-history", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Lich su chuyen trang thai ca chup")
-    @ApiResponse(responseCode = "200", description = "Danh sach lich su chuyen trang thai")
+    @Operation(summary = "Lịch sử chuyển trạng thái ca chụp")
+    @ApiResponse(responseCode = "200", description = "Danh sách lịch sử chuyển trạng thái")
     @PreAuthorize(READ_ROLES)
     public List<StatusHistoryEntry> listStatusHistory(@PathVariable Long studyId) {
         return studyTransitionService.listStatusHistory(studyId);

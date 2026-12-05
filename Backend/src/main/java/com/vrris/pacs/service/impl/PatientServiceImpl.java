@@ -2,6 +2,7 @@ package com.vrris.pacs.service.impl;
 
 import com.vrris.pacs.audit.AuditContext;
 import com.vrris.pacs.audit.Audited;
+import com.vrris.pacs.dao.DailySequenceDao;
 import com.vrris.pacs.dao.PatientDao;
 import com.vrris.pacs.dto.request.ListExportEventRequest;
 import com.vrris.pacs.dto.request.PatientCreateRequest;
@@ -16,6 +17,7 @@ import com.vrris.pacs.enums.UserRole;
 import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.mapper.PatientMapper;
 import com.vrris.pacs.model.Patient;
+import com.vrris.pacs.rule.PatientCodeGenerator;
 import com.vrris.pacs.rule.PatientListCsvExporter;
 import com.vrris.pacs.service.PatientService;
 import org.springframework.http.HttpStatus;
@@ -38,6 +40,7 @@ import static com.vrris.pacs.service.impl.ServiceSupport.safePage;
 import static com.vrris.pacs.service.impl.ServiceSupport.safePageSize;
 import static com.vrris.pacs.service.impl.ServiceSupport.toPatientResponseWithAge;
 
+/** Tra cứu, tạo, sửa và xuất danh sách bệnh nhân. */
 @Service
 public class PatientServiceImpl implements PatientService {
 
@@ -50,16 +53,19 @@ public class PatientServiceImpl implements PatientService {
 
     private final PatientDao patientDao;
     private final PatientMapper patientMapper;
+    private final DailySequenceDao dailySequenceDao;
     private final Clock clock;
 
-    // Khởi tạo service với DAO và mapper của bệnh nhân.
-    public PatientServiceImpl(PatientDao patientDao, PatientMapper patientMapper, Clock clock) {
+    /** Khởi tạo với DAO và mapper của bệnh nhân. */
+    public PatientServiceImpl(PatientDao patientDao, PatientMapper patientMapper,
+                              DailySequenceDao dailySequenceDao, Clock clock) {
         this.patientDao = patientDao;
         this.patientMapper = patientMapper;
+        this.dailySequenceDao = dailySequenceDao;
         this.clock = clock;
     }
 
-    // Tra cứu danh sách bệnh nhân theo từ khóa/mã/tên, có phân trang và sắp xếp, kèm tính tuổi.
+    /** Tra cứu bệnh nhân theo từ khóa, mã hoặc tên; có phân trang, sắp xếp và kèm tuổi. */
     @Override
     @Transactional(readOnly = true)
     @Audited(action = AuditAction.READ, entityType = AuditEntityType.PATIENT)
@@ -80,7 +86,7 @@ public class PatientServiceImpl implements PatientService {
         return new PatientPageResponse(resolvedPage, resolvedPageSize, result.total(), items);
     }
 
-    // Lấy chi tiết một bệnh nhân theo id, kèm tính tuổi.
+    /** Chi tiết một bệnh nhân, kèm tuổi. */
     @Override
     @Transactional(readOnly = true)
     @Audited(action = AuditAction.READ, entityType = AuditEntityType.PATIENT, patientIdArg = 0, entityIdArg = 0)
@@ -88,28 +94,59 @@ public class PatientServiceImpl implements PatientService {
         return toPatientResponseWithAge(findOrThrow(id), patientMapper, LocalDate.now(clock));
     }
 
-    // Tạo bệnh nhân mới; chặn trùng mã bệnh nhân và nghi trùng người qua số BHXH.
+    /**
+     * Tạo bệnh nhân mới; chặn trùng mã bệnh nhân và chặn nghi trùng người qua số BHXH.
+     *
+     * Không gửi {@code patientCode} thì hệ thống tự cấp mã theo thứ tự tiếp nhận trong ngày
+     * (xem {@link #nextPatientCode(LocalDate)}) — tiếp nhận không phải gõ mã bằng tay nữa.
+     */
     @Override
     @Transactional
     @Audited(action = AuditAction.CREATE, entityType = AuditEntityType.PATIENT)
     public PatientResponse create(PatientCreateRequest request) {
-        if (patientDao.findByPatientCode(request.patientCode()).isPresent()) {
+        LocalDate today = LocalDate.now(clock);
+        String requestedCode = blankToNull(request.patientCode());
+        if (requestedCode != null && patientDao.findByPatientCode(requestedCode).isPresent()) {
             throw new ApiException(HttpStatus.CONFLICT, "PATIENT_DUPLICATE_CODE",
-                    "Ma benh nhan '" + request.patientCode() + "' da ton tai");
+                    "Ma benh nhan '" + requestedCode + "' da ton tai");
         }
         rejectSuspectedDuplicateBhxh(request.socialInsuranceNo(), null);
 
         Patient entity = patientMapper.toEntity(request);
+        entity.setPatientCode(requestedCode != null ? requestedCode : nextPatientCode(today));
         String actor = currentUsername();
         entity.setCreatedBy(actor);
         entity.setUpdatedBy(actor);
 
         Patient saved = patientDao.save(entity);
         AuditContext.recordPatientId(saved.getId());
-        return toPatientResponseWithAge(saved, patientMapper, LocalDate.now(clock));
+        return toPatientResponseWithAge(saved, patientMapper, today);
     }
 
-    // Cập nhật thông tin bệnh nhân; chặn CLINICIAN sửa trường định danh thực sự thay đổi (D24) và chặn nghi trùng BHXH.
+    /**
+     * Cấp patient_code kế tiếp của ngày.
+     *
+     * Cùng cách làm với order_code (`ImagingOrderServiceImpl.nextOrderCode`): số thứ tự lấy nguyên tử
+     * từ bảng daily_sequence, bỏ qua mã đã bị dùng (dữ liệu seed hoặc mã nhập tay) thay vì để ràng
+     * buộc UNIQUE vỡ thành lỗi 500. Hết số trong ngày thì trả 409.
+     */
+    private String nextPatientCode(LocalDate date) {
+        String key = PatientCodeGenerator.sequenceKey(date);
+        while (true) {
+            int sequence = dailySequenceDao.next(key);
+            if (sequence > PatientCodeGenerator.MAX_SEQUENCE_PER_DAY) {
+                throw new ApiException(HttpStatus.CONFLICT, "PATIENT_CODE_SEQUENCE_EXHAUSTED",
+                        "Da het so ma benh nhan trong ngay " + date
+                                + " (toi da " + PatientCodeGenerator.MAX_SEQUENCE_PER_DAY + ")");
+            }
+            String candidate = PatientCodeGenerator.format(date, sequence);
+            if (patientDao.findByPatientCode(candidate).isEmpty()) {
+                return candidate;
+            }
+        }
+    }
+
+    /** Sửa thông tin bệnh nhân; chặn CLINICIAN đổi trường định danh và chặn nghi trùng số BHXH. */
     @Override
     @Transactional
     @Audited(action = AuditAction.UPDATE, entityType = AuditEntityType.PATIENT, patientIdArg = 0, entityIdArg = 0)
@@ -129,7 +166,7 @@ public class PatientServiceImpl implements PatientService {
         return toPatientResponseWithAge(patientDao.save(patient), patientMapper, LocalDate.now(clock));
     }
 
-    // Xuất danh sách bệnh nhân (theo điều kiện lọc hiện tại) ra file CSV.
+    /** Xuất danh sách bệnh nhân theo bộ lọc hiện tại ra file CSV. */
     @Override
     @Transactional
     @Audited(action = AuditAction.EXPORT, entityType = AuditEntityType.PATIENT)
@@ -155,8 +192,8 @@ public class PatientServiceImpl implements PatientService {
                 ))
                 .toList();
 
-        // Xuat danh sach cua DUNG MOT benh nhan thi audit_log.patient_id la benh nhan do; 0 hoac
-        // nhieu benh nhan thi de null. Khai bao ro o day, khong de AuditLogAspect suy ra tu DTO.
+        // Chỉ gán patient_id khi danh sách xuất thuộc ĐÚNG MỘT bệnh nhân; 0 hoặc nhiều thì để null.
+        // Khai báo rõ ở đây, không để aspect tự suy ra.
         Long singlePatientId = result.items().size() == 1 ? result.items().get(0).getId() : null;
         AuditContext.recordPatientId(singlePatientId);
         LocalDate today = LocalDate.now(clock);
@@ -168,7 +205,7 @@ public class PatientServiceImpl implements PatientService {
                 singlePatientId);
     }
 
-    // Ghi nhận sự kiện đã xuất danh sách bệnh nhân (phục vụ audit_log), không trả dữ liệu.
+    /** Ghi nhận một lần người dùng xuất hoặc in danh sách; chỉ ghi audit, không trả dữ liệu. */
     @Override
     @Transactional
     @Audited(action = AuditAction.EXPORT, entityType = AuditEntityType.PATIENT)
@@ -180,10 +217,12 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * Chi coi la "sua truong dinh danh" khi gia tri gui len KHAC gia tri dang luu - form FE gui lai ca
-     * cac truong khong doi (ho ten, ngay sinh...) khi CLINICIAN chi sua SDT/dia chi, khong duoc chan 403.
+     * Request có thực sự đổi giá trị của một trường định danh so với dữ liệu đang lưu hay không.
+     *
+     * Chỉ coi là "sửa trường định danh" khi giá trị gửi lên KHÁC giá trị hiện tại: form phía frontend gửi
+     * lại cả những trường không đổi, nên nếu so theo kiểu "có gửi là có sửa" thì CLINICIAN chỉ sửa số
+     * điện thoại cũng bị chặn 403 oan.
      */
-    // Kiểm tra request cập nhật có thực sự đổi giá trị trường định danh (họ tên, ngày sinh, giới tính, BHXH) so với dữ liệu đang lưu hay không.
     private boolean hasIdentityFieldChange(Patient patient, PatientUpdateRequest request) {
         return changed(request.fullName(), patient.getFullName())
                 || changed(request.dateOfBirth(), patient.getDateOfBirth())
@@ -192,19 +231,19 @@ public class PatientServiceImpl implements PatientService {
                 || changed(request.socialInsuranceNo(), patient.getSocialInsuranceNo());
     }
 
-    // So sánh giá trị mới gửi lên với giá trị hiện tại, coi là "đổi" chỉ khi giá trị mới khác null và khác giá trị cũ.
+    /** Coi là "đổi" chỉ khi giá trị mới khác null và khác giá trị hiện tại. */
     private static boolean changed(Object requested, Object current) {
         return requested != null && !requested.equals(current);
     }
 
-    // Tìm bệnh nhân theo id, báo lỗi 404 nếu không tồn tại.
+    /** Tìm bệnh nhân theo id; không có thì trả 404. */
     private Patient findOrThrow(Long id) {
         return patientDao.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PATIENT_NOT_FOUND",
                         "Khong tim thay benh nhan id=" + id));
     }
 
-    // Chặn tạo/sửa bệnh nhân nếu số BHXH đã gắn với một bệnh nhân khác (nghi trùng người).
+    /** Chặn tạo hoặc sửa nếu số BHXH đã gắn với một bệnh nhân khác — dấu hiệu nghi trùng người. */
     private void rejectSuspectedDuplicateBhxh(String socialInsuranceNo, Long excludePatientId) {
         if (socialInsuranceNo == null || socialInsuranceNo.isBlank()) {
             return;
@@ -214,7 +253,7 @@ public class PatientServiceImpl implements PatientService {
                 .ifPresent(existing -> {
                     throw new ApiException(HttpStatus.CONFLICT, "PATIENT_SUSPECTED_DUPLICATE",
                             "So BHXH da gan voi benh nhan khac (ma " + existing.getPatientCode()
-                                    + ") - nghi trung nguoi (04-his-ris-reconciliation.md muc 1.1 truong hop C)");
+                                    + ") - nghi trung nguoi");
                 });
     }
 }

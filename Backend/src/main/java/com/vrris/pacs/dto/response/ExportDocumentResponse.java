@@ -1,10 +1,10 @@
 package com.vrris.pacs.dto.response;
 
 /**
- * File danh sach xuat ra (CSV UTF-8 kem BOM) cho chuc nang "Tai danh sach" (IN-25).
+ * File danh sách xuất ra, dạng CSV UTF-8 kèm BOM.
  *
- * patientId: co gia tri neu danh sach xuat chi thuoc DUNG MOT benh nhan, null neu 0 hoac nhieu
- * benh nhan - khop quy tac ghi audit_log EXPORT o doc/09-bao-mat-toan-ven-du-lieu.md muc 2.2.
+ * patientId có giá trị nếu danh sách xuất chỉ thuộc ĐÚNG MỘT bệnh nhân, null nếu không bệnh nhân nào
+ * hoặc nhiều bệnh nhân — khớp quy tắc ghi audit cho hành vi xuất dữ liệu.
  */
 public record ExportDocumentResponse(
         String fileName,

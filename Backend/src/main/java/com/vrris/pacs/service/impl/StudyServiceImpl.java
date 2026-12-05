@@ -73,8 +73,9 @@ import static com.vrris.pacs.service.impl.StudyServiceSupport.parseStoredStatus;
 import static com.vrris.pacs.service.impl.StudyServiceSupport.resolvePatientId;
 
 /**
- * Worklist, chi tiet, deep-link, tao va sua ca chup. Chuyen trang thai o StudyTransitionServiceImpl,
- * xuat CSV o StudyExportServiceImpl (tach tu lop cu ~800 dong).
+ * Worklist, chi tiết ca chụp, tạo và sửa ca, deep-link xem ảnh.
+ *
+ * Chuyển trạng thái nằm ở StudyTransitionServiceImpl, xuất CSV ở StudyExportServiceImpl.
  */
 @Service
 public class StudyServiceImpl implements StudyService {
@@ -90,7 +91,7 @@ public class StudyServiceImpl implements StudyService {
             Map.entry("ordered_at", "orderedAt")
     );
     private static final WorklistTimeField DEFAULT_TIME_FIELD = WorklistTimeField.SCHEDULED;
-    /** ❓ doc/03, doc/05 chua chot trang thai nao duoc PATCH - tam chan trang thai cuoi / da duyet. */
+    /** Trạng thái không cho sửa. Danh sách này CHƯA được nhóm chốt; tạm chặn hai trạng thái cuối. */
     private static final Set<StudyStatus> NON_EDITABLE_STATUSES = Set.of(StudyStatus.APPROVED, StudyStatus.CANCELLED);
     private static final String DEFAULT_OHIF_BASE_URL = "http://localhost:8043";
 
@@ -114,7 +115,7 @@ public class StudyServiceImpl implements StudyService {
     private String ohifBaseUrl = DEFAULT_OHIF_BASE_URL;
     private final Clock clock;
 
-    // Khởi tạo service với các DAO/mapper cần cho worklist, chi tiết ca chụp, tạo/sửa ca và deep-link OHIF.
+    /** Khởi tạo với các DAO và mapper cần cho worklist, chi tiết ca, tạo/sửa ca và deep-link. */
     public StudyServiceImpl(StudyDao studyDao, ImagingOrderDao imagingOrderDao, ServiceItemDao serviceItemDao,
                             DeviceDao deviceDao, DepartmentDao departmentDao, PatientDao patientDao,
                             ReportDao reportDao, DailySequenceDao dailySequenceDao, StudyLookupDao studyLookupDao,
@@ -139,7 +140,7 @@ public class StudyServiceImpl implements StudyService {
         this.clock = clock;
     }
 
-    // Tra cứu danh sách ca chụp (worklist) theo bộ lọc WorklistFilterRequest, có phân trang và sắp xếp.
+    /** Worklist ca chụp theo bộ lọc, có phân trang và sắp xếp. */
     @Override
     @Transactional(readOnly = true)
     @Audited(action = AuditAction.READ, entityType = AuditEntityType.STUDY)
@@ -151,7 +152,7 @@ public class StudyServiceImpl implements StudyService {
         List<StudyStatus> statuses = resolveStatuses(
                 parseEnumOrNull(filter.tab(), WorklistTab.class, "tab"), parseStatuses(filter.status()));
         if (statuses != null && statuses.isEmpty()) {
-            // tab va status giao nhau rong (vi du tab=PENDING&status=READ): khong ca nao khop.
+            // Tab và status giao nhau rỗng (ví dụ tab=PENDING với status=READ): không ca nào khớp.
             return new StudyPageResponse(resolvedPage, resolvedPageSize, 0, List.of());
         }
 
@@ -164,7 +165,7 @@ public class StudyServiceImpl implements StudyService {
         return new StudyPageResponse(resolvedPage, resolvedPageSize, result.total(), items);
     }
 
-    // Đếm số ca chụp theo từng trạng thái, dùng cùng bộ lọc như search (bỏ qua tab/status).
+    /** Đếm số ca theo từng trạng thái, dùng cùng bộ lọc với worklist nhưng bỏ qua tab và status. */
     @Override
     @Transactional(readOnly = true)
     @Audited(action = AuditAction.READ, entityType = AuditEntityType.STUDY)
@@ -178,7 +179,7 @@ public class StudyServiceImpl implements StudyService {
         return new StatusCountsResponse(total, byStatus);
     }
 
-    // Lấy chi tiết đầy đủ một ca chụp (kèm bệnh nhân, chỉ định, dịch vụ, máy, báo cáo hiện hành).
+    /** Chi tiết một ca chụp, ghép thêm bệnh nhân, chỉ định, dịch vụ, máy chụp và báo cáo hiện hành. */
     @Override
     @Transactional(readOnly = true)
     @Audited(action = AuditAction.READ, entityType = AuditEntityType.STUDY, entityIdArg = 0)
@@ -188,7 +189,7 @@ public class StudyServiceImpl implements StudyService {
         Patient patient = patientDao.findById(order.getPatientId())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PATIENT_NOT_FOUND",
                         "Khong tim thay benh nhan id=" + order.getPatientId()));
-        // Doc chi tiet ca = doc du lieu benh nhan: audit_log.patient_id phai co (nguyen tac bat bien).
+        // Đọc chi tiết ca cũng là đọc dữ liệu bệnh nhân, nên audit_log.patient_id bắt buộc phải có.
         AuditContext.recordPatientId(patient.getId());
         ServiceItem serviceItem = serviceItemDao.findById(study.getServiceItemId())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SERVICE_ITEM_NOT_FOUND",
@@ -209,7 +210,7 @@ public class StudyServiceImpl implements StudyService {
                 currentReport == null ? null : reportMapper.toResponse(currentReport));
     }
 
-    // Dựng deep-link mở ảnh ca chụp trên OHIF Viewer; báo lỗi 422 nếu ca chưa có ảnh trong PACS.
+    /** Dựng deep-link mở ảnh trên OHIF Viewer; ca chưa có ảnh trong PACS thì trả 422. */
     @Override
     @Transactional(readOnly = true)
     @Audited(action = AuditAction.VIEW_IMAGE, entityType = AuditEntityType.STUDY, entityIdArg = 0)
@@ -220,7 +221,7 @@ public class StudyServiceImpl implements StudyService {
                     "Ca chụp chưa có ảnh trong PACS (study_instance_uid is null)");
         }
         ImagingOrder order = findOrderOrThrow(imagingOrderDao, study.getOrderId());
-        // Mo anh = xem du lieu benh nhan -> audit_log.patient_id phai co (nguyen tac bat bien).
+        // Mở ảnh cũng là xem dữ liệu bệnh nhân, nên audit_log.patient_id bắt buộc phải có.
         AuditContext.recordPatientId(order.getPatientId());
         String base = (ohifBaseUrl != null && !ohifBaseUrl.isBlank()) ? ohifBaseUrl.trim() : DEFAULT_OHIF_BASE_URL;
         if (base.endsWith("/")) {
@@ -231,14 +232,14 @@ public class StudyServiceImpl implements StudyService {
                 base + "/viewer/" + study.getStudyInstanceUid());
     }
 
-    // Lấy danh sách ca chụp thuộc một chỉ định chụp.
+    /** Các ca chụp của một chỉ định. Dùng nội bộ, không ghi audit riêng để không nhân đôi dòng log. */
     @Override
     @Transactional(readOnly = true)
     public List<StudyResponse> listByOrderId(Long orderId) {
         return studyDao.findByOrderId(orderId).stream().map(studyMapper::toResponse).toList();
     }
 
-    // Tạo ca chụp mới gắn vào một chỉ định chụp (sinh accession_number nguyên tử qua daily_sequence).
+    /** Tạo ca chụp mới trong một chỉ định; accession_number được cấp nguyên tử. */
     @Override
     @Transactional
     @Audited(action = AuditAction.CREATE, entityType = AuditEntityType.STUDY)
@@ -254,7 +255,12 @@ public class StudyServiceImpl implements StudyService {
         return studyMapper.toResponse(studyDao.save(entity));
     }
 
-    // Cập nhật ca chụp (dịch vụ, máy, lịch chụp, study_instance_uid...); chặn sửa ca ở trạng thái không cho sửa (APPROVED/CANCELLED) và chặn gán study_instance_uid trùng.
+    /**
+     * Sửa ca chụp: dịch vụ, máy, mốc thời gian, study_instance_uid. Trường null được bỏ qua.
+     *
+     * Chặn sửa ca ở trạng thái đã khóa (APPROVED, CANCELLED), chặn vai trò không được phép đặt
+     * study_instance_uid, và chặn gán một study_instance_uid đã thuộc ca khác.
+     */
     @Override
     @Transactional
     @Audited(action = AuditAction.UPDATE, entityType = AuditEntityType.STUDY, entityIdArg = 0)
@@ -289,13 +295,14 @@ public class StudyServiceImpl implements StudyService {
         return studyMapper.toResponse(studyDao.save(study));
     }
 
-    /* ------------------------------------------------------------ Tien ich noi bo */
+    /* ------------------------------------------------------ Tiện ích nội bộ */
 
     /**
-     * Cap accession_number nguyen tu qua bang daily_sequence (V9). Bo qua so da bi dung (vi du du
-     * lieu nhap tay/seed tao sau khi migration khoi tao sequence) thay vi de UNIQUE vo -> 500.
+     * Cấp accession_number kế tiếp của ngày.
+     *
+     * Bỏ qua số đã bị dùng (dữ liệu nhập tay hoặc seed tạo sau khi khởi tạo sequence) thay vì để
+     * ràng buộc UNIQUE vỡ thành lỗi 500. Hết số trong ngày thì trả 409.
      */
-    // Cấp accession_number kế tiếp theo ngày, bỏ qua số đã bị dùng trước đó để tránh vi phạm UNIQUE.
     private String nextAccessionNumber(LocalDate date) {
         String key = AccessionNumberGenerator.sequenceKey(date);
         while (true) {
@@ -313,9 +320,10 @@ public class StudyServiceImpl implements StudyService {
     }
 
     /**
-     * Chuan hoa bo loc tu tang REST (chuoi tho) sang dieu kien DAO: mo rong cay khoa, parse cac
-     * enum (sai -> VALIDATION_ERROR 400), doi ngay thanh khoang thoi gian, bo chuoi rong.
-     * Dung chung cho search() va getStatusCounts() nen hai endpoint khong the chuan hoa lech nhau.
+     * Chuẩn hóa bộ lọc từ tầng REST sang điều kiện của DAO: mở rộng cây khoa, parse enum (sai thì 400),
+     * đổi ngày thành khoảng thời gian, bỏ chuỗi rỗng.
+     *
+     * Dùng chung cho worklist và đếm theo trạng thái, nên hai endpoint không thể chuẩn hóa lệch nhau.
      */
     private StudyDao.FilterCriteria toFilterCriteria(WorklistFilterRequest filter) {
         return new StudyDao.FilterCriteria(
@@ -334,7 +342,7 @@ public class StudyServiceImpl implements StudyService {
                 filter.dateTo() == null ? null : filter.dateTo().atTime(23, 59, 59));
     }
 
-    // Kiểm tra dịch vụ chụp và máy chụp (nếu có truyền) có tồn tại không, báo lỗi 422 nếu không tìm thấy.
+    /** Kiểm dịch vụ và máy chụp có tồn tại; không có thì trả 422. */
     private void validateServiceItemAndDevice(Long serviceItemId, Long deviceId) {
         if (serviceItemId != null && serviceItemDao.findById(serviceItemId).isEmpty()) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "STUDY_SERVICE_ITEM_NOT_FOUND",
@@ -347,7 +355,7 @@ public class StudyServiceImpl implements StudyService {
     }
 
 
-    // Parse danh sách trạng thái truyền vào thành danh sách enum StudyStatus hợp lệ.
+    /** Parse danh sách trạng thái dạng chuỗi thành enum; giá trị sai thì trả 400. */
     private List<StudyStatus> parseStatuses(List<String> rawStatuses) {
         if (rawStatuses == null || rawStatuses.isEmpty()) return List.of();
         List<StudyStatus> parsed = new ArrayList<>();
@@ -359,8 +367,11 @@ public class StudyServiceImpl implements StudyService {
         return parsed;
     }
 
-    /** null = khong loc theo trang thai; danh sach rong = khong trang thai nao khop (giao rong). */
-    // Kết hợp bộ trạng thái theo tab (PENDING/DONE) với danh sách trạng thái người dùng chọn thêm; trả về phần giao.
+    /**
+     * Giao bộ trạng thái của tab với danh sách trạng thái người dùng chọn.
+     *
+     * Trả null nghĩa là không lọc theo trạng thái; trả danh sách rỗng nghĩa là không trạng thái nào khớp.
+     */
     private List<StudyStatus> resolveStatuses(WorklistTab tab, List<StudyStatus> requestedStatuses) {
         Set<StudyStatus> tabStatuses = null;
         if (tab == WorklistTab.PENDING) {
@@ -380,7 +391,7 @@ public class StudyServiceImpl implements StudyService {
         return intersection;
     }
 
-    // Mở rộng danh sách id khoa được chọn thành toàn bộ id khoa con trong cây, để lọc theo cả khoa cha và khoa con.
+    /** Mở rộng danh sách khoa được chọn thành toàn bộ nhánh con, để lọc gồm cả khoa cha và khoa con. */
     private Set<Long> expandDepartmentIds(List<Long> departmentId) {
         if (departmentId == null || departmentId.isEmpty()) return Set.of();
         List<DepartmentTreeExpander.Node> nodes = departmentDao.findAll().stream()

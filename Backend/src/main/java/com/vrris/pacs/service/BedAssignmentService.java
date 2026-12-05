@@ -6,30 +6,37 @@ import com.vrris.pacs.enums.PatientClass;
 
 import java.util.Optional;
 
-/** Xep / chuyen / tra giuong (doc/17-quan-ly-buong-giuong.md muc 4). */
+/** Xếp, chuyển và trả giường cho bệnh nhân nội trú. */
 public interface BedAssignmentService {
 
     /**
-     * Xep benh nhan vao giuong. Benh nhan da nam dung giuong nay: giu nguyen, khong ghi gi them.
-     * Dang nam giuong khac: chuyen giuong (dong dot cu, mo dot moi). Giuong dang co nguoi khac: 409.
+     * Xếp bệnh nhân vào giường.
+     *
+     * Bệnh nhân đã nằm đúng giường này: giữ nguyên, không ghi gì thêm. Đang nằm giường khác: chuyển
+     * giường (đóng đợt cũ, mở đợt mới). Giường đang có người khác: 409 BED_OCCUPIED.
      */
     BedAssignmentResponse assign(Long bedId, BedAssignRequest request);
 
-    /** Tra giuong (xuat vien / roi giuong). Giuong khong co nguoi: 409 BED_NOT_OCCUPIED. */
+    /** Trả giường khi bệnh nhân xuất viện hoặc rời giường. Giường không có người: 409 BED_NOT_OCCUPIED. */
     BedAssignmentResponse release(Long bedId);
 
     /**
-     * Dung khi chi dinh chuyen sang ngoai tru: tra giuong cua benh nhan NEU benh nhan dang nam dung giuong
-     * {@code bedCode} (giuong ghi tren chi dinh). Dang nam giuong khac hoac khong nam giuong nao: khong lam gi
-     * (tra Optional rong) - giuong do thuoc chi dinh khac, khong duoc tra nham. Day la he qua giu du lieu nhat
-     * quan chu khong phai viec "chon giuong" nen KHONG doi quyen bed.assign (doc/17 muc 4.1).
+     * Dùng khi chỉ định chuyển sang ngoại trú: trả giường của bệnh nhân CHỈ KHI họ đang nằm đúng giường
+     * {@code bedCode} ghi trên chỉ định đó.
+     *
+     * Đang nằm giường khác hoặc không nằm giường nào: không làm gì (trả Optional rỗng) — giường đó thuộc
+     * chỉ định khác, không được trả nhầm. Đây là hệ quả của việc giữ dữ liệu nhất quán, không phải việc
+     * "chọn giường", nên KHÔNG đòi quyền xếp giường.
      */
     Optional<BedAssignmentResponse> releaseIfPatientAt(Long patientId, String bedCode);
 
     /**
-     * Dung khi tao / sua chi dinh co chon buong + giuong: kiem tra cap ma (dung quy tac dat ten, ton tai,
-     * buong thuoc khoa chi dinh, benh nhan noi tru) roi xep / chuyen benh nhan vao giuong do. Chi goi khi
-     * chi dinh THAT SU co buong hoac giuong; nguoi goi phai co quyen xep giuong (ADMIN, CLINICIAN).
+     * Dùng khi tạo hoặc sửa chỉ định có chọn buồng và giường: kiểm tra cặp mã (đúng quy tắc đặt tên,
+     * tồn tại trong danh mục, buồng thuộc khoa chỉ định, bệnh nhân là nội trú) rồi xếp hoặc chuyển
+     * bệnh nhân vào giường đó.
+     *
+     * Chỉ gọi khi chỉ định THẬT SỰ có buồng hoặc giường; người gọi phải có quyền xếp giường
+     * (ADMIN hoặc CLINICIAN).
      */
     BedAssignmentResponse placePatientForOrder(Long patientId, String visitCode, Long orderingDepartmentId,
                                                PatientClass patientClass, String roomCode, String bedCode);

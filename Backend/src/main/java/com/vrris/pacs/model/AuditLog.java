@@ -14,10 +14,10 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
 /**
- * Mapping dung bang "audit_log" trong database/migrations/V5__audit_and_conflict.sql (append-only:
- * khong co update/delete tren bang nay - xem comment trong migration). Ghi boi audit.AuditLogAspect,
- * dong bo, chua co entity_id/patient_id/before_value/after_value cu the vi chua co tinh nang
- * patient/study (noi phai goi @Audited) - no ky thuat, xem doc/15-kien-truc-backend.md muc 10.
+ * Entity của bảng "audit_log". Không đổi tên cột hay thêm cột ở đây — muốn đổi schema thì thêm một
+ * file migration mới.
+ *
+ * Bảng chỉ ghi thêm: không có sửa hay xóa. Mỗi dòng do AuditLogAspect ghi, đồng bộ.
  */
 @Entity
 @Table(name = "audit_log")

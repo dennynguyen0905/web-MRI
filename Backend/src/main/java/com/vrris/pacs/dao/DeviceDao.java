@@ -7,9 +7,6 @@ import java.util.List;
 
 public interface DeviceDao extends BaseDao<Device, Long> {
 
-    /**
-     * department_id va modality la filter tuy chon tren GET /devices (doc/api/openapi.yaml).
-     * Ca hai co the null - khi do khong loc theo dieu kien tuong ung.
-     */
+    /** Tìm máy chụp; tham số null nghĩa là không lọc theo điều kiện tương ứng. */
     List<Device> search(Long departmentId, Modality modality);
 }

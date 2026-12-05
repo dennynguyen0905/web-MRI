@@ -5,16 +5,13 @@ import com.vrris.pacs.enums.StudyStatus;
 import java.time.LocalDateTime;
 
 /**
- * Khop schema "StudyDetail" trong doc/api/openapi.yaml (IN-08): "allOf" cua Study +
- * patient/order/service_item/device/current_report. Cac truong Study* giong het
- * dto.response.StudyResponse (cung ly do tra id tho cho performed_by/reading_user/approving_user -
- * xem Javadoc do). device/current_report nullable (device co the chua gan, ca chup co the chua co
- * bao cao).
+ * Chi tiết một ca chụp: các trường của ca cộng bệnh nhân, chỉ định, dịch vụ, máy và báo cáo hiện hành.
  *
- * Duoc service.impl.StudyServiceImpl.getDetailById() ghep tu Study + cac DAO lien quan (patient qua
- * order.patient_id, order, service_item, device, bao cao hien hanh) trong MOT request, so luong
- * truy van co dinh (khong phu thuoc kich thuoc danh sach nao) - khop tieu chi "khong N+1" cua phieu
- * viec IN-08.
+ * Máy và báo cáo có thể null, vì ca có thể chưa gán máy và chưa có báo cáo. Người thực hiện, người đọc
+ * và người duyệt trả về id thô.
+ *
+ * Service ghép record này từ ca chụp cùng các DAO liên quan trong MỘT request, với số truy vấn cố
+ * định — không N+1.
  */
 public record StudyDetailResponse(
         Long id,

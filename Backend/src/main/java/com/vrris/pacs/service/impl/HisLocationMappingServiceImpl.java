@@ -20,16 +20,18 @@ import java.util.Optional;
 import static com.vrris.pacs.service.impl.ServiceSupport.blankToNull;
 
 /**
- * Quy tac (doc/17 muc 6):
+ * Ánh xạ vị trí bệnh nhân do HIS gửi sang danh mục buồng/giường của RIS.
+ *
+ * Quy tắc:
  * <ol>
- *   <li>Khoa theo PV1-3 thanh phan 1: trung department.code cua khoa DANG DUNG, type KHOA.</li>
- *   <li>Buong/giuong: dung quy tac dat ten, co trong danh muc dang dung, giuong thuoc buong. Sai buoc nao
- *       thi bo ca buong lan giuong (RIS chi nhan du ca hai) kem canh bao.</li>
- *   <li>Khoa cuoi cung: neu co ca hai nguon va TRUNG nhau - lay; neu chi co mot - lay nguon do (khoa suy tu
- *       buong khi PV1-3 thanh phan 1 de trong); neu KHAC nhau - lay khoa theo PV1-3 thanh phan 1 va bo
- *       buong/giuong (khong the xep giuong ngoai khoa chi dinh); khong co nguon nao - null.</li>
+ *   <li>Khoa theo mã khoa HIS gửi: phải trùng mã của một khoa ĐANG DÙNG.</li>
+ *   <li>Buồng và giường: phải đúng quy tắc đặt tên, có trong danh mục đang dùng, và giường phải thuộc
+ *       buồng. Sai bước nào thì bỏ cả buồng lẫn giường kèm cảnh báo, vì RIS chỉ nhận khi đủ cả hai.</li>
+ *   <li>Khoa cuối cùng: có cả hai nguồn và TRÙNG nhau thì lấy; chỉ có một nguồn thì lấy nguồn đó
+ *       (khoa suy từ buồng khi HIS để trống mã khoa); KHÁC nhau thì lấy khoa theo mã HIS gửi và bỏ
+ *       buồng/giường, vì không thể xếp giường ngoài khoa chỉ định; không có nguồn nào thì trả null.</li>
  * </ol>
- * Chi doc danh muc, khong ghi, nen khong can quyen bed.assign.
+ * Chỉ đọc danh mục, không ghi, nên không cần quyền xếp giường.
  */
 @Service
 public class HisLocationMappingServiceImpl implements HisLocationMappingService {
@@ -38,14 +40,14 @@ public class HisLocationMappingServiceImpl implements HisLocationMappingService 
     private final RoomDao roomDao;
     private final BedDao bedDao;
 
-    // Khoi tao service voi cac DAO tra cuu khoa, buong, giuong.
+    /** Khởi tạo với các DAO tra cứu khoa, buồng, giường. */
     public HisLocationMappingServiceImpl(DepartmentDao departmentDao, RoomDao roomDao, BedDao bedDao) {
         this.departmentDao = departmentDao;
         this.roomDao = roomDao;
         this.bedDao = bedDao;
     }
 
-    // Anh xa PV1-3 (khoa ^ buong ^ giuong) sang danh muc RIS, tra ve khoa/buong/giuong hop le kem canh bao.
+    /** Ánh xạ một vị trí HIS sang khoa, buồng, giường hợp lệ của RIS, kèm danh sách cảnh báo. */
     @Override
     @Transactional(readOnly = true)
     public ResolvedLocation resolve(String pointOfCare, String room, String bed) {
@@ -82,7 +84,7 @@ public class HisLocationMappingServiceImpl implements HisLocationMappingService 
         }
 
         if (roomEntity.isPresent() && bedCode == null) {
-            // HIS chi gui buong, khong gui giuong: khong co gi de xep (khoa van suy duoc tu buong).
+            // HIS chỉ gửi buồng, không gửi giường: không có gì để xếp, nhưng vẫn suy được khoa từ buồng.
             warn(warnings, HisLocationWarning.ROOM_WITHOUT_BED);
         }
 
@@ -92,7 +94,7 @@ public class HisLocationMappingServiceImpl implements HisLocationMappingService 
                 List.copyOf(warnings));
     }
 
-    // Tim buong trong danh muc: sai quy tac hoac khong co -> canh bao va tra rong.
+    /** Tìm buồng trong danh mục; sai quy tắc hoặc không có thì thêm cảnh báo và trả rỗng. */
     private Optional<Room> resolveRoom(String roomCode, List<HisLocationWarning> warnings) {
         if (roomCode == null) {
             return Optional.empty();
@@ -108,7 +110,7 @@ public class HisLocationMappingServiceImpl implements HisLocationMappingService 
         return found;
     }
 
-    // Tim giuong trong danh muc: phai co buong da xac dinh va giuong thuoc buong do.
+    /** Tìm giường trong danh mục; phải có buồng đã xác định và giường phải thuộc buồng đó. */
     private Optional<Bed> resolveBed(String bedCode, String roomCode, Room room, List<HisLocationWarning> warnings) {
         if (bedCode == null) {
             return Optional.empty();
@@ -122,7 +124,7 @@ public class HisLocationMappingServiceImpl implements HisLocationMappingService 
             return Optional.empty();
         }
         if (room == null) {
-            // Buong da bao loi o buoc tren; khong lap canh bao thu hai cho giuong cua buong do.
+            // Buồng đã báo lỗi ở bước trên; không lặp cảnh báo thứ hai cho giường của buồng đó.
             return Optional.empty();
         }
         if (!RoomBedNamingRule.bedBelongsToRoom(bedCode, roomCode)) {
@@ -137,7 +139,7 @@ public class HisLocationMappingServiceImpl implements HisLocationMappingService 
         return found;
     }
 
-    // Them canh bao neu chua co (khong trung).
+    /** Thêm cảnh báo nếu chưa có, giữ thứ tự phát hiện và không trùng. */
     private static void warn(List<HisLocationWarning> warnings, HisLocationWarning warning) {
         if (!warnings.contains(warning)) {
             warnings.add(warning);

@@ -6,20 +6,18 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * Truy van theo lo phuc vu luong ca chup (xuat CSV worklist, kiem trung study_instance_uid) - tranh
- * N+1 khi ghep order/patient/service_item/device/report cho nhieu ca chup cung luc.
+ * Truy vấn theo lô cho luồng ca chụp: xuất CSV worklist, kiểm trùng study_instance_uid.
+ *
+ * Mục đích là tránh N+1 khi cần ghép chỉ định, bệnh nhân, dịch vụ, máy và báo cáo cho nhiều ca cùng lúc.
  */
 public interface StudyLookupDao {
 
-    /**
-     * Nap nhieu entity cung loai theo id (thuoc tinh "id") trong MOT truy van. ids rong -> danh sach
-     * rong, khong truy van DB.
-     */
+    /** Nạp nhiều entity cùng loại theo id trong MỘT truy vấn; danh sách id rỗng thì không truy vấn. */
     <T> List<T> findAllByIds(Class<T> entityType, Collection<Long> ids);
 
-    /** Bao cao hien hanh (version lon nhat) cua tung ca chup trong danh sach - mot truy van. */
+    /** Báo cáo hiện hành của từng ca trong danh sách, bằng một truy vấn. */
     List<Report> findCurrentReportsByStudyIds(Collection<Long> studyIds);
 
-    /** true neu da co ca chup KHAC (id khac excludeStudyId) dung study_instance_uid nay. */
+    /** Đã có ca chụp KHÁC dùng study_instance_uid này hay chưa. */
     boolean existsOtherStudyWithInstanceUid(String studyInstanceUid, Long excludeStudyId);
 }

@@ -1,22 +1,19 @@
 package com.vrris.pacs.enums;
 
 /**
- * Loai doi tuong bi tac dong trong mot dong audit_log (cot "audit_log.entity_type", doc/02-erd.md
- * muc 4.11, database/migrations/V5__audit_and_conflict.sql). Dung cho audit.Audited#entityType()
- * thay cho chuoi viet tay ("STUDY", "PATIENT"...), de sai chinh ta la loi bien dich.
+ * Loại đối tượng bị tác động trong một dòng audit_log (cột audit_log.entity_type).
  *
- * Java tu danh so thu tu (ordinal) theo vi tri khai bao: PATIENT = 0, IMAGING_ORDER = 1, ...
- * CSDL van luu TEN (name()), KHONG luu so thu tu - nen chi THEM gia tri moi o CUOI danh sach, khong
- * doi ten/xoa gia tri da co (du lieu audit cu va bo loc entity_type cua GET /audit-logs dung ten).
+ * CSDL lưu TÊN (name()), không lưu số thứ tự — nên chỉ được THÊM giá trị mới ở CUỐI danh sách,
+ * không đổi tên hay xóa giá trị đã có (dữ liệu audit cũ và bộ lọc entity_type đang dùng tên).
  */
 public enum AuditEntityType {
-    PATIENT,            // 0
-    IMAGING_ORDER,      // 1
-    STUDY,              // 2
-    REPORT,             // 3
-    CLINICAL_SNAPSHOT,  // 4
-    IDENTITY_CONFLICT,  // 5
-    APP_USER,           // 6
-    AUDIT_LOG,          // 7
-    BED_ASSIGNMENT      // 8 - xep/chuyen/tra giuong (doc/17-quan-ly-buong-giuong.md)
+    PATIENT,
+    IMAGING_ORDER,
+    STUDY,
+    REPORT,
+    CLINICAL_SNAPSHOT,
+    IDENTITY_CONFLICT,
+    APP_USER,
+    AUDIT_LOG,
+    BED_ASSIGNMENT
 }

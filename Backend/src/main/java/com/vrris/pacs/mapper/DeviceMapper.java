@@ -7,8 +7,7 @@ import org.mapstruct.Mapper;
 import java.util.List;
 
 /**
- * model.Device.modality va DeviceResponse.modality deu la enums.Modality - MapStruct map enum -> enum theo
- * ten, khong can @Mapping rieng.
+ * Hai bên đều dùng cùng enum, nên MapStruct map theo tên hằng, không cần khai báo thêm.
  */
 @Mapper(componentModel = "spring")
 public interface DeviceMapper {

@@ -11,11 +11,7 @@ public interface IdentityConflictDao extends BaseDao<IdentityConflict, Long> {
 
     SearchResult search(SearchCriteria criteria);
 
-    /**
-     * Tat ca tham so loc (tru page/pageSize/sortField/ascending): null = khong loc theo dieu kien
-     * do. Khop tham so resolution/source/field_name/patient_id/detected_from/detected_to cua
-     * GET /identity-conflicts (doc/api/openapi.yaml). resolution/source la enum (null = khong loc).
-     */
+    /** Điều kiện tìm bản ghi lệch dữ liệu; mọi tham số lọc bằng null nghĩa là không lọc theo điều kiện đó. */
     record SearchCriteria(ConflictResolution resolution, ConflictSource source, String fieldName, Long patientId,
                            LocalDateTime detectedFrom, LocalDateTime detectedTo,
                            int page, int pageSize, String sortField, boolean ascending) {

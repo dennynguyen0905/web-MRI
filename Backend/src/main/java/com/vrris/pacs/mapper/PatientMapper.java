@@ -11,8 +11,7 @@ import org.mapstruct.MappingTarget;
 import org.mapstruct.NullValuePropertyMappingStrategy;
 
 /**
- * dob_precision/gender o model va dto deu la enums.DobPrecision/enums.Gender - MapStruct map enum -> enum
- * theo ten.
+ * Hai bên đều dùng cùng enum, nên MapStruct map theo tên hằng.
  */
 @Mapper(componentModel = "spring")
 public interface PatientMapper {

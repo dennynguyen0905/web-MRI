@@ -18,10 +18,10 @@ import java.util.Optional;
 import javax.crypto.SecretKey;
 
 /**
- * Dich vu JWT (IN-13): sinh va kiem tra token HS256.
- * Payload: sub = app_user.id, username, roles[], iat, exp.
- * Thoi han mac dinh: access token 15 phut.
- * Secret dai >= 32 byte lay tu cau hinh/Secret (APP_SECURITY_JWT_SECRET).
+ * Sinh và kiểm tra JWT, thuật toán HS256.
+ *
+ * Nội dung token: id người dùng, tên đăng nhập, danh sách vai trò, thời điểm phát và thời điểm hết hạn.
+ * Thời hạn mặc định 15 phút. Khóa bí mật dài từ 32 byte, lấy từ cấu hình, không ghi trong code.
  */
 @Component
 public class JwtService {

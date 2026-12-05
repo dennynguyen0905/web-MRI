@@ -66,7 +66,6 @@ class UxDuplicateTest extends BaseE2ETest {
             // them luat canh bao thi test se do va phai cap nhat — do la chu y.
             Worklist.login(page, Accounts.TECHNICIAN.username());
             Locator dlg = openAdd();
-            dlg.getByLabel("Mã bệnh nhân *").fill("TEST8101");
             dlg.getByLabel("Họ tên *").fill("Phạm Thị Thu Hà");
             dlg.getByLabel("Ngày sinh", new Locator.GetByLabelOptions().setExact(true)).fill("1990-11-20");
             dlg.getByLabel("Giới tính").selectOption(new SelectOption().setLabel("Nữ"));
@@ -120,19 +119,29 @@ class UxDuplicateTest extends BaseE2ETest {
             assertThat(dlg.getByTestId("patient-card")).containsText("BN2608436");
         }
 
+        /**
+         * Tu 2026-12-05 form khong cho go ma benh nhan nua: he thong cap ma theo thu tu tiep nhan
+         * trong ngay (`rule.PatientCodeGenerator`), nen DUP voi loi "trung ma benh nhan" khong con
+         * tao ra duoc tu giao dien. Test nay thay cho test cu: khong co o nhap ma, va ma he thong
+         * cap duoc noi ro trong thong bao thanh cong de nguoi tiep nhan biet ma vua tao.
+         */
         @Test
-        @DisplayName("trung ma benh nhan: CO bao loi ro rang")
-        void duplicateCodeReportsError() {
+        @DisplayName("ma benh nhan do he thong cap, khong go tay va khong con loi trung ma")
+        void patientCodeIsAssignedBySystem() {
             Worklist.login(page, Accounts.TECHNICIAN.username());
             Locator dlg = openAdd();
-            dlg.getByLabel("Mã bệnh nhân *").fill("BN2608436");
-            dlg.getByLabel("Họ tên *").fill("Nguoi Khac Hoan Toan");
+            assertThat(dlg.getByTestId("patient-code-box")).containsText("Tự cấp khi lưu");
+            dlg.getByLabel("Họ tên *").fill("Nguoi Moi Tiep Nhan");
+            dlg.getByLabel("Điện thoại").fill("0912345678");
+            dlg.getByLabel("Giới tính").selectOption(new SelectOption().setLabel("Nam"));
             fillOrder(dlg);
             dlg.getByRole(AriaRole.BUTTON,
                     new Locator.GetByRoleOptions().setName("Tạo mới").setExact(true)).click();
-            assertThat(dlg.getByText(Pattern.compile("Mã bệnh nhân đã tồn tại"))).isVisible();
-            // Loi cung phai noi len o goc tren ben phai, khong chi nam cuoi hop thoai.
-            assertThat(page.getByTestId("toast").first()).containsText("Mã bệnh nhân đã tồn tại");
+
+            assertThat(page.getByTestId("toast").first()).containsText("Đã tạo chỉ định và ca chụp");
+            assertThat(page.getByTestId("toast").first())
+                    .containsText(Pattern.compile("Mã bệnh nhân hệ thống cấp: BN\\d{9}"));
+            assertThat(page.getByRole(AriaRole.DIALOG)).hasCount(0);
         }
 
         @Test
@@ -140,7 +149,6 @@ class UxDuplicateTest extends BaseE2ETest {
         void duplicateBhxhReportsError() {
             Worklist.login(page, Accounts.TECHNICIAN.username());
             Locator dlg = openAdd();
-            dlg.getByLabel("Mã bệnh nhân *").fill("TEST8102");
             dlg.getByLabel("Họ tên *").fill("Nguoi Khac Trung BHXH");
             dlg.getByLabel("Mã BHXH").fill("HT4011213593422");
             fillOrder(dlg);

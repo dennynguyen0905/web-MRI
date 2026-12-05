@@ -43,6 +43,7 @@ import static com.vrris.pacs.service.impl.ServiceSupport.parseSort;
 import static com.vrris.pacs.service.impl.ServiceSupport.safePage;
 import static com.vrris.pacs.service.impl.ServiceSupport.safePageSize;
 
+/** Tra cứu và xử lý các bản ghi lệch dữ liệu giữa HIS và RIS. */
 @Service
 public class IdentityConflictServiceImpl implements IdentityConflictService {
 
@@ -57,7 +58,7 @@ public class IdentityConflictServiceImpl implements IdentityConflictService {
     private final IdentityConflictMapper identityConflictMapper;
     private final Clock clock;
 
-    // Khởi tạo service với các DAO liên quan (lệch dữ liệu, bệnh nhân, người dùng) và mapper.
+    /** Khởi tạo với các DAO liên quan và mapper của bản ghi lệch dữ liệu. */
     public IdentityConflictServiceImpl(IdentityConflictDao identityConflictDao, PatientDao patientDao,
                                         AppUserDao appUserDao, IdentityConflictMapper identityConflictMapper, Clock clock) {
         this.identityConflictDao = identityConflictDao;
@@ -125,8 +126,8 @@ public class IdentityConflictServiceImpl implements IdentityConflictService {
             String newValue = request.resolution() == ConflictResolution.TAKE_HIS
                     ? conflict.getHisValue() : request.manualValue();
             if (newValue == null || newValue.isBlank()) {
-                // Chi xay ra voi TAKE_HIS (MANUAL_EDIT da kiem o tren): truoc day gay NPE trong Map.of
-                // hoac ghi null vao cot NOT NULL (full_name, gender...) -> 500.
+                // Chỉ xảy ra với TAKE_HIS, vì nhánh nhập tay đã kiểm ở trên. Trước đây trường hợp này
+                // gây lỗi hoặc ghi null vào cột NOT NULL, thành 500.
                 throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "IDENTITY_CONFLICT_VALUE_INVALID",
                         "Lech du lieu id=" + id + " khong co gia tri HIS - dung KEEP_RIS hoac MANUAL_EDIT");
             }
@@ -157,7 +158,7 @@ public class IdentityConflictServiceImpl implements IdentityConflictService {
         patient.setUpdatedBy(currentUsername());
         patientDao.save(patient);
 
-        // LinkedHashMap (khong phai Map.of) vi gia tri cu co the null.
+        // Dùng LinkedHashMap chứ không phải Map.of, vì giá trị cũ có thể null.
         Map<String, Object> before = new LinkedHashMap<>();
         before.put("field_name", fieldName);
         before.put("value", oldValue == null ? null : String.valueOf(oldValue));
@@ -169,11 +170,12 @@ public class IdentityConflictServiceImpl implements IdentityConflictService {
     }
 
     /**
-     * Cung quy tac voi PatientServiceImpl: patient_code la khoa duy nhat (UNIQUE uk_patient_code) va
-     * so BHXH trung voi benh nhan khac la dau hieu nghi trung nguoi - bao loi nghiep vu ro rang thay vi
-     * de DB tu choi luc commit (500/409 chung chung) hoac tao hai ho so cung BHXH.
+     * Chặn áp giá trị mới nếu mã bệnh nhân hoặc số BHXH mới đã gắn với một bệnh nhân khác.
+     *
+     * Cùng quy tắc với luồng tạo/sửa bệnh nhân: mã bệnh nhân là khóa duy nhất, còn số BHXH trùng là dấu
+     * hiệu nghi trùng người. Báo lỗi nghiệp vụ rõ ràng thay vì để CSDL từ chối lúc commit, hoặc tệ hơn
+     * là tạo hai hồ sơ cùng số BHXH.
      */
-    // Chặn áp giá trị mới nếu mã bệnh nhân hoặc số BHXH mới đã gắn với một bệnh nhân khác (nghi trùng người).
     private void rejectDuplicateIdentity(Patient patient, String fieldName, String newValue) {
         if ("patient_code".equals(fieldName)) {
             patientDao.findByPatientCode(newValue)
@@ -189,7 +191,7 @@ public class IdentityConflictServiceImpl implements IdentityConflictService {
                     .ifPresent(existing -> {
                         throw new ApiException(HttpStatus.CONFLICT, "PATIENT_SUSPECTED_DUPLICATE",
                                 "So BHXH da gan voi benh nhan khac (ma " + existing.getPatientCode()
-                                        + ") - nghi trung nguoi (04-his-ris-reconciliation.md muc 1.1 truong hop C)");
+                                        + ") - nghi trung nguoi");
                     });
         }
     }
@@ -256,12 +258,13 @@ public class IdentityConflictServiceImpl implements IdentityConflictService {
     }
 
     /**
-     * Regex chi kiem dinh dang - ngay khong ton tai (2026-13-45, 2025-02-30) lam LocalDate nem
-     * DateTimeException -> truoc day thanh 500. Ngay sinh o tuong lai hoac truoc nam MIN_BIRTH_YEAR
-     * cung bi tu choi: rule.AgeCalculator nem loi khi asOf truoc dateOfBirth, nghia la moi lan doc
-     * benh nhan do ve sau deu 500; MySQL DATE khong nhan nam truoc 1000.
+     * Parse và kiểm ngày sinh trước khi gán.
+     *
+     * Regex ở bước trên chỉ kiểm ĐỊNH DẠNG, nên ngày không tồn tại (2026-13-45, 2025-02-30) vẫn lọt qua
+     * và làm LocalDate ném lỗi — trước đây thành 500. Ngoài ra chặn ngày sinh ở tương lai hoặc trước năm
+     * tối thiểu: nếu lọt vào CSDL thì AgeCalculator sẽ ném lỗi ở MỌI lần đọc bệnh nhân đó về sau, và kiểu
+     * DATE của MySQL cũng không nhận năm quá nhỏ.
      */
-    // Parse và kiểm tra ngày sinh hợp lệ (tồn tại thật, không ở tương lai, không trước năm tối thiểu) trước khi gán vào bệnh nhân.
     private void setDateOfBirth(Patient patient, String rawValue, Supplier<LocalDate> parser, DobPrecision precision) {
         LocalDate dob;
         try {
@@ -278,10 +281,10 @@ public class IdentityConflictServiceImpl implements IdentityConflictService {
         patient.setDobPrecision(precision);
     }
 
-    // Tạo exception báo trường dữ liệu chưa được hỗ trợ áp dụng tự động.
+    /** Lỗi báo trường dữ liệu này chưa được hỗ trợ áp dụng tự động. */
     private ApiException unsupportedField(String fieldName) {
         return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "IDENTITY_CONFLICT_FIELD_UNSUPPORTED",
-                "Truong '" + fieldName + "' chua duoc ho tro ap dung tu dong (04-his-ris-reconciliation.md muc 2.1)");
+                "Truong '" + fieldName + "' chua duoc ho tro ap dung tu dong");
     }
 
     // Tìm bản ghi lệch dữ liệu theo id, báo lỗi 404 nếu không tồn tại.

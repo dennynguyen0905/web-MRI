@@ -26,18 +26,15 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * Tra loi theo dung schema "Error" trong doc/api/openapi.yaml cho moi endpoint.
+ * Đổi mọi exception thành một dạng JSON lỗi duy nhất cho toàn bộ API.
  *
- * Giu ApiError/ApiException (khong doi sang jakarta ProblemDetail) - quyet dinh tam o
- * doc/15-kien-truc-backend.md muc 12: doi schema se pha vo doc/api/openapi.yaml dang co, de lai
- * nhu no ky thuat rieng, chua lam trong lan refactor nay.
+ * <p>Vì có handler cho {@code Exception} ở cuối, MỌI exception của Spring MVC (body không phải JSON,
+ * sai HTTP method, URL lạ, thiếu tham số...) đều rơi vào đây trước bộ xử lý mặc định của Spring —
+ * nếu không có handler riêng, chúng sẽ bị trả nhầm thành 500. Vì vậy từng loại được map rõ về đúng
+ * mã 4xx bên dưới.
  *
- * Vi co handler {@code Exception.class} o cuoi, MOI exception cua Spring MVC (JSON sai, sai method,
- * URL la, thieu tham so...) deu roi vao day truoc DefaultHandlerExceptionResolver - neu khong co
- * handler rieng, chung bi tra nham 500. Vi vay tung loai duoc map ro ve dung ma 4xx ben duoi.
- *
- * Log: 5xx -> error kem stack trace (truoc day nuot im lang, khong co dau vet de dieu tra);
- * 4xx do nguoi dung -> debug/warn, khong kem stack trace, khong lo chi tiet SQL ra response.
+ * <p>Về log: lỗi 5xx ghi mức error kèm stack trace, để còn dấu vết điều tra; lỗi 4xx do người dùng
+ * ghi mức debug hoặc warn, không kèm stack trace và không để chi tiết SQL lọt ra response.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -55,13 +52,12 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * @PreAuthorize (rest/*.java) la AOP tren method - khi bi chan, no nem
-     * org.springframework.security.authorization.AuthorizationDeniedException (ke thua
-     * AccessDeniedException) TRONG LUC DispatcherServlet goi controller, nen @RestControllerAdvice
-     * nay bat duoc truoc khi no co co hoi lan toi ExceptionTranslationFilter. Vi vay
-     * security.RestAccessDeniedHandler (dang ky qua HttpSecurity.exceptionHandling) THUC TE
-     * khong bao gio chay voi @PreAuthorize - no chi con y nghia phong khi co luat chan o tang
-     * filter (authorizeHttpRequests) sau nay. Giu ca hai, tra cung mot dang ApiError.
+     * Bị từ chối quyền.
+     *
+     * @PreAuthorize là AOP trên method, nên khi bị chặn nó ném exception TRONG LÚC Spring gọi controller
+     * và lớp này bắt được trước khi exception tới tầng filter. Vì vậy RestAccessDeniedHandler thực tế
+     * không chạy với @PreAuthorize; nó chỉ còn ý nghĩa nếu sau này có luật chặn ở tầng filter.
+     * Giữ cả hai, cùng trả một dạng JSON lỗi.
      */
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException ex) {
@@ -83,7 +79,7 @@ public class GlobalExceptionHandler {
         return validationError("Request khong hop le", details);
     }
 
-    /** @Validated tren tham so @PathVariable/@RequestParam (jakarta.validation). */
+    /** Lỗi ràng buộc trên tham số đường dẫn hoặc query. */
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<ApiError> handleConstraintViolation(ConstraintViolationException ex) {
         List<ApiErrorDetail> details = ex.getConstraintViolations().stream()
@@ -92,7 +88,11 @@ public class GlobalExceptionHandler {
         return validationError("Request khong hop le", details);
     }
 
-    /** Body khong phai JSON hop le, sai kieu, hoac gia tri enum khong ton tai (vi du to_status = "FOO"). */
+    /**
+     * Body không phải JSON hợp lệ, sai kiểu dữ liệu, hoặc giá trị enum không tồn tại.
+     *
+     * Với enum, thông báo liệt kê luôn các giá trị hợp lệ để người gọi sửa được ngay.
+     */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiError> handleNotReadable(HttpMessageNotReadableException ex) {
         if (ex.getCause() instanceof InvalidFormatException ife) {
@@ -136,9 +136,10 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Vi pham rang buoc DB (UNIQUE accession_number/study_instance_uid/patient_code, NOT NULL, FK...)
-     * - thuong do hai request dong thoi vuot qua buoc kiem tra truoc o service. Khong dua message
-     * SQL vao response (lo ten bang/cot/gia tri); chi ghi log server.
+     * Vi phạm ràng buộc của CSDL: trùng khóa duy nhất, NOT NULL, khóa ngoại — thường do hai request đồng
+     * thời cùng vượt qua bước kiểm tra ở tầng service.
+     *
+     * KHÔNG đưa message SQL vào response vì sẽ lộ tên bảng, tên cột và giá trị; chỉ ghi log phía server.
      */
     @ExceptionHandler({DataIntegrityViolationException.class, org.hibernate.exception.ConstraintViolationException.class})
     public ResponseEntity<ApiError> handleDataIntegrity(RuntimeException ex) {
@@ -148,7 +149,7 @@ public class GlobalExceptionHandler {
                         "Du lieu xung dot voi ban ghi da co (trung khoa duy nhat hoac vi pham rang buoc)"));
     }
 
-    /** @Version (khoa lac quan) - ban ghi da bi nguoi khac sua giua luc doc va luc ghi. */
+    /** Khóa lạc quan: bản ghi đã bị người khác sửa giữa lúc đọc và lúc ghi. */
     @ExceptionHandler({OptimisticLockingFailureException.class, OptimisticLockException.class})
     public ResponseEntity<ApiError> handleOptimisticLock(RuntimeException ex) {
         log.info("Xung dot cap nhat dong thoi: {}", ex.getMessage());

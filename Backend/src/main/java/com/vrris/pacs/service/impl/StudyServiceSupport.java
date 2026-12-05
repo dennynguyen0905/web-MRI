@@ -14,31 +14,27 @@ import org.springframework.security.core.GrantedAuthority;
 import java.util.EnumSet;
 import java.util.Set;
 
-/**
- * Tien ich noi bo dung chung cho cac service luong ca chup (StudyServiceImpl,
- * StudyTransitionServiceImpl, StudyExportServiceImpl). Package-private (R-05).
- */
+/** Tiện ích nội bộ dùng chung cho ba service của luồng ca chụp: worklist, chuyển trạng thái, xuất CSV. */
 final class StudyServiceSupport {
 
-    // Không cho khởi tạo instance — class chỉ chứa hàm tiện ích static dùng chung cho các service luồng ca chụp.
     private StudyServiceSupport() {
     }
 
-    // Tìm ca chụp theo id, báo lỗi 404 nếu không tồn tại.
+    /** Tìm ca chụp theo id; không có thì báo lỗi 404. */
     static Study findStudyOrThrow(StudyDao studyDao, Long id) {
         return studyDao.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "STUDY_NOT_FOUND",
                         "Khong tim thay ca chup id=" + id));
     }
 
-    // Tìm chỉ định chụp theo id, báo lỗi 404 nếu không tồn tại.
+    /** Tìm chỉ định theo id; không có thì báo lỗi 404. */
     static ImagingOrder findOrderOrThrow(ImagingOrderDao imagingOrderDao, Long orderId) {
         return imagingOrderDao.findById(orderId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "IMAGING_ORDER_NOT_FOUND",
                         "Khong tim thay chi dinh id=" + orderId));
     }
 
-    // Tra ra id bệnh nhân của một ca chụp thông qua chỉ định chụp liên quan.
+    /** Suy id bệnh nhân của một ca chụp qua chỉ định của nó, để ghi vào audit_log. */
     static Long resolvePatientId(ImagingOrderDao imagingOrderDao, Study study) {
         if (study == null || study.getOrderId() == null) {
             return null;
@@ -49,8 +45,10 @@ final class StudyServiceSupport {
     }
 
     /**
-     * Trang thai hien tai cua ca chup. Model da map cot study.status sang enums.StudyStatus
-     * (@Enumerated) nen chi con phai chan truong hop NULL (du lieu lech, cot NOT NULL trong DB).
+     * Trạng thái hiện tại của ca chụp.
+     *
+     * Entity đã map sẵn cột status sang enum, nên ở đây chỉ còn phải chặn trường hợp NULL —
+     * dữ liệu lệch, vì cột này là NOT NULL trong CSDL.
      */
     static StudyStatus parseStoredStatus(Study study) {
         StudyStatus status = study.getStatus();
@@ -61,8 +59,7 @@ final class StudyServiceSupport {
         return status;
     }
 
-    /** Cac vai tro (enums.UserRole) cua nguoi dang dang nhap; rong neu chua dang nhap. */
-    // Lấy tập vai trò (enums.UserRole) của người đang đăng nhập từ Authentication; trả tập rỗng nếu chưa đăng nhập.
+    /** Tập vai trò của người đang đăng nhập; rỗng nếu chưa đăng nhập. */
     static Set<UserRole> rolesOf(Authentication auth) {
         Set<UserRole> roles = EnumSet.noneOf(UserRole.class);
         if (auth == null) {
@@ -77,7 +74,7 @@ final class StudyServiceSupport {
         return roles;
     }
 
-    // Kiểm tra người đang đăng nhập có giữ bất kỳ vai trò nào trong danh sách truyền vào hay không.
+    /** Người đang đăng nhập có ít nhất một trong các vai trò truyền vào hay không. */
     static boolean hasAnyRole(Authentication auth, UserRole... roles) {
         Set<UserRole> actual = rolesOf(auth);
         for (UserRole role : roles) {

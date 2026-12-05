@@ -5,11 +5,7 @@ import com.vrris.pacs.enums.ConflictSource;
 
 import java.time.LocalDateTime;
 
-/**
- * Khop schema "IdentityConflict" trong doc/api/openapi.yaml. "resolvedBy" KHONG duoc MapStruct sinh
- * (mapper.IdentityConflictMapper bo qua field nay) - service.impl.IdentityConflictServiceImpl ghep
- * vao sau bang AppUserDao.findById(resolved_by_user_id), giong cach PatientResponse ghep "age".
- */
+/** Một bản ghi lệch dữ liệu. Trường người xử lý do service ghép vào sau, không do mapper sinh. */
 public record IdentityConflictResponse(
         Long id,
         Long patientId,

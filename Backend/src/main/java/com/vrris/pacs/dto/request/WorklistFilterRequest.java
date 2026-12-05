@@ -4,17 +4,14 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Bo loc dung chung cua worklist: GET /studies (IN-07) va GET /studies/status-counts (IN-09) nhan
- * y nguyen bo tham so nay - khop mo ta openapi "ap dung cung bo filter voi GET /studies, tru status
- * va tab".
+ * Bộ lọc dùng chung của worklist: endpoint lấy danh sách ca và endpoint đếm theo trạng thái nhận y
+ * nguyên bộ tham số này.
  *
- * Gom 13 tham so query thanh mot doi tuong thay vi truyen roi tung tham so xuong service/dao: hai
- * tham so String canh nhau (patientCode/fullName/visitCode/orderCode) rat de goi sai thu tu ma
- * compiler khong bao duoc.
+ * Gom 13 tham số query thành một đối tượng thay vì truyền rời xuống service và DAO: nhiều tham số
+ * String cạnh nhau rất dễ gọi sai thứ tự mà compiler không báo được.
  *
- * Gia tri null hoac rong (ke ca danh sach rong) = khong loc theo dieu kien do. Cac truong con la
- * String tho (tab/status/modality/patientClass/timeField) vi tang rest khong phu thuoc enums/ -
- * service chiu trach nhiem parse va tra VALIDATION_ERROR (400) khi sai.
+ * Giá trị null hoặc rỗng, kể cả danh sách rỗng, nghĩa là không lọc theo điều kiện đó. Các trường chọn
+ * từ danh mục để là String thô vì tầng rest không phụ thuộc vào enum; service parse và trả 400 khi sai.
  */
 public record WorklistFilterRequest(
         String tab,

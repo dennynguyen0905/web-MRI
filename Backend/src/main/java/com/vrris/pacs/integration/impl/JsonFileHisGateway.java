@@ -19,16 +19,14 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Gia lap doc tu file JSON tinh (01-scope.md muc 4.1, doc/08-hl7-message-spec.md muc 9,
- * doc/12-seed-data-va-kich-ban-demo.md muc 3.2). Doc toan bo file JSON MOT lan luc khoi dong bean
- * (du lieu la file tinh, khong doi trong luc backend chay), nap vao map theo hisOrderId.
+ * Bản giả lập của cổng HIS, đọc từ một file JSON tĩnh.
  *
- * Dung ObjectMapper RIENG (khong phai bean Jackson mac dinh cua Spring) vi file nay dung quy uoc
- * camelCase dung nhu ten field Java (hisOrderId, patientCode, ...) - bean Jackson cua Spring o day
- * dang cau hinh property-naming-strategy: SNAKE_CASE (application.yml, cho API /api/v1/...), neu
- * dung chung se khong doc duoc field nao (Jackson se tim "his_order_id" thay vi "hisOrderId" va
- * luon nhan null). his-orders.json la du lieu NOI BO cua gateway gia lap, khong phai payload API,
- * nen khong can theo quy uoc JSON cua OpenAPI.
+ * Đọc toàn bộ file MỘT lần lúc khởi tạo bean, vì dữ liệu không đổi trong lúc backend chạy.
+ *
+ * Dùng ObjectMapper RIÊNG, không dùng bean Jackson mặc định của Spring: file này viết tên field theo
+ * camelCase đúng như tên field Java, còn bean của Spring đang cấu hình snake_case cho API. Dùng chung
+ * sẽ không đọc được field nào và mọi giá trị đều null. Đây là dữ liệu nội bộ của bản giả lập, không
+ * phải payload API, nên không cần theo quy ước JSON của API.
  */
 @Component
 public class JsonFileHisGateway implements HisGateway {
@@ -69,10 +67,9 @@ public class JsonFileHisGateway implements HisGateway {
             log.info("JsonFileHisGateway: nap {} ban ghi gia lap tu '{}'", byId.size(), mockDataPath);
             return Collections.unmodifiableMap(byId);
         } catch (IOException e) {
-            // doc/08-hl7-message-spec.md muc 8.4: de xuat nem HisGatewayException rieng cho loi doc
-            // file (khac "khong tim thay ban ghi" = Optional.empty()) - CHUA lam trong lan sua nay
-            // (exception/ chua co lop do), ghi log loi va coi nhu rong de khong lam sap boot backend
-            // vi mot file mau demo. ❓ giu nguyen de xuat cua 08 cho Pha sau.
+            // Chỉ ghi log và coi như rỗng, để một file dữ liệu mẫu bị lỗi không làm backend không khởi
+            // động được. Việc tách riêng một exception cho lỗi đọc file, khác với "không tìm thấy bản
+            // ghi", vẫn CHƯA làm.
             log.warn("JsonFileHisGateway: loi doc file du lieu gia lap '{}' - moi findOrder() se tra "
                     + "Optional.empty()", mockDataPath, e);
             return Collections.emptyMap();

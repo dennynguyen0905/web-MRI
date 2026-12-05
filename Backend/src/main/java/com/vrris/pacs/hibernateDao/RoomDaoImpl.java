@@ -34,7 +34,7 @@ public class RoomDaoImpl extends AbstractHibernateDao<Room, Long> implements Roo
         if (onlyWithFreeBeds) {
             where.add(cb.isFalse(root.get("isFull")));
         }
-        // Ma buong la chuoi nen "1103" dung truoc "201" neu sap theo ma; sap theo tang roi ma de dung thu tu.
+        // Mã buồng là chuỗi nên "1103" đứng trước "201" nếu sắp theo mã; vì vậy sắp theo tầng rồi tới mã.
         query.select(root)
                 .where(where.toArray(new Predicate[0]))
                 .orderBy(cb.asc(root.get("floorNo")), cb.asc(root.get("code")));
@@ -56,7 +56,7 @@ public class RoomDaoImpl extends AbstractHibernateDao<Room, Long> implements Roo
         if (room == null) {
             return Optional.empty();
         }
-        // refresh + khoa ghi: luon doc lai du lieu moi nhat da commit (xem BedDaoImpl.lockLatest).
+        // Dùng refresh kèm khóa ghi để luôn đọc lại dữ liệu mới nhất đã commit.
         entityManager.refresh(room, LockModeType.PESSIMISTIC_WRITE);
         return Optional.of(room);
     }

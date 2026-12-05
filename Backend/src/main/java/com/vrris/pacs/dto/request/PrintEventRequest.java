@@ -7,10 +7,10 @@ import jakarta.validation.constraints.NotNull;
 import java.util.List;
 
 /**
- * Body cua POST /patients/{id}/print-events: ghi nhan mot lan in bang hop thoai trinh duyet.
+ * Body ghi nhận một lần in bằng hộp thoại trình duyệt.
  *
- * @param studyId  ca chup duoc in
- * @param sections cac phan da in trong lan do
+ * @param studyId  ca chụp được in
+ * @param sections các phần đã in trong lần đó
  */
 public record PrintEventRequest(
         @NotNull Long studyId,

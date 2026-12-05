@@ -1,9 +1,10 @@
 package com.vrris.pacs.dto.request;
 
 /**
- * Khop schema "ReportWrite" trong doc/api/openapi.yaml (5 truong, IN-10). Luu nhap khong bat buoc
- * du truong - dieu kien technique/conclusion khong rong chi kiem khi chuyen READING -> READ (T5,
- * rule.StudyStateMachine, ngoai pham vi IN-10), nen khong co @NotBlank o day.
+ * Body lưu nội dung báo cáo.
+ *
+ * Lưu nháp không bắt buộc đủ trường, nên ở đây không kiểm trường rỗng; điều kiện phải có cách thức
+ * chụp và kết luận chỉ áp dụng khi chuyển ca sang trạng thái đã đọc.
  */
 public record ReportWriteRequest(
         String technique,

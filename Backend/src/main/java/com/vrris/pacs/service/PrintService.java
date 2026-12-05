@@ -6,25 +6,24 @@ import com.vrris.pacs.enums.PrintSection;
 import java.util.List;
 
 /**
- * In phieu ket qua cua MOT benh nhan (Task 5).
+ * In phiếu kết quả của MỘT bệnh nhân, mỗi phần in là một file PDF riêng.
  *
- * Luu y pham vi: in an la chuc nang phu H-05 [HOAN] o doc/01-scope.md muc 4 va nut in/tai con la
- * cau hoi ❓ o muc 9. Lat doc nay lam ban toi thieu duoc goi y ngay trong mo ta task: phan
- * FUNCTIONAL (ten dich vu + noi dung bao cao) la du lieu that cua RIS; cac phan con lai doc tu
- * clinical_snapshot hoac bao "chua co du lieu". Muon dua han vao IN thi phai ghi bang thay doi
- * pham vi o doc/01-scope.md muc 9.
+ * Đây là bản tối thiểu: phần FUNCTIONAL (tên dịch vụ + nội dung báo cáo) là dữ liệu thật của RIS;
+ * các phần còn lại đọc từ clinical_snapshot, hoặc vẫn tạo file nhưng ghi rõ là chưa có dữ liệu.
  */
 public interface PrintService {
 
     /**
-     * Dung mot file PDF cho MOT phan in. Moi phan la mot file rieng - goi nhieu lan neu can nhieu phan.
-     * Ghi audit_log action PRINT kem patient_id (IN-15, doc/09 muc 2.2).
+     * Dựng một file PDF cho MỘT phần in; cần nhiều phần thì gọi nhiều lần.
+     *
+     * Ghi audit_log hành động PRINT kèm patient_id. Ca chụp không thuộc bệnh nhân trong đường dẫn:
+     * 400 STUDY_PATIENT_MISMATCH.
      */
     PrintDocumentResponse render(Long patientId, Long studyId, PrintSection section);
 
     /**
-     * Chi ghi audit_log action PRINT, khong tra file - dung khi nguoi dung in bang hop thoai cua
-     * trinh duyet (du lieu van roi khoi he thong nen van phai ghi log).
+     * Chỉ ghi audit_log hành động PRINT, không trả file — dùng khi người dùng in bằng hộp thoại của
+     * trình duyệt. Dữ liệu vẫn rời khỏi hệ thống nên vẫn phải ghi log.
      */
     void recordPrintEvent(Long patientId, Long studyId, List<PrintSection> sections);
 }

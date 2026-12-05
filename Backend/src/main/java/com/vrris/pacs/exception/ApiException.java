@@ -2,10 +2,7 @@ package com.vrris.pacs.exception;
 
 import org.springframework.http.HttpStatus;
 
-/**
- * Exception nghiep vu dung chung, mang theo ma loi (ApiError.code) va HTTP status
- * theo bang "Ma loi" trong doc/api/openapi.yaml.
- */
+/** Exception nghiệp vụ dùng chung, mang theo mã lỗi và HTTP status sẽ trả về. */
 public class ApiException extends RuntimeException {
 
     private final HttpStatus status;

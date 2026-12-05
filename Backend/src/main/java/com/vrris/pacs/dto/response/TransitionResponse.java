@@ -1,10 +1,6 @@
 package com.vrris.pacs.dto.response;
 
-/**
- * Phan hoi cua POST /studies/{id}/transitions, khop TransitionResultDto trong
- * Frontend/src/shared/api/dto.ts va Frontend/src/features/studies/api/studiesApi.ts:
- * { study, history_entry, report }.
- */
+/** Kết quả một lần chuyển trạng thái: ca chụp sau khi chuyển, dòng lịch sử vừa ghi, và báo cáo hiện hành. */
 public record TransitionResponse(
         StudyResponse study,
         StatusHistoryEntry historyEntry,

@@ -6,38 +6,32 @@ import com.vrris.pacs.dto.response.ReportResponse;
 import java.util.List;
 
 /**
- * IN-10: bao cao ket qua cua mot ca chup (ky thuat/mo ta/chan doan/ket luan/khuyen nghi), nhieu
- * version (UK(study_id, version), doc/02-erd.md 4.10). Ba endpoint theo doc/api/openapi.yaml:
- * listStudyReports, getCurrentReport, saveCurrentReportDraft.
+ * Báo cáo kết quả của một ca chụp: kỹ thuật, mô tả, chẩn đoán, kết luận, khuyến nghị.
  *
- * Tao version MOI (tra lai roi chot lai T8, mo lai ca da duyet T9) la viec cua chuyen trang thai
- * (rule.StudyStateMachine qua mot service rieng, chua lam - xem doc/03-state-machine.md, KAN-B9) -
- * KHONG lam o day, dung theo mo ta operationId saveCurrentReportDraft trong openapi.yaml ("Version
- * moi do backend tao khi chuyen trang thai... KHONG tao qua endpoint nay"). updateCurrent() o day
- * chi UPDATE duoc ban hien hanh dang DRAFT.
+ * Mỗi ca có nhiều phiên bản; "hiện hành" là phiên bản có số version lớn nhất. Việc tạo phiên bản MỚI
+ * thuộc về luồng chuyển trạng thái (T3 mở đọc, T9 mở lại ca đã duyệt), KHÔNG làm ở đây —
+ * updateCurrent() chỉ sửa nội dung của bản hiện hành khi bản đó còn được phép sửa.
  */
 public interface ReportService {
 
-    /**
-     * Moi version cua mot ca chup, version lon nhat truoc. Khong tim thay study -> ApiException
-     * (STUDY_NOT_FOUND, 404).
-     */
+    /** Mọi phiên bản báo cáo của một ca chụp. Không tìm thấy ca: 404 STUDY_NOT_FOUND. */
     List<ReportResponse> listVersions(Long studyId);
 
     /**
-     * Ban hien hanh (version lon nhat). Khong tim thay study -> ApiException (STUDY_NOT_FOUND, 404);
-     * study chua co bao cao nao -> ApiException (REPORT_NOT_FOUND, 404).
+     * Bản báo cáo hiện hành (version lớn nhất).
+     *
+     * Không tìm thấy ca: 404 STUDY_NOT_FOUND. Ca chưa có báo cáo nào: 404 REPORT_NOT_FOUND.
      */
     ReportResponse getCurrent(Long studyId);
 
     /**
-     * Luu nhap ban hien hanh - CHI khi ca dang READING, nguoi goi la nguoi dang giu ca
-     * (study.reading_user_id) va ban hien hanh dang DRAFT. Khong bat buoc du 5 truong.
+     * Lưu nháp bản báo cáo hiện hành. Không bắt buộc điền đủ cả năm trường — đó là điều kiện của bước
+     * chốt đọc, không phải của lưu nháp.
      *
-     * Khong tim thay study -> STUDY_NOT_FOUND (404). Study chua co bao cao -> REPORT_NOT_FOUND
-     * (404). Nguoi goi khong phai nguoi dang giu ca -> REPORT_NOT_HOLDER (403, RBAC-04/05/09).
-     * Ca khong o trang thai READING -> STUDY_NOT_READING (409). Ban hien hanh khong con la DRAFT
-     * (da FINAL/APPROVED/RETURNED) -> REPORT_NOT_DRAFT (409).
+     * Chỉ cho phép khi ca đang READING, người gọi chính là người đang giữ ca, và bản hiện hành còn
+     * được phép sửa. Không tìm thấy ca: 404 STUDY_NOT_FOUND. Ca chưa có báo cáo: 404 REPORT_NOT_FOUND.
+     * Không phải người đang giữ ca: 403 REPORT_NOT_HOLDER. Ca không ở READING: 409 STUDY_NOT_READING.
+     * Bản hiện hành đã FINAL hoặc APPROVED: 409 REPORT_NOT_DRAFT.
      */
     ReportResponse updateCurrent(Long studyId, ReportWriteRequest request);
 }

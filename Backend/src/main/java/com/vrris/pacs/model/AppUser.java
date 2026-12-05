@@ -17,10 +17,11 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Mapping dung bang "app_user" trong database/migrations/V2__security.sql. Trieu khai toi thieu -
- * chi de IN-10 tra username (claim "sub" cua JWT, xem security.JwtService) ve id, so sanh voi
- * Study.readingUserId ("nguoi dang giu ca"). Chua co dao.AppUserDao.save() rieng cho dang nhap/quan
- * ly nguoi dung (IN-13, [NGOAI PHAM VI] lan nay) - xem doc/09-bao-mat-toan-ven-du-lieu.md.
+ * Entity của bảng "app_user". Không đổi tên cột hay thêm cột ở đây — muốn đổi schema thì thêm một
+ * file migration mới.
+ *
+ * Triển khai tối thiểu: đủ để đổi tên đăng nhập trong JWT ra id và so với người đang giữ ca chụp.
+ * Chưa có phần quản lý người dùng.
  */
 @Entity
 @Table(name = "app_user")
@@ -60,9 +61,7 @@ public class AppUser {
     private Set<Role> roles = new HashSet<>();
 
 
-    /**
-     * created_at la cot ky thuat - de JPA tu dien khi chua co gia tri (xem model.Study.onPersist).
-     */
+    /** Cột kỹ thuật created_at: để JPA tự điền khi chưa có giá trị. */
     @PrePersist
     void onPersist() {
         if (createdAt == null) {

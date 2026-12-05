@@ -4,9 +4,10 @@ import com.vrris.pacs.enums.ConflictResolution;
 import jakarta.validation.constraints.NotNull;
 
 /**
- * Khop schema "ConflictResolutionRequest" trong doc/api/openapi.yaml (POST /identity-conflicts/{id}/resolution).
- * manual_value bat buoc khi resolution = MANUAL_EDIT - kiem o service (nghiep vu, khong phai @Valid
- * dinh dang), giong cach dto.request.PatientCreateRequest.socialInsuranceNo dang lam voi nghi trung BHXH.
+ * Body xử lý một bản ghi lệch dữ liệu.
+ *
+ * manual_value bắt buộc khi chọn cách nhập tay; điều kiện này kiểm ở tầng service vì là luật nghiệp
+ * vụ, không phải kiểm định dạng.
  */
 public record ConflictResolutionRequest(
         @NotNull ConflictResolution resolution,

@@ -9,20 +9,16 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Danh dau method trong service.impl can ghi audit_log (README nguyen tac bat bien: moi hanh vi
- * doc/sua/duyet du lieu benh nhan deu phai ghi audit log). AuditLogAspect doc annotation nay qua
- * AOP, dong bo (da xac nhan 2026-11-05, doc/15-kien-truc-backend.md muc 10) - khong goi tay trong
- * service.
+ * Đánh dấu một method trong tầng service cần ghi audit_log — mọi hành vi đọc, sửa hay duyệt dữ liệu
+ * bệnh nhân đều phải có một dòng log. AuditLogAspect đọc annotation này qua AOP và ghi đồng bộ,
+ * không gọi tay trong service.
  *
- * patientIdArg/entityIdArg: chi so tham so (dem tu 0) chua patient_id/entity_id. Dat -1 (mac dinh)
- * khi method khong co tham so tuong ung - khi do:
+ * patientIdArg và entityIdArg là chỉ số tham số (đếm từ 0) chứa giá trị tương ứng; để -1 khi method
+ * không có tham số đó. Khi đó:
  * <ul>
- *   <li>patient_id: service PHAI goi {@code AuditContext.recordPatientId(...)}; neu khong goi thi
- *       cot nay la NULL. Tu 2026-12-05 AuditLogAspect khong con suy luan patient_id bang reflection
- *       (doc thuoc tinh "patientId" cua gia tri tra ve / cua cac tham so) - xem Javadoc
- *       AuditLogAspect.resolvePatientId de biet vi sao.</li>
- *   <li>entity_id: aspect con lay tu {@code AuditContext.recordEntityId(...)} hoac thuoc tinh
- *       entityId/studyId/id cua gia tri tra ve.</li>
+ *   <li>patient_id: service PHẢI tự khai báo qua AuditContext, nếu không cột này sẽ là NULL. Aspect
+ *       KHÔNG suy luận patient_id bằng reflection — xem javadoc của AuditLogAspect để biết vì sao.</li>
+ *   <li>entity_id: aspect còn lấy được từ AuditContext hoặc từ thuộc tính của giá trị trả về.</li>
  * </ul>
  */
 @Target(ElementType.METHOD)
@@ -33,9 +29,9 @@ public @interface Audited {
 
     AuditEntityType entityType();
 
-    /** Chi so tham so chua patient_id (kieu Long/Number); -1 = khong co -> dung AuditContext. */
+    /** Chỉ số tham số chứa id bệnh nhân; -1 nghĩa là không có, khi đó phải dùng AuditContext. */
     int patientIdArg() default -1;
 
-    /** Chi so tham so chua entity_id (kieu Long/Number); -1 = khong co. */
+    /** Chỉ số tham số chứa id đối tượng; -1 nghĩa là không có. */
     int entityIdArg() default -1;
 }

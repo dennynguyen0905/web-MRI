@@ -1,23 +1,23 @@
 package com.vrris.pacs.enums;
 
-// Phân quyền
+/** Năm vai trò người dùng của hệ thống. */
 public enum UserRole {
-    ADMIN,        // 0
-    CLINICIAN,    // 1
-    TECHNICIAN,   // 2
-    RADIOLOGIST,  // 3
-    APPROVER      // 4
+    ADMIN,
+    CLINICIAN,
+    TECHNICIAN,
+    RADIOLOGIST,
+    APPROVER
     ;
 
-    /** Tien to Spring Security gan truoc ma vai tro (ROLE_ADMIN...). */
+    /** Tiền tố Spring Security gắn trước mã vai trò. */
     public static final String AUTHORITY_PREFIX = "ROLE_";
 
-    /** Ten authority Spring Security tuong ung, vi du "ROLE_ADMIN". */
+    /** Tên authority Spring Security tương ứng, ví dụ "ROLE_ADMIN". */
     public String authority() {
         return AUTHORITY_PREFIX + name();
     }
 
-    /** Doi authority ("ROLE_ADMIN") ve enum; null khi khong phai mot trong 5 vai tro. */
+    /** Đổi authority ("ROLE_ADMIN") về enum; trả null nếu không phải một trong năm vai trò. */
     public static UserRole fromAuthority(String authority) {
         if (authority == null || !authority.startsWith(AUTHORITY_PREFIX)) {
             return null;

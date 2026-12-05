@@ -1,12 +1,9 @@
 package com.vrris.pacs.enums;
 
-/**
- * Khop cot "identity_conflict.resolution" (doc/04-his-ris-reconciliation.md muc 2,
- * database/migrations/V5__audit_and_conflict.sql).
- */
+/** Cách xử lý một bản ghi lệch dữ liệu HIS/RIS (cột identity_conflict.resolution). */
 public enum ConflictResolution {
-    PENDING,      // 0
-    KEEP_RIS,     // 1
-    TAKE_HIS,     // 2
-    MANUAL_EDIT   // 3
+    PENDING,
+    KEEP_RIS,
+    TAKE_HIS,
+    MANUAL_EDIT
 }

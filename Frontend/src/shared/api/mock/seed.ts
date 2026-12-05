@@ -62,7 +62,7 @@ export const SERVICE_ITEMS: ServiceItemDto[] = [
 ]
 
 /**
- * Dữ liệu hư cấu — 30 bệnh nhân, 33 ca chụp đủ 7 trạng thái (APPROVED 9, READ 3, APPROVING 3, READING 3, UNREAD 6, SCHEDULED 7, CANCELLED 2).
+ * Dữ liệu hư cấu — 33 bệnh nhân, 36 ca chụp đủ 7 trạng thái (APPROVED 10, READ 3, APPROVING 3, READING 3, UNREAD 7, SCHEDULED 8, CANCELLED 2).
  * Cố ý đủ 4 trường hợp `dob_precision` (DAY, MONTH, YEAR và không có ngày sinh) để kiểm cột Tuổi (`doc/12` TC-09).
  * Họ tên, số điện thoại, số BHXH, mã bệnh nhân là tổ hợp ngẫu nhiên đúng định dạng, không thuộc người thật nào.
  */
@@ -97,6 +97,9 @@ export const PATIENTS: PatientDto[] = [
   { id: 28, patient_code: 'BN2609051', his_patient_id: null, full_name: 'Mai Thị Phương Thảo', date_of_birth: '2003-07-14', dob_precision: 'DAY', gender: 'F', social_insurance_no: 'HC2484185066365', phone: '0944069336', address: 'Số 25 đường Ông Ích Khiêm, phường Thuận Phước, quận Hải Châu, Đà Nẵng', health_check_code: null },
   { id: 29, patient_code: 'BN2609079', his_patient_id: null, full_name: 'Châu Văn Tài', date_of_birth: '1990-02-14', dob_precision: 'DAY', gender: 'M', social_insurance_no: 'HT4927675046001', phone: '0772902213', address: 'Số 9 đường Mậu Thân, phường An Hòa, quận Ninh Kiều, Cần Thơ', health_check_code: null },
   { id: 30, patient_code: 'BN2609088', his_patient_id: null, full_name: 'Kiều Minh Tâm', date_of_birth: '1993-08-08', dob_precision: 'DAY', gender: 'M', social_insurance_no: null, phone: '0353636187', address: 'Số 6 ngõ 82 phố Chùa Láng, phường Láng Thượng, quận Đống Đa, Hà Nội', health_check_code: null },
+  { id: 31, patient_code: 'BN2609150', his_patient_id: null, full_name: 'Lê Văn Cường', date_of_birth: '1961-10-04', dob_precision: 'DAY', gender: 'M', social_insurance_no: 'HT4019058269723', phone: '0376522160', address: 'Số 22 ngõ 185 phố Chùa Bộc, phường Quang Trung, quận Đống Đa, Hà Nội', health_check_code: null },
+  { id: 32, patient_code: 'BN2609187', his_patient_id: null, full_name: 'Ngô Thị Mỹ Linh', date_of_birth: '1987-03-11', dob_precision: 'DAY', gender: 'F', social_insurance_no: 'GD4799081169832', phone: '0709633907', address: '56/3 đường Lý Thường Kiệt, phường 7, quận Tân Bình, TP. Hồ Chí Minh', health_check_code: null },
+  { id: 33, patient_code: 'BN2609216', his_patient_id: null, full_name: 'Bùi Văn Tiến', date_of_birth: '1978-06-25', dob_precision: 'DAY', gender: 'M', social_insurance_no: 'HT2388263064983', phone: '0883707672', address: 'Số 18 đường Trần Phú, phường Ba Đình, thành phố Thanh Hóa, tỉnh Thanh Hóa', health_check_code: null },
 ]
 
 /** `ordering_doctor_name` của đơn 4 và `his_order_id` 5 đơn đã áp đúng V8 (giữ nguyên ở V13). */
@@ -131,6 +134,9 @@ export const IMAGING_ORDERS: ImagingOrderDto[] = [
   { id: 28, order_code: 'PH20261204001', patient_id: 28, visit_code: 'VV261204001', source: 'MANUAL', his_order_id: null, sync_status: 'NOT_SYNCED', ordering_department_id: 7, ordering_doctor_name: 'ThS.BS Lê Thị Kim Ngân', patient_class: 'OUTPATIENT', room: null, bed: null, clinical_diagnosis: 'Đau nửa đầu, loại trừ tổn thương nội sọ', ordered_at: '2026-12-04T01:15:00Z' },
   { id: 29, order_code: 'PH20261204002', patient_id: 29, visit_code: 'VV261204002', source: 'MANUAL', his_order_id: null, sync_status: 'NOT_SYNCED', ordering_department_id: 8, ordering_doctor_name: 'BS. Đặng Thanh Tùng', patient_class: 'OUTPATIENT', room: null, bed: null, clinical_diagnosis: 'Đau thắt lưng, theo dõi thoái hóa cột sống / thoát vị đĩa đệm', ordered_at: '2026-12-04T02:00:00Z' },
   { id: 30, order_code: 'PH20261204003', patient_id: 30, visit_code: 'VV261204003', source: 'MANUAL', his_order_id: null, sync_status: 'NOT_SYNCED', ordering_department_id: 7, ordering_doctor_name: 'BS.CKII Nguyễn Thị Thu Hà', patient_class: 'OUTPATIENT', room: null, bed: null, clinical_diagnosis: 'Tầm soát bệnh gan mật, theo dõi gan nhiễm mỡ', ordered_at: '2026-12-04T02:40:00Z' },
+  { id: 31, order_code: 'PH20261203003', patient_id: 31, visit_code: 'VV261203003', source: 'MANUAL', his_order_id: null, sync_status: 'NOT_SYNCED', ordering_department_id: 7, ordering_doctor_name: 'BS. Trần Quốc Bảo', patient_class: 'INPATIENT', room: '204', bed: '204.2', clinical_diagnosis: 'Viêm phổi', ordered_at: '2026-12-03T06:30:00Z' },
+  { id: 32, order_code: 'PH20261203004', patient_id: 32, visit_code: 'VV261203004', source: 'MANUAL', his_order_id: null, sync_status: 'NOT_SYNCED', ordering_department_id: 6, ordering_doctor_name: 'BS. Phạm Văn Đức', patient_class: 'INPATIENT', room: '102', bed: '102.2', clinical_diagnosis: 'Đau hạ sườn phải kéo dài, nằm theo dõi, nghi sỏi túi mật', ordered_at: '2026-12-03T08:45:00Z' },
+  { id: 33, order_code: 'PH20261204004', patient_id: 33, visit_code: 'VV261204004', source: 'MANUAL', his_order_id: null, sync_status: 'NOT_SYNCED', ordering_department_id: 8, ordering_doctor_name: 'BS. Đặng Thanh Tùng', patient_class: 'INPATIENT', room: '302', bed: '302.1', clinical_diagnosis: 'Đau thắt lưng cấp, nằm viện theo dõi, nghi thoát vị đĩa đệm', ordered_at: '2026-12-04T02:15:00Z' },
 ]
 
 /**
@@ -172,6 +178,9 @@ export const STUDIES: StudyDto[] = [
   { id: 31, accession_number: '2026120500001', order_id: 28, service_item_id: 5, device_id: 3, status: 'SCHEDULED', study_instance_uid: null, scheduled_at: '2026-12-05T02:00:00Z', started_at: null, completed_at: null, due_at: null, performed_by: null, reading_user: null, approving_user: null },
   { id: 32, accession_number: '2026120400001', order_id: 29, service_item_id: 2, device_id: 1, status: 'SCHEDULED', study_instance_uid: null, scheduled_at: '2026-12-04T07:00:00Z', started_at: null, completed_at: null, due_at: null, performed_by: null, reading_user: null, approving_user: null },
   { id: 33, accession_number: '2026120500002', order_id: 30, service_item_id: 6, device_id: 4, status: 'SCHEDULED', study_instance_uid: null, scheduled_at: '2026-12-05T01:30:00Z', started_at: null, completed_at: null, due_at: null, performed_by: null, reading_user: null, approving_user: null },
+  { id: 34, accession_number: '2026120300003', order_id: 31, service_item_id: 1, device_id: 1, status: 'UNREAD', study_instance_uid: '1.2.826.0.1.3680043.8.498.10000025', scheduled_at: '2026-12-03T07:10:00Z', started_at: '2026-12-03T07:20:00Z', completed_at: '2026-12-03T07:30:00Z', due_at: null, performed_by: userRef(3), reading_user: null, approving_user: null },
+  { id: 35, accession_number: '2026120300004', order_id: 32, service_item_id: 6, device_id: 4, status: 'APPROVED', study_instance_uid: '1.2.826.0.1.3680043.8.498.10000026', scheduled_at: '2026-12-03T09:25:00Z', started_at: '2026-12-03T09:35:00Z', completed_at: '2026-12-03T09:55:00Z', due_at: null, performed_by: userRef(3), reading_user: userRef(4), approving_user: userRef(5) },
+  { id: 36, accession_number: '2026120500003', order_id: 33, service_item_id: 2, device_id: 1, status: 'SCHEDULED', study_instance_uid: null, scheduled_at: '2026-12-05T08:00:00Z', started_at: null, completed_at: null, due_at: null, performed_by: null, reading_user: null, approving_user: null },
 ]
 
 export const REPORTS: ReportDto[] = [
@@ -193,6 +202,7 @@ export const REPORTS: ReportDto[] = [
   { id: 16, study_id: 26, version: 1, status: 'FINAL', origin: 'MANUAL', technique: 'Chụp MRI sọ não 1.5T các chuỗi xung T1, T2, FLAIR, DWI.', findings: 'Một vài ổ tăng tín hiệu nhỏ trên T2 và FLAIR ở chất trắng dưới vỏ và quanh não thất hai bên, không hạn chế khuếch tán. Hệ thống não thất cân đối. Không thấy khối choán chỗ. Các mạch máu lớn còn tín hiệu dòng chảy.', diagnosis: 'Tổn thương chất trắng dạng vi mạch.', conclusion: 'Các ổ tăng tín hiệu chất trắng dưới vỏ, hướng tới tổn thương vi mạch mạn tính.', recommendation: 'Kiểm soát yếu tố nguy cơ tim mạch, theo dõi lâm sàng.', created_by: userRef(6), created_at: '2026-12-01T04:45:00Z', approved_by: null, approved_at: null },
   { id: 17, study_id: 27, version: 1, status: 'DRAFT', origin: 'AI_DRAFT', technique: 'Chụp MRI sọ não 1.5T các chuỗi xung T1, T2, FLAIR, DWI.', findings: 'Nhu mô não hai bán cầu và tiểu não không thấy tổn thương khu trú. Chuỗi khuếch tán không thấy vùng hạn chế khuếch tán. Hệ thống não thất cân đối, không giãn. Không thấy khối choán chỗ. Các xoang tĩnh mạch và mạch máu lớn còn tín hiệu dòng chảy.', diagnosis: 'Chưa phát hiện bất thường trên MRI sọ não.', conclusion: 'Chưa thấy tổn thương nhu mô não trên MRI sọ não.', recommendation: 'Theo dõi lâm sàng.', created_by: userRef(4), created_at: '2026-12-02T03:20:00Z', approved_by: null, approved_at: null },
   { id: 18, study_id: 28, version: 1, status: 'DRAFT', origin: 'MANUAL', technique: 'Chụp CT sọ não không tiêm thuốc cản quang, độ dày lát cắt 5 mm.', findings: 'Nhu mô não hai bán cầu, thân não và tiểu não không thấy vùng thay đổi tỷ trọng bất thường. Hệ thống não thất và các rãnh cuống não không giãn, đường giữa không lệch. Không thấy tụ máu trong và ngoài trục. Xương sọ không thấy đường gãy.', diagnosis: null, conclusion: null, recommendation: null, created_by: userRef(6), created_at: '2026-12-02T06:10:00Z', approved_by: null, approved_at: null },
+  { id: 19, study_id: 35, version: 1, status: 'APPROVED', origin: 'MANUAL', technique: 'Siêu âm ổ bụng tổng quát, đầu dò convex 3,5 MHz.', findings: 'Gan kích thước bình thường, cấu trúc echo đồng nhất. Túi mật căng, thành dày 2 mm, trong lòng có 2 sỏi, sỏi lớn nhất 11 mm kèm bóng cản. Đường mật trong và ngoài gan không giãn, ống mật chủ 5 mm. Tụy, lách và hai thận không thấy bất thường. Không có dịch tự do ổ bụng.', diagnosis: 'Sỏi túi mật.', conclusion: 'Sỏi túi mật, chưa có dấu hiệu viêm túi mật cấp.', recommendation: 'Khám chuyên khoa tiêu hóa - gan mật hoặc ngoại tổng hợp để tư vấn điều trị.', created_by: userRef(4), created_at: '2026-12-03T11:05:00Z', approved_by: userRef(5), approved_at: '2026-12-03T11:50:00Z' },
 ]
 
 export const STATUS_HISTORY: StatusHistoryEntryDto[] = [
@@ -309,6 +319,15 @@ export const STATUS_HISTORY: StatusHistoryEntryDto[] = [
   { id: 111, study_id: 31, from_status: null, to_status: 'SCHEDULED', changed_by: userRef(3), changed_at: '2026-12-04T01:15:00Z', reason: null, note: null },
   { id: 112, study_id: 32, from_status: null, to_status: 'SCHEDULED', changed_by: userRef(3), changed_at: '2026-12-04T02:00:00Z', reason: null, note: null },
   { id: 113, study_id: 33, from_status: null, to_status: 'SCHEDULED', changed_by: userRef(3), changed_at: '2026-12-04T02:40:00Z', reason: null, note: null },
+  { id: 114, study_id: 34, from_status: null, to_status: 'SCHEDULED', changed_by: userRef(2), changed_at: '2026-12-03T06:30:00Z', reason: null, note: null },
+  { id: 115, study_id: 34, from_status: 'SCHEDULED', to_status: 'UNREAD', changed_by: userRef(3), changed_at: '2026-12-03T07:30:00Z', reason: null, note: null },
+  { id: 116, study_id: 35, from_status: null, to_status: 'SCHEDULED', changed_by: userRef(2), changed_at: '2026-12-03T08:45:00Z', reason: null, note: null },
+  { id: 117, study_id: 35, from_status: 'SCHEDULED', to_status: 'UNREAD', changed_by: userRef(3), changed_at: '2026-12-03T09:55:00Z', reason: null, note: null },
+  { id: 118, study_id: 35, from_status: 'UNREAD', to_status: 'READING', changed_by: userRef(4), changed_at: '2026-12-03T10:35:00Z', reason: null, note: null },
+  { id: 119, study_id: 35, from_status: 'READING', to_status: 'READ', changed_by: userRef(4), changed_at: '2026-12-03T11:05:00Z', reason: null, note: null },
+  { id: 120, study_id: 35, from_status: 'READ', to_status: 'APPROVING', changed_by: userRef(5), changed_at: '2026-12-03T11:25:00Z', reason: null, note: null },
+  { id: 121, study_id: 35, from_status: 'APPROVING', to_status: 'APPROVED', changed_by: userRef(5), changed_at: '2026-12-03T11:50:00Z', reason: null, note: null },
+  { id: 122, study_id: 36, from_status: null, to_status: 'SCHEDULED', changed_by: userRef(3), changed_at: '2026-12-04T02:15:00Z', reason: null, note: null },
 ]
 
 /**
@@ -1239,6 +1258,97 @@ export const CLINICAL_SNAPSHOTS: Record<number, ClinicalPayload> = {
     ],
     surgery: [],
   },
+  31: {
+    overview: {
+      'Lý do khám': 'Sốt cao, ho, khó thở',
+      'Bệnh sử': 'Sốt cao 39 độ C 3 ngày, ho đờm vàng, đau ngực kiểu màng phổi, thở nhanh. Đã dùng thuốc hạ sốt tại nhà.',
+      'Tiền sử': 'Chưa ghi nhận bệnh mạn tính. Tiêm phòng cúm chưa đầy đủ.',
+      'Dị ứng': 'Chưa ghi nhận dị ứng thuốc',
+      'Huyết áp': '116/72 mmHg',
+      'Nhịp tim': '109 lần/phút',
+      'Nhiệt độ': '39 °C',
+      'Nhịp thở': '27 lần/phút',
+      'SpO2': '93%',
+      'Cân nặng / Chiều cao': '69 kg / 176 cm',
+      'Khám lâm sàng': 'Ran nổ đáy phổi phải, rung thanh tăng. Thở nhanh, co kéo nhẹ cơ hô hấp phụ.',
+      'Chẩn đoán phiếu khám': 'Viêm phổi',
+      'Khoa khám': 'Nội tổng hợp',
+      'Hướng xử trí': 'X-quang ngực thẳng, kháng sinh theo kinh nghiệm, theo dõi nhiệt độ và SpO2.',
+    },
+    labs: [
+      { stt: 1, ten: 'Công thức máu: WBC 16,8 G/L; NEUT 86%', trang_thai: 'Tăng' },
+      { stt: 2, ten: 'CRP: 142 mg/L', trang_thai: 'Tăng' },
+      { stt: 3, ten: 'Procalcitonin: 1,8 ng/mL', trang_thai: 'Tăng' },
+      { stt: 4, ten: 'Cấy đờm', trang_thai: 'Chờ kết quả' },
+    ],
+    functional: [],
+    drugs: [
+      { ten: 'Ceftriaxon 1 g', so_luong: 10, don_vi: 'lọ' },
+      { ten: 'Azithromycin 500 mg', so_luong: 3, don_vi: 'viên' },
+      { ten: 'Paracetamol 500 mg', so_luong: 20, don_vi: 'viên' },
+    ],
+    surgery: [],
+  },
+  32: {
+    overview: {
+      'Lý do khám': 'Đau bụng vùng hạ sườn phải',
+      'Bệnh sử': 'Đau âm ỉ hạ sườn phải sau bữa ăn nhiều dầu mỡ, lan lên vai phải, kèm đầy bụng, buồn nôn. Không sốt, không vàng da.',
+      'Tiền sử': 'Không có bệnh mạn tính. Chưa phẫu thuật vùng bụng.',
+      'Dị ứng': 'Chưa ghi nhận dị ứng thuốc',
+      'Huyết áp': '118/77 mmHg',
+      'Nhịp tim': '86 lần/phút',
+      'Nhiệt độ': '36,7 °C',
+      'Nhịp thở': '18 lần/phút',
+      'SpO2': '99%',
+      'Cân nặng / Chiều cao': '59 kg / 157 cm',
+      'Khám lâm sàng': 'Bụng mềm, ấn đau nhẹ hạ sườn phải, Murphy âm tính. Gan lách không sờ thấy.',
+      'Chẩn đoán phiếu khám': 'Đau hạ sườn phải kéo dài, nằm theo dõi, nghi sỏi túi mật',
+      'Khoa khám': 'Cấp cứu',
+      'Hướng xử trí': 'Siêu âm ổ bụng, xét nghiệm men gan, hẹn tái khám.',
+    },
+    labs: [
+      { stt: 1, ten: 'Công thức máu: WBC 7,6 G/L; HGB 128 g/L; PLT 268 G/L', trang_thai: 'Bình thường' },
+      { stt: 2, ten: 'AST: 31 U/L; ALT: 36 U/L', trang_thai: 'Bình thường' },
+      { stt: 3, ten: 'Bilirubin toàn phần: 14 µmol/L', trang_thai: 'Bình thường' },
+      { stt: 4, ten: 'Amylase máu: 74 U/L', trang_thai: 'Bình thường' },
+    ],
+    functional: [],
+    drugs: [
+      { ten: 'Drotaverin 40 mg', so_luong: 20, don_vi: 'viên' },
+      { ten: 'Omeprazol 20 mg', so_luong: 14, don_vi: 'viên' },
+    ],
+    surgery: [],
+  },
+  33: {
+    overview: {
+      'Lý do khám': 'Đau lưng lan xuống chân',
+      'Bệnh sử': 'Đau thắt lưng 2 tháng nay, tăng khi cúi và mang vác, lan xuống mông và mặt sau đùi, đau nhiều về đêm. Đã dùng thuốc giảm đau, đỡ ít.',
+      'Tiền sử': 'Làm việc văn phòng, ngồi nhiều. Không chấn thương cột sống trước đây.',
+      'Dị ứng': 'Chưa ghi nhận dị ứng thuốc',
+      'Huyết áp': '122/81 mmHg',
+      'Nhịp tim': '76 lần/phút',
+      'Nhiệt độ': '36,4 °C',
+      'Nhịp thở': '19 lần/phút',
+      'SpO2': '98%',
+      'Cân nặng / Chiều cao': '78 kg / 164 cm',
+      'Khám lâm sàng': 'Cột sống thắt lưng co cứng cơ cạnh sống, hạn chế cúi. Lasègue dương tính bên phải ở 50 độ. Phản xạ gân gót hai bên đều.',
+      'Chẩn đoán phiếu khám': 'Đau thắt lưng cấp, nằm viện theo dõi, nghi thoát vị đĩa đệm',
+      'Khoa khám': 'Ngoại tổng hợp',
+      'Hướng xử trí': 'Chụp X-quang cột sống thắt lưng, thuốc giảm đau kháng viêm, hướng dẫn vật lý trị liệu.',
+    },
+    labs: [
+      { stt: 1, ten: 'Công thức máu: WBC 6,9 G/L; HGB 146 g/L', trang_thai: 'Bình thường' },
+      { stt: 2, ten: 'CRP: 3 mg/L', trang_thai: 'Bình thường' },
+      { stt: 3, ten: 'Acid uric: 392 µmol/L', trang_thai: 'Bình thường' },
+    ],
+    functional: [],
+    drugs: [
+      { ten: 'Meloxicam 7,5 mg', so_luong: 20, don_vi: 'viên' },
+      { ten: 'Eperison 50 mg', so_luong: 30, don_vi: 'viên' },
+      { ten: 'Omeprazol 20 mg', so_luong: 14, don_vi: 'viên' },
+    ],
+    surgery: [],
+  },
 }
 
 /* ------------------------------------------------------- Buồng / giường (V11 + V12) */
@@ -1274,7 +1384,7 @@ export const BEDS: MockBed[] = ROOMS.flatMap((room, roomIndex) =>
     is_active: true,
   })))
 
-/** Bảy bệnh nhân nội trú seed (chỉ định có `patient_class = INPATIENT`) đang nằm đúng giường ghi trong chỉ định. */
+/** Mười bệnh nhân nội trú seed (chỉ định có `patient_class = INPATIENT`) đang nằm đúng giường ghi trong chỉ định. */
 export const BED_ASSIGNMENTS: BedAssignmentDto[] = [
   { id: 1, bed_id: BEDS.find(b => b.code === '201.3')!.id, bed_code: '201.3', room_code: '201', patient_id: 2, visit_code: 'VV261030001', assigned_at: '2026-10-30T00:40:00Z', released_at: null },
   { id: 2, bed_id: BEDS.find(b => b.code === '202.1')!.id, bed_code: '202.1', room_code: '202', patient_id: 3, visit_code: 'VV261030002', assigned_at: '2026-10-30T01:30:00Z', released_at: null },
@@ -1283,6 +1393,9 @@ export const BED_ASSIGNMENTS: BedAssignmentDto[] = [
   { id: 5, bed_id: BEDS.find(b => b.code === '302.3')!.id, bed_code: '302.3', room_code: '302', patient_id: 19, visit_code: 'VV261126001', assigned_at: '2026-11-26T02:20:00Z', released_at: null },
   { id: 6, bed_id: BEDS.find(b => b.code === '101.4')!.id, bed_code: '101.4', room_code: '101', patient_id: 21, visit_code: 'VV261130001', assigned_at: '2026-11-30T00:30:00Z', released_at: null },
   { id: 7, bed_id: BEDS.find(b => b.code === '202.3')!.id, bed_code: '202.3', room_code: '202', patient_id: 24, visit_code: 'VV261202001', assigned_at: '2026-12-02T01:00:00Z', released_at: null },
+  { id: 8, bed_id: BEDS.find(b => b.code === '204.2')!.id, bed_code: '204.2', room_code: '204', patient_id: 31, visit_code: 'VV261203003', assigned_at: '2026-12-03T06:30:00Z', released_at: null },
+  { id: 9, bed_id: BEDS.find(b => b.code === '102.2')!.id, bed_code: '102.2', room_code: '102', patient_id: 32, visit_code: 'VV261203004', assigned_at: '2026-12-03T08:45:00Z', released_at: null },
+  { id: 10, bed_id: BEDS.find(b => b.code === '302.1')!.id, bed_code: '302.1', room_code: '302', patient_id: 33, visit_code: 'VV261204004', assigned_at: '2026-12-04T02:15:00Z', released_at: null },
 ]
 
 for (const a of BED_ASSIGNMENTS) {

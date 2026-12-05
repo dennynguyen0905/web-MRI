@@ -18,13 +18,13 @@ public class ServiceItemServiceImpl implements ServiceItemService {
     private final ServiceItemDao serviceItemDao;
     private final ServiceItemMapper serviceItemMapper;
 
-    // Khởi tạo service với DAO và mapper của danh mục dịch vụ chụp.
+    /** Khởi tạo với DAO và mapper của danh mục dịch vụ chụp. */
     public ServiceItemServiceImpl(ServiceItemDao serviceItemDao, ServiceItemMapper serviceItemMapper) {
         this.serviceItemDao = serviceItemDao;
         this.serviceItemMapper = serviceItemMapper;
     }
 
-    // Lấy danh sách dịch vụ chụp, có thể lọc theo modality.
+    /** Dịch vụ chụp, lọc theo modality khi có; modality sai thì trả lỗi 400. */
     @Override
     @Transactional(readOnly = true)
     public List<ServiceItemResponse> listServiceItems(String modality) {

@@ -20,7 +20,7 @@ import static com.vrris.pacs.rest.RestSupport.READ_ROLES;
 
 @RestController
 @RequestMapping("/rooms")
-@Tag(name = "reference-data", description = "Khoa, may, danh muc dich vu, buong, giuong")
+@Tag(name = "reference-data", description = "Khoa, máy, danh mục dịch vụ, buồng, giường")
 public class RoomController {
 
     private final RoomService roomService;
@@ -30,8 +30,8 @@ public class RoomController {
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Danh sach buong (cho dropdown Khoa -> Buong)")
-    @ApiResponse(responseCode = "200", description = "Buong dang dung, kem co is_full")
+    @Operation(summary = "Danh sách buồng theo khoa")
+    @ApiResponse(responseCode = "200", description = "Buồng đang dùng, kèm cờ buồng hết chỗ")
     @PreAuthorize(READ_ROLES)
     public List<RoomResponse> listRooms(
             @RequestParam(name = "department_id", required = false) Long departmentId,
@@ -41,8 +41,8 @@ public class RoomController {
     }
 
     @GetMapping(path = "/{roomId}/beds", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Danh sach giuong cua mot buong (cho dropdown Buong -> Giuong)")
-    @ApiResponse(responseCode = "200", description = "Giuong dang dung, kem co is_occupied")
+    @Operation(summary = "Danh sách giường của một buồng")
+    @ApiResponse(responseCode = "200", description = "Giường đang dùng, kèm cờ giường có người")
     @PreAuthorize(READ_ROLES)
     public List<BedResponse> listBeds(
             @PathVariable Long roomId,

@@ -51,6 +51,7 @@ import static com.vrris.pacs.service.impl.ServiceSupport.parseSort;
 import static com.vrris.pacs.service.impl.ServiceSupport.safePage;
 import static com.vrris.pacs.service.impl.ServiceSupport.safePageSize;
 
+/** Tra cứu, tạo, sửa chỉ định chụp và đọc dữ liệu lâm sàng kèm theo. */
 @Service
 public class ImagingOrderServiceImpl implements ImagingOrderService {
 
@@ -72,7 +73,7 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
     private final BedAssignmentService bedAssignmentService;
     private final Clock clock;
 
-    // Khởi tạo service với các DAO/mapper/service liên quan đến chỉ định chụp.
+    /** Khởi tạo với các DAO, mapper và service liên quan đến chỉ định chụp. */
     public ImagingOrderServiceImpl(ImagingOrderDao imagingOrderDao, PatientDao patientDao,
                                     DepartmentDao departmentDao, ImagingOrderMapper imagingOrderMapper,
                                     StudyService studyService, ClinicalSnapshotDao clinicalSnapshotDao,
@@ -92,7 +93,7 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
         this.clock = clock;
     }
 
-    // Tra cứu danh sách chỉ định chụp theo bệnh nhân/mã phiếu/mã LSVV, có phân trang và sắp xếp.
+    /** Tra cứu chỉ định theo bệnh nhân, mã phiếu, mã lần khám; có phân trang và sắp xếp. */
     @Override
     @Transactional(readOnly = true)
     @Audited(action = AuditAction.READ, entityType = AuditEntityType.IMAGING_ORDER)
@@ -111,18 +112,23 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
         return new ImagingOrderPageResponse(resolvedPage, resolvedPageSize, result.total(), items);
     }
 
-    // Lấy chi tiết một chỉ định chụp theo id, kèm danh sách ca chụp con.
+    /** Chi tiết một chỉ định, kèm danh sách ca chụp con. */
     @Override
     @Transactional(readOnly = true)
     @Audited(action = AuditAction.READ, entityType = AuditEntityType.IMAGING_ORDER)
     public ImagingOrderResponse getById(Long id) {
         ImagingOrder order = findOrThrow(id);
-        // audit_log.patient_id: khai bao ro, khong de AuditLogAspect suy ra tu DTO tra ve.
+        // Khai báo rõ patient_id cho audit, không để aspect tự suy ra.
         AuditContext.recordPatientId(order.getPatientId());
         return toResponseWithStudies(order);
     }
 
-    // Tạo chỉ định chụp mới (sinh order_code nguyên tử qua daily_sequence), đồng thời tạo các ca chụp con kèm theo.
+    /**
+     * Tạo chỉ định mới cùng các ca chụp con, trong một giao dịch.
+     *
+     * order_code được cấp nguyên tử. Nếu chỉ định có chọn buồng và giường thì xếp bệnh nhân vào giường
+     * trước khi lưu, nên chỉ định và vị trí giường không bao giờ lệch nhau.
+     */
     @Override
     @Transactional
     @Audited(action = AuditAction.CREATE, entityType = AuditEntityType.IMAGING_ORDER)
@@ -134,7 +140,7 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
         validateDepartment(request.orderingDepartmentId());
         AuditContext.recordPatientId(request.patientId());
 
-        // Buồng/giường phải nằm trong danh mục (doc/17): kiểm đúng quy tắc đặt tên, thuộc khoa chỉ định,
+        // Buồng và giường phải nằm trong danh mục: kiểm đúng quy tắc đặt tên, thuộc khoa chỉ định,
         // rồi xếp bệnh nhân vào giường. Bỏ trống cả hai thì không đụng tới bed_assignment.
         String room = blankToNull(request.room());
         String bed = blankToNull(request.bed());
@@ -160,7 +166,7 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
         return imagingOrderMapper.toResponse(saved, studies);
     }
 
-    // Cập nhật thông tin chỉ định chụp (khoa chỉ định, bác sĩ, chẩn đoán lâm sàng...).
+    /** Sửa chỉ định: khoa chỉ định, bác sĩ, chẩn đoán lâm sàng, buồng/giường, loại bệnh nhân. */
     @Override
     @Transactional
     @Audited(action = AuditAction.UPDATE, entityType = AuditEntityType.IMAGING_ORDER)
@@ -174,7 +180,7 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
         // PATCH bỏ qua trường null nên không xóa được buồng/giường bằng cách gửi null (muốn trả giường
         // mà vẫn nội trú dùng POST /beds/{id}/release). Gửi giường mới = chuyển giường; chỉ gửi giường
         // (không gửi buồng) nghĩa là đổi giường trong buồng hiện tại. Chuyển sang NGOẠI TRÚ thì giường
-        // được trả và buồng/giường trên chỉ định bị xóa (xem bên dưới, doc/17 mục 4.1).
+        // được trả và buồng/giường trên chỉ định bị xóa (xem bên dưới).
         String newRoom = blankToNull(request.room());
         String newBed = blankToNull(request.bed());
         if (newRoom != null || newBed != null) {
@@ -205,13 +211,13 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
         return toResponseWithStudies(imagingOrderDao.save(order));
     }
 
-    // Lấy dữ liệu lâm sàng (clinical_snapshot) của một chỉ định chụp; chặn CLINICIAN xem chỉ định không phải của mình.
+    /** Dữ liệu lâm sàng của một chỉ định; chặn CLINICIAN xem chỉ định không phải do mình chỉ định. */
     @Override
     @Transactional(readOnly = true)
     @Audited(action = AuditAction.READ, entityType = AuditEntityType.CLINICAL_SNAPSHOT, entityIdArg = 0)
     public ClinicalSnapshotResponse getClinicalSnapshot(Long orderId) {
         ImagingOrder order = findOrThrow(orderId);
-        // Doc thong tin lam sang cua benh nhan -> audit_log.patient_id phai co (nguyen tac bat bien).
+        // Đọc thông tin lâm sàng của bệnh nhân, nên audit_log.patient_id bắt buộc phải có.
         AuditContext.recordPatientId(order.getPatientId());
         enforceClinicianScope(order);
 
@@ -223,7 +229,7 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
                 snapshot.getOrderId(), snapshot.getSource(), snapshot.getFetchedAt(), readPayload(snapshot));
     }
 
-    // Kiểm tra khoa chỉ định có tồn tại không, báo lỗi 422 nếu không tìm thấy.
+    /** Kiểm khoa chỉ định có tồn tại; không có thì trả 422. */
     private void validateDepartment(Long departmentId) {
         if (departmentDao.findById(departmentId).isEmpty()) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "IMAGING_ORDER_DEPARTMENT_NOT_FOUND",
@@ -231,7 +237,7 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
         }
     }
 
-    // Nếu người gọi là CLINICIAN thì chỉ cho xem chỉ định do chính bác sĩ đó chỉ định, báo lỗi 403 nếu không khớp.
+    /** Nếu người gọi là CLINICIAN thì chỉ cho xem chỉ định do chính họ chỉ định, không khớp thì 403. */
     private void enforceClinicianScope(ImagingOrder order) {
         if (!hasAuthority(currentAuth(), UserRole.CLINICIAN.authority())) {
             return;
@@ -243,7 +249,7 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
         }
     }
 
-    // Parse payload JSON của clinical_snapshot, báo lỗi 500 nếu dữ liệu lưu không phải JSON hợp lệ.
+    /** Parse payload JSON của dữ liệu lâm sàng; dữ liệu lưu không phải JSON hợp lệ thì trả 500. */
     private JsonNode readPayload(ClinicalSnapshot snapshot) {
         try {
             return objectMapper.readTree(snapshot.getPayload());
@@ -253,23 +259,23 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
         }
     }
 
-    // Tìm chỉ định chụp theo id, báo lỗi 404 nếu không tồn tại.
+    /** Tìm chỉ định theo id; không có thì trả 404. */
     private ImagingOrder findOrThrow(Long id) {
         return imagingOrderDao.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "IMAGING_ORDER_NOT_FOUND",
                         "Khong tim thay chi dinh id=" + id));
     }
 
-    // Chuyển chỉ định chụp sang DTO kèm danh sách ca chụp con lấy từ StudyService.
+    /** Map chỉ định sang DTO kèm danh sách ca chụp con. */
     private ImagingOrderResponse toResponseWithStudies(ImagingOrder order) {
         return imagingOrderMapper.toResponse(order, studyService.listByOrderId(order.getId()));
     }
 
     /**
-     * Cap order_code nguyen tu qua bang daily_sequence (V9); bo qua so da bi dung (du lieu tao sau
-     * khi migration khoi tao sequence) thay vi de UNIQUE uk_imaging_order_code vo -> 500.
+     * Cấp order_code kế tiếp của ngày.
+     *
+     * Bỏ qua số đã bị dùng thay vì để ràng buộc UNIQUE vỡ thành lỗi 500. Hết số trong ngày thì trả 409.
      */
-    // Cấp order_code kế tiếp theo ngày, bỏ qua số đã bị dùng trước đó để tránh vi phạm UNIQUE.
     private String nextOrderCode(LocalDate date) {
         String key = OrderCodeGenerator.sequenceKey(date);
         while (true) {

@@ -8,11 +8,12 @@ import java.util.Optional;
 public interface DepartmentDao extends BaseDao<Department, Long> {
 
     /**
-     * Cay khoa -> nhom: cha (parent_id NULL) truoc, roi theo sort_order, id.
-     * Tren MySQL, ORDER BY ... ASC dua NULL len truoc nen khoa goc (KHOA) luon o truoc nhom con (NHOM).
+     * Cây khoa rồi tới nhóm: khoa gốc trước, sau đó theo thứ tự sắp xếp rồi id.
+     *
+     * MySQL đưa giá trị NULL lên trước khi sắp tăng dần, nên khoa gốc luôn đứng trước nhóm con của nó.
      */
     List<Department> findActiveOrderedByTree();
 
-    /** Khoa DANG DUNG theo ma (department.code, khong phan biet hoa thuong); rong khi khong co. */
+    /** Khoa ĐANG DÙNG theo mã, không phân biệt hoa thường; trả rỗng khi không có. */
     Optional<Department> findActiveByCode(String code);
 }

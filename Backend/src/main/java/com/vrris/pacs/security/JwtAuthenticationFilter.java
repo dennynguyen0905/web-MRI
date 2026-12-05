@@ -20,9 +20,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Doc Bearer token, dat Authentication vao SecurityContext neu token hop le. Khong co token hoac
- * token khong hop le -> khong dat Authentication, de SecurityConfig.anyRequest().authenticated()
- * tra 401 (xem security.RestAuthenticationEntryPoint).
+ * Đọc Bearer token của request và đặt thông tin xác thực vào SecurityContext nếu token hợp lệ.
+ *
+ * Không có token hoặc token không hợp lệ thì KHÔNG đặt gì, để cấu hình bảo mật trả về 401.
  */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {

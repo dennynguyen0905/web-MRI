@@ -1,8 +1,6 @@
 package com.vrris.pacs.dto.response;
 
-/**
- * Tham chieu nguoi dung rut gon (UserRef trong doc/api/openapi.yaml va Frontend/src/shared/api/dto.ts).
- */
+/** Tham chiếu người dùng rút gọn, dùng trong các response có kèm người thực hiện. */
 public record UserRefResponse(
         Long id,
         String username,

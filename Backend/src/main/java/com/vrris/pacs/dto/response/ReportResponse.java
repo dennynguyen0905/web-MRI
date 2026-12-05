@@ -5,12 +5,7 @@ import com.vrris.pacs.enums.ReportStatus;
 
 import java.time.LocalDateTime;
 
-/**
- * Khop phan lon schema "Report" trong doc/api/openapi.yaml, TRU created_by/approved_by: schema goc
- * tra ve UserRef (join app_user), nhung model.AppUser chua co trong codebase nay - tra id tho
- * (createdByUserId/approvedByUserId), giong cach dto.response.StudyResponse dang lam voi
- * performedByUserId/readingUserId/approvingUserId.
- */
+/** Một phiên bản báo cáo. Người tạo và người duyệt trả về id thô, không join ra thông tin người dùng. */
 public record ReportResponse(
         Long id,
         Long studyId,

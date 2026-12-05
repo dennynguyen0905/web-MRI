@@ -1,11 +1,13 @@
 package com.vrris.pacs.enums;
 
 /**
- * Khop cot "patient.dob_precision" (doc/02-erd.md muc 4.2): HIS tuyen duoi thuong chi co nam sinh,
- * can biet date_of_birth duoc luu chinh xac toi muc nao de tinh tuoi dung (rule.AgeCalculator).
+ * Ngày sinh được biết chính xác tới mức nào (cột patient.dob_precision).
+ *
+ * HIS tuyến dưới thường chỉ có năm sinh, nên phải lưu độ chính xác để tính tuổi đúng
+ * (xem AgeCalculator) thay vì hiển thị một con số sai.
  */
 public enum DobPrecision {
-    DAY,    // 0
-    MONTH,  // 1
-    YEAR    // 2
+    DAY,
+    MONTH,
+    YEAR
 }
