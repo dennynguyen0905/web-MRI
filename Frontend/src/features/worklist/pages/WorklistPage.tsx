@@ -528,6 +528,8 @@ export function WorklistPage() {
         user={user}
         // Mở từ panel bên phải thì đã biết bệnh nhân -> hiện thẳng hồ sơ, không bắt gõ lại.
         patient={modal === 'ADD_FOR_PATIENT' ? (selected?.patient ?? null) : null}
+        // Thêm chỉ định vào ca đang chọn thì dùng lại đúng mã LSVV của ca đó.
+        visitCode={modal === 'ADD_FOR_PATIENT' ? (selected?.order.visitCode ?? null) : null}
         onCreated={refresh}
       />
       <UpdateStudyModal

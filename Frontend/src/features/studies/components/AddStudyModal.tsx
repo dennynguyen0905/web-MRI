@@ -30,12 +30,17 @@ import { createImagingOrder, createPatient, searchPatients, updatePatient } from
  * 3. **Bỏ dòng "Còn thiếu: …" mờ ở chân hộp thoại.** Nút "Tạo mới" luôn bấm được; thiếu trường thì
  *    hiện thông báo ở góc trên bên phải (`shared/ui/Toast`) nói rõ lý do chưa hoàn thành được.
  */
-export function AddStudyModal({ open, onClose, user, patient = null, onCreated }: {
+export function AddStudyModal({ open, onClose, user, patient = null, visitCode = null, onCreated }: {
   open: boolean
   onClose: () => void
   user: AppUser
   /** Bệnh nhân đang chọn ở worklist — có khi mở từ "Thêm chỉ định", `null` khi mở từ thanh trên. */
   patient?: Patient | null
+  /**
+   * Mã LSVV của ca đang chọn. Thêm chỉ định cho ca đó thì dùng lại đúng mã lần khám này, không
+   * sinh mã mới — nếu không, các chỉ định của cùng một lần vào viện bị tách ra nhiều mã.
+   */
+  visitCode?: string | null
   onCreated: () => void
 }) {
   const reference = useReferenceData()
@@ -244,7 +249,10 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
 
       await createImagingOrder({
         patientId,
-        visitCode: form.visitCode.trim() || null,
+        // Mã LSVV KHÔNG còn do bác sĩ gõ. Thêm chỉ định vào ca đang chọn thì gửi lại đúng mã
+        // lần khám của ca đó; tạo mới hoàn toàn thì gửi `null` để backend tự cấp theo thứ tự
+        // trong ngày (giống mã bệnh nhân).
+        visitCode: visitCode ?? null,
         orderingDepartmentId: Number(form.departmentId),
         orderingDoctorName: form.orderingDoctorName.trim(),
         patientClass: form.patientClass,
@@ -572,7 +580,15 @@ export function AddStudyModal({ open, onClose, user, patient = null, onCreated }
       />
 
       <Row>
-        <Field label="Mã LSVV"><Input value={form.visitCode} onChange={e => set('visitCode', e.target.value)} /></Field>
+        <Field label="Mã LSVV">
+          <ReadOnlyBox
+            value={visitCode}
+            placeholder="Hệ thống tự cấp khi tạo"
+            title={visitCode
+              ? 'Dùng lại mã lần khám của ca đang chọn'
+              : 'Mã lần khám do hệ thống cấp theo thứ tự trong ngày'}
+          />
+        </Field>
         <Field label="Chẩn đoán ban đầu" span={2}>
           <Input value={form.clinicalDiagnosis} onChange={e => set('clinicalDiagnosis', e.target.value)} />
         </Field>
@@ -688,6 +704,34 @@ function PatientCodeBox({ code }: { code: string | null }) {
           <>
             <Lock size={11} className="shrink-0 text-ink-4" />
             <span className="truncate text-ink-4">Tự cấp khi lưu</span>
+          </>
+        )}
+    </div>
+  )
+}
+
+/**
+ * Ô chỉ đọc dùng chung cho các trường hệ thống tự cấp (hiện là mã LSVV).
+ *
+ * `value === null` nghĩa là chưa có mã: sẽ được cấp khi bấm "Tạo mới".
+ */
+function ReadOnlyBox({ value, placeholder, title }: {
+  value: string | null
+  placeholder: string
+  title?: string
+}) {
+  return (
+    <div
+      data-testid="visit-code-box"
+      className="flex h-7 items-center gap-1.5 overflow-hidden rounded-md border border-line bg-line-soft px-2.5 text-[12px]"
+      title={title}
+    >
+      {value
+        ? <span className="truncate font-medium text-ink-2">{value}</span>
+        : (
+          <>
+            <Lock size={11} className="shrink-0 text-ink-4" />
+            <span className="truncate text-ink-4">{placeholder}</span>
           </>
         )}
     </div>
