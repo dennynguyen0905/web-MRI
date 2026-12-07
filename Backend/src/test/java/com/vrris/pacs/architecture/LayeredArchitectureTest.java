@@ -1,18 +1,29 @@
 package com.vrris.pacs.architecture;
 
+import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchRule;
+import com.vrris.pacs.rest.AuthController;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
+
 
 /**
  * R-05 (doc/15-kien-truc-backend.md muc 5): moi luat duoi day = 1 test. Vi pham lam `mvn verify`
@@ -112,6 +123,50 @@ class LayeredArchitectureTest {
         ArchRule rule = classes().that().haveSimpleNameEndingWith("DaoImpl")
                 .should().resideInAPackage(BASE + ".hibernateDao..");
         rule.check(classes);
+    }
+
+    /**
+     * L10 (IN-14, "mac dinh tu choi" o doc/06 muc 1): MOI handler HTTP trong tang rest phai co
+     * @PreAuthorize.
+     *
+     * Vi sao can luat nay: SecurityConfig chi phan biet "co token / khong token"
+     * (anyRequest().authenticated()), con vai tro chan o tung method bang @PreAuthorize. Nghia la
+     * them mot @GetMapping ma quen annotation thi endpoint do mo cho CA NAM vai tro, va khong co
+     * gi bao - mvn verify van xanh. Luat nay bien cai quen do thanh build do.
+     *
+     * Ngoai le duy nhat la AuthController: /auth/login da permitAll o filter chain, con
+     * /auth/logout va /auth/me chi can "da dang nhap" chu khong phan biet vai tro (doc/06 muc 3
+     * cho ca 5 vai tro).
+     */
+    @Test
+    void l10_moi_handler_rest_phai_co_preauthorize() {
+        ArchRule rule = methods().that()
+                .areDeclaredInClassesThat().resideInAPackage(BASE + ".rest..")
+                .and().areDeclaredInClassesThat().areNotAssignableTo(AuthController.class)
+                .and(CodeUnitPredicates.laHandlerHttp())
+                .should().beAnnotatedWith(PreAuthorize.class)
+                .because("thieu @PreAuthorize nghia la endpoint mo cho ca 5 vai tro (doc/06 muc 1: mac dinh tu choi)");
+        rule.check(classes);
+    }
+
+    /** Vi ngu phap cua ArchUnit khong co san "method co mot trong cac annotation nay". */
+    private static final class CodeUnitPredicates {
+        private CodeUnitPredicates() {
+        }
+
+        static DescribedPredicate<JavaMethod> laHandlerHttp() {
+            return new DescribedPredicate<>("la handler HTTP (@GetMapping/@PostMapping/...)") {
+                @Override
+                public boolean test(JavaMethod method) {
+                    return method.isAnnotatedWith(GetMapping.class)
+                            || method.isAnnotatedWith(PostMapping.class)
+                            || method.isAnnotatedWith(PutMapping.class)
+                            || method.isAnnotatedWith(PatchMapping.class)
+                            || method.isAnnotatedWith(DeleteMapping.class)
+                            || method.isAnnotatedWith(RequestMapping.class);
+                }
+            };
+        }
     }
 
     @Test

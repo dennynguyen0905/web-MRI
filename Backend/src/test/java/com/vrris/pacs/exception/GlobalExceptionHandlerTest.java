@@ -7,6 +7,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,6 +16,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -40,6 +45,12 @@ class GlobalExceptionHandlerTest {
 
     @RestController
     static class ThrowingController {
+
+        @GetMapping("/access-denied")
+        void accessDenied() {
+            // Giong het cai ma @PreAuthorize nem khi chan mot vai tro khong du quyen.
+            throw new AccessDeniedException("Access is denied");
+        }
 
         @GetMapping("/data-conflict")
         void dataConflict() {
@@ -78,10 +89,14 @@ class GlobalExceptionHandlerTest {
         }
     }
 
+    /** Su kien audit ma handler phat ra khi 403, gom lai de kiem (RBAC-14). */
+    private final List<Object> publishedEvents = new ArrayList<>();
+
     @BeforeEach
     void setUp() {
+        publishedEvents.clear();
         mockMvc = MockMvcBuilders.standaloneSetup(new ThrowingController())
-                .setControllerAdvice(new GlobalExceptionHandler())
+                .setControllerAdvice(new GlobalExceptionHandler(publishedEvents::add))
                 .build();
     }
 
@@ -161,5 +176,35 @@ class GlobalExceptionHandlerTest {
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
                 .andExpect(content().string(not(containsString("nhay cam"))));
+    }
+
+    /**
+     * RBAC-14 / IN-15: moi lan 403 phai de lai dau vet audit.
+     *
+     * AuditLogAspect chi bat duoc 403 nem tu tang service; 403 do @PreAuthorize dung ngay o
+     * GlobalExceptionHandler nen truoc day KHONG ghi gi ca - "no ky thuat da biet" ghi trong
+     * javadoc cua chinh aspect. Nay handler phat AccessDeniedAuditEvent va
+     * audit.AccessDeniedAuditListener ghi dong audit_log. Test nay khoa phan PHAT su kien (khong
+     * can Docker); phan GHI xuong DB do RbacIntegrationTest kiem (can Testcontainers).
+     */
+    @Test
+    void tu_choi_quyen_tra_403_va_phat_su_kien_audit() throws Exception {
+        mockMvc.perform(get("/access-denied"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        assertThat(publishedEvents).hasSize(1);
+        assertThat(publishedEvents.get(0)).isInstanceOf(AccessDeniedAuditEvent.class);
+        AccessDeniedAuditEvent event = (AccessDeniedAuditEvent) publishedEvents.get(0);
+        assertThat(event.httpMethod()).isEqualTo("GET");
+        assertThat(event.path()).isEqualTo("/access-denied");
+        assertThat(event.errorCode()).isEqualTo("FORBIDDEN");
+    }
+
+    /** Cac loi khac khong duoc sinh ra dong audit ACCESS_DENIED nao. */
+    @Test
+    void loi_khac_khong_phat_su_kien_audit() throws Exception {
+        mockMvc.perform(get("/data-conflict")).andExpect(status().isConflict());
+        assertThat(publishedEvents).isEmpty();
     }
 }
