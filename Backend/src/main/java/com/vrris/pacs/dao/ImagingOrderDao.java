@@ -2,6 +2,7 @@ package com.vrris.pacs.dao;
 
 import com.vrris.pacs.model.ImagingOrder;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -11,6 +12,19 @@ public interface ImagingOrderDao extends BaseDao<ImagingOrder, Long> {
 
     /** Dùng khi cần suy số order_code tiếp theo trong ngày. */
     long countByOrderCodeStartingWith(String prefix);
+
+    Optional<ImagingOrder> findByVisitCode(String visitCode);
+
+    /**
+     * Mã lần khám đang mở trong ngày của một bệnh nhân, nếu có.
+     *
+     * Thêm chỉ định mới cho bệnh nhân đã vào viện trong ngày thì phải gom vào CÙNG một lần khám,
+     * không sinh mã mới — nếu không, các chỉ định của cùng một lần vào viện bị tách ra nhiều mã
+     * LSVV và tra cứu theo lần khám sẽ sót.
+     *
+     * Lấy chỉ định gần nhất theo {@code orderedAt}; bỏ qua chỉ định chưa có visit_code.
+     */
+    Optional<String> findLatestVisitCodeOfPatientOn(Long patientId, LocalDate date);
 
     SearchResult search(SearchCriteria criteria);
 
