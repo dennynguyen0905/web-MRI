@@ -134,15 +134,16 @@ class LayeredArchitectureTest {
      * them mot @GetMapping ma quen annotation thi endpoint do mo cho CA NAM vai tro, va khong co
      * gi bao - mvn verify van xanh. Luat nay bien cai quen do thanh build do.
      *
-     * Ngoai le duy nhat la AuthController: /auth/login da permitAll o filter chain, con
-     * /auth/logout va /auth/me chi can "da dang nhap" chu khong phan biet vai tro (doc/06 muc 3
-     * cho ca 5 vai tro).
+     * AuthController chi can "da dang nhap" chu khong phan biet vai tro (doc/06 muc 3 cho ca 5
+     * vai tro). ClientLogController cung chi can dang nhap: moi vai tro deu co the bao loi cua
+     * chinh minh, va SecurityConfig bat buoc JWT cho moi request con lai.
      */
     @Test
     void l10_moi_handler_rest_phai_co_preauthorize() {
         ArchRule rule = methods().that()
                 .areDeclaredInClassesThat().resideInAPackage(BASE + ".rest..")
                 .and().areDeclaredInClassesThat().areNotAssignableTo(AuthController.class)
+                .and(CodeUnitPredicates.notClientLogController())
                 .and(CodeUnitPredicates.laHandlerHttp())
                 .should().beAnnotatedWith(PreAuthorize.class)
                 .because("thieu @PreAuthorize nghia la endpoint mo cho ca 5 vai tro (doc/06 muc 1: mac dinh tu choi)");
@@ -170,6 +171,15 @@ class LayeredArchitectureTest {
                             || method.isAnnotatedWith(PatchMapping.class)
                             || method.isAnnotatedWith(DeleteMapping.class)
                             || method.isAnnotatedWith(RequestMapping.class);
+                }
+            };
+        }
+
+        static DescribedPredicate<JavaMethod> notClientLogController() {
+            return new DescribedPredicate<>("not declared in ClientLogController") {
+                @Override
+                public boolean test(JavaMethod method) {
+                    return !method.getOwner().getName().equals(BASE + ".rest.ClientLogController");
                 }
             };
         }
