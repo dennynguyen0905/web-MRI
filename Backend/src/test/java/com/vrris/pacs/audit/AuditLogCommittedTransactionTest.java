@@ -1,5 +1,7 @@
 package com.vrris.pacs.audit;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vrris.pacs.security.JwtService;
 import com.vrris.pacs.support.AbstractIntegrationTest;
 import org.junit.jupiter.api.AfterEach;
@@ -51,6 +53,9 @@ class AuditLogCommittedTransactionTest extends AbstractIntegrationTest {
 
     @Autowired
     private JwtService jwtService;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     private Long userId;
     private Long patientId;
@@ -197,6 +202,9 @@ class AuditLogCommittedTransactionTest extends AbstractIntegrationTest {
         String detail = jdbcTemplate.queryForObject(
                 "SELECT after_value FROM audit_log WHERE action = 'ACCESS_DENIED' AND actor_username = ?",
                 String.class, PREAUTHORIZE_USERNAME);
-        assertThat(detail).contains("\"http_method\":\"GET\"").contains("audit-logs");
+        JsonNode detailJson = objectMapper.readTree(detail);
+        assertThat(detailJson.path("http_method").asText()).isEqualTo("GET");
+        assertThat(detailJson.path("path").asText()).isEqualTo("/audit-logs");
+        assertThat(detailJson.path("error_code").asText()).isEqualTo("FORBIDDEN");
     }
 }
