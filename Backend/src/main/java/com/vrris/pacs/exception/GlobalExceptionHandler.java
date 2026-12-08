@@ -3,9 +3,11 @@ package com.vrris.pacs.exception;
 import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import jakarta.persistence.OptimisticLockException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
@@ -41,6 +43,12 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    private final ApplicationEventPublisher events;
+
+    public GlobalExceptionHandler(ApplicationEventPublisher events) {
+        this.events = events;
+    }
+
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ApiError> handleApiException(ApiException ex) {
         if (ex.getStatus().is5xxServerError()) {
@@ -58,10 +66,17 @@ public class GlobalExceptionHandler {
      * và lớp này bắt được trước khi exception tới tầng filter. Vì vậy RestAccessDeniedHandler thực tế
      * không chạy với @PreAuthorize; nó chỉ còn ý nghĩa nếu sau này có luật chặn ở tầng filter.
      * Giữ cả hai, cùng trả một dạng JSON lỗi.
+     *
+     * RBAC-14 / IN-15: mỗi lần 403 phải để lại một dòng audit_log. AuditLogAspect chỉ bắt được 403
+     * ném từ tầng service; 403 do @PreAuthorize dừng ngay tại đây, trước khi vào service, nên phải
+     * ghi từ chỗ này. Phát sự kiện thay vì gọi thẳng tầng audit để không tạo vòng phụ thuộc
+     * exception <-> audit (luật ArchUnit L7) — xem AccessDeniedAuditEvent.
      */
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException ex) {
+    public ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
         log.debug("Access denied: {}", ex.getMessage());
+        events.publishEvent(new AccessDeniedAuditEvent(
+                request.getMethod(), request.getRequestURI(), "FORBIDDEN"));
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ApiError.of("FORBIDDEN", "Khong co quyen truy cap"));
     }
 

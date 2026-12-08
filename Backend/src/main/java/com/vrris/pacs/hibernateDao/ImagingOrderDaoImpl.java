@@ -10,6 +10,7 @@ import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -37,6 +38,30 @@ public class ImagingOrderDaoImpl extends AbstractHibernateDao<ImagingOrder, Long
         Root<ImagingOrder> root = query.from(ImagingOrder.class);
         query.select(cb.count(root)).where(cb.like(root.get("orderCode"), prefix + "%"));
         return entityManager.createQuery(query).getSingleResult();
+    }
+
+    @Override
+    public Optional<ImagingOrder> findByVisitCode(String visitCode) {
+        CriteriaBuilder cb = criteriaBuilder();
+        CriteriaQuery<ImagingOrder> query = cb.createQuery(ImagingOrder.class);
+        Root<ImagingOrder> root = query.from(ImagingOrder.class);
+        query.select(root).where(cb.equal(root.get("visitCode"), visitCode));
+        return entityManager.createQuery(query).setMaxResults(1).getResultStream().findFirst();
+    }
+
+    @Override
+    public Optional<String> findLatestVisitCodeOfPatientOn(Long patientId, LocalDate date) {
+        CriteriaBuilder cb = criteriaBuilder();
+        CriteriaQuery<String> query = cb.createQuery(String.class);
+        Root<ImagingOrder> root = query.from(ImagingOrder.class);
+        query.select(root.get("visitCode"))
+                .where(cb.and(
+                        cb.equal(root.get("patientId"), patientId),
+                        cb.isNotNull(root.get("visitCode")),
+                        cb.greaterThanOrEqualTo(root.get("orderedAt"), date.atStartOfDay()),
+                        cb.lessThan(root.get("orderedAt"), date.plusDays(1).atStartOfDay())))
+                .orderBy(cb.desc(root.get("orderedAt")));
+        return entityManager.createQuery(query).setMaxResults(1).getResultStream().findFirst();
     }
 
     @Override
