@@ -68,6 +68,12 @@ export const Printer = (p: P) => (
 export const Download = (p: P) => (
   <svg {...base(p)}><path d="M12 3v12" /><path d="m7.5 10.5 4.5 4.5 4.5-4.5" /><path d="M4 20h16" /></svg>
 )
+export const Upload = (p: P) => (
+  <svg {...base(p)}><path d="M12 16V4" /><path d="m7.5 8.5 4.5-4.5 4.5 4.5" /><path d="M4 20h16" /></svg>
+)
+export const Image = (p: P) => (
+  <svg {...base(p)}><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="m4.5 17 4.2-4.2a1.6 1.6 0 0 1 2.2 0L16 17.5M14 14l1.6-1.6a1.6 1.6 0 0 1 2.2 0l2.2 2.1" /></svg>
+)
 export const Check = (p: P) => (
   <svg {...base(p)}><path d="m5 12.5 4.5 4.5L19 7" /></svg>
 )

@@ -194,7 +194,105 @@ storescu \
 
 [CHƯA CHỐT] **Chưa kiểm chứng:** lệnh trên là dạng chuẩn của `storescu`, **chưa chạy thử** trong dự án này (Orthanc chưa được dựng — tuần 7). Cú pháp cờ cần đối chiếu lại với bản dcm4che thực dùng. Rủi ro “ảnh DICOM mẫu không tương thích Orthanc/OHIF” đã ghi ở README 7.4, cách giảm là **thử mở 1 study mẫu ngay tuần 4–5**.
 
-### 5.2. Tag Orthanc dùng để nhận diện
+### 5.3. [NHÁP] Đường phụ — tải ảnh lên từ giao diện RIS
+
+Thêm 2026-12-05 cùng nút **"Tải ảnh lên"** ở panel bên phải của worklist (`Frontend/README.md`).
+Đây là **đường phụ**, không thay C-STORE ở mục 5.1: dùng khi máy chụp không nối được PACS, khi nhận
+đĩa/USB từ cơ sở khác, và cho dữ liệu demo của đồ án.
+
+```
+Trình duyệt (KTV)                RIS backend                      PACS (Orthanc)
+     │  multipart/form-data           │                                  │
+     ├──  POST /studies/{id}/images ─▶│                                  │
+     │                                │ đọc tag định danh                │
+     │                                │ ghi audit_log UPLOAD_IMAGE       │
+     │                                ├── POST /instances (hoặc STOW-RS)▶│
+     │                                │◀── 200 + StudyInstanceUID ───────┤
+     │                                │ UPDATE studies.study_instance_uid│
+     │◀── 200 StudyImageUploadResult ─┤   (KHÔNG lưu file xuống đĩa RIS) │
+```
+
+Vì sao đi qua backend chứ không gọi thẳng Orthanc từ trình duyệt:
+
+- Orthanc và OHIF **không được mở công khai** (README mục 0) — trình duyệt người dùng không có
+  đường tới Orthanc ngoài cụm;
+- mỗi lần đẩy ảnh phải ghi `audit_log` kèm `patient_id` (`09-bao-mat-toan-ven-du-lieu.md` mục 2.2);
+- backend là chỗ kiểm lại vai trò (chỉ `TECHNICIAN`, `ADMIN` — như `study_instance_uid` ở
+  `06-rbac-matrix.md` mục 5) và kiểm tag định danh khớp ca chụp.
+
+**Giữ nguyên nguyên tắc bất biến:** RIS **không lưu** ảnh DICOM — backend nhận, chuyển tiếp sang
+PACS, rồi chỉ giữ `study_instance_uid` (R-02). Tải ảnh lên **không** tự chuyển trạng thái ca: T2
+("Đánh dấu đã có ảnh") vẫn là bước người dùng bấm (`03-state-machine.md`).
+
+Định dạng nhận: file DICOM (`.dcm`, `.dicom`, `.ima`, hoặc **không có phần mở rộng** — máy chụp và
+máy ghi đĩa hay xuất dạng `IM_0001`, `I10`), `.zip` chứa cả một chuỗi (Orthanc tự giải nén), và
+**NIfTI** (`.nii`, `.nii.gz`) qua bước chuyển đổi ở mục 5.3.1. **Không** nhận ANALYZE, MINC,
+PAR/REC, NRRD, MetaImage, PNG/JPEG: mỗi định dạng cần một bộ đọc riêng, và cách thường làm là đổi
+sang NIfTI hoặc DICOM trước (`dcm2niix`, 3D Slicer…).
+
+Contract: `doc/api/openapi.yaml`, operationId `uploadStudyImages`. Frontend đã cài và chạy được ở
+chế độ `mock`; **backend chưa cài** (xem câu P-18, P-19).
+
+#### 5.3.1. [NHÁP] NIfTI → DICOM, chuyển ngay trong trình duyệt
+
+Thêm 2026-12-05. Bộ ảnh MRI dùng cho phần AI của đồ án (BraTS và các bộ nghiên cứu khác, `11-ai-design.md`)
+phát hành dưới dạng **NIfTI**, không phải DICOM. Trước đây màn tải ảnh từ chối thẳng các file này,
+nghĩa là không có đường nào đưa dữ liệu AI vào PACS từ giao diện.
+
+Vấn đề thật **không phải định dạng container** mà là **thiếu tag định danh**: NIfTI chỉ có khối
+voxel + ma trận hướng, không có `PatientID`, không có `AccessionNumber`, không có `StudyInstanceUID`.
+Đẩy nguyên vào PACS thì study nằm đó mồ côi, không khóa nối nào về ca chụp trong RIS (mục 7.4).
+
+Cách giải quyết: Frontend chuyển NIfTI sang DICOM ngay trong trình duyệt
+(`Frontend/src/shared/lib/nifti.ts` + `dicomWrite.ts` + `niftiToDicom.ts`), và **mọi tag định danh
+lấy từ hồ sơ RIS của ca đang chọn**, không lấy từ file:
+
+| Tag DICOM | Nguồn |
+|---|---|
+| (0010,0020) `PatientID` | `patient.patient_code` |
+| (0010,0010) `PatientName` | `patient.full_name` (UTF-8, `SpecificCharacterSet = ISO_IR 192`) |
+| (0008,0050) `AccessionNumber` | `study.accession_number` — khóa RIS ↔ PACS (mục 7.4) |
+| (0020,000D) `StudyInstanceUID` | `study.study_instance_uid` nếu đã có; chưa có thì **sinh mới** dạng `2.25.<UUID>` (PS3.5 B.2) và trả về để RIS ghi lại |
+| (0020,000E) `SeriesInstanceUID` | sinh mới, **một series cho mỗi thể tích** — file 4D của BraTS (4 chuỗi xung trong một file) ra 4 series |
+| (0008,0008) `ImageType` | `DERIVED\SECONDARY` cố định, kèm (0008,2111) `DerivationDescription` ghi tên file nguồn |
+
+Ba điểm kỹ thuật dễ sai, đã xử lý và có test khóa lại:
+
+1. **Hệ tọa độ.** NIfTI dùng **RAS**, DICOM dùng **LPS** — phải đảo dấu hai trục đầu của ma trận
+   affine khi sinh (0020,0037) `ImageOrientationPatient` và (0020,0032) `ImagePositionPatient`.
+   Bỏ bước này thì ảnh vào PACS bị lật trái–phải và trước–sau, viewer ghi nhãn L/R **sai**.
+   Ưu tiên `sform`, rồi `qform` (quaternion), cuối cùng mới tới `pixdim` — không có cả `sform` lẫn
+   `qform` thì cảnh báo nhãn giải phẫu có thể không đúng.
+2. **Voxel số thực.** MR Image Storage không có kiểu voxel float, mà BraTS thường là `float32`.
+   Dữ liệu được co về 16-bit nguyên **kèm (0028,1053) `RescaleSlope` / (0028,1052) `RescaleIntercept`**
+   — viewer nhân lại ra đúng thang giá trị gốc, sai số chỉ còn nửa bậc lượng tử (~1.5e-5 với thang
+   0–1). Min/max tính trên **cả thể tích**, không phải từng lát, nếu không thì cuộn qua các lát thấy
+   độ sáng nhảy. Dữ liệu vốn đã là 16-bit nguyên thì copy thẳng, `RescaleSlope = 1`.
+3. **Chiều ảnh.** `Rows` = `ny`, `Columns` = `nx`; (0028,0030) `PixelSpacing` = `[khoảng cách giữa
+   các hàng, giữa các cột]` = `[dj, di]`. Đảo hai giá trị này thì ảnh không vuông sẽ méo.
+
+Hai ô [CHƯA CHỐT] của chính tài liệu này được bộ chuyển đổi xử lý theo hướng **không khẳng định sai**,
+nhóm chốt lại thì mỗi câu chỉ sửa một hàm:
+
+- **P-04** (ngày sinh chỉ biết năm): để **trống** (0010,0030) `PatientBirthDate` kèm cảnh báo trên
+  giao diện, thay vì bịa ngày `01` — header đã vào PACS thì không sửa lại được.
+- **P-05** (`gender = 'U'`): ghi **rỗng**, không ghi `O`. Trong DICOM `O` nghĩa là "giới tính khác",
+  khác hẳn "chưa biết".
+- **P-03** (tách `PatientName`): chưa chốt nên **không đoán** — ghi cả họ tên vào thành phần đầu
+  (family name), các thành phần sau để trống.
+
+**Giới hạn đã biết:** chỉ đọc NIfTI-1 một file (`magic = "n+1"`), 3D hoặc 4D, 8 kiểu voxel số
+nguyên/thực hay gặp. NIfTI-2, cặp `.hdr`/`.img` rời, ảnh RGB và ảnh >4 chiều đều báo lỗi rõ chứ
+không đọc sai. `.nii.gz` giải nén bằng `DecompressionStream` của trình duyệt (không thêm thư viện).
+Toàn bộ việc chuyển đổi chạy trong tab trình duyệt nên thể tích rất lớn có thể hết bộ nhớ — thông
+báo nói rõ khi gặp.
+
+**Về dữ liệu bệnh nhân thật:** ảnh nghiên cứu kiểu BraTS là ảnh của người thật đã ẩn danh, nhưng
+NIfTI vốn **không chứa** tên tuổi, và ảnh sinh ra mang danh tính **giả lập trong RIS** — nên không
+có dữ liệu định danh thật nào lọt vào PACS hay vào repo. Đây cũng là khác biệt so với rủi ro đã ghi
+ở mục 9 với bộ DICOM TCIA (header TCIA **có** tên/mã của bộ dữ liệu gốc, phải ẩn trước khi dùng).
+
+### 5.4. Tag Orthanc dùng để nhận diện
 
 Orthanc xếp ảnh vào cây **Patient → Study → Series → Instance** dựa trên các UID trong header:
 
@@ -431,10 +529,12 @@ Tổng hợp mọi [CHƯA CHỐT] ở trên. Không có ô nào được nhóm x
 | P-10 | Nút “Xem ảnh” khi chưa có ảnh: ẩn hay disable | 6.2 | Figma (README 6E), IN-23 |
 | P-11 | Khi header DICOM lệch RIS: bên nào thắng, có sửa header không | 8.2 | Quy tắc đối chiếu (README 2.5) ở cạnh thứ ba |
 | P-12 | Thêm `DICOM` vào `identity_conflict.source` — **cần migration V8+** | 8.2 | Schema; phải xác nhận trước khi viết migration |
-| P-13 | Có lưu Orthanc ID nội bộ vào RIS không | 5.2 | ERD (đề xuất: không) |
+| P-13 | Có lưu Orthanc ID nội bộ vào RIS không | 5.4 | ERD (đề xuất: không) |
 | P-14 | Demo xử lý thế nào khi tên trong header TCIA khác tên trong RIS | 9 | Kịch bản demo tuần 8 |
 | P-15 | Có đẩy `visit_code` vào `AdmissionID` (0038,0010) và chẩn đoán ban đầu vào header không | 7.2 | MWL |
 | P-16 | Modality demo cuối cùng (đề xuất CR + CT) | 3.1, 9 | Tải bộ DICOM mẫu, tuần 4–5 |
 | P-17 | Orthanc báo study mới bằng webhook (Lua) hay RIS poll QIDO-RS | 2.2 | H-02 (ngoài 8 tuần) |
+| P-18 | Khi tag định danh trong file tải lên lệch ca chụp: trả 422 `STUDY_UID_MISMATCH` hay ghi `identity_conflict` | 5.3 | Backend `POST /studies/{id}/images` |
+| P-19 | Backend đẩy sang Orthanc bằng REST `POST /instances` hay STOW-RS; giới hạn dung lượng một lần tải | 5.3 | Backend `POST /studies/{id}/images`, cấu hình nginx |
 
 **Hai câu phải chốt sớm nhất:** **P-04** (chặn nghiệm thu, và sai thì không sửa được sau khi header vào PACS) và **P-01** (chặn tuần 7).

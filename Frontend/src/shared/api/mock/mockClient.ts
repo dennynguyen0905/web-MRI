@@ -4,12 +4,15 @@
  *
  * Đường dẫn, tham số và hình dạng phản hồi bám `doc/api/openapi.yaml`.
  */
-import { ApiError, type HttpClient, type HttpRequest, type QueryValue } from '../http'
+import { ApiError, type HttpClient, type HttpRequest, type HttpUploadRequest, type QueryValue } from '../http'
 import type {
   BedAssignmentDto, BedDto, ClinicalSnapshotDto, LoginResponseDto, PageDto, ReportDto, ReportWriteDto, RoomDto,
   StatusCountsDto,
-  StatusHistoryEntryDto, StudyDto, TransitionRequestDto, TransitionResultDto, WorklistRowDto,
+  StatusHistoryEntryDto, StudyDto, StudyImageUploadResultDto, TransitionRequestDto, TransitionResultDto,
+  WorklistRowDto,
 } from '../dto'
+import { MAGIC_BYTES, hasDicmMagic, readFileHead } from '@/shared/lib/dicom'
+import { isArchive } from '@/shared/lib/dicomFiles'
 import { bedBelongsToRoom, isValidBedCode, isValidRoomCode } from '@/shared/lib/roomBed'
 import { TRANSITIONS } from '@/shared/lib/stateMachine'
 import type { RoleCode, StudyStatus } from '@/shared/lib/types'
@@ -988,6 +991,83 @@ function listPatients(query: Record<string, QueryValue>) {
   }
 }
 
+/* ------------------------------------------------ Tải ảnh DICOM lên (PACS) */
+
+/**
+ * `POST /studies/{id}/images` của mock server.
+ *
+ * Chép lại những gì backend thật **phải** làm, để luồng giao diện chạy đúng ở chế độ `mock`:
+ *   1. chỉ KTV / Admin được đẩy ảnh (cùng luật với `study_instance_uid` trong `PATCH /studies/{id}`,
+ *      `doc/06-rbac-matrix.md` mục 5);
+ *   2. ca đã hủy thì không nhận ảnh nữa (`doc/03-state-machine.md`);
+ *   3. kiểm magic `DICM` của từng file, file không phải DICOM bị từ chối kèm lý do;
+ *   4. ghi `study_instance_uid` PACS trả về vào ca chụp.
+ *
+ * **Không** đổi trạng thái ca: T2 ("Đánh dấu đã có ảnh") vẫn là một bước người dùng bấm, vì
+ * AI/máy móc không được tự chuyển trạng thái thay người (`doc/03`, R-03).
+ */
+async function uploadStudyImages(studyId: number, form: FormData): Promise<StudyImageUploadResultDto> {
+  const study = studies.find(s => s.id === studyId)
+  if (!study) throw new ApiError(404, 'STUDY_NOT_FOUND', 'Không tìm thấy ca chụp.')
+
+  if (!hasRole('ADMIN') && !hasRole('TECHNICIAN')) {
+    throw new ApiError(403, 'FORBIDDEN', 'Chỉ KTV và Admin được tải ảnh lên PACS.')
+  }
+  if (study.status === 'CANCELLED') {
+    throw new ApiError(409, 'STUDY_CANCELLED', 'Ca chụp đã hủy nên không nhận thêm ảnh.')
+  }
+
+  const files = form.getAll('files').filter((f): f is File => f instanceof File)
+  if (files.length === 0) {
+    throw new ApiError(422, 'NO_FILES', 'Chưa chọn file nào để tải lên.')
+  }
+
+  const rejected: { filename: string; reason: string }[] = []
+  let accepted = 0
+  for (const file of files) {
+    if (isArchive(file.name)) {
+      // PACS tự giải nén .zip; mock không mở file nén nên tạm tính là một ảnh.
+      accepted++
+      continue
+    }
+    const head = await readFileHead(file, MAGIC_BYTES)
+    if (!hasDicmMagic(head)) {
+      rejected.push({ filename: file.name, reason: 'Không phải file DICOM (thiếu dấu hiệu "DICM")' })
+      continue
+    }
+    accepted++
+  }
+
+  if (accepted === 0) {
+    throw new ApiError(422, 'NO_VALID_DICOM', 'Không có file DICOM hợp lệ nào trong lần tải này.')
+  }
+
+  // UID chính thức: giữ UID cũ nếu ca đã có ảnh (tải thêm chuỗi), còn không thì lấy UID trình duyệt
+  // đọc được từ header; không có nữa thì sinh một UID giả dưới nhánh thử nghiệm 1.2.826.0.1.3680043.
+  const expected = form.get('expected_study_instance_uid')
+  const uid = study.study_instance_uid
+    ?? (typeof expected === 'string' && expected.trim() !== '' ? expected.trim() : null)
+    ?? `1.2.826.0.1.3680043.10.1338.${studyId}.${Date.now()}`
+  study.study_instance_uid = uid
+
+  console.info('[mock] audit_log UPLOAD_IMAGE', {
+    study_id: study.id,
+    patient_id: orders.find(o => o.id === study.order_id)?.patient_id ?? null,
+    study_instance_uid: uid,
+    instances_received: accepted,
+    rejected: rejected.length,
+  })
+
+  return {
+    study_id: study.id,
+    study_instance_uid: uid,
+    instances_received: accepted,
+    series_received: accepted === 0 ? 0 : 1,
+    rejected,
+    study_status: study.status,
+  }
+}
+
 /* ------------------------------------------------------------------- Client */
 
 export function createMockClient(): HttpClient {
@@ -1024,6 +1104,12 @@ export function createMockClient(): HttpClient {
     }
 
     requireAuth()
+
+    // `POST /client-logs`: mock không có file log thật, chỉ in ra console cho đúng hành vi.
+    if (method === 'POST' && path === '/client-logs') {
+      console.error('[mock client-log]', req.body)
+      return undefined
+    }
 
     if (method === 'GET' && path === '/departments') return DEPARTMENTS
     if (method === 'GET' && path === '/devices') return DEVICES
@@ -1252,8 +1338,31 @@ export function createMockClient(): HttpClient {
     return approximate ? `~${age}` : String(age)
   }
 
+  /** Mô phỏng thanh tiến độ: gửi vài mốc trước khi trả kết quả. */
+  async function fakeProgress(onProgress?: (ratio: number) => void) {
+    if (!onProgress) return
+    for (const ratio of [0.2, 0.55, 0.85]) {
+      onProgress(ratio)
+      await new Promise<void>(r => setTimeout(r, LATENCY_MS / 2))
+    }
+  }
+
   return {
     request: <T,>(req: HttpRequest) => handle(req) as Promise<T>,
+
+    requestUpload: async <T,>(req: HttpUploadRequest): Promise<T> => {
+      await delay()
+      requireAuth()
+      const m = matchPath('/studies/:id/images', req.path)
+      if (m && req.method === 'POST') {
+        await fakeProgress(req.onProgress)
+        const result = await uploadStudyImages(Number(m.id), req.form)
+        req.onProgress?.(1)
+        return result as T
+      }
+      throw new ApiError(404, 'NOT_FOUND', `Mock server chưa cài endpoint tải file ${req.method} ${req.path}.`)
+    },
+
     requestBlob: async (req: HttpRequest) => {
       await delay()
       requireAuth()

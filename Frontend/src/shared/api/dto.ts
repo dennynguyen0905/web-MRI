@@ -244,3 +244,25 @@ export interface WorklistQueryDto {
   page_size?: number
   sort?: string
 }
+
+/**
+ * Phản hồi của `POST /studies/{id}/images` — RIS chuyển file DICOM sang PACS (STOW-RS / REST của
+ * Orthanc) rồi trả lại **đúng UID mà PACS ghi nhận**, không trả ảnh (R-02).
+ *
+ * [CHƯA CHỐT] Endpoint này là **đề xuất mới** kèm chức năng tải ảnh lên: `doc/api/openapi.yaml`
+ * đã có contract nhưng backend chưa cài (xem `doc/07-pacs-dicom.md`). Mock server cài đúng hình
+ * dạng dưới đây nên luồng chạy thử được ngay ở chế độ `mock`.
+ */
+export interface StudyImageUploadResultDto {
+  study_id: number
+  /** UID chính thức do PACS trả về; RIS ghi vào `studies.study_instance_uid`. */
+  study_instance_uid: string | null
+  /** Số ảnh (SOP Instance) PACS đã nhận trong lần tải này. */
+  instances_received: number
+  /** Số chuỗi ảnh (series) phân biệt được. */
+  series_received: number
+  /** Số file bị PACS từ chối, kèm lý do. */
+  rejected: { filename: string; reason: string }[]
+  /** Trạng thái ca sau khi nhận ảnh (backend có thể tự chuyển T2 hoặc để người dùng bấm). */
+  study_status?: StudyStatus
+}

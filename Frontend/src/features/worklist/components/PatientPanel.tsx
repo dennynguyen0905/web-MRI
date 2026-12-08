@@ -4,7 +4,8 @@ import { holderBlockReason } from '@/shared/lib/transitionHolder'
 import type { AppUser, Report, WorklistRow } from '@/shared/lib/types'
 import { Button } from '@/shared/ui/controls'
 import {
-  Check, ChevronRight, Edit, Eye, FileText, Lock, Printer, Refresh, Stethoscope, Sync, Trash, User, Warning,
+  Check, ChevronRight, Edit, Eye, FileText, Lock, Printer, Refresh, Stethoscope, Sync, Trash, Upload, User,
+  Warning,
 } from '@/shared/ui/Icon'
 
 interface Props {
@@ -19,6 +20,8 @@ interface Props {
   onViewImage: () => void
   onReport: () => void
   onPrint: () => void
+  /** Mở hộp thoại tải ảnh DICOM lên PACS (đường phụ khi máy chụp không gửi thẳng được). */
+  onUploadImages: () => void
   /** T2 — xác nhận PACS đã nhận đủ ảnh. */
   onMarkReceived: () => void
   /** T10 — hủy ca chưa có ảnh. */
@@ -46,7 +49,7 @@ interface Props {
  */
 export function PatientPanel({
   row, user, report, onClose, onUpdate, onUpdateFromHis, onAddOrder, onClinical, onViewImage, onReport,
-  onPrint, onMarkReceived, onCancelStudy, onStartReading, onAbandonReading, onFinishReading,
+  onPrint, onUploadImages, onMarkReceived, onCancelStudy, onStartReading, onAbandonReading, onFinishReading,
   onStartApproving, onApproveStudy, onReturnForRevision, onReopenStudy,
 }: Props) {
   // Kỹ thuật và kết luận lấy từ báo cáo hiện hành — nguồn duy nhất (`doc/02-erd.md` mục 10).
@@ -73,6 +76,21 @@ export function PatientPanel({
     : hasImage
       ? 'Ca đã có ảnh trong PACS nên không hủy được'
       : undefined
+
+  /*
+   * Tải ảnh lên PACS: cùng vai trò với `study_instance_uid` (KTV/Admin, `doc/06-rbac-matrix.md`
+   * mục 5) nên dùng lại `study.markReceived` thay vì thêm quyền mới — ma trận quyền của Frontend
+   * bị `auth.test.ts` khóa vào `doc/06b` mục 1, thêm quyền mới phải sửa cả tài liệu (chưa chốt).
+   * Ca đã hủy thì PACS không nhận thêm ảnh; ca đã duyệt xong thì bổ sung ảnh phải mở lại ca (T9).
+   */
+  const canUpload = can(user, 'study.markReceived')
+  const uploadDenied = !canUpload
+    ? deniedReason('study.markReceived')
+    : status === 'CANCELLED'
+      ? 'Ca chụp đã hủy nên không nhận thêm ảnh'
+      : status === 'APPROVED'
+        ? 'Ca đã duyệt xong — mở lại ca (T9) trước khi bổ sung ảnh'
+        : undefined
 
   const reportReadyForT5 = Boolean(technique?.trim() && conclusion?.trim())
 
@@ -112,6 +130,24 @@ export function PatientPanel({
         <Gated user={user} need="order.sync" icon={<Sync size={12} />} onClick={onUpdateFromHis}>Cập nhật từ HIS</Gated>
         <Gated user={user} need="patient.create" icon={<FileText size={12} />} onClick={onAddOrder}>Thêm chỉ định</Gated>
         <Gated user={user} need="clinical.view" icon={<Stethoscope size={12} />} onClick={onClinical}>Lâm sàng</Gated>
+
+        {/*
+          Nút tải ảnh đứng ngay trước "Đánh dấu đã có ảnh"/"Xem ảnh chụp" vì đó là thứ tự thao tác
+          thật: có ảnh trong PACS trước, rồi mới chuyển trạng thái hoặc mở viewer.
+        */}
+        {canUpload && (
+          <Button
+            variant={hasImage ? 'outline' : 'primary'}
+            icon={<Upload size={12} />}
+            disabled={Boolean(uploadDenied)}
+            title={uploadDenied ?? (hasImage
+              ? 'Tải thêm ảnh/chuỗi vào study đã có trong PACS'
+              : 'Đưa file DICOM của ca này vào PACS')}
+            onClick={onUploadImages}
+          >
+            {hasImage ? 'Tải thêm ảnh' : 'Tải ảnh lên'}
+          </Button>
+        )}
 
         {isScheduled ? (
           <>

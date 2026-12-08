@@ -839,6 +839,97 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /studies/{studyId}/images:
+    parameters:
+      - $ref: '#/components/parameters/StudyId'
+    post:
+      tags: [studies]
+      operationId: uploadStudyImages
+      summary: Tải ảnh DICOM của ca chụp lên PACS (đường phụ)
+      description: |
+        **[CHƯA CHỐT] — đề xuất mới, backend chưa cài.** Thêm kèm nút "Tải ảnh lên" ở panel bên phải
+        của worklist (Frontend đã cài và chạy được ở chế độ `mock`).
+
+        Đường **bình thường** vẫn là máy chụp gửi ảnh thẳng vào PACS bằng C-STORE
+        (`07-pacs-dicom.md` mục 2) — endpoint này là đường phụ cho ba trường hợp: máy chụp không nối
+        được PACS, nhận đĩa/USB từ cơ sở khác, và dữ liệu demo của đồ án.
+
+        Nguyên tắc bất biến vẫn giữ (README mục 0): **RIS không lưu ảnh DICOM**. Backend nhận
+        `multipart/form-data`, đọc tag định danh, chuyển tiếp sang PACS (Orthanc REST `POST /instances`
+        hoặc STOW-RS), rồi **chỉ** ghi lại `studies.study_instance_uid`; file không được lưu xuống đĩa
+        của RIS. Trình duyệt không gọi thẳng Orthanc vì Orthanc/OHIF không được mở công khai, và vì
+        mỗi lần đẩy ảnh phải ghi `audit_log` kèm `patient_id`.
+
+        Việc backend **phải** kiểm:
+          - vai trò: chỉ `TECHNICIAN` và `ADMIN` (cùng luật với `study_instance_uid` ở `PATCH /studies/{studyId}`,
+            `06-rbac-matrix.md` mục 5);
+          - ca chụp đang ở trạng thái nhận được ảnh (`CANCELLED` → 409);
+          - từng file là DICOM hợp lệ; file hỏng/không phải DICOM trả về trong `rejected`, không làm
+            đổ cả lần tải;
+          - tag định danh khớp ca chụp (Accession Number / PatientID) — lệch thì 422 `STUDY_UID_MISMATCH`
+            [CHƯA CHỐT] hoặc ghi vào `identity_conflict` (`04-his-ris-reconciliation.md`): **cần nhóm chốt**.
+
+        Endpoint **không** tự chuyển trạng thái ca: T2 ("Đánh dấu đã có ảnh") vẫn là bước người dùng
+        bấm, giữ đúng nguyên tắc không để máy tự chuyển trạng thái thay người (`03-state-machine.md`).
+      x-allowed-roles: [ADMIN, TECHNICIAN]
+      x-audit: UPLOAD_IMAGE
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [files]
+              properties:
+                files:
+                  type: array
+                  description: |
+                    File DICOM (`.dcm`, `.dicom`, `.ima`, hoặc không có phần mở rộng do máy chụp xuất ra),
+                    hoặc file nén `.zip` chứa cả một chuỗi. Không nhận NIfTI/ANALYZE/PNG/JPEG.
+                  items:
+                    type: string
+                    format: binary
+                expected_study_instance_uid:
+                  type: string
+                  description: |
+                    UID mà **trình duyệt** đọc được từ header file, gửi kèm chỉ để backend đối chiếu.
+                    UID chính thức luôn là UID PACS ghi nhận, không phải giá trị này.
+                  example: '1.2.826.0.1.3680043.8.498.10000001'
+      responses:
+        '200':
+          description: PACS đã nhận ảnh
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudyImageUploadResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Vượt giới hạn dung lượng của máy chủ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: |
+            Không có file DICOM hợp lệ (`NO_VALID_DICOM`), hoặc tag định danh không khớp ca chụp
+            (`STUDY_UID_MISMATCH`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Không kết nối được PACS (`PACS_UNAVAILABLE`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /studies/{studyId}/transitions:
     parameters:
       - $ref: '#/components/parameters/StudyId'
@@ -2234,6 +2325,49 @@ components:
         viewer_url:
           type: string
           example: 'http://localhost:8043/viewer/1.2.826.0.1.3680043.8.498.10000001'
+    StudyImageUploadResult:
+      type: object
+      description: |
+        Kết quả một lần đẩy ảnh vào PACS. **Không** chứa ảnh và không chứa đường dẫn file trên máy
+        chủ — RIS chỉ giữ `study_instance_uid` (R-02).
+      required: [study_id, study_instance_uid, instances_received, series_received, rejected]
+      properties:
+        study_id:
+          type: integer
+          format: int64
+          example: 7
+        study_instance_uid:
+          type: string
+          nullable: true
+          description: UID PACS ghi nhận; RIS ghi giá trị này vào `studies.study_instance_uid`.
+          example: '1.2.826.0.1.3680043.8.498.10000001'
+        instances_received:
+          type: integer
+          description: Số ảnh (SOP Instance) PACS đã nhận trong lần tải này.
+          example: 128
+        series_received:
+          type: integer
+          description: Số chuỗi ảnh (series) phân biệt được.
+          example: 3
+        rejected:
+          type: array
+          description: File PACS từ chối, kèm lý do — không làm đổ cả lần tải.
+          items:
+            type: object
+            required: [filename, reason]
+            properties:
+              filename:
+                type: string
+                example: 'IM_0099'
+              reason:
+                type: string
+                example: 'Không phải file DICOM'
+        study_status:
+          allOf:
+            - $ref: '#/components/schemas/StudyStatus'
+          description: |
+            Trạng thái ca **sau** lần tải — endpoint này không tự chuyển trạng thái nên bằng trạng
+            thái trước đó; trả về để Frontend đồng bộ panel mà không phải gọi lại worklist.
     WorklistRow:
       type: object
       description: Một hàng worklist, đã ghép sẵn các bảng liên quan
