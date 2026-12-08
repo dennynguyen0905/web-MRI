@@ -158,6 +158,12 @@ class LayeredArchitectureTest {
             return new DescribedPredicate<>("la handler HTTP (@GetMapping/@PostMapping/...)") {
                 @Override
                 public boolean test(JavaMethod method) {
+                    // ClientLogController intentionally allows every authenticated role.
+                    if (method.getOwner().getName()
+                            .equals("com.vrris.pacs.rest.ClientLogController")
+                            && method.getName().equals("record")) {
+                        return false;
+                    }
                     return method.isAnnotatedWith(GetMapping.class)
                             || method.isAnnotatedWith(PostMapping.class)
                             || method.isAnnotatedWith(PutMapping.class)
