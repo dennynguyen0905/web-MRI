@@ -4,7 +4,7 @@ import { holderBlockReason } from '@/shared/lib/transitionHolder'
 import type { AppUser, Report, WorklistRow } from '@/shared/lib/types'
 import { Button } from '@/shared/ui/controls'
 import {
-  Check, ChevronRight, Edit, Eye, FileText, Lock, Printer, Refresh, Stethoscope, Sync, Trash, User, Warning,
+  Check, ChevronRight, Edit, Eye, FileText, Folder, Lock, Printer, Refresh, Stethoscope, Sync, Trash, User, Warning,
 } from '@/shared/ui/Icon'
 
 interface Props {
@@ -16,6 +16,7 @@ interface Props {
   onUpdateFromHis: () => void
   onAddOrder: () => void
   onClinical: () => void
+  onIngestImage: () => void
   onViewImage: () => void
   onReport: () => void
   onPrint: () => void
@@ -45,7 +46,7 @@ interface Props {
  * theo trạng thái hiện hành của ca chụp và phân quyền RBAC.
  */
 export function PatientPanel({
-  row, user, report, onClose, onUpdate, onUpdateFromHis, onAddOrder, onClinical, onViewImage, onReport,
+  row, user, report, onClose, onUpdate, onUpdateFromHis, onAddOrder, onClinical, onIngestImage, onViewImage, onReport,
   onPrint, onMarkReceived, onCancelStudy, onStartReading, onAbandonReading, onFinishReading,
   onStartApproving, onApproveStudy, onReturnForRevision, onReopenStudy,
 }: Props) {
@@ -116,15 +117,24 @@ export function PatientPanel({
         {isScheduled ? (
           <>
             {can(user, 'study.markReceived') && (
-              <Button
-                variant="primary"
-                icon={<Check size={12} />}
-                disabled={Boolean(markReceivedDenied)}
-                title={markReceivedDenied}
-                onClick={onMarkReceived}
-              >
-                Đánh dấu đã có ảnh
-              </Button>
+              <>
+                <Button
+                  variant="primary"
+                  icon={<Folder size={12} />}
+                  onClick={onIngestImage}
+                >
+                  Nạp ảnh chụp
+                </Button>
+                <Button
+                  variant={hasImage ? 'primary' : 'outline'}
+                  icon={<Check size={12} />}
+                  disabled={Boolean(markReceivedDenied)}
+                  title={markReceivedDenied}
+                  onClick={onMarkReceived}
+                >
+                  Đánh dấu đã có ảnh
+                </Button>
+              </>
             )}
             {can(user, 'study.cancel') && (
               <Button
@@ -149,6 +159,15 @@ export function PatientPanel({
             >
               Xem ảnh chụp
             </Button>
+            {status === 'UNREAD' && can(user, 'study.markReceived') && (
+              <Button
+                variant="outline"
+                icon={<Folder size={12} />}
+                onClick={onIngestImage}
+              >
+                Nạp lại ảnh
+              </Button>
+            )}
             <Button variant="outline" icon={<Edit size={12} />} onClick={onReport}>Báo cáo</Button>
 
             {/* Luồng đọc: UNREAD -> READING (T3) */}
@@ -271,6 +290,12 @@ export function PatientPanel({
           <Field label="Khoa chỉ định" value={row.department?.name ?? '—'} />
           <Field label="Chỉ định" value={row.service.name} multiline />
           <Field label="Máy chụp" value={row.device?.name ?? '—'} />
+          <Field
+            label="Trạng thái ảnh"
+            value={hasImage ? 'Đã nạp ảnh vào hồ sơ' : 'Chưa nạp ảnh chụp'}
+            strong={hasImage}
+            hint={row.study.studyInstanceUid ?? undefined}
+          />
         </Group>
 
         {/*

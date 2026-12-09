@@ -12,6 +12,7 @@
  *   - Không log nội dung nháp đầy đủ ra console (doc/11 mục 6.2) — chỉ log khoá trường.
  */
 import { isKnownOhifWindow } from '@/features/studies/lib/ohifWindowRegistry'
+import { resolveUrlForActiveHost } from '@/shared/lib/systemConfig'
 import type { ReportDraft } from '../hooks/useStudyReport'
 
 export const AI_DRAFT_SCHEMA_VERSION = 1
@@ -35,9 +36,9 @@ export interface AiDraftDismissMessage {
   studyInstanceUID: string
 }
 
-/** Lấy origin OHIF từ cấu hình đã có (`VITE_OHIF_BASE_URL`, dùng chung với deep-link viewer-link). */
+/** Lấy origin OHIF từ cấu hình đã có (`VITE_OHIF_BASE_URL`, tự ánh xạ host Tailscale khi truy cập từ xa). */
 export function getOhifOrigin(): string | null {
-  const base = import.meta.env.VITE_OHIF_BASE_URL || 'http://localhost:8043'
+  const base = resolveUrlForActiveHost(import.meta.env.VITE_OHIF_BASE_URL || 'http://127.0.0.1:8899')
   try {
     return new URL(base).origin
   } catch {

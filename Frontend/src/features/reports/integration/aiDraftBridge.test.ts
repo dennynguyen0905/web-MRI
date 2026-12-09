@@ -17,8 +17,8 @@ function dispatch(data: unknown, origin: string, source: Window | object | null)
 }
 
 describe('getOhifOrigin', () => {
-  it('suy ra origin từ VITE_OHIF_BASE_URL (mặc định localhost:8043)', () => {
-    expect(getOhifOrigin()).toBe('http://localhost:8043')
+  it('suy ra origin từ VITE_OHIF_BASE_URL (mặc định 127.0.0.1:8899)', () => {
+    expect(getOhifOrigin()).toBe('http://127.0.0.1:8899')
   })
 })
 
