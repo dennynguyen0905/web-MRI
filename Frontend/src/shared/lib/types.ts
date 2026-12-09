@@ -205,3 +205,85 @@ export interface StatusCounts {
   total: number
   byStatus: Record<StudyStatus, number>
 }
+
+export type AuditAction =
+  | 'READ' | 'VIEW_IMAGE' | 'CREATE' | 'UPDATE' | 'DELETE' | 'STATUS_CHANGE'
+  | 'LOGIN' | 'PRINT' | 'EXPORT' | 'LOGIN_FAILED' | 'ACCESS_DENIED'
+
+export type AuditEntityType =
+  | 'PATIENT' | 'IMAGING_ORDER' | 'STUDY' | 'REPORT' | 'CLINICAL_SNAPSHOT'
+  | 'IDENTITY_CONFLICT' | 'APP_USER' | 'AUDIT_LOG' | 'BED_ASSIGNMENT'
+
+export interface AuditLogEntry {
+  id: number
+  actorUserId: number | null
+  actorUsername: string
+  action: AuditAction
+  entityType: AuditEntityType
+  entityId: number | null
+  patientId: number | null
+  beforeValue: string | null
+  afterValue: string | null
+  ipAddress: string | null
+  occurredAt: string
+}
+
+export type ConflictSource = 'HIS' | 'MANUAL'
+export type ConflictResolution = 'PENDING' | 'KEEP_RIS' | 'TAKE_HIS' | 'MANUAL_EDIT'
+
+export interface IdentityConflictItem {
+  id: number
+  patientId: number | null
+  orderId: number | null
+  source: ConflictSource
+  fieldName: string
+  risValue: string | null
+  hisValue: string | null
+  detectedAt: string
+  resolution: ConflictResolution
+  resolvedBy: UserRef | null
+  resolvedAt: string | null
+}
+
+export interface AdminUser {
+  id: number
+  username: string
+  fullName: string
+  email: string | null
+  departmentId: number | null
+  isActive: boolean
+  createdAt: string
+  roles: RoleCode[]
+}
+
+export interface AdminDepartment extends Department {
+  isActive: boolean
+}
+
+export interface AdminDevice extends Device {
+  stationName: string | null
+  isActive: boolean
+}
+
+export interface AdminServiceItem extends ServiceItem {
+  isActive: boolean
+}
+
+export interface AdminBedOccupant {
+  assignmentId: number
+  patientId: number
+  patientCode: string
+  patientName: string
+  visitCode: string | null
+  assignedAt: string
+}
+
+export interface AdminBedOverview extends Bed {
+  isActive: boolean
+  occupant: AdminBedOccupant | null
+}
+
+export interface AdminRoomOverview extends Room {
+  isActive: boolean
+  beds: AdminBedOverview[]
+}

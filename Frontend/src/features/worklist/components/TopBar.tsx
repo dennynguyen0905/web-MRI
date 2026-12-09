@@ -1,9 +1,10 @@
-import { useState } from 'react'
-import { ROLE_META, can, deniedReason } from '@/shared/lib/auth'
+import { useNavigate } from 'react-router-dom'
+import { ROLE_META, can, deniedReason, isAdminUser } from '@/shared/lib/auth'
+import { useSystemConfig } from '@/shared/lib/systemConfig'
 import type { AppUser, TimeField } from '@/shared/lib/types'
-import { Button, IconButton, Input, Popover, Toggle2, cx, usePopover } from '@/shared/ui/controls'
+import { Button, IconButton, Input, Popover, cx, usePopover } from '@/shared/ui/controls'
 import {
-  Check, ChevronDown, Download, Lock, Monitor, Plus, Printer, Refresh, Settings, User, UserPlus, X,
+  ChevronDown, Download, Grid, Lock, Plus, Printer, Refresh, Settings, User, UserPlus, X,
 } from '@/shared/ui/Icon'
 
 /**
@@ -36,8 +37,10 @@ interface Props {
 export function TopBar({
   state, onChange, onReset, onReload, onAddPatient, onExportAll, onPrintAll, user, onLogout,
 }: Props) {
+  const navigate = useNavigate()
   const config = usePopover()
   const account = usePopover()
+  const isAdmin = isAdminUser(user)
 
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-white px-3 py-2 desktop:h-[52px] desktop:flex-nowrap desktop:py-0">
@@ -106,7 +109,7 @@ export function TopBar({
         </IconButton>
         <div className="relative">
           <IconButton
-            title={can(user, 'config.system') ? 'Cấu hình hệ thống' : deniedReason('config.system')}
+            title={can(user, 'config.system') ? 'Cấu hình hệ thống & Quản trị' : deniedReason('config.system')}
             disabled={!can(user, 'config.system')}
             onClick={config.toggle}
             className={cx(
@@ -122,12 +125,26 @@ export function TopBar({
             onAddPatient={onAddPatient}
             onExportAll={onExportAll}
             onPrintAll={onPrintAll}
+            onOpenAdmin={() => { config.close(); navigate('/admin') }}
+            onOpenSettings={() => { config.close(); navigate('/admin?section=settings') }}
             user={user}
           />
         </div>
       </div>
 
-      <div className="relative ml-auto">
+      <div className="ml-auto flex shrink-0 items-center gap-1.5">
+        {isAdmin && (
+          <Button
+            variant="outline"
+            icon={<Grid size={13} />}
+            onClick={() => navigate('/admin')}
+            title="Chuyển về Trung tâm Quản trị Hệ thống (/admin)"
+          >
+            Quản trị hệ thống
+          </Button>
+        )}
+
+      <div className="relative">
         <button
           onClick={account.toggle}
           className="focus-ring flex h-7 items-center gap-1.5 rounded-md border border-line px-1.5 pr-2 transition-colors hover:bg-line-soft"
@@ -163,43 +180,67 @@ export function TopBar({
           <Button variant="ghost" block icon={<Lock size={12} />} onClick={onLogout}>Đăng xuất</Button>
         </Popover>
       </div>
+      </div>
     </header>
   )
 }
 
 /* ------------------------------------------------ Popover Cấu hình hệ thống */
 
-const CONFIG_ROWS: { label: string; options: [string, string]; initial: string }[] = [
-  { label: 'Loại màn', options: ['Ngang', 'Dọc'], initial: 'Ngang' },
-  { label: 'Màn hình', options: ['Một', 'Nhiều'], initial: 'Một' },
-  { label: 'Double Click', options: ['Viewer', 'Chi tiết'], initial: 'Viewer' },
-  { label: 'Tổng hợp', options: ['Đơn', 'Gộp'], initial: 'Đơn' },
-  { label: 'Giải mã tải về', options: ['Không', 'Có'], initial: 'Không' },
-  { label: 'Ẩn bộ lọc', options: ['Không', 'Có'], initial: 'Không' },
-  { label: 'Ẩn ĐS máy', options: ['Không', 'Có'], initial: 'Không' },
-  { label: 'Giao diện xổ', options: ['Tắt', 'Bật'], initial: 'Tắt' },
-]
-
-function SystemConfigMenu({ open, onClose, onAddPatient, onExportAll, onPrintAll, user }: {
+function SystemConfigMenu({
+  open, onClose, onAddPatient, onExportAll, onPrintAll, onOpenAdmin, onOpenSettings, user,
+}: {
   open: boolean
   onClose: () => void
   onAddPatient: () => void
   onExportAll?: () => void
   onPrintAll?: () => void
+  onOpenAdmin: () => void
+  onOpenSettings: () => void
   user: AppUser
 }) {
+  const { config } = useSystemConfig()
   return (
-    <Popover open={open} onClose={onClose} className="w-[300px] p-3">
-      <div className="mb-2.5 flex items-center gap-1.5 text-[12px] font-semibold text-brand-700">
+    <Popover open={open} onClose={onClose} className="w-[310px] p-3">
+      <div className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-brand-700">
         <Settings size={13} />
-        Cấu hình hệ thống
+        Cấu hình & Quản trị hệ thống
       </div>
 
-      <div className="space-y-1">
-        {CONFIG_ROWS.map(row => <ConfigRow key={row.label} {...row} />)}
+      <div className="space-y-1.5 rounded-md border border-line bg-[#fafbfc] p-2.5 text-[11.5px]">
+        <div className="flex items-center justify-between">
+          <span className="text-ink-3">Cỡ trang Worklist</span>
+          <strong className="text-ink">{config.defaultPageSize} dòng</strong>
+        </div>
+        <div className="flex items-center justify-between">
+          <span className="text-ink-3">Double-click dòng</span>
+          <strong className="text-ink">
+            {config.doubleClickAction === 'VIEWER' ? 'Mở ảnh NeuroView' : 'Mở báo cáo / lâm sàng'}
+          </strong>
+        </div>
+        <div className="flex items-center justify-between">
+          <span className="text-ink-3">Tự động làm mới</span>
+          <strong className="text-ink">
+            {config.autoRefreshSeconds > 0 ? `Mỗi ${config.autoRefreshSeconds}s` : 'Thủ công'}
+          </strong>
+        </div>
+        <div className="flex items-center justify-between">
+          <span className="text-ink-3">Cảnh báo khóa mềm</span>
+          <strong className="text-ink">{config.softLockWarnMinutes} phút</strong>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-ink-3">NeuroView AI</span>
+          <code className="truncate font-mono text-[10.5px] text-brand-700">{config.neuroviewBaseUrl}</code>
+        </div>
       </div>
 
-      <div className="mt-3 space-y-1.5 border-t border-line pt-3">
+      <div className="mt-2.5 space-y-1.5 border-t border-line pt-2.5">
+        <Button block icon={<Grid size={13} />} onClick={onOpenAdmin}>
+          Mở Trung tâm Quản trị (/admin)
+        </Button>
+        <Button variant="outline" block icon={<Settings size={13} />} onClick={onOpenSettings}>
+          Chỉnh sửa Cấu hình Hệ thống
+        </Button>
         <Button
           variant="outline" block icon={<Printer size={13} />}
           disabled={!can(user, 'list.print')}
@@ -207,20 +248,6 @@ function SystemConfigMenu({ open, onClose, onAddPatient, onExportAll, onPrintAll
           onClick={() => { onPrintAll?.(); onClose() }}
         >
           In toàn bộ danh sách
-        </Button>
-        {/*
-          Luôn khóa: duyệt hàng loạt là chức năng phụ H-05 [HOÃN] (doc/01-scope.md mục 4), chưa có
-          endpoint nào. Thêm nữa popover này chỉ mở được bằng `config.system` (chỉ ADMIN), mà ADMIN
-          không có `report.approve` sau khi đồng bộ T30 (D15: ADMIN không đọc, không duyệt) — nên
-          nút này không vai trò nào bấm được. Ghi rõ lý do thay vì để tooltip "cần vai trò BS duyệt"
-          gây hiểu nhầm là chỉ thiếu quyền.
-        */}
-        <Button
-          variant="outline" block icon={<Check size={13} />}
-          disabled
-          title="Duyệt hàng loạt là chức năng phụ H-05, còn [HOÃN] — chưa có endpoint"
-        >
-          Duyệt toàn bộ danh sách
         </Button>
         <Button
           variant="outline" block icon={<UserPlus size={13} />}
@@ -238,18 +265,7 @@ function SystemConfigMenu({ open, onClose, onAddPatient, onExportAll, onPrintAll
         >
           Tải toàn bộ danh sách
         </Button>
-        <Button variant="outline" block icon={<Monitor size={13} />}>Chọn Modality</Button>
       </div>
     </Popover>
-  )
-}
-
-function ConfigRow({ label, options, initial }: { label: string; options: [string, string]; initial: string }) {
-  const [value, setValue] = useState(initial)
-  return (
-    <div className="flex items-center justify-between gap-2 py-0.5">
-      <span className="text-[12px] text-ink-3">{label}</span>
-      <Toggle2 value={value} options={options} onChange={setValue} />
-    </div>
   )
 }

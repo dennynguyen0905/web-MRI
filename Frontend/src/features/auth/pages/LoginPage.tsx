@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { isMockMode } from '@/shared/api/client'
 import { ApiError } from '@/shared/api/http'
 import { DEMO_PASSWORD, USERS } from '@/shared/api/mock/seed'
-import { ROLE_META } from '@/shared/lib/auth'
+import { defaultRouteForUser, isAdminUser, ROLE_META } from '@/shared/lib/auth'
 import { Button, Checkbox, Input, cx } from '@/shared/ui/controls'
 import { Lock, Plus, User, Warning } from '@/shared/ui/Icon'
 import { useAuth } from '../hooks/useAuth'
@@ -13,7 +13,17 @@ export function LoginPage() {
   const { user, signIn } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const from = (location.state as { from?: string } | null)?.from ?? '/worklist'
+  const requestedFrom = (location.state as { from?: string } | null)?.from
+
+  const targetAfterLogin = (signedInUser: typeof user) => {
+    if (requestedFrom && requestedFrom !== '/' && requestedFrom !== '/login') {
+      if (requestedFrom.startsWith('/admin') && !isAdminUser(signedInUser)) {
+        return '/worklist'
+      }
+      return requestedFrom
+    }
+    return defaultRouteForUser(signedInUser)
+  }
 
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -21,18 +31,18 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  // Đã đăng nhập mà mở lại /login thì quay về chỗ đang làm dở.
+  // Đã đăng nhập mà mở lại /login thì quay về cổng làm việc đúng theo vai trò.
   useEffect(() => {
-    if (user) navigate(from, { replace: true })
-  }, [user, from, navigate])
+    if (user) navigate(targetAfterLogin(user), { replace: true })
+  }, [user, requestedFrom, navigate])
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setBusy(true)
     setError(null)
     try {
-      await signIn(username, password)
-      navigate(from, { replace: true })
+      const signedIn = await signIn(username, password)
+      navigate(targetAfterLogin(signedIn), { replace: true })
     } catch (err) {
       setError(
         err instanceof ApiError
