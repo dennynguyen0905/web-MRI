@@ -2,6 +2,7 @@ package com.vrris.pacs.service.impl;
 
 import com.vrris.pacs.audit.AuditContext;
 import com.vrris.pacs.audit.Audited;
+import com.vrris.pacs.dao.AppUserDao;
 import com.vrris.pacs.dao.DailySequenceDao;
 import com.vrris.pacs.dao.DepartmentDao;
 import com.vrris.pacs.dao.DeviceDao;
@@ -14,10 +15,17 @@ import com.vrris.pacs.dao.StudyLookupDao;
 import com.vrris.pacs.dto.request.StudyCreateRequest;
 import com.vrris.pacs.dto.request.StudyUpdateRequest;
 import com.vrris.pacs.dto.request.WorklistFilterRequest;
+import com.vrris.pacs.dto.response.DepartmentResponse;
+import com.vrris.pacs.dto.response.DeviceResponse;
+import com.vrris.pacs.dto.response.ImagingOrderResponse;
+import com.vrris.pacs.dto.response.PatientResponse;
+import com.vrris.pacs.dto.response.ReportResponse;
+import com.vrris.pacs.dto.response.ServiceItemResponse;
 import com.vrris.pacs.dto.response.StatusCountsResponse;
 import com.vrris.pacs.dto.response.StudyDetailResponse;
 import com.vrris.pacs.dto.response.StudyPageResponse;
 import com.vrris.pacs.dto.response.StudyResponse;
+import com.vrris.pacs.dto.response.UserRef;
 import com.vrris.pacs.dto.response.ViewerLinkResponse;
 import com.vrris.pacs.enums.AuditAction;
 import com.vrris.pacs.enums.AuditEntityType;
@@ -28,12 +36,14 @@ import com.vrris.pacs.enums.UserRole;
 import com.vrris.pacs.enums.WorklistTab;
 import com.vrris.pacs.enums.WorklistTimeField;
 import com.vrris.pacs.exception.ApiException;
+import com.vrris.pacs.mapper.DepartmentMapper;
 import com.vrris.pacs.mapper.DeviceMapper;
 import com.vrris.pacs.mapper.ImagingOrderMapper;
 import com.vrris.pacs.mapper.PatientMapper;
 import com.vrris.pacs.mapper.ReportMapper;
 import com.vrris.pacs.mapper.ServiceItemMapper;
 import com.vrris.pacs.mapper.StudyMapper;
+import com.vrris.pacs.model.AppUser;
 import com.vrris.pacs.model.Department;
 import com.vrris.pacs.model.Device;
 import com.vrris.pacs.model.ImagingOrder;
@@ -49,14 +59,18 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static com.vrris.pacs.service.impl.ServiceSupport.SortSpec;
 import static com.vrris.pacs.service.impl.ServiceSupport.blankToNull;
@@ -93,7 +107,7 @@ public class StudyServiceImpl implements StudyService {
     private static final WorklistTimeField DEFAULT_TIME_FIELD = WorklistTimeField.SCHEDULED;
     /** Trạng thái không cho sửa. Danh sách này CHƯA được nhóm chốt; tạm chặn hai trạng thái cuối. */
     private static final Set<StudyStatus> NON_EDITABLE_STATUSES = Set.of(StudyStatus.APPROVED, StudyStatus.CANCELLED);
-    private static final String DEFAULT_OHIF_BASE_URL = "http://localhost:8043";
+    private static final String DEFAULT_OHIF_BASE_URL = "http://127.0.0.1:8899";
 
     private final StudyDao studyDao;
     private final ImagingOrderDao imagingOrderDao;
@@ -102,12 +116,14 @@ public class StudyServiceImpl implements StudyService {
     private final DepartmentDao departmentDao;
     private final PatientDao patientDao;
     private final ReportDao reportDao;
+    private final AppUserDao appUserDao;
     private final DailySequenceDao dailySequenceDao;
     private final StudyLookupDao studyLookupDao;
     private final StudyMapper studyMapper;
     private final ImagingOrderMapper imagingOrderMapper;
     private final ServiceItemMapper serviceItemMapper;
     private final DeviceMapper deviceMapper;
+    private final DepartmentMapper departmentMapper;
     private final PatientMapper patientMapper;
     private final ReportMapper reportMapper;
 
@@ -118,9 +134,10 @@ public class StudyServiceImpl implements StudyService {
     /** Khởi tạo với các DAO và mapper cần cho worklist, chi tiết ca, tạo/sửa ca và deep-link. */
     public StudyServiceImpl(StudyDao studyDao, ImagingOrderDao imagingOrderDao, ServiceItemDao serviceItemDao,
                             DeviceDao deviceDao, DepartmentDao departmentDao, PatientDao patientDao,
-                            ReportDao reportDao, DailySequenceDao dailySequenceDao, StudyLookupDao studyLookupDao,
-                            StudyMapper studyMapper, ImagingOrderMapper imagingOrderMapper,
-                            ServiceItemMapper serviceItemMapper, DeviceMapper deviceMapper,
+                            ReportDao reportDao, AppUserDao appUserDao, DailySequenceDao dailySequenceDao,
+                            StudyLookupDao studyLookupDao, StudyMapper studyMapper,
+                            ImagingOrderMapper imagingOrderMapper, ServiceItemMapper serviceItemMapper,
+                            DeviceMapper deviceMapper, DepartmentMapper departmentMapper,
                             PatientMapper patientMapper, ReportMapper reportMapper, Clock clock) {
         this.studyDao = studyDao;
         this.imagingOrderDao = imagingOrderDao;
@@ -129,12 +146,14 @@ public class StudyServiceImpl implements StudyService {
         this.departmentDao = departmentDao;
         this.patientDao = patientDao;
         this.reportDao = reportDao;
+        this.appUserDao = appUserDao;
         this.dailySequenceDao = dailySequenceDao;
         this.studyLookupDao = studyLookupDao;
         this.studyMapper = studyMapper;
         this.imagingOrderMapper = imagingOrderMapper;
         this.serviceItemMapper = serviceItemMapper;
         this.deviceMapper = deviceMapper;
+        this.departmentMapper = departmentMapper;
         this.patientMapper = patientMapper;
         this.reportMapper = reportMapper;
         this.clock = clock;
@@ -161,7 +180,7 @@ public class StudyServiceImpl implements StudyService {
                 resolvedPage, resolvedPageSize, sortSpec.field(), sortSpec.ascending());
 
         StudyDao.SearchResult result = studyDao.search(criteria);
-        List<StudyResponse> items = result.items().stream().map(studyMapper::toResponse).toList();
+        List<StudyResponse> items = enrichWorklistItems(result.items());
         return new StudyPageResponse(resolvedPage, resolvedPageSize, result.total(), items);
     }
 
@@ -195,6 +214,8 @@ public class StudyServiceImpl implements StudyService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SERVICE_ITEM_NOT_FOUND",
                         "Khong tim thay dich vu id=" + study.getServiceItemId()));
         Device device = study.getDeviceId() == null ? null : deviceDao.findById(study.getDeviceId()).orElse(null);
+        Department department = order.getOrderingDepartmentId() == null ? null
+                : departmentDao.findById(order.getOrderingDepartmentId()).orElse(null);
         Report currentReport = reportDao.findCurrentByStudyId(id).orElse(null);
 
         StudyResponse base = studyMapper.toResponse(study);
@@ -207,7 +228,11 @@ public class StudyServiceImpl implements StudyService {
                 imagingOrderMapper.toResponse(order, listByOrderId(order.getId())),
                 serviceItemMapper.toResponse(serviceItem),
                 device == null ? null : deviceMapper.toResponse(device),
-                currentReport == null ? null : reportMapper.toResponse(currentReport));
+                currentReport == null ? null : reportMapper.toResponse(currentReport),
+                department == null ? null : departmentMapper.toResponse(department),
+                toUserRef(study.getPerformedByUserId()),
+                toUserRef(study.getReadingUserId()),
+                toUserRef(study.getApprovingUserId()));
     }
 
     /** Dựng deep-link mở ảnh trên OHIF Viewer; ca chưa có ảnh trong PACS thì trả 422. */
@@ -229,7 +254,7 @@ public class StudyServiceImpl implements StudyService {
         }
         return new ViewerLinkResponse(
                 study.getId(), order.getPatientId(), study.getStudyInstanceUid(),
-                base + "/viewer/" + study.getStudyInstanceUid());
+                base + "/mo-ca?uid=" + URLEncoder.encode(study.getStudyInstanceUid(), StandardCharsets.UTF_8));
     }
 
     /** Các ca chụp của một chỉ định. Dùng nội bộ, không ghi audit riêng để không nhân đôi dòng log. */
@@ -296,6 +321,68 @@ public class StudyServiceImpl implements StudyService {
     }
 
     /* ------------------------------------------------------ Tiện ích nội bộ */
+
+    /**
+     * Ghép thông tin bệnh nhân, chỉ định, dịch vụ, máy chụp, khoa, báo cáo hiện hành và người đọc/duyệt
+     * cho một trang kết quả worklist, để Frontend ở chế độ LIVE dựng trực tiếp bảng từ `GET /studies`.
+     */
+    private List<StudyResponse> enrichWorklistItems(List<Study> studies) {
+        if (studies.isEmpty()) {
+            return List.of();
+        }
+        LocalDate today = LocalDate.now(clock);
+        Map<Long, DepartmentResponse> deptMap = departmentDao.findAll().stream()
+                .collect(Collectors.toMap(Department::getId, departmentMapper::toResponse, (a, b) -> a));
+        Map<Long, DeviceResponse> deviceMap = deviceDao.findAll().stream()
+                .collect(Collectors.toMap(Device::getId, deviceMapper::toResponse, (a, b) -> a));
+        Map<Long, ServiceItemResponse> serviceMap = serviceItemDao.findAll().stream()
+                .collect(Collectors.toMap(ServiceItem::getId, serviceItemMapper::toResponse, (a, b) -> a));
+        Map<Long, UserRef> userMap = appUserDao.findAll().stream()
+                .collect(Collectors.toMap(
+                        AppUser::getId,
+                        u -> new UserRef(u.getId(), u.getUsername(), u.getFullName()),
+                        (a, b) -> a));
+
+        Map<Long, ImagingOrder> orderCache = new HashMap<>();
+        Map<Long, PatientResponse> patientCache = new HashMap<>();
+
+        List<StudyResponse> out = new ArrayList<>(studies.size());
+        for (Study study : studies) {
+            StudyResponse base = studyMapper.toResponse(study);
+            ImagingOrder order = orderCache.computeIfAbsent(
+                    study.getOrderId(),
+                    oid -> imagingOrderDao.findById(oid).orElse(null));
+            PatientResponse patient = order == null ? null : patientCache.computeIfAbsent(
+                    order.getPatientId(),
+                    pid -> patientDao.findById(pid)
+                            .map(p -> toPatientResponseWithAge(p, patientMapper, today))
+                            .orElse(null));
+            ImagingOrderResponse orderDto = order == null ? null : imagingOrderMapper.toResponse(order, List.of());
+            ServiceItemResponse serviceDto = serviceMap.get(study.getServiceItemId());
+            DeviceResponse deviceDto = study.getDeviceId() == null ? null : deviceMap.get(study.getDeviceId());
+            DepartmentResponse deptDto = (order == null || order.getOrderingDepartmentId() == null)
+                    ? null : deptMap.get(order.getOrderingDepartmentId());
+            ReportResponse reportDto = reportDao.findCurrentByStudyId(study.getId())
+                    .map(reportMapper::toResponse)
+                    .orElse(null);
+
+            out.add(base.withWorklistRelations(
+                    study.getPerformedByUserId() == null ? null : userMap.get(study.getPerformedByUserId()),
+                    study.getReadingUserId() == null ? null : userMap.get(study.getReadingUserId()),
+                    study.getApprovingUserId() == null ? null : userMap.get(study.getApprovingUserId()),
+                    patient, orderDto, serviceDto, deviceDto, deptDto, reportDto));
+        }
+        return out;
+    }
+
+    private UserRef toUserRef(Long userId) {
+        if (userId == null) {
+            return null;
+        }
+        return appUserDao.findById(userId)
+                .map(u -> new UserRef(u.getId(), u.getUsername(), u.getFullName()))
+                .orElse(null);
+    }
 
     /**
      * Cấp accession_number kế tiếp của ngày.

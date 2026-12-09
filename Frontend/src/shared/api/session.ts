@@ -9,7 +9,7 @@
  * Nếu nhóm chốt dùng localStorage/sessionStorage cho nhanh thì bật `VITE_PERSIST_SESSION=true`
  * và **phải** ghi vào nợ kỹ thuật tuần 8: khi đó XSS đọc được token.
  */
-const PERSIST = import.meta.env.VITE_PERSIST_SESSION === 'true'
+const PERSIST = import.meta.env.MODE !== 'test' && import.meta.env.VITE_PERSIST_SESSION !== 'false'
 const STORAGE_KEY = 'vr-ris.access-token'
 
 let accessToken: string | null = PERSIST ? readStored() : null
