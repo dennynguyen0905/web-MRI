@@ -8,6 +8,7 @@ import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Root;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -24,5 +25,14 @@ public class AppUserDaoImpl extends AbstractHibernateDao<AppUser, Long> implemen
         Root<AppUser> root = query.from(AppUser.class);
         query.select(root).where(cb.equal(root.get("username"), username));
         return entityManager.createQuery(query).getResultStream().findFirst();
+    }
+
+    @Override
+    public List<AppUser> findAllOrdered() {
+        CriteriaBuilder cb = criteriaBuilder();
+        CriteriaQuery<AppUser> query = cb.createQuery(AppUser.class);
+        Root<AppUser> root = query.from(AppUser.class);
+        query.select(root).orderBy(cb.asc(root.get("id")));
+        return entityManager.createQuery(query).getResultList();
     }
 }

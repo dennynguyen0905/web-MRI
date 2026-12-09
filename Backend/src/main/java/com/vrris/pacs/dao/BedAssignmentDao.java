@@ -2,6 +2,7 @@ package com.vrris.pacs.dao;
 
 import com.vrris.pacs.model.BedAssignment;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface BedAssignmentDao extends BaseDao<BedAssignment, Long> {
@@ -14,6 +15,9 @@ public interface BedAssignmentDao extends BaseDao<BedAssignment, Long> {
 
     /** Giường bệnh nhân đang nằm; truy vấn không khóa, không đưa entity vào persistence context. */
     Optional<Long> findOpenBedIdByPatientId(Long patientId);
+
+    /** Toàn bộ đợt nằm đang mở (releasedAt IS NULL) để ghép vào sơ đồ buồng/giường cho màn quản trị. */
+    List<BedAssignment> findAllOpen();
 
     /**
      * Ghi xuống CSDL ngay.

@@ -60,4 +60,13 @@ public class RoomDaoImpl extends AbstractHibernateDao<Room, Long> implements Roo
         entityManager.refresh(room, LockModeType.PESSIMISTIC_WRITE);
         return Optional.of(room);
     }
+
+    @Override
+    public List<Room> findAllOrdered() {
+        CriteriaBuilder cb = criteriaBuilder();
+        CriteriaQuery<Room> query = cb.createQuery(Room.class);
+        Root<Room> root = query.from(Room.class);
+        query.select(root).orderBy(cb.asc(root.get("floorNo")), cb.asc(root.get("code")));
+        return entityManager.createQuery(query).getResultList();
+    }
 }

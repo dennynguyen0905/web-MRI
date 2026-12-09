@@ -12,6 +12,8 @@ import org.springframework.stereotype.Repository;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 
 @Repository
 public class DeviceDaoImpl extends AbstractHibernateDao<Device, Long> implements DeviceDao {
@@ -39,5 +41,23 @@ public class DeviceDaoImpl extends AbstractHibernateDao<Device, Long> implements
                 .where(predicates.toArray(new Predicate[0]))
                 .orderBy(cb.asc(root.get("name")));
         return entityManager.createQuery(query).getResultList();
+    }
+
+    @Override
+    public List<Device> findAllOrdered() {
+        CriteriaBuilder cb = criteriaBuilder();
+        CriteriaQuery<Device> query = cb.createQuery(Device.class);
+        Root<Device> root = query.from(Device.class);
+        query.select(root).orderBy(cb.asc(root.get("departmentId")), cb.asc(root.get("code")));
+        return entityManager.createQuery(query).getResultList();
+    }
+
+    @Override
+    public Optional<Device> findByCode(String code) {
+        CriteriaBuilder cb = criteriaBuilder();
+        CriteriaQuery<Device> query = cb.createQuery(Device.class);
+        Root<Device> root = query.from(Device.class);
+        query.select(root).where(cb.equal(cb.upper(root.get("code")), code.toUpperCase(Locale.ROOT)));
+        return entityManager.createQuery(query).getResultStream().findFirst();
     }
 }

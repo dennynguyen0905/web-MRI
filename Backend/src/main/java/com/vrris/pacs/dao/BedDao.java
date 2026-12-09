@@ -28,4 +28,10 @@ public interface BedDao extends BaseDao<Bed, Long> {
 
     /** Mọi giường của buồng, kể cả giường ngừng dùng, kèm khóa ghi — để tính lại cờ buồng hết chỗ. */
     List<Bed> findByRoomIdForUpdate(Long roomId);
+
+    /** Toàn bộ giường toàn viện (gồm cả bảo trì), sắp theo roomId rồi số giường. */
+    List<Bed> findAllOrdered();
+
+    /** Toàn bộ giường của một buồng (gồm cả bảo trì), sắp theo số giường. */
+    List<Bed> findAllByRoomId(Long roomId);
 }
