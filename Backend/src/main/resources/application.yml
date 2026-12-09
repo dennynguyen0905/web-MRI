@@ -48,8 +48,8 @@ management:
 
 app:
   cors:
-    # Frontend dev (Frontend/vite.config.ts) chay port 5173, khong co proxy -> can mo CORS.
-    allowed-origins: http://localhost:5173
+    # Cho phep local (Vite :5173, Docker Nginx :8090, loopback) va mang noi bo Tailscale (100.*, *.ts.net).
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost,http://localhost:*,http://127.0.0.1,http://127.0.0.1:*,http://[::1],http://[::1]:*,http://100.*,http://100.*:*,http://1ada2000,http://1ada2000:*,http://*.ts.net,http://*.ts.net:*,https://*.ts.net,https://*.ts.net:*}
   security:
     jwt:
       # CHI DUNG CHO DEV/DEMO trong repo. Truoc khi dung ngoai moi truong dev phai chuyen vao
@@ -57,6 +57,6 @@ app:
       secret: ${APP_SECURITY_JWT_SECRET:dev-only-secret-khong-dung-cho-production-doi-truoc-khi-deploy-32b}
       expiration-minutes: 15
   ohif:
-    # Base URL cua OHIF Viewer (doc/07-pacs-dicom.md muc 6.1, IN-19/IN-23).
+    # Base URL cua NeuroView Viewer (/mo-ca?uid=<study_instance_uid>).
     # Trong k8s doc tu ConfigMap backend-config (APP_OHIF_BASE_URL).
-    base-url: ${APP_OHIF_BASE_URL:http://localhost:8043}
+    base-url: ${APP_OHIF_BASE_URL:http://127.0.0.1:8899}
