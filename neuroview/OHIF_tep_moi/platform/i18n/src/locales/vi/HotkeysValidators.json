@@ -1,0 +1,6 @@
+{
+  "Field can't be empty": "Không được để trống",
+  "Hotkey is already in use": "Phím tắt \"{{pressedKeys}}\" đang dùng cho \"{{action}}\".",
+  "It's not possible to define only modifier keys (ctrl, alt and shift) as a shortcut": "Không đặt phím tắt chỉ gồm các phím bổ trợ (Ctrl, Alt, Shift) được",
+  "Shortcut combination is not allowed": "Không dùng được tổ hợp phím {{pressedKeys}}"
+}

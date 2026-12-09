@@ -1,0 +1,2315 @@
+diff --git a/extensions/cornerstone/src/Viewport/Overlays/ViewportSliceProgressScrollbar/ViewportSliceProgressScrollbar.tsx b/extensions/cornerstone/src/Viewport/Overlays/ViewportSliceProgressScrollbar/ViewportSliceProgressScrollbar.tsx
+index d58becb..0c46455 100644
+--- a/extensions/cornerstone/src/Viewport/Overlays/ViewportSliceProgressScrollbar/ViewportSliceProgressScrollbar.tsx
++++ b/extensions/cornerstone/src/Viewport/Overlays/ViewportSliceProgressScrollbar/ViewportSliceProgressScrollbar.tsx
+@@ -151,7 +151,7 @@ function ViewportSliceProgressScrollbar({
+           onValueChange={onScrollbarValueChange}
+           isLoading={isLoading}
+           enableKeyboardNavigation={false}
+-          aria-label="Image navigation scrollbar"
++          aria-label="Thanh cuộn lát cắt"
+           indicator={
+             customizationService.getCustomization('viewportScrollbar.indicator') as
+               | Record<string, unknown>
+diff --git a/extensions/cornerstone/src/commandsModule.ts b/extensions/cornerstone/src/commandsModule.ts
+index cd71c33..9140eef 100644
+--- a/extensions/cornerstone/src/commandsModule.ts
++++ b/extensions/cornerstone/src/commandsModule.ts
+@@ -140,6 +140,199 @@ function commandsModule({
+     displaySetService,
+   } = servicesManager.services as AppTypes.Services;
+ 
++  // Chay AI xong thi phan mem tai lai trang de doc danh sach chuoi moi. Nhung
++  // OHIF khong tu dat mask len anh: nguoi dung phai tim nut NAP tren o hinh nho
++  // ben trai. Bac si cho ca phut roi nhin man hinh khong khac gi truoc do se
++  // tuong la hong. Doan nay nap ho.
++  //
++  // Dau hieu de lai trong sessionStorage vi tai lai trang la mat sach bien
++  // trong bo nho; sessionStorage song qua lan tai lai va tu mat khi dong app.
++  const DAU_HIEU_NAP_AI = 'neuroview_nap_ai';
++
++  // Ten tieng Viet cua bon chuoi, de bao loi cho bac si doc chu khong in 't2f'.
++  const TEN_CHUOI: Record<string, string> = {
++    t1n: 'T1',
++    t1c: 'T1 sau tiêm thuốc',
++    t2w: 'T2',
++    t2f: 'T2 FLAIR',
++  };
++
++  /**
++   * Hoi tien do mot luot chay AI cho den khi xong.
++   *
++   * `caMoi` chi co khi chay tu anh tho: luc do ket qua la mot ca hoan toan moi
++   * nen phai chuyen sang dia chi cua ca do, tai lai trang cu thi van ra ca cu.
++   */
++  async function _theoDoiAI(
++    ma: string,
++    goc: string,
++    uiNotificationService,
++    caMoi?: string
++  ): Promise<void> {
++    uiNotificationService.show({
++      title: 'Đang chạy AI',
++      message: caMoi
++        ? 'Máy đang xử lý ảnh rồi phân đoạn khối u. Việc này mất vài phút ' +
++          'tuỳ máy, xin đừng tắt phần mềm.'
++        : 'Máy đang phân đoạn khối u. Việc này mất khoảng một đến ba phút ' +
++          'tuỳ máy, xin đừng tắt phần mềm.',
++      type: 'info',
++      duration: 15000,
++    });
++
++    // Hoi tien do hai giay mot lan. Chi bao khi DOI BUOC, khong bao moi lan
++    // hoi — bao lien tuc thi man hinh day thong bao, khong doc duoc gi.
++    let buocTruoc = '';
++    for (;;) {
++      await new Promise(nghi => setTimeout(nghi, 2000));
++
++      let tin;
++      try {
++        tin = await (await fetch(`${goc}/api/ai/${ma}`)).json();
++      } catch {
++        continue;                       // mat mot nhip hoi thi hoi lai
++      }
++
++      if (tin.loi) {
++        uiNotificationService.show({
++          title: 'AI chạy lỗi',
++          message: String(tin.loi),
++          type: 'error',
++          duration: 30000,
++        });
++        return;
++      }
++
++      if (tin.xong) {
++        const tt = tin.ketQua?.the_tich_ml || {};
++        const dong = Object.entries(tt).map(([ten, ml]) => `${ten}: ${ml} ml`);
++        uiNotificationService.show({
++          title: `AI xong sau ${tin.giay ?? '?'} giây`,
++          message:
++            (dong.length ? dong.join('\n') + '\n\n' : '') +
++            (caMoi
++              ? 'Phần mềm sẽ mở ca vừa xử lý.'
++              : 'Phần mềm sẽ tải lại để hiện kết quả vừa chạy.'),
++          type: 'success',
++          duration: 8000,
++        });
++        // Phai tai lai: danh sach chuoi duoc doc mot lan luc mo ca, khong tai
++        // lai thi mask vua sinh co nam tren dia cung khong hien ra. Dau hieu
++        // duoi day de `_tuNapKetQuaAI()` dat mask len anh ngay sau khi tai
++        // lai, khong bat nguoi dung tu tim nut NAP.
++        try {
++          window.sessionStorage.setItem(DAU_HIEU_NAP_AI, '98');
++        } catch {
++          /* chan luu tru thi van tai lai, chi la phai nap tay */
++        }
++        setTimeout(() => {
++          if (caMoi) {
++            // Phai dat lai ca DUONG DAN chu khong chi doi tham so: nguoi dung co
++            // the dang dung o trang chu, doi moi tham so thi van khong mo ca nao.
++            const duong = window.location.pathname.includes('dicomjson')
++              ? window.location.pathname
++              : '/segmentation/dicomjson';
++            window.location.href =
++              `${goc}${duong}?url=${encodeURIComponent(`${goc}/du_lieu/${caMoi}.json`)}`;
++          } else {
++            window.location.reload();
++          }
++        }, 2500);
++        return;
++      }
++
++      if (tin.buoc && tin.buoc !== buocTruoc) {
++        buocTruoc = tin.buoc;
++        uiNotificationService.show({
++          title: `Đang chạy AI — ${Math.round((tin.tyLe ?? 0) * 100)}%`,
++          message: String(tin.loiNhan ?? ''),
++          type: 'info',
++          duration: 6000,
++        });
++      }
++    }
++  }
++
++  function _tuNapKetQuaAI() {
++    let soChuoi: string | null = null;
++    try {
++      soChuoi = window.sessionStorage.getItem(DAU_HIEU_NAP_AI);
++      if (soChuoi) {
++        // Xoa ngay: nap hut mot lan roi thoi, khong de lan mo sau lai di tim.
++        window.sessionStorage.removeItem(DAU_HIEU_NAP_AI);
++      }
++    } catch {
++      return;                             // trinh duyet chan luu tru thi thoi
++    }
++    if (!soChuoi) {
++      return;
++    }
++
++    // Phai cho ba thu xep hang xong moi goi duoc, va chung xong khong cung luc:
++    //   1. Danh sach chuoi doc ve  -> moi thay duoc mask
++    //   2. Luoi khung nhin dung    -> truoc do `getActiveViewportId()` tra ve
++    //      'default', mot cai ten giu cho; goi hydrate luc ay thi no lang le
++    //      `return` vi khong tim thay khung, KHONG nem loi nao
++    //   3. Anh nap vao khung xong  -> goi som hon thi Cornerstone keu
++    //      "segmentation is not in state yet" va mask khong len
++    //
++    // Vi vay: cho den khi khung co du lieu anh, goi, roi KIEM LAI. Chua len thi
++    // goi lai, toi da ba lan. Nguoi dung bam tay thi luon dung vi luc ho bam
++    // moi thu da yen vi tu lau.
++    const hetHan = Date.now() + 90000;
++    let lanGoi = 0;
++    let lanGoiGanNhat = 0;
++
++    const dong = setInterval(() => {
++      if (Date.now() > hetHan || lanGoi >= 3) {
++        clearInterval(dong);
++        return;
++      }
++
++      const bo = displaySetService.getActiveDisplaySets() || [];
++      const moi = bo.find(d => d.Modality === 'SEG' && String(d.SeriesNumber) === soChuoi);
++      if (!moi) {
++        return;
++      }
++      if (moi.isHydrated) {
++        clearInterval(dong);         // da len roi, khong lam gi them
++        return;
++      }
++
++      const viewportId = viewportGridService.getActiveViewportId();
++      const khung = viewportId
++        ? cornerstoneViewportService.getCornerstoneViewport(viewportId)
++        : null;
++      if (!khung || !khung.getImageData?.()) {
++        return;                      // anh chua nap xong
++      }
++
++      // Goi xong phai cho no lam viec, dung goi don dap moi giay.
++      if (lanGoi > 0 && Date.now() - lanGoiGanNhat < 5000) {
++        return;
++      }
++
++      lanGoi += 1;
++      lanGoiGanNhat = Date.now();
++
++      // KHONG goi thang `hydrateSecondaryDisplaySet`. Chuoi SEG chi duoc TAI
++      // DU LIEU khi no duoc dat vao mot khung nhin; goi hydrate truoc do thi
++      // Cornerstone keu "segmentation is not in state yet" va mask khong len.
++      //
++      // Dat chuoi vao khung giong het nhu keo tha o giao dien, roi de OHIF tu
++      // di duong cua no: tai SEG -> `promptHydrateSEG` -> dat mask len anh.
++      // Vi `disableConfirmationPrompts` dang bat trong config/desktop.js nen
++      // buoc hoi bi bo qua, mask len thang.
++      commandsManager.runCommand('setDisplaySetsForViewports', {
++        viewportsToUpdate: [
++          { viewportId, displaySetInstanceUIDs: [moi.displaySetInstanceUID] },
++        ],
++      });
++    }, 1000);
++  }
++
++  _tuNapKetQuaAI();
++
+   function _getActiveViewportEnabledElement() {
+     return getActiveViewportEnabledElement(viewportGridService);
+   }
+@@ -1212,6 +1405,342 @@ function commandsModule({
+       ops.invert(viewport);
+       viewport.render();
+     },
++    /**
++     * "Tách khối u" — trong khung nhìn 3D, ẩn khối não đi để chỉ còn lại mặt
++     * lưới của từng vùng u; bấm lần nữa thì hiện não trở lại.
++     *
++     * Không phải dựng lưới bằng tay: khi khung nhìn là 3D, chỉ cần yêu cầu thêm
++     * cách hiển thị Surface, phần chuyển mask sang lưới tam giác chạy trong
++     * worker của polymorphic-segmentation.
++     */
++    neuroviewToggleTumorOnly: async () => {
++      const { segmentationService } = servicesManager.services;
++
++      const viewport = getRenderingEngines()
++        .flatMap(engine => engine.getViewports())
++        .find(vp => isVolume3DViewportType(vp));
++
++      if (!viewport) {
++        uiNotificationService.show({
++          title: 'Tách khối u',
++          message: 'Hãy chuyển sang bố cục có khung 3D trước.',
++          type: 'warning',
++        });
++        return;
++      }
++
++      const segmentations = segmentationService.getSegmentations();
++      if (!segmentations?.length) {
++        uiNotificationService.show({
++          title: 'Tách khối u',
++          message: 'Chưa có kết quả phân đoạn nào để tách.',
++          type: 'warning',
++        });
++        return;
++      }
++      const { segmentationId } = segmentations[0];
++
++      // Neu ket qua phan doan moi chi duoc xem tam (chua bam "Nạp") thi khung
++      // anh nam trong mot nhom cong cu rieng cua lop phu, khong co cong cu xoay
++      // lan thuoc do 3D. Bao ngay cho nguoi dung, keo ho tuong may hong.
++      const nhomCongCu = ToolGroupManager.getToolGroupForViewport(viewport.id);
++      if (nhomCongCu && !nhomCongCu.hasTool('TrackballRotate')) {
++        uiNotificationService.show({
++          title: 'Tách khối u',
++          message:
++            'Hãy bấm "Nạp" ở góc trên khung ảnh để nạp hẳn kết quả phân đoạn vào — ' +
++            'chưa nạp thì không xoay và không đo được trên khối 3D.',
++          type: 'warning',
++          duration: 8000,
++        });
++      }
++
++      const representations = segmentationService.getSegmentationRepresentations(viewport.id) || [];
++      if (!representations.some(rep => rep.type === SegmentationRepresentations.Surface)) {
++        // Lan dau mat khoang mot phut vi phai dung luoi tu mask, bao cho nguoi
++        // dung biet keo ho tuong treo may.
++        uiNotificationService.show({
++          title: 'Tách khối u',
++          message: 'Đang dựng hình khối u, mất khoảng một phút…',
++          type: 'info',
++        });
++        await segmentationService.addSegmentationRepresentation(viewport.id, {
++          segmentationId,
++          type: SegmentationRepresentations.Surface,
++        });
++      }
++
++      const actors = viewport.getActors();
++      const getClass = entry => entry.actor?.getClassName?.();
++      // Khoi nao la vtkVolume (dung dam may), mat 3D tung vung u la vtkActor.
++      const brainActors = actors.filter(entry => getClass(entry) === 'vtkVolume');
++      const brainVisible = brainActors.some(entry => entry.actor.getVisibility());
++      brainActors.forEach(entry => entry.actor.setVisibility(!brainVisible));
++
++      actors
++        .filter(entry => getClass(entry) === 'vtkActor')
++        .forEach(entry => {
++          const property = entry.actor.getProperty();
++          const [r, g, b] = property.getColor();
++          // Ba vung long nhau nhu vo hanh: phu boc ngoai, hoai tu va vung bat
++          // thuoc nam trong. Khong lam mo lop phu thi chi thay mot mau xanh la.
++          const isEdema = g > r && g > b;
++          property.setOpacity(brainVisible ? (isEdema ? 0.28 : 0.9) : 1);
++        });
++
++      viewport.resetCamera();
++      viewport.render();
++    },
++
++    /**
++     * Xoa so do vua ve tren khoi 3D.
++     *
++     * Cac so do nay khong nam trong bang so do ben phai (chung khong gan voi lat
++     * anh nao), nen bam chuot phai vao duong do khong ra menu xoa. Nut nay la
++     * duong xoa duy nhat: moi lan bam xoa mot duong, bam tiep thi xoa het.
++     */
++    neuroviewXoaSoDo3D: () => {
++      const trangThai = cornerstoneTools.annotation.state;
++      const cacSoDo = (trangThai.getAllAnnotations() || []).filter(
++        muc => muc.metadata?.toolName === 'NeuroViewLength3D'
++      );
++
++      if (!cacSoDo.length) {
++        uiNotificationService.show({
++          title: 'Xoá số đo',
++          message: 'Chưa có số đo nào trên khối 3D.',
++          type: 'info',
++        });
++        return;
++      }
++
++      trangThai.removeAnnotation(cacSoDo[cacSoDo.length - 1].annotationUID);
++
++      const cacKhung = getRenderingEngines()
++        .flatMap(engine => engine.getViewports())
++        .filter(vp => isVolume3DViewportType(vp))
++        .map(vp => vp.id);
++
++      if (cacKhung.length) {
++        cornerstoneTools.utilities.triggerAnnotationRenderForViewportIds(cacKhung);
++      }
++    },
++    /**
++     * Gop vi tri, kich thuoc va the tich cua tung khoi u thanh mot cau ket luan.
++     *
++     * Thay Tinh yeu cau 10/09: "trong truong hop co tumor thi dua ra
++     * notification: du doan co tumor o vi tri (toa do) co kich thuoc x,y,z, the
++     * tich". Va truong hop khong co u thi bao khong phat hien.
++     *
++     * **Chi viet "khong phat hien khoi u", khong viet "khong phat hien bat
++     * thuong".** Mo hinh chi duoc huan luyen tim u than kinh dem va u mang nao;
++     * no khong nhin ra xuat huyet, nhoi mau, teo nao. Mot cau phu dinh rong hon
++     * la sai ve mat lam sang, va phan mem chua duoc cap phep lam cong cu chan
++     * doan.
++     */
++    neuroviewChayAI: async () => {
++      // Ten ca lay tu dia chi trang: phan mem mo ca bang
++      // ?url=<goc>/du_lieu/<ten ca>.json. Doc tu day chac hon la doan theo
++      // metadata, vi metadata khong giu ten thu muc tren dia.
++      const dc = new URLSearchParams(window.location.search).get('url') || '';
++      const tenCa = dc.split('/').pop()?.replace(/\.json$/i, '') || '';
++
++      if (!tenCa || !/^[A-Za-z0-9_-]+$/.test(tenCa)) {
++        uiNotificationService.show({
++          title: 'Chạy AI',
++          message:
++            'Chức năng này chỉ chạy được trên ca kèm theo phần mềm. Ảnh kéo ' +
++            'thả từ máy chỉ nằm trong bộ nhớ trình duyệt nên AI không đọc được.',
++          type: 'info',
++          duration: 15000,
++        });
++        return;
++      }
++
++      const goc = window.location.origin;
++      let ma: string;
++      try {
++        const dap = await fetch(`${goc}/api/ai`, {
++          method: 'POST',
++          headers: { 'Content-Type': 'application/json' },
++          body: JSON.stringify({ ca: tenCa }),
++        });
++        const noi = await dap.json();
++        if (!dap.ok) {
++          throw new Error(noi?.loi || `Máy chủ trả về ${dap.status}`);
++        }
++        ma = noi.ma;
++      } catch (loi) {
++        uiNotificationService.show({
++          title: 'Không chạy được AI',
++          message: String(loi?.message ?? loi),
++          type: 'error',
++          duration: 20000,
++        });
++        return;
++      }
++
++      await _theoDoiAI(ma, goc, uiNotificationService);
++    },
++
++    /**
++     * Chay AI tren mot thu muc anh THO lay thang tu may chup.
++     *
++     * Khac `neuroviewChayAI` o cho phai chay them nam buoc tien xu ly truoc khi
++     * den model, va ket qua sinh ra mot CA MOI trong phan mem chu khong dap vao
++     * ca dang mo.
++     *
++     * Buoc chon chuoi bat buoc phai cho bac si xac nhan. Do la cho duy nhat
++     * trong ca day chuyen co the sai am tham: ca nao khong co T1 thuong thi may
++     * vo lay mot chuoi T1 khac roi chay tiep nhu khong co chuyen gi, den cuoi
++     * moi biet ket qua hong.
++     */
++    neuroviewChayAITho: async () => {
++      const goc = window.location.origin;
++
++      let khao;
++      try {
++        const dap = await fetch(`${goc}/api/ai/chon-thu-muc`, { method: 'POST' });
++        khao = await dap.json();
++        if (!dap.ok) {
++          throw new Error(khao?.loi || `Máy chủ trả về ${dap.status}`);
++        }
++      } catch (loi) {
++        uiNotificationService.show({
++          title: 'Không mở được thư mục',
++          message: String(loi?.message ?? loi),
++          type: 'error',
++          duration: 20000,
++        });
++        return;
++      }
++      if (khao.huy) {
++        return;
++      }
++
++      if (khao.thieu?.length) {
++        const ten = khao.thieu.map(m => TEN_CHUOI[m] ?? m).join(', ');
++        uiNotificationService.show({
++          title: 'Ca này không chạy được',
++          message:
++            `Không tìm thấy chuỗi ${ten} trong thư mục vừa chọn. Model cần đủ ` +
++            'bốn chuỗi T1, T1 sau tiêm thuốc, T2 và T2 FLAIR nên không chạy ' +
++            'được ca này.',
++          type: 'warning',
++          duration: 30000,
++        });
++        return;
++      }
++
++      // Cho bac si nhin bon chuoi may dinh dung truoc khi bat may chay vai phut.
++      const bang = ['t1n', 't1c', 't2w', 't2f']
++        .map(m => khao.chon[m])
++        .filter(Boolean)
++        .map(i => `  ${i.ten_viet}  ←  ${i.mo_ta}  (${i.so_anh} ảnh, ${i.day_mm} mm)`)
++        .join('\n');
++      const dong_y = window.confirm(
++        `Phần mềm sẽ dùng bốn chuỗi này:\n\n${bang}\n\n` +
++          `Thư mục có tất cả ${khao.tat_ca?.length ?? '?'} chuỗi. ` +
++          'Nếu thấy chuỗi nào chọn sai thì bấm Huỷ.\n\n' +
++          'Chạy sẽ mất vài phút. Bấm OK để bắt đầu.'
++      );
++      if (!dong_y) {
++        return;
++      }
++
++      const tenCa = `Ca_${new Date()
++        .toISOString()
++        .slice(2, 16)
++        .replace(/[-T:]/g, '')}`;
++
++      let ma: string;
++      try {
++        const dap = await fetch(`${goc}/api/ai`, {
++          method: 'POST',
++          headers: { 'Content-Type': 'application/json' },
++          body: JSON.stringify({ tho: khao.tho, tenCa }),
++        });
++        const noi = await dap.json();
++        if (!dap.ok) {
++          throw new Error(noi?.loi || `Máy chủ trả về ${dap.status}`);
++        }
++        ma = noi.ma;
++      } catch (loi) {
++        uiNotificationService.show({
++          title: 'Không chạy được AI',
++          message: String(loi?.message ?? loi),
++          type: 'error',
++          duration: 20000,
++        });
++        return;
++      }
++
++      await _theoDoiAI(ma, goc, uiNotificationService, tenCa);
++    },
++
++
++    neuroviewKetLuan: () => {
++      // Duoi nguong nay coi nhu khong co u: tranh truong hop mo hinh nha ra vai
++      // diem anh le ma app lai bao co u.
++      const NGUONG_ML = 0.1;
++
++      const cacBanDo = segmentationService.getSegmentations() || [];
++      const dong: string[] = [];
++
++      for (const banDo of cacBanDo) {
++        for (const khoi of Object.values(banDo.segments || {})) {
++          const muc = khoi as {
++            segmentIndex?: number;
++            label?: string;
++            cachedStats?: { namedStats?: Record<string, { value: unknown }> };
++          };
++          if (!muc?.segmentIndex) {
++            continue;
++          }
++          const thongKe = muc.cachedStats?.namedStats;
++          const theTich = Number(thongKe?.volume?.value ?? 0);
++          if (!Number.isFinite(theTich) || theTich / 1000 < NGUONG_ML) {
++            continue;
++          }
++
++          const hop = (muc.cachedStats as { neuroviewHopBao?: { kichThuoc: number[] } })
++            ?.neuroviewHopBao;
++          const tam = thongKe?.center?.value as number[] | undefined;
++
++          const ten = muc.label || `Vùng ${muc.segmentIndex}`;
++          const phan = [`${ten}: thể tích ${theTich.toFixed(0)} mm³`];
++          if (hop?.kichThuoc) {
++            phan.push(
++              `kích thước ${hop.kichThuoc.map(s => s.toFixed(1)).join(' × ')} mm`
++            );
++          }
++          if (tam?.length === 3) {
++            phan.push(`tâm tại (${tam.map(s => s.toFixed(1)).join(', ')}) mm LPS`);
++          }
++          dong.push(phan.join(', '));
++        }
++      }
++
++      if (!dong.length) {
++        uiNotificationService.show({
++          title: 'Kết luận',
++          message:
++            'Không phát hiện khối u trong phần đã phân đoạn. Lưu ý: phần mềm ' +
++            'chỉ tìm u thần kinh đệm và u màng não, không kết luận về các bất ' +
++            'thường khác.',
++          type: 'info',
++          duration: 20000,
++        });
++        return;
++      }
++
++      uiNotificationService.show({
++        title: 'Dự đoán có khối u',
++        message: dong.join('\n'),
++        type: 'success',
++        duration: 30000,
++      });
++    },
+     resetViewport: () => {
+       const viewport = _resolveViewport();
+       if (!viewport) {
+@@ -2528,6 +3057,21 @@ function commandsModule({
+     resetViewport: {
+       commandFn: actions.resetViewport,
+     },
++    neuroviewToggleTumorOnly: {
++      commandFn: actions.neuroviewToggleTumorOnly,
++    },
++    neuroviewChayAI: {
++      commandFn: actions.neuroviewChayAI,
++    },
++    neuroviewChayAITho: {
++      commandFn: actions.neuroviewChayAITho,
++    },
++    neuroviewKetLuan: {
++      commandFn: actions.neuroviewKetLuan,
++    },
++    neuroviewXoaSoDo3D: {
++      commandFn: actions.neuroviewXoaSoDo3D,
++    },
+     scaleUpViewport: {
+       commandFn: actions.scaleViewport,
+       options: { direction: 1 },
+diff --git a/extensions/cornerstone/src/components/MeasurementsMenu.tsx b/extensions/cornerstone/src/components/MeasurementsMenu.tsx
+index 34cdbcb..b6fcd84 100644
+--- a/extensions/cornerstone/src/components/MeasurementsMenu.tsx
++++ b/extensions/cornerstone/src/components/MeasurementsMenu.tsx
+@@ -63,7 +63,7 @@ export function MeasumentsMenu(props) {
+             className={`h-6 w-6 transition-opacity ${
+               isSelected || isDropdownOpen ? 'opacity-100' : 'opacity-50 group-hover:opacity-100'
+             }`}
+-            aria-label="Actions"
++            aria-label="Thao tác"
+             onClick={e => e.stopPropagation()} // Prevent row selection on button click
+           >
+             <Icons.More className="h-6 w-6" />
+diff --git a/extensions/cornerstone/src/customizations/segmentationPanelCustomization.tsx b/extensions/cornerstone/src/customizations/segmentationPanelCustomization.tsx
+index 124b507..05d6153 100644
+--- a/extensions/cornerstone/src/customizations/segmentationPanelCustomization.tsx
++++ b/extensions/cornerstone/src/customizations/segmentationPanelCustomization.tsx
+@@ -92,22 +92,33 @@ export default function getSegmentationPanelCustomization({ commandsManager, ser
+     },
+     'panelSegmentation.tableMode': 'collapsed',
+     'panelSegmentation.readableText': {
+-      // the values will appear in this order
+-      min: 'Min Value',
+-      minLPS: 'Min Coord',
+-      max: 'Max Value',
+-      maxLPS: 'Max Coord',
+-      mean: 'Mean Value',
+-      stdDev: 'Standard Deviation',
+-      count: 'Voxel Count',
+-      median: 'Median',
+-      skewness: 'Skewness',
+-      kurtosis: 'Kurtosis',
+-      peakValue: 'Peak Value',
+-      peakLPS: 'Peak Coord',
+-      volume: 'Volume',
+-      lesionGlycolysis: 'Lesion Glycolysis',
+-      center: 'Center',
++      // Cac muc hien ra dung theo thu tu liet ke o day.
++      //
++      // Da dua **the tich** len dau: ban goc de no gan cuoi, duoi ca do lech va
++      // do nhon, trong khi day moi la con so bac si doc truoc tien. Cac muc
++      // thong ke tin hieu day xuong duoi, rieng Lesion Glycolysis la cua anh PET
++      // nen de sau cung.
++      volume: 'Thể tích',
++      kichThuoc: 'Kích thước (x · y · z)',
++      duongCheo: 'Đường chéo lớn nhất',
++      count: 'Số điểm ảnh',
++      center: 'Tâm khối',
++      mean: 'Giá trị trung bình',
++      stdDev: 'Độ lệch chuẩn',
++      median: 'Trung vị',
++      // `minLPS`/`maxLPS` cua Cornerstone la toa do diem anh **toi nhat** va
++      // **sang nhat**, KHONG phai bien cua khoi u. Nhan cu ghi "Toa do nho
++      // nhat / lon nhat" khien bac si de hieu nham thanh hop bao. Kich thuoc
++      // that nam o muc `kichThuoc` ngay tren.
++      min: 'Giá trị nhỏ nhất',
++      minLPS: 'Vị trí điểm tối nhất',
++      max: 'Giá trị lớn nhất',
++      maxLPS: 'Vị trí điểm sáng nhất',
++      skewness: 'Độ lệch',
++      kurtosis: 'Độ nhọn',
++      peakValue: 'Giá trị đỉnh',
++      peakLPS: 'Toạ độ đỉnh',
++      lesionGlycolysis: 'Chuyển hoá đường của tổn thương',
+     },
+     'labelMapSegmentationToolbox.config': () => {
+       return <SegmentationToolConfig />;
+diff --git a/extensions/cornerstone/src/customizations/segmentationToolbarCustomization.ts b/extensions/cornerstone/src/customizations/segmentationToolbarCustomization.ts
+index 0eea2c1..5f34036 100644
+--- a/extensions/cornerstone/src/customizations/segmentationToolbarCustomization.ts
++++ b/extensions/cornerstone/src/customizations/segmentationToolbarCustomization.ts
+@@ -32,6 +32,89 @@ const callbacks = (toolName: string) => [
+  * `segmentationEditing.jsonc`).
+  */
+ const segmentationToolbarButtons: Button[] = [
++  // Nut rieng cua NeuroView: tach khoi u ra khoi nao trong khung nhin 3D.
++  {
++    id: 'NeuroViewTumorOnly',
++    uiType: 'ohif.toolButton',
++    props: {
++      // Truoc dung 'tool-3d-rotate' — trung y het bieu tuong nut "Xoay khối 3D"
++      // nen nguoi dung bam nham: dinh tat thuoc do de xoay lai thi lai an hien
++      // khoi nao. Doi sang bieu tuong hinh khoi cho khac han.
++      icon: 'tool-seg-shape',
++      label: 'Tách khối u',
++      tooltip: 'Ẩn khối não, chỉ hiện khối u trong khung 3D',
++      commands: 'neuroviewToggleTumorOnly',
++      evaluate: 'evaluate.action',
++    },
++  },
++  // Thuoc do lam viec truc tiep tren khoi 3D. Chi bat duoc khi khung dang chon
++  // la khung ba chieu, vi chi nhom cong cu `volume3d` moi co cong cu nay.
++  {
++    id: 'NeuroViewLength3D',
++    uiType: 'ohif.toolButton',
++    props: {
++      icon: 'tool-calibration',
++      label: i18n.t('Buttons:Length on 3D'),
++      tooltip: i18n.t('Buttons:Length on 3D Tool'),
++      commands: setToolActiveToolbar,
++      evaluate: {
++        name: 'evaluate.cornerstoneTool',
++        disabledText: i18n.t('Buttons:Select a 3D viewport to enable this tool'),
++      },
++    },
++  },
++  // Duong xoa duy nhat cho so do tren khoi 3D: chung khong vao bang so do nen
++  // bam chuot phai khong ra menu xoa.
++  {
++    id: 'NeuroViewClearLength3D',
++    uiType: 'ohif.toolButton',
++    props: {
++      icon: 'icon-tool-eraser',
++      label: i18n.t('Buttons:Clear 3D Length'),
++      tooltip: i18n.t('Buttons:Clear 3D Length Tooltip'),
++      commands: 'neuroviewXoaSoDo3D',
++      evaluate: 'evaluate.action',
++    },
++  },
++  {
++    // Thay Tinh yeu cau 13/09: AI chay thang tren may, khong qua may chu nua.
++    // Nut nay goi chuong trinh AI kem trong ban cai.
++    id: 'NeuroViewChayAI',
++    uiType: 'ohif.toolButton',
++    props: {
++      icon: 'icon-tool-click-segment',
++      label: i18n.t('Buttons:Run AI'),
++      tooltip: i18n.t('Buttons:Run AI Tooltip'),
++      commands: 'neuroviewChayAI',
++      evaluate: 'evaluate.action',
++    },
++  },
++  {
++    // Duong thu hai: doc thang thu muc anh cua may chup, phan mem tu xu ly roi
++    // moi chay model. Ca sinh ra la mot ca moi trong phan mem.
++    id: 'NeuroViewChayAITho',
++    uiType: 'ohif.toolButton',
++    props: {
++      icon: 'icon-transferring',
++      label: i18n.t('Buttons:Run AI Raw'),
++      tooltip: i18n.t('Buttons:Run AI Raw Tooltip'),
++      commands: 'neuroviewChayAITho',
++      evaluate: 'evaluate.action',
++    },
++  },
++  {
++    // Thay Tinh yeu cau 10/09: gop vi tri, kich thuoc, the tich thanh mot cau
++    // ket luan hien ra man hinh.
++    id: 'NeuroViewKetLuan',
++    uiType: 'ohif.toolButton',
++    props: {
++      icon: 'info',
++      label: i18n.t('Buttons:Conclusion'),
++      tooltip: i18n.t('Buttons:Conclusion Tooltip'),
++      commands: 'neuroviewKetLuan',
++      evaluate: 'evaluate.action',
++    },
++  },
+   // section containers for the nested toolboxes and toolbars
+   {
+     id: 'BrushTools',
+@@ -904,9 +987,26 @@ export const segmentationModeToolbarSections: Record<string, string[]> = {
+     'Capture',
+     'Layout',
+     'Crosshairs',
++    'MeasurementTools',
++    'NeuroViewTumorOnly',
++    'NeuroViewLength3D',
++    'NeuroViewClearLength3D',
++    'NeuroViewChayAI',
++    'NeuroViewChayAITho',
++    'NeuroViewKetLuan',
+     'MoreTools',
+   ],
+ 
++  // Chi hai cong cu do, khong lay ca chin cai nhu che do doc phim thong thuong:
++  // benh vien chi can keo thuoc do mot doan va do hai chieu ngang doc cua khoi
++  // u. Cac cong cu con lai (elip, chu nhat, duong cong tron...) de day chi lam
++  // roi thanh cong cu.
++  //
++  // Ca hai chi lam viec tren khung cat lat. Thuoc do cho khoi ba chieu la nut
++  // rieng `NeuroViewLength3D` dat thang tren thanh cong cu: khi dang xem khung
++  // 3D thi ca nhom nay xam het, de trong day thi khong ai nghi den viec mo ra.
++  MeasurementTools: ['Length', 'Bidirectional'],
++
+   [TOOLBAR_SECTIONS.viewportActionMenu.topLeft]: ['orientationMenu', 'dataOverlayMenu'],
+ 
+   [TOOLBAR_SECTIONS.viewportActionMenu.bottomMiddle]: ['AdvancedRenderingControls'],
+diff --git a/extensions/cornerstone/src/customizations/viewportDownloadWarningCustomization.tsx b/extensions/cornerstone/src/customizations/viewportDownloadWarningCustomization.tsx
+index 99b1987..935fdc9 100644
+--- a/extensions/cornerstone/src/customizations/viewportDownloadWarningCustomization.tsx
++++ b/extensions/cornerstone/src/customizations/viewportDownloadWarningCustomization.tsx
+@@ -1,6 +1,10 @@
++// Dong chu de len anh xem truoc trong hop "Chup man hinh". Thay Tinh yeu cau
++// 04/09/2026 bo di: anh chup ra de dua vao bao cao va bai trinh bay, co dong
++// chu nay in de giua anh thi khong dung duoc. Cau canh bao tuong duong da nam
++// trong tai lieu huong dan va trong hop thoai luc mo phan mem.
+ export default {
+   'viewportDownload.warningMessage': {
+-    enabled: true,
+-    value: 'Not For Diagnostic Use',
++    enabled: false,
++    value: 'Không dùng để chẩn đoán',
+   },
+ };
+diff --git a/extensions/cornerstone/src/customizations/viewportOverlayCustomization.tsx b/extensions/cornerstone/src/customizations/viewportOverlayCustomization.tsx
+index a26cd6a..43756d4 100644
+--- a/extensions/cornerstone/src/customizations/viewportOverlayCustomization.tsx
++++ b/extensions/cornerstone/src/customizations/viewportOverlayCustomization.tsx
+@@ -4,7 +4,7 @@ export default {
+       id: 'StudyDate',
+       inheritsFrom: 'ohif.overlayItem',
+       label: '',
+-      title: 'Study date',
++      title: 'Ngày chụp',
+       condition: ({ referenceInstance }) => referenceInstance?.StudyDate,
+       contentF: ({ referenceInstance, formatters: { formatDate } }) =>
+         formatDate(referenceInstance.StudyDate),
+@@ -13,7 +13,7 @@ export default {
+       id: 'SeriesDescription',
+       inheritsFrom: 'ohif.overlayItem',
+       label: '',
+-      title: 'Series description',
++      title: 'Mô tả chuỗi ảnh',
+       condition: ({ referenceInstance }) => {
+         return referenceInstance && referenceInstance.SeriesDescription;
+       },
+@@ -25,7 +25,7 @@ export default {
+     {
+       id: 'WindowLevel',
+       inheritsFrom: 'ohif.overlayItem.windowLevel',
+-      title: 'Window Level',
++      title: 'Độ sáng và độ tương phản',
+     },
+     {
+       id: 'ZoomLevel',
+@@ -40,7 +40,7 @@ export default {
+     {
+       id: 'InstanceNumber',
+       inheritsFrom: 'ohif.overlayItem.instanceNumber',
+-      title: 'Instance Number',
++      title: 'Số hiệu ảnh',
+     },
+   ],
+ };
+diff --git a/extensions/cornerstone/src/initCornerstoneTools.js b/extensions/cornerstone/src/initCornerstoneTools.js
+index 910e59b..dbd780e 100644
+--- a/extensions/cornerstone/src/initCornerstoneTools.js
++++ b/extensions/cornerstone/src/initCornerstoneTools.js
+@@ -51,6 +51,7 @@ import { LabelmapSlicePropagationTool, MarkerLabelmapTool } from '@cornerstonejs
+ import * as polySeg from '@cornerstonejs/polymorphic-segmentation';
+ 
+ import CalibrationLineTool from './tools/CalibrationLineTool';
++import NeuroViewLength3DTool from './tools/NeuroViewLength3DTool';
+ import ImageOverlayViewerTool from './tools/ImageOverlayViewerTool';
+ 
+ export default function initCornerstoneTools(configuration = {}) {
+@@ -99,6 +100,7 @@ export default function initCornerstoneTools(configuration = {}) {
+   addTool(PaintFillTool);
+   addTool(ReferenceLinesTool);
+   addTool(CalibrationLineTool);
++  addTool(NeuroViewLength3DTool);
+   addTool(TrackballRotateTool);
+   addTool(ImageOverlayViewerTool);
+   addTool(AdvancedMagnifyTool);
+@@ -159,6 +161,7 @@ const toolNames = {
+   PaintFill: PaintFillTool.toolName,
+   ReferenceLines: ReferenceLinesTool.toolName,
+   CalibrationLine: CalibrationLineTool.toolName,
++  NeuroViewLength3D: NeuroViewLength3DTool.toolName,
+   TrackballRotateTool: TrackballRotateTool.toolName,
+   CircleScissors: CircleScissorsTool.toolName,
+   RectangleScissors: RectangleScissorsTool.toolName,
+diff --git a/extensions/cornerstone/src/utils/promptHydrationDialog.ts b/extensions/cornerstone/src/utils/promptHydrationDialog.ts
+index 97ec2f6..e9b4c7e 100644
+--- a/extensions/cornerstone/src/utils/promptHydrationDialog.ts
++++ b/extensions/cornerstone/src/utils/promptHydrationDialog.ts
+@@ -1,3 +1,5 @@
++import i18n from '@ohif/i18n';
++
+ export type HydrationCallback = (params: any) => Promise<boolean>;
+ 
+ export const HydrationType = {
+@@ -159,13 +161,13 @@ function _askHydrate(
+       {
+         id: 'no-hydrate',
+         type: 'secondary',
+-        text: 'No',
++        text: i18n.t('Common:No'),
+         value: RESPONSE.CANCEL,
+       },
+       {
+         id: 'yes-hydrate',
+         type: 'primary',
+-        text: 'Yes',
++        text: i18n.t('Common:Yes'),
+         value: RESPONSE.HYDRATE,
+       },
+     ];
+diff --git a/extensions/cornerstone/src/utils/segmentationHandlers.ts b/extensions/cornerstone/src/utils/segmentationHandlers.ts
+index 15e02f2..ebe2a51 100644
+--- a/extensions/cornerstone/src/utils/segmentationHandlers.ts
++++ b/extensions/cornerstone/src/utils/segmentationHandlers.ts
+@@ -73,6 +73,76 @@ export function setupSegmentationDataModifiedHandler({
+   return { unsubscribe };
+ }
+ 
++/**
++ * NeuroView: tinh the tich ngay khi nap xong mask.
++ *
++ * Ban goc chi tinh thong ke khi nguoi dung **sua** mask (ve, tay). Mask cua minh
++ * la do model sinh ra roi doc tu file DICOM SEG — khong ai sua gi ca — nen bang
++ * so lieu trong rong, re chuot len khong hien gi.
++ *
++ * Ma bac si thi can biet the tich ngay khi mo ca ra, khong phai ve them mot net
++ * moi co so. Nen o day nghe su kien "nap xong" va tinh luon.
++ */
++export function setupSegmentationLoadedStatsHandler({
++  segmentationService,
++  customizationService,
++}) {
++  // Vong thu lai ben duoi co cho `await`, trong khoang do nguoi dung co the da
++  // dong ca. Co co nay de dung lai, khong ghi de len trang thai moi.
++  let isLoadedStatsUnsubscribed = false;
++
++  const { unsubscribe: rawUnsubscribe } = segmentationService.subscribe(
++    segmentationService.EVENTS.SEGMENTATION_LOADING_COMPLETE,
++    async ({ segmentationId }) => {
++      const disabled = customizationService.getCustomization(
++        'panelSegmentation.disableUpdateSegmentationStats'
++      );
++      const segmentation = segmentationService.getSegmentation(segmentationId);
++      if (!segmentation || disabled) {
++        return;
++      }
++
++      const readableText = customizationService.getCustomization('panelSegmentation.readableText');
++
++      // Lan goi dau tien thuong ve rong: `getStatistics` chay tren web worker,
++      // ma worker con dang khoi tao va khoi anh nen cung chua nap xong. Khong
++      // phai loi, chi la goi som. Nen thu lai vai lan, gian dan ra.
++      for (const doi of [1500, 3000, 5000, 8000]) {
++        await new Promise(r => setTimeout(r, doi));
++
++        if (isLoadedStatsUnsubscribed) {
++          return;
++        }
++        const hienTai = segmentationService.getSegmentation(segmentationId);
++        if (!hienTai) {
++          return;
++        }
++
++        const updated = await updateSegmentationStats({
++          segmentation: hienTai,
++          segmentationId,
++          readableText,
++        });
++
++        if (updated) {
++          segmentationService.addOrUpdateSegmentation({
++            segmentationId,
++            segments: updated.segments,
++          });
++          return;
++        }
++      }
++    }
++  );
++
++  const unsubscribe = () => {
++    isLoadedStatsUnsubscribed = true;
++    rawUnsubscribe();
++  };
++
++  return { unsubscribe };
++}
++
+ /**
+  * Sets up the handler for segmentation modification events
+  */
+diff --git a/extensions/cornerstone/src/utils/setUpSegmentationEventHandlers.ts b/extensions/cornerstone/src/utils/setUpSegmentationEventHandlers.ts
+index 42a4598..5c4c88d 100644
+--- a/extensions/cornerstone/src/utils/setUpSegmentationEventHandlers.ts
++++ b/extensions/cornerstone/src/utils/setUpSegmentationEventHandlers.ts
+@@ -3,6 +3,7 @@ import { Enums as csToolsEnums } from '@cornerstonejs/tools';
+ import {
+   setUpSelectedSegmentationsForViewportHandler,
+   setupSegmentationDataModifiedHandler,
++  setupSegmentationLoadedStatsHandler,
+   setupSegmentationModifiedHandler,
+ } from './segmentationHandlers';
+ 
+@@ -21,6 +22,13 @@ export const setUpSegmentationEventHandlers = ({ servicesManager, commandsManage
+     segmentationService,
+   });
+ 
++  // NeuroView: tinh the tich ngay khi nap xong mask (xem giai thich trong
++  // segmentationHandlers.ts).
++  const { unsubscribe: unsubscribeSegmentationLoadedStats } = setupSegmentationLoadedStatsHandler({
++    segmentationService,
++    customizationService,
++  });
++
+   const { unsubscribe: unsubscribeSegmentationCreated } = segmentationService.subscribe(
+     segmentationService.EVENTS.SEGMENTATION_ADDED,
+     evt => {
+@@ -96,6 +104,7 @@ export const setUpSegmentationEventHandlers = ({ servicesManager, commandsManage
+   const unsubscriptions = [
+     unsubscribeSegmentationDataModifiedHandler,
+     unsubscribeSegmentationModifiedHandler,
++    unsubscribeSegmentationLoadedStats,
+     unsubscribeSegmentationCreated,
+     unsubscribeSegmentationRemoved,
+     ...unsubscribeSelectedSegmentationsForViewportEvents,
+diff --git a/extensions/cornerstone/src/utils/updateSegmentationStats.ts b/extensions/cornerstone/src/utils/updateSegmentationStats.ts
+index ffc1dbc..4aae4c1 100644
+--- a/extensions/cornerstone/src/utils/updateSegmentationStats.ts
++++ b/extensions/cornerstone/src/utils/updateSegmentationStats.ts
+@@ -1,6 +1,8 @@
+ import * as cornerstoneTools from '@cornerstonejs/tools';
+ import cloneDeep from 'lodash.clonedeep';
+ 
++import { tinhHopBao } from './neuroviewHopBao';
++
+ interface BidirectionalAxis {
+   length: number;
+   // Add other axis properties as needed
+@@ -55,6 +57,16 @@ export async function updateSegmentationStats({
+   const updatedSegmentation = cloneDeep(segmentation);
+   let hasUpdates = false;
+ 
++  // Hop bao that su cua tung khoi. Cornerstone khong tinh muc nay: `minLPS` va
++  // `maxLPS` cua no la toa do diem anh toi nhat / sang nhat, khong phai bien
++  // cua khoi, nen khong dung lam kich thuoc duoc. Xem `neuroviewHopBao.ts`.
++  let hopBao: ReturnType<typeof tinhHopBao> = null;
++  try {
++    hopBao = tinhHopBao(segmentationId, segmentIndices);
++  } catch (loi) {
++    console.warn('Khong tinh duoc hop bao khoi u:', loi);
++  }
++
+   // Loop through each segment's stats
+   Object.entries(stats).forEach(([segmentIndex, segmentStats]) => {
+     const index = parseInt(segmentIndex);
+@@ -104,8 +116,34 @@ export async function updateSegmentationStats({
+         }
+       }
+ 
++      // Kich thuoc ba chieu, lay tu hop bao tu tinh o tren.
++      const hop = hopBao?.[index];
++      if (hop && readableText.kichThuoc) {
++        namedStats.kichThuoc = {
++          name: 'kichThuoc',
++          label: readableText.kichThuoc,
++          value: hop.kichThuoc,
++          unit: 'mm',
++          order: Object.keys(readableText).indexOf('kichThuoc'),
++        };
++      }
++      if (hop && readableText.duongCheo) {
++        namedStats.duongCheo = {
++          name: 'duongCheo',
++          label: readableText.duongCheo,
++          value: hop.duongCheo,
++          unit: 'mm',
++          order: Object.keys(readableText).indexOf('duongCheo'),
++        };
++      }
++
+       // Update the segment's cachedStats with namedStats
+       updatedSegmentation.segments[index].cachedStats.namedStats = namedStats;
++      // Giu lai hop bao nguyen ban de cau ket luan dung, khong phai doc nguoc
++      // tu chuoi da lam tron tren giao dien.
++      if (hop) {
++        updatedSegmentation.segments[index].cachedStats.neuroviewHopBao = hop;
++      }
+       hasUpdates = true;
+     }
+   });
+diff --git a/extensions/default/src/DicomJSONDataSource/index.js b/extensions/default/src/DicomJSONDataSource/index.js
+index ef47e9b..0d90c48 100644
+--- a/extensions/default/src/DicomJSONDataSource/index.js
++++ b/extensions/default/src/DicomJSONDataSource/index.js
+@@ -65,7 +65,10 @@ function createDicomJSONApi(dicomJsonConfig, servicesManager) {
+   const implementation = {
+     initialize: async ({ query, url }) => {
+       if (!url) {
+-        url = query.get('url');
++        // Neu khong ai truyen ?url= thi dung dia chi ghi san trong cau hinh.
++        // Nho vay mo thang localhost:3000 la co ngay danh sach ca, khong phai
++        // nho mot duong dan dai. Truyen ?url= van de len duoc nhu cu.
++        url = query.get('url') || dicomJsonConfig.url;
+       }
+       const evaluatedUrl = resolveConfigFetchPolicy(url, {
+         allowedOrigins: dicomJsonConfig.dangerouslyAllowedOriginsForAuthenticatedEnvironments,
+@@ -303,7 +306,7 @@ function createDicomJSONApi(dicomJsonConfig, servicesManager) {
+       return imageIds;
+     },
+     getStudyInstanceUIDs: ({ params, query }) => {
+-      const url = query.get('url');
++      const url = query.get('url') || dicomJsonConfig.url;
+       if (!url) {
+         return;
+       }
+diff --git a/extensions/default/src/DicomTagBrowser/DicomTagBrowser.tsx b/extensions/default/src/DicomTagBrowser/DicomTagBrowser.tsx
+index 50e43d2..1cc4c5e 100644
+--- a/extensions/default/src/DicomTagBrowser/DicomTagBrowser.tsx
++++ b/extensions/default/src/DicomTagBrowser/DicomTagBrowser.tsx
+@@ -1,6 +1,7 @@
+ import dcmjs from 'dcmjs';
+ import moment from 'moment';
+ import React, { useState, useMemo, useCallback } from 'react';
++import { useTranslation } from 'react-i18next';
+ import { classes, Types } from '@ohif/core';
+ import { InputFilter } from '@ohif/ui-next';
+ import {
+@@ -42,6 +43,7 @@ const DicomTagBrowser = ({
+   displaySets: Types.DisplaySet[];
+   displaySetInstanceUID: string;
+ }) => {
++  const { t } = useTranslation('DicomTagBrowser');
+   const [selectedDisplaySetInstanceUID, setSelectedDisplaySetInstanceUID] =
+     useState(displaySetInstanceUID);
+   const [instanceNumber, setInstanceNumber] = useState(1);
+@@ -136,7 +138,7 @@ const DicomTagBrowser = ({
+         <div className="flex w-full flex-row items-start gap-6">
+           <div className="flex w-1/3 flex-col">
+             <span className="text-muted-foreground flex h-6 items-center pb-2 text-base">
+-              Series
++              {t('Series')}
+             </span>
+             <Select
+               value={selectedDisplaySetInstanceUID}
+@@ -145,7 +147,7 @@ const DicomTagBrowser = ({
+               <SelectTrigger data-cy="dicom-tag-series-select-trigger">
+                 <SelectValue data-cy="dicom-tag-series-select-value">
+                   {displaySetList.find(ds => ds.value === selectedDisplaySetInstanceUID)?.label ||
+-                    'Select Series'}
++                    t('Select Series')}
+                 </SelectValue>
+               </SelectTrigger>
+               <SelectContent>
+@@ -166,9 +168,9 @@ const DicomTagBrowser = ({
+           {shouldShowInstanceList && (
+             <div className="mx-auto mt-0.5 flex w-1/4 flex-col">
+               <span className="text-muted-foreground flex h-6 min-w-0 items-center whitespace-nowrap pb-2 text-base">
+-                <span className="truncate">Instance Number</span>
++                <span className="truncate">{t('Instance Number')}</span>
+                 <span className="shrink-0">
+-                  &nbsp;({instanceNumber} of {activeDisplaySet?.images?.length})
++                  &nbsp;({instanceNumber} {t('of')} {activeDisplaySet?.images?.length})
+                 </span>
+               </span>
+               <Slider
+@@ -185,7 +187,7 @@ const DicomTagBrowser = ({
+           )}
+           <div className="ml-auto mr-1 flex w-1/3 flex-col">
+             <span className="text-muted-foreground flex h-6 items-center pb-2 text-base">
+-              Search metadata
++              {t('Search metadata')}
+             </span>
+             <InputFilter
+               className="text-muted-foreground"
+@@ -193,7 +195,7 @@ const DicomTagBrowser = ({
+             >
+               <InputFilter.SearchIcon />
+               <InputFilter.Input
+-                placeholder="Search metadata"
++                placeholder={t('Search metadata')}
+                 className="pl-9 pr-9"
+               />
+               <InputFilter.ClearButton className="text-primary mr-0.5 p-0.5" />
+diff --git a/extensions/default/src/DicomTagBrowser/DicomTagTable.tsx b/extensions/default/src/DicomTagBrowser/DicomTagTable.tsx
+index 6da3b89..604fd54 100644
+--- a/extensions/default/src/DicomTagBrowser/DicomTagTable.tsx
++++ b/extensions/default/src/DicomTagBrowser/DicomTagTable.tsx
+@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+ import { VariableSizeList as List } from 'react-window';
+ import classNames from 'classnames';
+ import debounce from 'lodash.debounce';
++import { useTranslation } from 'react-i18next';
+ import { Row } from './DicomTagBrowser';
+ import { Icons } from '@ohif/ui-next';
+ 
+@@ -72,6 +73,7 @@ const RowComponent = ({
+ };
+ 
+ function ColumnHeaders({ tagRef, vrRef, keywordRef, valueRef }) {
++  const { t } = useTranslation('DicomTagBrowser');
+   return (
+     <div
+       className={classNames('bg-popover ohif-scrollbar flex w-full flex-row overflow-y-scroll')}
+@@ -82,7 +84,7 @@ function ColumnHeaders({ tagRef, vrRef, keywordRef, valueRef }) {
+           ref={tagRef}
+           className="text-foreground flex flex-1 select-none flex-col pl-1 text-lg"
+         >
+-          <span className="flex flex-row items-center focus:outline-none">Tag</span>
++          <span className="flex flex-row items-center focus:outline-none">{t('Tag')}</span>
+         </label>
+       </div>
+       <div className="w-2/24 px-3">
+@@ -90,7 +92,7 @@ function ColumnHeaders({ tagRef, vrRef, keywordRef, valueRef }) {
+           ref={vrRef}
+           className="text-foreground flex flex-1 select-none flex-col pl-1 text-lg"
+         >
+-          <span className="flex flex-row items-center focus:outline-none">VR</span>
++          <span className="flex flex-row items-center focus:outline-none">{t('VR')}</span>
+         </label>
+       </div>
+       <div className="w-6/24 px-3">
+@@ -98,7 +100,7 @@ function ColumnHeaders({ tagRef, vrRef, keywordRef, valueRef }) {
+           ref={keywordRef}
+           className="text-foreground flex flex-1 select-none flex-col pl-1 text-lg"
+         >
+-          <span className="flex flex-row items-center focus:outline-none">Keyword</span>
++          <span className="flex flex-row items-center focus:outline-none">{t('Keyword')}</span>
+         </label>
+       </div>
+       <div className="w-5/24 grow px-3">
+@@ -106,7 +108,7 @@ function ColumnHeaders({ tagRef, vrRef, keywordRef, valueRef }) {
+           ref={valueRef}
+           className="text-foreground flex flex-1 select-none flex-col pl-1 text-lg"
+         >
+-          <span className="flex flex-row items-center focus:outline-none">Value</span>
++          <span className="flex flex-row items-center focus:outline-none">{t('Value')}</span>
+         </label>
+       </div>
+     </div>
+diff --git a/extensions/default/src/Panels/StudyBrowser/PanelStudyBrowserHeader.tsx b/extensions/default/src/Panels/StudyBrowser/PanelStudyBrowserHeader.tsx
+index 24daf9a..ab8863e 100644
+--- a/extensions/default/src/Panels/StudyBrowser/PanelStudyBrowserHeader.tsx
++++ b/extensions/default/src/Panels/StudyBrowser/PanelStudyBrowserHeader.tsx
+@@ -1,4 +1,5 @@
+ import React from 'react';
++import { useTranslation } from 'react-i18next';
+ import { ToggleGroup, ToggleGroupItem } from '@ohif/ui-next';
+ import { Icons } from '@ohif/ui-next';
+ import { actionIcon, viewPreset } from './types';
+@@ -14,6 +15,7 @@ function PanelStudyBrowserHeader({
+   actionIcons: actionIcon[];
+   updateActionIconValue: (actionIcon: actionIcon) => void;
+ }) {
++  const { t } = useTranslation('StudyBrowser');
+   // Button order: Settings button then List view mode (thumbnails vs. list)
+   return (
+     <>
+@@ -43,7 +45,7 @@ function PanelStudyBrowserHeader({
+                 {viewPresets.map((viewPreset: viewPreset, index) => (
+                   <ToggleGroupItem
+                     key={index}
+-                    aria-label={viewPreset.id}
++                    aria-label={t(viewPreset.id)}
+                     value={viewPreset.id}
+                     className="text-primary"
+                   >
+diff --git a/extensions/default/src/ViewerLayout/HeaderPatientInfo/HeaderPatientInfo.tsx b/extensions/default/src/ViewerLayout/HeaderPatientInfo/HeaderPatientInfo.tsx
+index 5f8cdd9..590195b 100644
+--- a/extensions/default/src/ViewerLayout/HeaderPatientInfo/HeaderPatientInfo.tsx
++++ b/extensions/default/src/ViewerLayout/HeaderPatientInfo/HeaderPatientInfo.tsx
+@@ -1,4 +1,5 @@
+ import React, { useState, useEffect } from 'react';
++import { useTranslation } from 'react-i18next';
+ import usePatientInfo from '../../hooks/usePatientInfo';
+ import { Icons } from '@ohif/ui-next';
+ 
+@@ -20,6 +21,7 @@ function HeaderPatientInfo({ servicesManager, appConfig }: withAppTypes) {
+   const initialExpandedState =
+     appConfig.showPatientInfo === PatientInfoVisibility.VISIBLE ||
+     appConfig.showPatientInfo === PatientInfoVisibility.VISIBLE_READONLY;
++  const { t } = useTranslation('Header');
+   const [expanded, setExpanded] = useState(initialExpandedState);
+   const { patientInfo, isMixedPatients } = usePatientInfo(servicesManager);
+ 
+@@ -62,7 +64,7 @@ function HeaderPatientInfo({ servicesManager, appConfig }: withAppTypes) {
+           </>
+         ) : (
+           <div className="text-primary self-center text-[13px]">
+-            {isMixedPatients ? 'Multiple Patients' : 'Patient'}
++            {isMixedPatients ? t('Multiple Patients') : t('Patient')}
+           </div>
+         )}
+       </div>
+diff --git a/extensions/default/src/ViewerLayout/ViewerHeader.tsx b/extensions/default/src/ViewerLayout/ViewerHeader.tsx
+index da9f989..89fc274 100644
+--- a/extensions/default/src/ViewerLayout/ViewerHeader.tsx
++++ b/extensions/default/src/ViewerLayout/ViewerHeader.tsx
+@@ -51,7 +51,15 @@ function ViewerHeader({ appConfig }: withAppTypes<{ appConfig: AppTypes.Config }
+     'ohif.userPreferencesModal'
+   ) as Types.MenuComponentCustomization;
+ 
+-  const menuOptions = [
++  // Thay Tinh yeu cau 04/09/2026: bo han menu banh rang trong ban giao cho benh
++  // vien. Hop "Gioi thieu" cua OHIF hien ten va so phien ban cua OHIF, lech han
++  // voi so phien ban cua phan mem minh; hai muc con lai cho doi giao dien va
++  // phim tat, benh vien khong dung den ma bam nham thi hong hien thi.
++  // Dat `showHeaderSettingsMenu: false` trong tep cau hinh de tat.
++  const menuOptions =
++    appConfig.showHeaderSettingsMenu === false
++      ? []
++      : [
+     {
+       title: AboutModal?.menuTitle ?? t('Header:About'),
+       icon: 'info',
+@@ -73,9 +81,9 @@ function ViewerHeader({ appConfig }: withAppTypes<{ appConfig: AppTypes.Config }
+             UserPreferencesModal?.containerClassName ?? 'flex max-w-4xl p-6 flex-col',
+         }),
+     },
+-  ];
++        ];
+ 
+-  if (AppearanceModal) {
++  if (AppearanceModal && menuOptions.length) {
+     menuOptions.splice(1, 0, {
+       title: AppearanceModal.menuTitle ?? t('Header:Appearance'),
+       icon: 'ColorChange',
+diff --git a/extensions/default/src/commandsModule.ts b/extensions/default/src/commandsModule.ts
+index 573830c..4ac4e3d 100644
+--- a/extensions/default/src/commandsModule.ts
++++ b/extensions/default/src/commandsModule.ts
+@@ -1,3 +1,4 @@
++import i18n from '@ohif/i18n';
+ import { Types, DicomMetadataStore, utils } from '@ohif/core';
+ import { datasetToDicomBlob, setNonEnumerableInstanceProperty } from './utils/dicomWriter';
+ import { registerNaturalizedDatasetsForLocalWadouri } from './utils/registerNaturalizedDatasetForLocalWadouri';
+@@ -669,7 +670,7 @@ const commandsModule = ({
+           displaySets,
+           displaySetInstanceUID: defaultDisplaySetInstanceUID,
+         },
+-        title: 'DICOM Tag Browser',
++        title: i18n.t('DicomTagBrowser:DICOM Tag Browser'),
+         containerClassName: 'max-w-3xl',
+       });
+     },
+diff --git a/extensions/default/src/customizations/notificationCustomization.ts b/extensions/default/src/customizations/notificationCustomization.ts
+index 18cf14e..56f6181 100644
+--- a/extensions/default/src/customizations/notificationCustomization.ts
++++ b/extensions/default/src/customizations/notificationCustomization.ts
+@@ -2,18 +2,28 @@ import i18n from '@ohif/i18n';
+ import { ViewportDialog } from '@ohif/ui-next';
+ 
+ const beginTrackingMessage = i18n.t('MeasurementTable:Track measurements for this series?');
+-const trackNewSeriesMessage = i18n.t('Do you want to add this measurement to the existing report?');
++// Cac cau nay nam trong bo dich `MeasurementTable`, phai ghi ro ten bo dich thi
++// i18next moi tim ra. Thieu tien to thi no tim trong bo mac dinh, khong thay, va
++// hien nguyen cau tieng Anh — hop thoai "Do you want to open this Segmentation?"
++// bi tieng Anh trong ban quay 06/09 chinh la vi thieu cho nay.
++const trackNewSeriesMessage = i18n.t(
++  'MeasurementTable:Do you want to add this measurement to the existing report?'
++);
+ const discardSeriesMessage = i18n.t(
+-  'You have existing tracked measurements. What would you like to do with your existing tracked measurements?'
++  'MeasurementTable:You have existing tracked measurements. What would you like to do with your existing tracked measurements?'
+ );
+ const trackNewStudyMessage = i18n.t('MeasurementTable:Track measurements for this series?');
+ const discardStudyMessage = i18n.t(
+-  'Measurements cannot span across multiple studies. Do you want to save your tracked measurements?'
++  'MeasurementTable:Measurements cannot span across multiple studies. Do you want to save your tracked measurements?'
++);
++const hydrateSRMessage = i18n.t(
++  'MeasurementTable:Do you want to continue tracking measurements for this study?'
++);
++const hydrateRTMessage = i18n.t('MeasurementTable:Do you want to open this Segmentation?');
++const hydrateSEGMessage = i18n.t('MeasurementTable:Do you want to open this Segmentation?');
++const discardDirtyMessage = i18n.t(
++  'MeasurementTable:There are unsaved measurements. Do you want to save it?'
+ );
+-const hydrateSRMessage = i18n.t('Do you want to continue tracking measurements for this study?');
+-const hydrateRTMessage = i18n.t('Do you want to open this Segmentation?');
+-const hydrateSEGMessage = i18n.t('Do you want to open this Segmentation?');
+-const discardDirtyMessage = i18n.t('There are unsaved measurements. Do you want to save it?');
+ 
+ export default {
+   'ui.notificationComponent': ViewportDialog,
+diff --git a/modes/segmentation/src/initToolGroups.ts b/modes/segmentation/src/initToolGroups.ts
+index cb94ce3..9061320 100644
+--- a/modes/segmentation/src/initToolGroups.ts
++++ b/modes/segmentation/src/initToolGroups.ts
+@@ -108,6 +108,13 @@ function createTools({ utilityModule, commandsManager }) {
+       {
+         toolName: toolNames.SegmentBidirectional,
+       },
++      // Thuoc do tay. Che do phan doan cua OHIF khong bat san hai cong cu nay —
++      // no coi day la che do VE vung, khong phai che do DO. Thay Tinh yeu cau
++      // 05/09/2026: demo phai co cho "do kich thuoc tuy y cac vi tri tren khoi
++      // u", tuc bac si tu keo thuoc o cho minh muon chu khong chi doc so tong.
++      // Khong khai bao o day thi nut tren thanh cong cu hien ra nhung bi mo.
++      { toolName: toolNames.Length },
++      { toolName: toolNames.Bidirectional },
+       {
+         toolName: toolNames.SegmentSelect,
+       },
+@@ -265,6 +272,9 @@ function initVolume3DToolGroup(extensionManager, toolGroupService) {
+         bindings: [{ mouseButton: Enums.MouseBindings.Auxiliary }],
+       },
+     ],
++    // Thuoc do rieng cho khung ba chieu. Thuoc do thuong khong dung duoc o day
++    // vi khung 3D khong co mat phang anh de chieu diem chuot xuong.
++    passive: [{ toolName: toolNames.NeuroViewLength3D }],
+   };
+ 
+   toolGroupService.createToolGroupAndAddTools('volume3d', tools);
+diff --git a/platform/app/public/config/dev.js b/platform/app/public/config/dev.js
+index 2055f3e..472d933 100644
+--- a/platform/app/public/config/dev.js
++++ b/platform/app/public/config/dev.js
+@@ -13,7 +13,28 @@
+ window.config = {
+   name: 'config/dev.js',
+   routerBasename: null,
+-  // whiteLabeling: {},
++
++  // Ten don vi hien o goc trai tren cung, thay cho logo OHIF.
++  //
++  // Dat bang chu chu khong dung anh logo that: minh khong co file logo goc do
++  // benh vien cap, ma tu ve lai mot cai gan giong thi khong nen.
++  whiteLabeling: {
++    createLogoComponentFn: React =>
++      React.createElement(
++        'div',
++        { className: 'flex flex-col justify-center leading-tight' },
++        React.createElement(
++          'span',
++          { className: 'text-primary text-[17px] font-bold tracking-wide' },
++          'BV TƯQĐ 108'
++        ),
++        React.createElement(
++          'span',
++          { className: 'text-muted-foreground text-[11px]' },
++          'Phân tích ảnh MRI u não'
++        )
++      ),
++  },
+   extensions: [],
+   modes: [],
+   customizationService: ['@ohif/extension-default.customizationModule.theme'],
+@@ -108,7 +129,23 @@ window.config = {
+       ],
+     },
+   ],
+-  defaultDataSourceName: 'ohif',
++  // Tat dai bang "Phan mem nay chi dung cho muc dich nghien cuu" o day man hinh.
++  // Doi lai thanh 'always' de hien lai. Khi nao dua cho benh vien dung that thi
++  // nen bat: phan mem chua duoc cap phep lam cong cu chan doan.
++  investigationalUseDialog: { option: 'never' },
++
++  // NeuroView: mac dinh doc file tu may nay, khong goi ra may chu demo cong khai
++  // cua OHIF tren AWS. Truoc day mo localhost:3000 la no tai danh sach 81 ca mau
++  // qua Internet — cham, va do la du lieu cua nguoi khac chu khong phai ca cua
++  // minh. Van vao duoc nguon cu bang ?dataSources=ohif neu can doi chieu.
++  defaultDataSourceName: 'dicomjson',
++
++  // Mo localhost:3000 la vao thang ca demo, khong qua bang danh sach.
++  // Bo dong nay di thi quay lai hanh vi cu (hien danh sach ca).
++  homeRedirect:
++    '/segmentation/dicomjson' +
++    '?url=http://localhost:8080/BraTS-GLI-01748-000.json' +
++    '&StudyInstanceUIDs=1.2.826.0.1.3680043.8.498.83019335643386594543874784204881962649',
+   /* Dynamic config allows user to pass "configUrl" query string this allows to load config without recompiling application. The regex will ensure valid configuration source */
+   // dangerouslyUseDynamicConfig: {
+   //   enabled: true,
+@@ -253,8 +290,16 @@ window.config = {
+       namespace: '@ohif/extension-default.dataSourcesModule.dicomjson',
+       sourceName: 'dicomjson',
+       configuration: {
+-        friendlyName: 'dicom json',
++        friendlyName: 'Ca chụp trên máy này',
+         name: 'json',
++        // Danh sach ca do `ohif/make_dicomjson.py` sinh ra, phuc vu boi
++        // `ohif/serve_dicom.py`. Ghi san o day de mo localhost:3000 la co ngay.
++        url: 'http://localhost:8080/BraTS-GLI-01748-000.json',
++        // Ha rao chan nguon ngoai — CHI cho dung mot dia chi tren chinh may nay.
++        // Khi dua len may chu that phai xem lai dong nay; de nguyen mot dia chi
++        // localhost thi tren may chu no khong tro vao dau ca, nhung dung bao gio
++        // noi rong ra thanh dia chi ngoai Internet.
++        dangerouslyAllowedOriginsForAuthenticatedEnvironments: ['http://localhost:8080'],
+       },
+     },
+     {
+diff --git a/platform/app/src/routes/Local/Local.tsx b/platform/app/src/routes/Local/Local.tsx
+index a24fd62..b1f9e51 100644
+--- a/platform/app/src/routes/Local/Local.tsx
++++ b/platform/app/src/routes/Local/Local.tsx
+@@ -133,8 +133,11 @@ function Local({ modePath }: LocalProps) {
+         >
+           <div className="flex h-screen w-screen items-center justify-center">
+             <div className="bg-muted border-primary/60 mx-auto space-y-2 rounded-xl border border-dashed py-12 px-12 drop-shadow-md">
+-              <div className="flex items-center justify-center">
+-                <Icons.OHIFLogoColorDarkBackground className="h-18" />
++              <div className="flex flex-col items-center justify-center leading-tight">
++                {/* Dat ten don vi thay cho logo OHIF — trang nay cung len video
++                    demo nen phai dong bo voi thanh tren cung. */}
++                <span className="text-primary text-3xl font-bold tracking-wide">BV TƯQĐ 108</span>
++                <span className="text-muted-foreground text-sm">Phân tích ảnh MRI u não</span>
+               </div>
+               <div className="space-y-2 py-6 text-center">
+                 {dropInitiated ? (
+@@ -144,19 +147,19 @@ function Local({ modePath }: LocalProps) {
+                 ) : (
+                   <div className="space-y-2">
+                     <p className="text-primary pt-0 text-xl">
+-                      Drag and drop your DICOM files & folders here <br />
+-                      to load them locally.
++                      Kéo thả tệp hoặc thư mục DICOM vào đây <br />
++                      để mở ngay trên máy.
+                     </p>
+                     <p className="text-muted-foreground text-base">
+-                      Note: Your data remains locally within your browser
+-                      <br /> and is never uploaded to any server.
++                      Ảnh chỉ nằm trong trình duyệt của máy này,
++                      <br /> không gửi lên bất kỳ máy chủ nào.
+                     </p>
+                   </div>
+                 )}
+               </div>
+               <div className="flex justify-center gap-2 pt-4">
+-                {getLoadButton(onDrop, 'Load files', false)}
+-                {getLoadButton(onDrop, 'Load folders', true)}
++                {getLoadButton(onDrop, 'Chọn tệp', false)}
++                {getLoadButton(onDrop, 'Chọn thư mục', true)}
+               </div>
+             </div>
+           </div>
+diff --git a/platform/app/src/routes/WorkList/WorkList.tsx b/platform/app/src/routes/WorkList/WorkList.tsx
+index 62a34c3..638eb54 100644
+--- a/platform/app/src/routes/WorkList/WorkList.tsx
++++ b/platform/app/src/routes/WorkList/WorkList.tsx
+@@ -158,7 +158,7 @@ export default function WorkList({
+                   <div className="h-8 w-8" />
+                 )
+               }
+-              title={'Study List'}
++              title={'Danh sách ca chụp'}
+               onStudyDoubleClick={studyDoubleClickCommand ? onStudyDoubleClick : undefined}
+               onSelectionChange={sel => setSelected((sel as StudyRow[])[0] ?? null)}
+               toolbarLeftComponent={logoComponent}
+diff --git a/platform/app/src/routes/index.tsx b/platform/app/src/routes/index.tsx
+index d1354f9..2dbb9a1 100644
+--- a/platform/app/src/routes/index.tsx
++++ b/platform/app/src/routes/index.tsx
+@@ -1,5 +1,5 @@
+ import React from 'react';
+-import { Routes, Route, Link, useNavigate } from 'react-router-dom';
++import { Routes, Route, Link, useNavigate, Navigate, useLocation } from 'react-router-dom';
+ import { ErrorBoundary } from '@ohif/ui-next';
+ 
+ // Route Components
+@@ -134,11 +134,55 @@ const createRoutes = ({
+     props: { children: WorkListComponent, servicesManager, extensionManager, commandsManager },
+   };
+ 
++  // NeuroView: cho phep cau hinh mot ca mo san o trang goc.
++  //
++  // Nguon 'dicomjson' khong lam duoc danh sach ca — no chi mo thang mot ca theo
++  // dia chi. Neu de nguyen thi vao localhost:3000 se ra bang trong "Chua co ca
++  // chup nao", nguoi dung tuong hong. Khai bao `homeRedirect` trong file cau
++  // hinh thi trang goc di thang vao ca do.
++  const { homeRedirect, localModePath = 'viewer' } = window.config || {};
++  const HomeRedirectRoute = homeRedirect && {
++    path: '/',
++    children: () => {
++      const { search } = useLocation();
++
++      // Sau khi nguoi dung nap anh tu may (trang `/local`), OHIF chuyen ve
++      // `/?StudyInstanceUIDs=...&datasources=dicomlocal` roi de trang danh sach
++      // ca dan tiep vao che do xem. Neu chuyen huong thang ve `homeRedirect` o
++      // day thi anh vua nap bi nuot mat, man hinh quay lai ca mau — ma khong
++      // bao loi gi. Dung ngay chinh cho nay: co StudyInstanceUIDs tren dia chi
++      // thi di thang vao che do xem, giu nguyen tham so.
++      const thamSo = new URLSearchParams(search);
++      if (thamSo.has('StudyInstanceUIDs')) {
++        // Nguon anh phai nam trong DUONG DAN, khong phai tham so. Duong dan
++        // `/<che do>` khong co ten nguon thi OHIF quay ve `defaultDataSourceName`
++        // — o ban nay la ca mau kem theo — nen anh vua nap khong hien ra.
++        const nguon = thamSo.get('datasources');
++        const duong = nguon ? `/${localModePath}/${nguon}` : `/${localModePath}`;
++        return (
++          <Navigate
++            to={`${duong}${search}`}
++            replace
++          />
++        );
++      }
++
++      return (
++        <Navigate
++          to={homeRedirect}
++          replace
++        />
++      );
++    },
++  };
++
+   const customRoutes = customizationService.getCustomization('routes.customRoutes');
+ 
+   const allRoutes = [
+     ...routes,
+-    ...(showStudyList ? [WorkListRoute] : []),
++    // Route chuyen huong phai dung TRUOC route danh sach: hai cai cung path '/'.
++    ...(HomeRedirectRoute ? [HomeRedirectRoute] : []),
++    ...(showStudyList && !HomeRedirectRoute ? [WorkListRoute] : []),
+     ...(customRoutes?.routes || []),
+     ...bakedInRoutes,
+     customRoutes?.notFoundRoute || notFoundRoute,
+diff --git a/platform/i18n/src/config.js b/platform/i18n/src/config.js
+index e5e4842..b168540 100644
+--- a/platform/i18n/src/config.js
++++ b/platform/i18n/src/config.js
+@@ -2,7 +2,12 @@ const debugMode = !!(process.env.NODE_ENV !== 'production' && process.env.REACT_
+ 
+ const detectionOptions = {
+   // order and from where user language should be detected
+-  order: ['querystring', 'cookie', 'localStorage', 'navigator', 'htmlTag', 'path', 'subdomain'],
++  //
++  // NeuroView: da bo 'navigator' va 'htmlTag'. Day la phan mem dung o Viet Nam
++  // nen phai mo ra la tieng Viet, khong phu thuoc vao ngon ngu cai dat cua trinh
++  // duyet. Nguoi dung van doi duoc trong phan cai dat — lua chon do luu vao
++  // localStorage/cookie va van duoc uu tien truoc.
++  order: ['querystring', 'cookie', 'localStorage', 'path', 'subdomain'],
+ 
+   // keys or params to lookup language from
+   lookupQuerystring: 'lng',
+diff --git a/platform/i18n/src/index.js b/platform/i18n/src/index.js
+index 50c29e6..7fa1ece 100644
+--- a/platform/i18n/src/index.js
++++ b/platform/i18n/src/index.js
+@@ -44,7 +44,9 @@ const locizeOptions = {
+ 
+ const envUseLocize = !!process.env.USE_LOCIZE;
+ const envApiKeyAvailable = !!process.env.LOCIZE_API_KEY;
+-const DEFAULT_LANGUAGE = 'en-US';
++// NeuroView: mac dinh tieng Viet. Khoa nao chua dich thi i18next tu lay ban
++// 'en-US' nen khong bao gio hien ra ma khoa tran.
++const DEFAULT_LANGUAGE = 'vi';
+ 
+ function initI18n(
+   detection = detectionOptions,
+@@ -77,7 +79,10 @@ function initI18n(
+       // init i18next
+       // for all options read: https://www.i18next.com/overview/configuration-options
+       .init({
+-        fallbackLng: DEFAULT_LANGUAGE,
++        // Tieng Viet truoc, roi den 'en-US': bang dich tieng Viet con thieu vai
++        // bang (vi du MeasurementTable) nen phai co nac du phong, khong thi giao
++        // dien hien ra ten khoa tho.
++        fallbackLng: [DEFAULT_LANGUAGE, 'en-US'],
+         saveMissing: apiKeyAvailable,
+         debug: debugMode,
+         keySeparator: false,
+@@ -113,7 +118,10 @@ function initI18n(
+       // init i18next
+       // for all options read: https://www.i18next.com/overview/configuration-options
+       .init({
+-        fallbackLng: DEFAULT_LANGUAGE,
++        // Tieng Viet truoc, roi den 'en-US': bang dich tieng Viet con thieu vai
++        // bang (vi du MeasurementTable) nen phai co nac du phong, khong thi giao
++        // dien hien ra ten khoa tho.
++        fallbackLng: [DEFAULT_LANGUAGE, 'en-US'],
+         resources: locales,
+         debug: debugMode,
+         keySeparator: false,
+diff --git a/platform/i18n/src/locales/vi/Buttons.json b/platform/i18n/src/locales/vi/Buttons.json
+index 952ec81..dbaee52 100644
+--- a/platform/i18n/src/locales/vi/Buttons.json
++++ b/platform/i18n/src/locales/vi/Buttons.json
+@@ -1,42 +1,176 @@
+ {
+   "Acquired": "Đã lấy",
+   "Angle": "Góc",
++  "Annotation": "Chú thích",
+   "Axial": "Trục",
+-  "Bidirectional": "Hai hướng",
++  "Bidirectional": "Đo hai chiều",
++  "Run AI": "Chạy AI",
++  "Run AI Tooltip": "Chạy phân đoạn khối u bằng AI ngay trên máy này",
+   "Brush": "Bút lông",
+-  "CINE": "Duyệt tự động",
++  "Cine": "Chiếu liên tục",
+   "Cancel": "Hủy bỏ",
++  "Capture": "Chụp màn hình",
+   "Circle": "Vòng tròn",
++  "Sphere": "Hình cầu",
+   "Clear": "Xóa",
+   "Coronal": "Mặt phẳng vành",
+   "Crosshairs": "Vị trí tương quan",
++  "Download": "Tải về",
+   "Ellipse": "Đo Elip",
+   "Elliptical": "Elip",
+   "Flip H": "Lật ngang",
++  "Flip Horizontally": "Lật ngang",
+   "Flip V": "Lật dọc",
+   "Freehand": "Bằng tay",
++  "Grid Layout": "Bố cục lưới",
+   "Invert": "Ảnh dương bản",
+   "Layout": "$t(Common:Layout)",
+-  "Length": "Thước đo chiều dài",
++  "Length": "Thước đo",
++  "Length on 3D": "Thước đo trên khối 3D",
++  "Clear 3D Length": "Xoá số đo 3D",
++  "Clear 3D Length Tooltip": "Mỗi lần bấm xoá một số đo trên khối 3D, bấm tiếp để xoá hết",
++  "Length on 3D Tool": "Đo khoảng cách ngay trên bề mặt khối u trong khung ba chiều",
++  "Measurement Tools": "Công cụ đo",
+   "Levels": "Độ sáng",
+   "Magnify": "Phóng đại một phần",
+   "Manual": "Thủ công",
+   "Measurements": "Đo lường",
+   "More": "$t(Common:More)",
++  "More Tools": "Thêm công cụ",
+   "Next": "$t(Common:Next)",
+   "Pan": "Di chuyển",
+   "Play": "$t(Common:Play)",
+   "Previous": "$t(Common:Previous)",
+   "Probe": "Thông tin điểm ảnh",
+-  "ROI Window": "ROI Window",
++  "ROI Window": "Cửa sổ vùng quan tâm",
+   "Rectangle": "Đo chữ nhật",
++  "Reference Lines": "Đường tham chiếu",
+   "Reset": "$t(Common:Reset)",
+   "Reset to defaults": "$t(Common:Reset) đến mặc định",
+   "Rotate Right": "Xoay phải",
+   "Sagittal": "Mặt phẳng đứng dọc",
+   "Save": "Lưu",
+   "Stack Scroll": "Duyệt",
++  "Stack Image Sync": "Đồng bộ cuộn ảnh",
+   "Stop": "$t(Common:Stop)",
+   "Themes": "Giao diện",
+-  "Zoom": "Thu phóng"
++  "Zoom": "Thu phóng",
++  "Adjust window/level presets and customize image contrast settings": "Chỉnh mức sáng đặt sẵn và tuỳ biến độ tương phản của ảnh",
++  "Zoom-in": "Phóng to",
++  "Cobb Angle": "Góc Cobb",
++  "Calibration": "Hiệu chuẩn",
++  "Dicom Tag Browser": "Xem thẻ DICOM",
++  "Magnify Probe": "Kính lúp",
++  "Ultrasound Directional": "Đo theo hướng trên ảnh siêu âm",
++  "Window Level Region": "Chỉnh độ sáng theo vùng",
++  "Image Overlay": "Lớp phủ ảnh",
++  "Image Slice Sync": "Đồng bộ lát cắt",
++  "Freehand ROI": "Vùng vẽ tay",
++  "Spline ROI": "Vùng viền cong trơn",
++  "Livewire tool": "Công cụ bám viền",
++  "Livewire Contour": "Đường viền bám cạnh",
++  "Segment Label Display": "Hiện tên vùng",
++  "Data Overlay": "Lớp dữ liệu",
++  "Configure data overlay options and manage foreground/background display sets": "Thiết lập lớp dữ liệu chồng lên ảnh và chọn chuỗi ảnh nền, chuỗi ảnh phủ",
++  "Orientation": "Hướng nhìn",
++  "Change viewport orientation between axial, sagittal, coronal and reformat planes": "Đổi hướng nhìn của khung ảnh: mặt cắt ngang, đứng dọc, đứng ngang hoặc mặt cắt dựng lại",
++  "Status": "Trạng thái",
++  "Navigation": "Chuyển vùng",
++  "Navigate between segments/measurements and manage their visibility": "Chuyển qua lại giữa các vùng và các số đo, bật tắt hiển thị từng mục",
++  "Tracking Status": "Trạng thái theo dõi",
++  "View and manage tracking status of measurements and annotations": "Xem và quản lý trạng thái theo dõi của các số đo và chú thích",
++  "Advanced Window Level": "Độ sáng nâng cao",
++  "Advanced window/level settings with manual controls and presets": "Thiết lập độ sáng và độ tương phản nâng cao, chỉnh tay hoặc chọn mức đặt sẵn",
++  "Threshold": "Ngưỡng",
++  "Image threshold settings": "Thiết lập ngưỡng của ảnh",
++  "Opacity": "Độ mờ",
++  "Image opacity settings": "Thiết lập độ mờ của ảnh",
++  "Colorbar": "Thang màu",
++  "Enable position synchronization on stack viewports": "Bật đồng bộ vị trí giữa các khung ảnh cùng một chồng lát cắt",
++  "Show Reference Lines": "Hiện đường tham chiếu",
++  "Toggle Image Overlay": "Bật/tắt lớp phủ ảnh",
++  "Calibration Line": "Đường hiệu chuẩn",
++  "Ellipse ROI": "Vùng elip",
++  "Rectangle ROI": "Vùng chữ nhật",
++  "Circle Tool": "Vòng tròn",
++  "Click to show or hide segment labels when hovering with your mouse.": "Bấm để bật hoặc tắt việc hiện tên vùng khi rê chuột lên ảnh.",
++  "Arrow Annotate": "Mũi tên chú thích",
++  "Bidirectional Tool": "Đo hai chiều",
++  "Bone": "Xương",
++  "Brain": "Não",
++  "Dismiss Aspect": "Bỏ giữ tỉ lệ",
++  "Ellipse Tool": "Công cụ elip",
++  "Flip Horizontal": "Lật ngang",
++  "Invert Colors": "Đảo màu",
++  "Keep Aspect": "Giữ tỉ lệ",
++  "Length Tool": "Đo chiều dài",
++  "Liver": "Gan",
++  "Lung": "Phổi",
++  "More Measure Tools": "Thêm công cụ đo",
++  "Reset View": "Đặt lại khung nhìn",
++  "Rotate +90": "Xoay 90°",
++  "Soft tissue": "Mô mềm",
++  "W/L Presets": "Mức sáng đặt sẵn",
++  "Window Level": "Độ sáng tương phản",
++  "Point": "Điểm",
++  "Point Tool": "Công cụ điểm",
++  "Polygon": "Đa giác",
++  "Polygon Tool": "Công cụ đa giác",
++  "Box": "Hộp",
++  "Box Tool": "Công cụ hộp",
++  "Freehand Polygon": "Đa giác vẽ tay",
++  "Freehand Polygon Tool": "Công cụ đa giác vẽ tay",
++  "Freehand Line": "Đường vẽ tay",
++  "Freehand Line Tool": "Công cụ đường vẽ tay",
++  "Line": "Đường thẳng",
++  "Line Tool": "Công cụ đường thẳng",
++  "3D Rotate": "Xoay khối 3D",
++  "Shape": "Hình khối",
++  "MPR": "Ba mặt phẳng",
++  "Rectangle ROI Threshold": "Ngưỡng trong vùng chữ nhật",
++  "Select the PT Axial to enable this tool": "Chọn khung ảnh PET cắt ngang để dùng được công cụ này",
++  "Create new segmentation to enable this tool.": "Tạo một phân đoạn mới để dùng được công cụ này.",
++  "Freehand Segmentation": "Phân đoạn vẽ tay",
++  "Spline Contour Segmentation Tool": "Công cụ phân đoạn bằng đường viền cong trơn",
++  "Sculptor Tool": "Công cụ nắn hình",
++  "Interpolate Contours": "Nội suy đường viền",
++  "Marker Mode": "Chế độ đánh dấu",
++  "Include": "Lấy vào",
++  "Exclude": "Loại ra",
++  "Clear Markers": "Xoá điểm đánh dấu",
++  "Radius (mm)": "Bán kính (mm)",
++  "Dynamic": "Động",
++  "Range": "Khoảng",
++  "Spline Type": "Kiểu đường cong",
++  "Catmull Rom Spline": "Đường cong Catmull-Rom",
++  "Linear Spline": "Đường gấp khúc",
++  "B-Spline": "Đường cong B-Spline",
++  "Simplified Spline": "Đường cong rút gọn",
++  "Dynamic Cursor Size": "Cỡ con trỏ tự đổi",
++  "No segmentations available": "Chưa có phân đoạn nào",
++  "Threshold Tool": "Công cụ ngưỡng",
++  "Threshold Tools": "Công cụ ngưỡng",
++  "Select a 3D viewport to enable this tool": "Chọn một khung ảnh ba chiều để dùng được công cụ này",
++  "Not available on the current viewport": "Không dùng được trên khung ảnh đang chọn",
++  "Select an MPR viewport to enable this tool": "Chọn một khung ảnh dựng theo mặt phẳng để dùng được công cụ này",
++  "Interpolate Labelmap": "Nội suy bản đồ nhãn",
++  "Segment Bidirectional": "Đo đường kính vùng",
++  "Tool not available for this modality": "Công cụ này không dùng được với loại ảnh đang mở",
++  "One Click Segment": "Phân đoạn một chạm",
++  "Click to Segment": "Bấm để phân đoạn",
++  "Click-to-segment lesions with no configuration. Hover for visual feedback—click when a plus sign appears to segment the lesion.": "Bấm một lần là khoanh được tổn thương, không phải thiết lập gì. Rê chuột lên ảnh, khi hiện dấu cộng thì bấm để khoanh vùng.",
++  "PET only. Click-to-segment lesions with no configuration. Hover for visual feedback—click when a plus sign appears to segment the lesion.": "Chỉ dùng cho ảnh PET. Bấm một lần là khoanh được tổn thương, không phải thiết lập gì. Rê chuột lên ảnh, khi hiện dấu cộng thì bấm để khoanh vùng.",
++  "Labelmap Assist": "Trợ giúp bản đồ nhãn",
++  "Marker Guided Labelmap": "Bản đồ nhãn theo điểm đánh dấu",
++  "Eraser": "Tẩy",
++  "Shapes": "Hình khối",
++  "Create new segmentation to enable shapes tool.": "Tạo một phân đoạn mới để dùng được công cụ hình khối.",
++  "US Pleura B-line Annotation": "Chú thích đường B màng phổi trên siêu âm",
++  "Arrow Annotate Tool": "Mũi tên chú thích",
++  "Labelmap Edit with Contour Tool": "Sửa vùng bằng công cụ vẽ viền",
++  "Click to toggle on or off": "Bấm để bật hoặc tắt",
++  "Conclusion": "Kết luận",
++  "Conclusion Tooltip": "Gộp vị trí, kích thước và thể tích từng vùng thành một câu",
++  "Run AI Raw": "Ảnh máy chụp",
++  "Run AI Raw Tooltip": "Chọn thư mục ảnh lấy thẳng từ máy chụp, phần mềm tự xử lý rồi chạy AI"
+ }
+diff --git a/platform/i18n/src/locales/vi/Common.json b/platform/i18n/src/locales/vi/Common.json
+index 5ae2c4c..6dd1721 100644
+--- a/platform/i18n/src/locales/vi/Common.json
++++ b/platform/i18n/src/locales/vi/Common.json
+@@ -1,15 +1,29 @@
+ {
++  "Back to": "Quay lại {{location}}",
++  "Close": "Đóng",
+   "Image": "Ảnh",
+-  "Layout": "Cách bố trí",
+-  "Measurements": "Đo lường",
++  "Layout": "Bố cục",
++  "LOAD": "NẠP",
++  "Measurements": "Số đo",
++  "mm": "mm",
+   "More": "Thêm",
+-  "Next": "Tiếp theo",
+-  "Play": "Phát",
+-  "Previous": "Về sau",
++  "Next": "Tiếp",
++  "No": "Không",
++  "NoStudyDate": "Không có ngày chụp",
++  "Play": "Chạy",
++  "Previous": "Trước",
+   "Reset": "Đặt lại",
+-  "RowsPerPage": "trên 1 trang",
+-  "Series": "Tập ảnh",
+-  "Show": "Hiển thị",
++  "RowsPerPage": "dòng mỗi trang",
++  "Series": "Chuỗi ảnh",
++  "Show": "Hiện",
+   "Stop": "Dừng",
+-  "StudyDate": "Ngày chụp"
++  "StudyDate": "Ngày chụp",
++  "Yes": "Có",
++  "Cancel": "Huỷ",
++  "Save": "Lưu",
++  "localDateFormat": "DD-MM-YYYY",
++  "Back": "Quay lại",
++  "Foreground": "Lớp trên",
++  "SELECT A FOREGROUND": "CHỌN LỚP TRÊN",
++  "SELECT A SEGMENTATION": "CHỌN KẾT QUẢ PHÂN ĐOẠN"
+ }
+diff --git a/platform/i18n/src/locales/vi/Header.json b/platform/i18n/src/locales/vi/Header.json
+index 07ffb42..91862d0 100644
+--- a/platform/i18n/src/locales/vi/Header.json
++++ b/platform/i18n/src/locales/vi/Header.json
+@@ -1,8 +1,12 @@
+ {
+-  "About": "Về chúng tôi",
+-  "Back to Viewer": "Ảnh vừa xem",
++  "About": "Giới thiệu",
++  "Appearance": "Giao diện",
++  "Back to Viewer": "Quay lại phần xem ảnh",
+   "INVESTIGATIONAL USE ONLY": "Chỉ dùng cho nghiên cứu",
+-  "Options": "Lựa chọn",
++  "Options": "Tuỳ chọn",
+   "Preferences": "Thiết lập",
+-  "Study list": "Danh sách"
++  "Study list": "Danh sách ca chụp",
++  "Logout": "Đăng xuất",
++  "Patient": "Bệnh nhân",
++  "Multiple Patients": "Nhiều bệnh nhân"
+ }
+diff --git a/platform/i18n/src/locales/vi/StudyList.json b/platform/i18n/src/locales/vi/StudyList.json
+index 4f13a5e..eba9048 100644
+--- a/platform/i18n/src/locales/vi/StudyList.json
++++ b/platform/i18n/src/locales/vi/StudyList.json
+@@ -1,10 +1,21 @@
+ {
+-  "AccessionNumber": "Mã phiểu",
++  "AccessionNumber": "Mã phiếu",
+   "Empty": "Rỗng",
+   "MRN": "Mã Bệnh nhân",
+   "Modality": "Thiết bị",
+   "PatientName": "Tên Bệnh nhân",
+   "StudyDate": "Ngày chụp",
+   "Description": "Diễn giải",
+-  "StudyList": "Danh sách"
+-}
++  "StudyList": "Danh sách ca chụp",
++  "Studies": "ca chụp",
++  "Instances": "ảnh",
++  "Number of studies": "Số ca chụp",
++  "No studies available": "Chưa có ca chụp nào",
++  "ClearFilters": "Xoá bộ lọc",
++  "Filter list to 100 studies or less to enable sorting": "Lọc còn dưới 100 ca thì mới sắp xếp được",
++  "Next": "Sau",
++  "Previous": "Trước",
++  "Page": "Trang",
++  "Results per page": "Số dòng mỗi trang",
++  "Upload": "Tải lên"
++}
+\ No newline at end of file
+diff --git a/platform/i18n/src/locales/vi/UserPreferencesModal.json b/platform/i18n/src/locales/vi/UserPreferencesModal.json
+index 38ad6ed..f29462c 100644
+--- a/platform/i18n/src/locales/vi/UserPreferencesModal.json
++++ b/platform/i18n/src/locales/vi/UserPreferencesModal.json
+@@ -1,6 +1,85 @@
+ {
+   "Cancel": "$t(Buttons:Cancel)",
++  "No hotkeys found": "Phần mềm chưa đặt phím tắt nào. Phím tắt được khai báo trong tệp cấu hình app-config.js.",
+   "Reset to defaults": "$t(Buttons:Reset to defaults)",
++  "ResetDefaultMessage": "Đã đưa thiết lập về mặc định. <br /> Phải bấm <strong>Lưu</strong> thì mới có hiệu lực.",
+   "Save": "$t(Buttons:Save)",
+-  "User preferences": "Thiết lập theo người dùng"
++  "SaveMessage": "Đã lưu thiết lập",
++  "User preferences": "Thiết lập người dùng",
++  "Language": "Ngôn ngữ",
++  "Select language": "Chọn ngôn ngữ",
++  "Hotkeys": "Phím tắt",
++  "Zoom": "Thu phóng",
++  "Zoom In": "Phóng to",
++  "Zoom Out": "Thu nhỏ",
++  "Zoom to Fit": "Vừa khung",
++  "Rotate Right": "Xoay phải",
++  "Rotate Left": "Xoay trái",
++  "Flip Horizontally": "Lật ngang",
++  "Flip Vertically": "Lật dọc",
++  "Cine": "Chạy ảnh liên tục",
++  "Invert": "Đảo màu",
++  "Next Image Viewport": "Khung ảnh sau",
++  "Previous Image Viewport": "Khung ảnh trước",
++  "Previous Series": "Chuỗi ảnh trước",
++  "Next Series": "Chuỗi ảnh sau",
++  "Next Stage": "Bước sau",
++  "Previous Stage": "Bước trước",
++  "Next Image": "Lát cắt sau",
++  "Previous Image": "Lát cắt trước",
++  "First Image": "Lát cắt đầu",
++  "Last Image": "Lát cắt cuối",
++  "Reset": "Đặt lại",
++  "Cancel Measurement": "Huỷ phép đo",
++  "W/L Preset 1": "Mức sáng dựng sẵn 1",
++  "W/L Preset 2": "Mức sáng dựng sẵn 2",
++  "W/L Preset 3": "Mức sáng dựng sẵn 3",
++  "W/L Preset 4": "Mức sáng dựng sẵn 4",
++  "Delete Annotation": "Xoá ghi chú",
++  "Accept Preview": "Nhận bản xem thử",
++  "Reject Preview": "Bỏ bản xem thử",
++  "Undo": "Hoàn tác",
++  "Redo": "Làm lại",
++  "Interpolate Scroll": "Nội suy khi cuộn",
++  "Increase Brush Size": "Tăng cỡ bút",
++  "Decrease Brush Size": "Giảm cỡ bút",
++  "Eraser": "Tẩy",
++  "Brush": "Bút vẽ",
++  "Add New Segment": "Thêm vùng mới",
++  "Press keys": "Bấm tổ hợp phím…",
++  "LanguageName.en-US": "Tiếng Anh (Mỹ)",
++  "LanguageName.fr": "Tiếng Pháp",
++  "LanguageName.vi": "Tiếng Việt",
++  "HotkeyKeys.ctrl": "Ctrl",
++  "HotkeyKeys.shift": "Shift",
++  "HotkeyKeys.alt": "Alt",
++  "HotkeyKeys.option": "Option",
++  "HotkeyKeys.meta": "Cmd",
++  "HotkeyKeys.enter": "Enter",
++  "HotkeyKeys.esc": "Esc",
++  "HotkeyKeys.space": "Phím cách",
++  "HotkeyKeys.tab": "Tab",
++  "HotkeyKeys.backspace": "Backspace",
++  "HotkeyKeys.delete": "Delete",
++  "HotkeyKeys.insert": "Insert",
++  "HotkeyKeys.home": "Home",
++  "HotkeyKeys.end": "End",
++  "HotkeyKeys.pageup": "Page Up",
++  "HotkeyKeys.pagedown": "Page Down",
++  "HotkeyKeys.up": "Mũi tên lên",
++  "HotkeyKeys.down": "Mũi tên xuống",
++  "HotkeyKeys.left": "Mũi tên trái",
++  "HotkeyKeys.right": "Mũi tên phải",
++  "HotkeyKeys.capslock": "Caps Lock",
++  "HotkeyKeys.plus": "Dấu cộng",
++  "HotkeyKeys.minus": "Dấu trừ",
++  "HotkeyKeys.comma": "Dấu phẩy",
++  "HotkeyKeys.period": "Dấu chấm",
++  "HotkeyKeys.slash": "Dấu gạch chéo",
++  "HotkeyKeys.backslash": "Dấu gạch chéo ngược",
++  "HotkeyKeys.semicolon": "Dấu chấm phẩy",
++  "HotkeyKeys.quote": "Dấu nháy",
++  "HotkeyKeys.backquote": "Dấu huyền",
++  "HotkeyKeys.bracketleft": "Ngoặc vuông trái",
++  "HotkeyKeys.bracketright": "Ngoặc vuông phải"
+ }
+diff --git a/platform/i18n/src/locales/vi/index.js b/platform/i18n/src/locales/vi/index.js
+index 93283fd..166fb51 100644
+--- a/platform/i18n/src/locales/vi/index.js
++++ b/platform/i18n/src/locales/vi/index.js
+@@ -1,17 +1,69 @@
++import AboutModal from './AboutModal.json';
++import AppearanceModal from './AppearanceModal.json';
+ import Buttons from './Buttons.json';
++import CaptureViewportModal from './CaptureViewportModal.json';
+ import CineDialog from './CineDialog.json';
++import Colormaps from './Colormaps.json';
+ import Common from './Common.json';
++import DataRow from './DataRow.json';
++import DataTable from './DataTable.json';
++import DatePicker from './DatePicker.json';
++import DicomTagBrowser from './DicomTagBrowser.json';
++import ErrorBoundary from './ErrorBoundary.json';
+ import Header from './Header.json';
++import HotkeysValidators from './HotkeysValidators.json';
++import Hps from './Hps.json';
++import InvestigationalUseDialog from './InvestigationalUseDialog.json';
++import MeasurementTable from './MeasurementTable.json';
++import Messages from './Messages.json';
++import Modes from './Modes.json';
++import SegmentationPanel from './SegmentationPanel.json';
++import SidePanel from './SidePanel.json';
++import StudyBrowser from './StudyBrowser.json';
++import StudyItem from './StudyItem.json';
+ import StudyList from './StudyList.json';
++import ThumbnailTracked from './ThumbnailTracked.json';
++import ToolbarLayoutSelector from './ToolbarLayoutSelector.json';
++import Tools from './Tools.json';
++import TooltipClipboard from './TooltipClipboard.json';
++import TrackedCornerstoneViewport from './TrackedCornerstoneViewport.json';
+ import UserPreferencesModal from './UserPreferencesModal.json';
++import ViewportDownloadForm from './ViewportDownloadForm.json';
++import WindowLevelActionMenu from './WindowLevelActionMenu.json';
+ 
+ export default {
+   vi: {
++    AboutModal,
++    AppearanceModal,
+     Buttons,
++    CaptureViewportModal,
+     CineDialog,
++    Colormaps,
+     Common,
++    DataRow,
++    DataTable,
++    DatePicker,
++    DicomTagBrowser,
++    ErrorBoundary,
+     Header,
++    HotkeysValidators,
++    Hps,
++    InvestigationalUseDialog,
++    MeasurementTable,
++    Messages,
++    Modes,
++    SegmentationPanel,
++    SidePanel,
++    StudyBrowser,
++    StudyItem,
+     StudyList,
++    ThumbnailTracked,
++    ToolbarLayoutSelector,
++    Tools,
++    TooltipClipboard,
++    TrackedCornerstoneViewport,
+     UserPreferencesModal,
++    ViewportDownloadForm,
++    WindowLevelActionMenu,
+   },
+ };
+diff --git a/platform/ui-next/src/components/DataRow/DataRow.tsx b/platform/ui-next/src/components/DataRow/DataRow.tsx
+index b99384b..29ced59 100644
+--- a/platform/ui-next/src/components/DataRow/DataRow.tsx
++++ b/platform/ui-next/src/components/DataRow/DataRow.tsx
+@@ -353,7 +353,7 @@ const DataRowComponent = React.forwardRef<HTMLDivElement, DataRowProps>(
+                         ? 'opacity-100'
+                         : 'opacity-0 group-hover:opacity-100'
+                     }`}
+-                    aria-label="Actions"
++                    aria-label="Thao tác"
+                     dataCY="actionsMenuTrigger"
+                     onClick={e => e.stopPropagation()} // Prevent row selection on button click
+                   >
+diff --git a/platform/ui-next/src/components/Dialog/Dialog.tsx b/platform/ui-next/src/components/Dialog/Dialog.tsx
+index a76ab56..224aa4c 100644
+--- a/platform/ui-next/src/components/Dialog/Dialog.tsx
++++ b/platform/ui-next/src/components/Dialog/Dialog.tsx
+@@ -116,7 +116,7 @@ const DialogContent = React.forwardRef<
+       {!unstyled && (
+         <DialogPrimitive.Close className="ring-offset-background focus:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:pointer-events-none">
+           <Cross2Icon className="text-primary h-4 w-4" />
+-          <span className="sr-only">Close</span>
++          <span className="sr-only">Đóng</span>
+         </DialogPrimitive.Close>
+       )}
+     </DialogPrimitive.Content>
+diff --git a/platform/ui-next/src/components/Header/Header.tsx b/platform/ui-next/src/components/Header/Header.tsx
+index 35964b6..87c295c 100644
+--- a/platform/ui-next/src/components/Header/Header.tsx
++++ b/platform/ui-next/src/components/Header/Header.tsx
+@@ -84,8 +84,12 @@ function Header({
+             {UndoRedo}
+             <div className="border-muted mx-1.5 h-[25px] border-r"></div>
+             {PatientInfo}
+-            <div className="border-muted mx-1.5 h-[25px] border-r"></div>
+-            <div className="flex-shrink-0">
++            {/* Khong con muc nao thi an luon ca nut banh rang, khong de lai mot
++                nut bam vao ra bang rong. */}
++            {menuOptions?.length > 0 && (
++              <>
++                <div className="border-muted mx-1.5 h-[25px] border-r"></div>
++                <div className="flex-shrink-0">
+               <DropdownMenu>
+                 <DropdownMenuTrigger asChild>
+                   <Button
+@@ -118,7 +122,9 @@ function Header({
+                   })}
+                 </DropdownMenuContent>
+               </DropdownMenu>
+-            </div>
++                </div>
++              </>
++            )}
+           </div>
+         </div>
+       </NavBar>
+diff --git a/platform/ui-next/src/components/InvestigationalUseDialog/InvestigationalUseDialog.tsx b/platform/ui-next/src/components/InvestigationalUseDialog/InvestigationalUseDialog.tsx
+index 4680f16..789fddd 100644
+--- a/platform/ui-next/src/components/InvestigationalUseDialog/InvestigationalUseDialog.tsx
++++ b/platform/ui-next/src/components/InvestigationalUseDialog/InvestigationalUseDialog.tsx
+@@ -70,7 +70,9 @@ const InvestigationalUseDialog = ({
+           <Icons.InvestigationalUse className="h-18 w-18" />
+           <div className="flex flex-col">
+             <div className="text-foreground text-[19px]">
+-              OHIF Viewer is{' '}
++              {/* Phan dau cau viet cung trong ma nen khong di qua bang dich —
++                  de nguyen thi ghep ra "OHIF Viewer is chỉ dùng cho…". */}
++              Phần mềm này{' '}
+               <span className="text-highlight">{t('for investigational use only')}</span>
+             </div>
+             <div className="text-foreground text-[13px]">
+diff --git a/platform/ui-next/src/components/OHIFModals/ImageModal.tsx b/platform/ui-next/src/components/OHIFModals/ImageModal.tsx
+index 9b04c88..582e50d 100644
+--- a/platform/ui-next/src/components/OHIFModals/ImageModal.tsx
++++ b/platform/ui-next/src/components/OHIFModals/ImageModal.tsx
+@@ -112,7 +112,7 @@ function Filetype({ selected, onSelect, className, options = [] }: FiletypeProps
+       onValueChange={val => onSelect?.(val)}
+     >
+       <SelectTrigger
+-        aria-label="File type"
++        aria-label="Định dạng tệp"
+         className={cn('w-[5.5rem] sm:w-24', className)}
+       >
+         <SelectValue />
+diff --git a/platform/ui-next/src/components/Sonner/Sonner.tsx b/platform/ui-next/src/components/Sonner/Sonner.tsx
+index af380d5..10234cf 100644
+--- a/platform/ui-next/src/components/Sonner/Sonner.tsx
++++ b/platform/ui-next/src/components/Sonner/Sonner.tsx
+@@ -17,6 +17,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
+       }}
+       theme="dark"
+       richColors="true"
++      // Thu vien sonner tu dat nhan tro nang "Notifications alt+T" bang tieng
++      // Anh; day la cach duy nhat de doi no sang tieng Viet.
++      containerAriaLabel="Thông báo"
+       toastOptions={{
+         style: {
+           width: '430px', // Set a maximum width
+diff --git a/platform/ui-next/src/components/StudyList/columns/defaultColumns.tsx b/platform/ui-next/src/components/StudyList/columns/defaultColumns.tsx
+index 92822c1..18ebff3 100644
+--- a/platform/ui-next/src/components/StudyList/columns/defaultColumns.tsx
++++ b/platform/ui-next/src/components/StudyList/columns/defaultColumns.tsx
+@@ -68,7 +68,7 @@ export const defaultColumns: ColumnDef<StudyRow, unknown>[] = [
+     header: ({ column }) => <DataTable.ColumnHeader column={column} />,
+     cell: ({ row }) => <div className="truncate">{row.getValue(COLUMN_IDS.PATIENT)}</div>,
+     meta: {
+-      label: 'Patient',
++      label: 'Bệnh nhân',
+       headerClassName: 'min-w-[165px]',
+       cellClassName: 'min-w-[165px]',
+       minWidth: 165,
+@@ -84,7 +84,7 @@ export const defaultColumns: ColumnDef<StudyRow, unknown>[] = [
+     header: ({ column }) => <DataTable.ColumnHeader column={column} />,
+     cell: ({ row }) => <div className="truncate">{row.getValue(COLUMN_IDS.MRN)}</div>,
+     meta: {
+-      label: 'MRN',
++      label: 'Mã bệnh nhân',
+       headerClassName: 'min-w-[120px]',
+       cellClassName: 'min-w-[120px]',
+       minWidth: 120,
+@@ -142,7 +142,7 @@ export const defaultColumns: ColumnDef<StudyRow, unknown>[] = [
+       return aTimestamp - bTimestamp;
+     },
+     meta: {
+-      label: 'Study Date',
++      label: 'Ngày chụp',
+       headerClassName: 'min-w-[195px]',
+       cellClassName: 'min-w-[195px]',
+       minWidth: 195,
+@@ -167,7 +167,7 @@ export const defaultColumns: ColumnDef<StudyRow, unknown>[] = [
+       return selected.some(v => set.has(String(v).toUpperCase()));
+     },
+     meta: {
+-      label: 'Modalities',
++      label: 'Loại máy',
+       headerClassName: 'min-w-[97px]',
+       cellClassName: 'min-w-[97px]',
+       minWidth: 97,
+@@ -185,12 +185,12 @@ export const defaultColumns: ColumnDef<StudyRow, unknown>[] = [
+       const description = row.getValue(COLUMN_IDS.DESCRIPTION) as string;
+       return (
+         <div className={!description ? 'text-muted-foreground/40' : ''}>
+-          {description || 'No Description'}
++          {description || 'Không có mô tả'}
+         </div>
+       );
+     },
+     meta: {
+-      label: 'Description',
++      label: 'Mô tả',
+       headerClassName: 'min-w-[290px]',
+       cellClassName: 'min-w-[290px]',
+       minWidth: 290,
+@@ -206,7 +206,7 @@ export const defaultColumns: ColumnDef<StudyRow, unknown>[] = [
+     header: ({ column }) => <DataTable.ColumnHeader column={column} />,
+     cell: ({ row }) => <div className="truncate">{row.getValue(COLUMN_IDS.ACCESSION)}</div>,
+     meta: {
+-      label: 'Accession',
++      label: 'Mã phiếu',
+       headerClassName: 'min-w-[140px]',
+       cellClassName: 'min-w-[140px]',
+       minWidth: 140,
+diff --git a/platform/ui-next/src/components/StudyList/components/PreviewContent.tsx b/platform/ui-next/src/components/StudyList/components/PreviewContent.tsx
+index a8cbdd3..db3b791 100644
+--- a/platform/ui-next/src/components/StudyList/components/PreviewContent.tsx
++++ b/platform/ui-next/src/components/StudyList/components/PreviewContent.tsx
+@@ -78,7 +78,7 @@ function PreviewContent({
+         </PreviewPatientSummary>
+         <div className="text-muted-foreground flex h-5 w-full items-center justify-between gap-1 px-2 text-base">
+           <span className="leading-tight">
+-            {series?.length ? study?.description || 'No Description' : 'No Series'}
++            {series?.length ? study?.description || 'Không có mô tả' : 'Không có chuỗi ảnh'}
+           </span>
+           {isToggleVisible && (
+             <ToggleGroup
+@@ -88,14 +88,14 @@ function PreviewContent({
+             >
+               <ToggleGroupItem
+                 value="thumbnails"
+-                aria-label="Thumbnail view"
++                aria-label="Xem dạng ảnh nhỏ"
+                 className="text-primary"
+               >
+                 <Icons.ThumbnailView />
+               </ToggleGroupItem>
+               <ToggleGroupItem
+                 value="list"
+-                aria-label="List view"
++                aria-label="Xem dạng danh sách"
+                 className="text-primary"
+               >
+                 <Icons.ListView />
+diff --git a/platform/ui-next/src/components/StudyList/components/PreviewPatientSummary.tsx b/platform/ui-next/src/components/StudyList/components/PreviewPatientSummary.tsx
+index dfb0fc0..88ba746 100644
+--- a/platform/ui-next/src/components/StudyList/components/PreviewPatientSummary.tsx
++++ b/platform/ui-next/src/components/StudyList/components/PreviewPatientSummary.tsx
+@@ -65,7 +65,8 @@ function Patient({ className }: { className?: string } = {}) {
+   const patientName = data?.patientName;
+   const mrn = data?.mrn;
+ 
+-  const nameContent = patientName ?? 'Select a study';
++  // Chuoi nay ban goc viet cung, khong di qua bang dich. Sua thang tai day.
++  const nameContent = patientName ?? 'Chọn một ca chụp';
+   const nameTitle =
+     typeof patientName === 'string' || typeof patientName === 'number'
+       ? String(patientName)
+@@ -158,7 +159,7 @@ function Workflows({ className }: { className?: string } = {}) {
+       )}
+     >
+       <div className="flex w-full items-center justify-between">
+-        <span className="text-foreground text-base font-medium leading-tight">Launch workflow</span>
++        <span className="text-foreground text-base font-medium leading-tight">Mở ca chụp</span>
+         <span
+           className="text-primary shrink-0 -translate-y-0.5"
+           aria-hidden
+diff --git a/platform/ui-next/src/components/Viewport/ImageScrollbar.tsx b/platform/ui-next/src/components/Viewport/ImageScrollbar.tsx
+index 84d0ff4..8c74ba5 100644
+--- a/platform/ui-next/src/components/Viewport/ImageScrollbar.tsx
++++ b/platform/ui-next/src/components/Viewport/ImageScrollbar.tsx
+@@ -63,7 +63,7 @@ export const ImageScrollbar: React.FC<ImageScrollbarProps> = ({
+           value={value}
+           onChange={handleChange}
+           onKeyDown={handleKeyDown}
+-          aria-label="Image navigation scrollbar"
++          aria-label="Thanh cuộn lát cắt"
+           data-testid="image-scrollbar-input"
+         />
+       </div>

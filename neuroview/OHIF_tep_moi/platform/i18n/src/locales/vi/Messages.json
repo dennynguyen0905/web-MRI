@@ -1,0 +1,13 @@
+{
+  "Display Set Messages": "Thông báo về chuỗi ảnh",
+  "1": "Không có ảnh hợp lệ nào trong chuỗi.",
+  "2": "Chuỗi ảnh thiếu thông tin vị trí.",
+  "3": "Chuỗi ảnh này không dựng lại thành khối ba chiều được.",
+  "4": "Chuỗi ảnh nhiều khung không có thông tin kích thước điểm ảnh.",
+  "5": "Chuỗi ảnh nhiều khung không có thông tin hướng.",
+  "6": "Chuỗi ảnh nhiều khung không có thông tin vị trí.",
+  "7": "Chuỗi ảnh bị thiếu khung.",
+  "8": "Khoảng cách giữa các lát cắt không đều.",
+  "9": "Kích thước các khung trong chuỗi không khớp nhau.",
+  "16": "Phiếu kết quả không có nội dung để hiển thị."
+}

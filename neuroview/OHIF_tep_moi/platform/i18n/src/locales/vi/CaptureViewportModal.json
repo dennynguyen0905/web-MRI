@@ -1,0 +1,13 @@
+{
+  "Copy to Clipboard": "Chép ảnh",
+  "File name": "Tên tệp",
+  "Image size": "Kích thước ảnh",
+  "Image size in pixels": "Kích thước ảnh tính bằng điểm ảnh",
+  "Include annotations": "Kèm theo các ghi chú trên ảnh",
+  "Include warning message": "Kèm theo dòng cảnh báo",
+  "Width": "Chiều rộng",
+  "Height": "Chiều cao",
+  "Save Image": "Lưu ảnh",
+  "Image copied to clipboard": "Đã chép ảnh vào bộ nhớ tạm",
+  "Failed to copy image to clipboard": "Không chép được ảnh vào bộ nhớ tạm"
+}
