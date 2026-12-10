@@ -28,7 +28,9 @@ COPY Backend/src ./Backend/src
 # muc 1) - khong chay duoc trong lop build cua image (khong co Docker-trong-Docker o day). Test da
 # chay o CI (.github/workflows/backend-ci.yml) va "mvn verify" tren may dev truoc khi build image -
 # xem quy trinh trien khai o doc/14-devops-trien-khai.md muc 8.
-RUN mvn -f Backend/pom.xml -B -q -DskipTests clean package
+# -Dspotless.check.skip: checkout Windows (autocrlf) co file .java CRLF, Spotless trong container doi LF
+# -> bao hang tram vi pham gia. Spotless la lint, CI Linux van chay no.
+RUN mvn -f Backend/pom.xml -B -q -DskipTests -Dspotless.check.skip=true clean package
 
 # ---------- Stage 2: runtime (JRE, khong Maven/JDK) ----------
 # eclipse-temurin:21-jre-alpine - chi co JRE (khong co compiler/Maven) -> image nho hon nhieu so
@@ -45,7 +47,9 @@ RUN apk add --no-cache ttf-dejavu
 # Chay bang user thuong, khong phai root (khong co ly do can root: chi chay 1 jar, khong bind port <1024).
 RUN addgroup -S app && adduser -S app -G app
 COPY --from=build /build/Backend/target/ris-backend-*.jar /app/app.jar
-RUN chown app:app /app/app.jar
+# /app/logs: logback-spring.xml ghi logs/client-errors.* theo duong dan tuong doi (WORKDIR /app, goc
+# root) - thieu thu muc nay thi user "app" khong tao duoc va backend crash luc khoi dong.
+RUN mkdir -p /app/logs && chown app:app /app/app.jar /app/logs
 USER app
 
 EXPOSE 8080
