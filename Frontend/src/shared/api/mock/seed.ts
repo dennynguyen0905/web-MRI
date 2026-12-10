@@ -331,6 +331,20 @@ export const STATUS_HISTORY: StatusHistoryEntryDto[] = [
 ]
 
 /**
+ * `identity_conflict` — chép đúng V13 mục 7 (3 dòng `PENDING`).
+ *
+ * Dòng 1 là known issue README 2.5 (năm sinh RIS 1958 vs HIS 1952) và **không gắn `order_id`**,
+ * đúng trường hợp "chưa khớp chỉ định" ở `doc/04-his-ris-reconciliation.md` mục 1.1.
+ * Giá trị `ris_value`/`his_value` lưu dạng chuỗi thô y như cột DB (ngày sinh có thể chỉ có năm,
+ * giới tính là mã `M`/`F`).
+ */
+export const IDENTITY_CONFLICTS: IdentityConflictDto[] = [
+  { id: 1, patient_id: 2, order_id: null, source: 'HIS', field_name: 'date_of_birth', ris_value: '1958', his_value: '1952', detected_at: '2026-10-31T03:00:00Z', resolution: 'PENDING', resolved_by: null, resolved_at: null },
+  { id: 2, patient_id: 3, order_id: 3, source: 'HIS', field_name: 'full_name', ris_value: 'Trần Quốc Thành', his_value: 'Trần Quốc Thanh', detected_at: '2026-11-05T03:10:00Z', resolution: 'PENDING', resolved_by: null, resolved_at: null },
+  { id: 3, patient_id: 7, order_id: 8, source: 'HIS', field_name: 'gender', ris_value: 'M', his_value: 'F', detected_at: '2026-11-05T03:15:00Z', resolution: 'PENDING', resolved_by: null, resolved_at: null },
+]
+
+/**
  * `clinical_snapshot.payload` — 5 tab lâm sàng. Mọi đơn đều có snapshot (tab 1 và 2 đầy đủ, tab 4 có đơn thuốc nếu có).
  * Tab 3 lấy từ báo cáo, tab 5 là mảng rỗng, đúng `01-scope.md` mục 3.3 "chờ tích hợp HIS".
  */
@@ -1401,63 +1415,6 @@ export const BED_ASSIGNMENTS: BedAssignmentDto[] = [
 for (const a of BED_ASSIGNMENTS) {
   BEDS.find(b => b.id === a.bed_id)!.is_occupied = true
 }
-
-/* ------------------------------------------- Lệch định danh HIS/RIS (V7 + V8) */
-
-export const IDENTITY_CONFLICTS: IdentityConflictDto[] = [
-  {
-    id: 1,
-    patient_id: 2,
-    order_id: 2,
-    source: 'HIS',
-    field_name: 'date_of_birth',
-    ris_value: '1958',
-    his_value: '1952-04-18',
-    detected_at: '2026-11-05T03:05:00Z',
-    resolution: 'PENDING',
-    resolved_by: null,
-    resolved_at: null,
-  },
-  {
-    id: 2,
-    patient_id: 3,
-    order_id: 3,
-    source: 'HIS',
-    field_name: 'full_name',
-    ris_value: 'Trần Quốc Thành',
-    his_value: 'Trần Quốc Thịnh',
-    detected_at: '2026-11-05T03:10:00Z',
-    resolution: 'PENDING',
-    resolved_by: null,
-    resolved_at: null,
-  },
-  {
-    id: 3,
-    patient_id: 7,
-    order_id: 8,
-    source: 'HIS',
-    field_name: 'gender',
-    ris_value: 'M',
-    his_value: 'F',
-    detected_at: '2026-11-05T03:15:00Z',
-    resolution: 'PENDING',
-    resolved_by: null,
-    resolved_at: null,
-  },
-  {
-    id: 4,
-    patient_id: 1,
-    order_id: 1,
-    source: 'HIS',
-    field_name: 'phone',
-    ris_value: '0335356056',
-    his_value: '0912000111',
-    detected_at: '2026-11-04T08:20:00Z',
-    resolution: 'KEEP_RIS',
-    resolved_by: userRef(1),
-    resolved_at: '2026-11-04T09:10:00Z',
-  },
-]
 
 /* ------------------------------------------------ Nhật ký kiểm toán (IN-15) */
 

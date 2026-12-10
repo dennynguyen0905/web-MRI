@@ -59,6 +59,18 @@ export async function updatePatient(patientId: number, input: PatientUpdateInput
   return toPatient(dto)
 }
 
+/**
+ * `GET /patients/{id}` — hồ sơ hiện tại của một bệnh nhân (openapi `getPatient`).
+ *
+ * Dùng khi chỉ có `patient_id` trong tay, ví dụ một dòng `identity_conflict`
+ * (`features/conflicts`). Mỗi lần gọi ghi `audit_log` action `READ` (`doc/09` mục 2.2), nên
+ * gọi theo nhu cầu (mở hộp thoại chi tiết) chứ không gọi hàng loạt cho cả trang danh sách.
+ */
+export async function fetchPatient(patientId: number, signal?: AbortSignal): Promise<Patient> {
+  const dto = await api.request<PatientDto>({ method: 'GET', path: `/patients/${patientId}`, signal })
+  return toPatient(dto)
+}
+
 export async function searchPatients(
   query: { q?: string; patientCode?: string; fullName?: string; socialInsuranceNo?: string },
   signal?: AbortSignal,

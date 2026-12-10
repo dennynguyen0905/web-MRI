@@ -1,13 +1,13 @@
 /** Đổi DTO snake_case của API sang kiểu miền camelCase. Một chiều: API → app. */
 import type {
-  AppUser, Bed, Department, Device, ImagingOrder, Page, Patient, Report, ReportSummary, Room, ServiceItem,
-  StatusCounts, StatusHistoryEntry, Study, StudyStatus, UserRef, WorklistRow,
+  AppUser, Bed, Department, Device, IdentityConflict, ImagingOrder, Page, Patient, Report, ReportSummary,
+  Room, ServiceItem, StatusCounts, StatusHistoryEntry, Study, StudyStatus, UserRef, WorklistRow,
 } from '../lib/types'
 import { STATUS_ORDER } from '../lib/status'
 import type {
-  BedDto, CurrentUserDto, DepartmentDto, DeviceDto, ImagingOrderDto, PageDto, PatientDto, ReportDto,
-  ReportSummaryDto, RoomDto, ServiceItemDto, StatusCountsDto, StatusHistoryEntryDto, StudyDto, UserRefDto,
-  WorklistRowDto,
+  BedDto, CurrentUserDto, DepartmentDto, DeviceDto, IdentityConflictDto, ImagingOrderDto, PageDto, PatientDto,
+  ReportDto, ReportSummaryDto, RoomDto, ServiceItemDto, StatusCountsDto, StatusHistoryEntryDto, StudyDto,
+  UserRefDto, WorklistRowDto,
 } from './dto'
 
 const nz = <T>(v: T | undefined | null): T | null => (v === undefined ? null : v)
@@ -212,3 +212,21 @@ export const toStatusCounts = (d: StatusCountsDto): StatusCounts => {
   ) as Record<StudyStatus, number>
   return { total: d.total, byStatus }
 }
+
+/**
+ * Một dòng lệch dữ liệu HIS ↔ RIS. Backend trả `resolved_by` dạng object; chấp nhận cả dạng
+ * phẳng `resolved_by_user_id` để không phụ thuộc một phía (giống {@link toStatusHistoryEntry}).
+ */
+export const toIdentityConflict = (d: IdentityConflictDto): IdentityConflict => ({
+  id: d.id,
+  patientId: nz(d.patient_id),
+  orderId: nz(d.order_id),
+  source: d.source,
+  fieldName: d.field_name,
+  risValue: nz(d.ris_value),
+  hisValue: nz(d.his_value),
+  detectedAt: d.detected_at,
+  resolution: d.resolution,
+  resolvedBy: toUserRefOrFallback(d.resolved_by, d.resolved_by_user_id, null, 'Người xử lý'),
+  resolvedAt: nz(d.resolved_at),
+})

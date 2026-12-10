@@ -81,7 +81,7 @@ Chỉ ghi lệnh đã chạy thử được trong phiên làm việc gần nhấ
 | Chạy frontend (dev) | `cd Frontend && npm install && npm run dev` | [OK] (2026-11-06, chạy ở chế độ mock mặc định) |
 | Build frontend | `cd Frontend && npm run build` | [OK] (2026-11-06) |
 | Lint frontend | `cd Frontend && npx eslint src` | [OK] (2026-11-12, 0 lỗi) |
-| Test frontend (vitest) | `cd Frontend && npm run test` | [OK] (2026-11-21, **80/80**) |
+| Test frontend (vitest) | `cd Frontend && npm run test` | [OK] (2026-12-08, **217/217**) |
 | Gọi backend thật thay vì mock | `cd Frontend && VITE_API_MODE=live npm run dev` | [LƯU Ý] Backend nay đã có `POST /auth/login`; lỗi audit trong transaction `readOnly` từng làm login trả 500 trên MySQL thật đã sửa (2026-11-21, kiểm bằng test Testcontainers) — **chưa chạy thử end-to-end ở chế độ `live`** |
 | Xuất sơ đồ Mermaid (`.mmd` → `.png`) | `npx --yes @mermaid-js/mermaid-cli -i "doc/diagrams/<ten>.mmd" -o "doc/diagrams/<ten>.png" -b white -s 2` | [OK] (chạy được trong phiên tạo `doc/08-hl7-message-spec.md` và `doc/10-lien-ket-he-thong.md`, 2026-11-05 — môi trường trước đó từng báo không chạy được, xem `doc/02-erd.md` mục 0; **3 ảnh cũ (`02-erd`, `01-ranh-gioi-he-thong`, `05-state-machine`) vẫn chưa được xuất lại dù lệnh đã chạy được — cần ai đó làm, không tự ý xuất lại ảnh người khác chưa nhờ** |
 
@@ -108,7 +108,7 @@ Lấy từ **README mục 7.2** (cập nhật 2026-11-12) — không tự ước
 
 | Có rồi | Chưa có |
 |---|---|
-| Frontend **đã nối lớp API** (mock server + chế độ `live`), đăng nhập + chặn route; nút "Xem ảnh" (IN-23); **ba modal tạo/sửa đã gửi dữ liệu thật**; nút **"Đánh dấu đã có ảnh" (T2)** và **"Hủy ca" (T10)** | Màn audit log (`audit.view`), quản lý người dùng, màn "Danh sách lệch dữ liệu" (`conflict.resolve`), nút "Giải phóng khóa mềm" (`study.release`) — xem `doc/06b` mục 3 |
+| Frontend **đã nối lớp API** (mock server + chế độ `live`), đăng nhập + chặn route; nút "Xem ảnh" (IN-23); **ba modal tạo/sửa đã gửi dữ liệu thật**; nút **"Đánh dấu đã có ảnh" (T2)** và **"Hủy ca" (T10)**; **màn "Danh sách lệch dữ liệu" route `/conflicts`** (`conflict.resolve`, 2026-12-08) | Màn audit log (`audit.view`), quản lý người dùng, nút "Giải phóng khóa mềm" (`study.release`) — xem `doc/06b` mục 3 |
 | Backend: reference-data, **buồng/giường (`V11`/`V12`, `/rooms`, `/beds`, 2026-12-04)**, patient, imaging-order, worklist (IN-07/IN-09), StudyDetail, report (IN-10), clinical-snapshot (IN-11), identity-conflict (IN-05), in phiếu PDF, deep-link OHIF, `/auth/login`, `POST /studies/{id}/transitions` (T2–T10), `PATCH /studies/{id}`, khóa lạc quan + sinh số tuần tự (`V9`); `mvn verify` xanh **495/495** (2026-12-04) | Backend: RBAC đầy đủ (JWT hiện chỉ đọc claim `roles` thô); các điểm [CHƯA CHỐT] sau review 2026-11-21 (README mục 11) |
 | `database/` — MySQL 8.4 + Flyway qua Docker Compose (V1–V8, 14 bảng + seed giả); `deploy/docker/` + `deploy/k8s/` + `deploy/compose/` (đã tích hợp Orthanc + OHIF Viewer) | `kubectl apply` trên cụm thật (mới dựng offline bằng `kubectl kustomize`) |
 | `doc/api/openapi.yaml` (nháp v0.2, 28 endpoint — thêm viewer-link và 2 endpoint in, [CHƯA CHỐT] chưa chốt) | — |

@@ -4,6 +4,7 @@ import { RequireAdmin } from '@/features/auth/components/RequireAdmin'
 import { RequireAuth } from '@/features/auth/components/RequireAuth'
 import { AuthProvider, useAuth } from '@/features/auth/hooks/useAuth'
 import { LoginPage } from '@/features/auth/pages/LoginPage'
+import { ConflictsPage } from '@/features/conflicts/pages/ConflictsPage'
 import { WorklistPage } from '@/features/worklist/pages/WorklistPage'
 import { defaultRouteForUser } from '@/shared/lib/auth'
 import { ToastProvider } from '@/shared/ui/Toast'
@@ -40,6 +41,13 @@ export function App() {
               )}
             />
             <Route path="/worklist" element={<RequireAuth><WorklistPage /></RequireAuth>} />
+            {/* Danh sách lệch dữ liệu HIS ↔ RIS (`conflict.resolve`) — màn tự kiểm quyền bên trong,
+                không chặn ở route: vai trò khác vẫn vào được URL nhưng chỉ thấy thông báo thiếu quyền,
+                và backend trả 403 cho mọi lời gọi (`doc/06` mục 1). */}
+            <Route
+              path="/conflicts"
+              element={<RequireAuth><ConflictsPage /></RequireAuth>}
+            />
             <Route path="/" element={<HomeRedirect />} />
             <Route path="*" element={<HomeRedirect />} />
           </Routes>

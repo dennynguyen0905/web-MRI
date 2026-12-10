@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { ClinicalModal } from '@/features/clinical/components/ClinicalModal'
 import { saveBlob } from '@/features/printing/api/printApi'
 import { PrintModal } from '@/features/printing/components/PrintModal'
@@ -83,6 +84,7 @@ const EXPORT_ALL_FILTERS: WorklistFilters = {
 export function WorklistPage() {
   const user = useCurrentUser()
   const { signOut, forbiddenMessage, reportForbidden, clearForbidden } = useAuth()
+  const navigate = useNavigate()
   const toast = useToast()
   const { config: systemConfig } = useSystemConfig()
 
@@ -111,7 +113,7 @@ export function WorklistPage() {
   const { visible: optionalCols, toggle: toggleOptional } = useOptionalColumns()
   const [columnFilterMode, setColumnFilterMode] = useState(false)
   const [modal, setModal] = useState<
-    null | 'ADD' | 'ADD_FOR_PATIENT' | 'UPDATE' | 'HIS' | 'CLINICAL' | 'REPORT' | 'PRINT' | 'UPLOAD'
+    null | 'ADD' | 'ADD_FOR_PATIENT' | 'UPDATE' | 'HIS' | 'CLINICAL' | 'REPORT' | 'PRINT' | 'UPLOAD' | 'INGEST'
   >(null)
   const [pendingTransition, setPendingTransition] = useState<Transition | null>(null)
   const [busyExport, setBusyExport] = useState(false)
@@ -370,6 +372,7 @@ export function WorklistPage() {
         onReset={resetAll}
         onReload={refresh}
         onAddPatient={() => setModal('ADD')}
+        onOpenConflicts={() => navigate('/conflicts')}
         onExportAll={() => void handleExportList(true)}
         onPrintAll={() => void handlePrintList(true)}
         user={user}

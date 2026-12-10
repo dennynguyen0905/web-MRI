@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { formatThousands } from '@/shared/lib/format'
-import { DONE_STATUSES } from '@/shared/lib/status'
 import type {
   Department, Device, Modality, PatientClass, ServiceItem, StatusCounts, StudyStatus,
 } from '@/shared/lib/types'
@@ -28,10 +27,17 @@ export interface SidebarFilters {
   bodyPart: string
 }
 
+/**
+ * `statuses: []` nghĩa là "chưa chọn trạng thái nào" — tương đương không lọc theo trạng thái
+ * (xem `worklistApi.ts`: mảng rỗng không gửi tham số `status`), nhưng khác với
+ * `[...DONE_STATUSES]` ở chỗ các checkbox trong `TopStatusFilterBar` hiển thị **chưa tick**
+ * thay vì tick hết. Dùng `[]` ở đây để nút "Xóa bộ lọc" (resetAll) trả UI về trạng thái rỗng
+ * thật sự, không bị hiểu nhầm thành "đã chọn tất cả" (lỗi báo cáo 2026-12-08).
+ */
 export const DEFAULT_SIDEBAR_FILTERS: SidebarFilters = {
   modality: '',
   deviceIds: [],
-  statuses: [...DONE_STATUSES],
+  statuses: [],
   patientClass: '',
   serviceItemId: '',
   bodyPart: '',

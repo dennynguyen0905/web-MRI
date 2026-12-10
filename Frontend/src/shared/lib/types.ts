@@ -228,10 +228,20 @@ export interface AuditLogEntry {
   occurredAt: string
 }
 
-export type ConflictSource = 'HIS' | 'MANUAL'
+/* ---------------------------------- Lệch dữ liệu HIS ↔ RIS (identity_conflict) */
+
+/** Cách xử lý một bản ghi lệch (`doc/04-his-ris-reconciliation.md` mục 2). */
 export type ConflictResolution = 'PENDING' | 'KEEP_RIS' | 'TAKE_HIS' | 'MANUAL_EDIT'
 
-export interface IdentityConflictItem {
+/** Nguồn phát hiện lệch: so với HIS, hay do người dùng sửa tay. */
+export type ConflictSource = 'HIS' | 'MANUAL'
+
+/**
+ * Một dòng lệch dữ liệu danh tính. Khóa đối chiếu và quy tắc xử lý ở
+ * `doc/04-his-ris-reconciliation.md`; `fieldName` dùng **tên cột DB** (`date_of_birth`,
+ * `full_name`, `gender`…) đúng như backend ghi vào `identity_conflict`.
+ */
+export interface IdentityConflict {
   id: number
   patientId: number | null
   orderId: number | null
@@ -244,6 +254,9 @@ export interface IdentityConflictItem {
   resolvedBy: UserRef | null
   resolvedAt: string | null
 }
+
+/** Tên gọi của màn quản trị; cùng kiểu với `IdentityConflict`. */
+export type IdentityConflictItem = IdentityConflict
 
 export interface AdminUser {
   id: number

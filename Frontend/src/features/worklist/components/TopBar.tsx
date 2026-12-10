@@ -4,7 +4,7 @@ import { useSystemConfig } from '@/shared/lib/systemConfig'
 import type { AppUser, TimeField } from '@/shared/lib/types'
 import { Button, IconButton, Input, Popover, cx, usePopover } from '@/shared/ui/controls'
 import {
-  ChevronDown, Download, Grid, Lock, Plus, Printer, Refresh, Settings, User, UserPlus, X,
+  ChevronDown, Download, Grid, Lock, Plus, Printer, Refresh, Settings, User, UserPlus, Warning, X,
 } from '@/shared/ui/Icon'
 
 /**
@@ -28,6 +28,7 @@ interface Props {
   onReset: () => void
   onReload: () => void
   onAddPatient: () => void
+  onOpenConflicts: () => void
   onExportAll?: () => void
   onPrintAll?: () => void
   user: AppUser
@@ -35,7 +36,7 @@ interface Props {
 }
 
 export function TopBar({
-  state, onChange, onReset, onReload, onAddPatient, onExportAll, onPrintAll, user, onLogout,
+  state, onChange, onReset, onReload, onAddPatient, onOpenConflicts, onExportAll, onPrintAll, user, onLogout,
 }: Props) {
   const navigate = useNavigate()
   const config = usePopover()
@@ -106,6 +107,18 @@ export function TopBar({
           className={!can(user, 'patient.create') ? 'cursor-not-allowed opacity-40' : undefined}
         >
           <UserPlus size={14} />
+        </IconButton>
+        {/*
+          Lối vào màn "Danh sách lệch dữ liệu" (doc/04 mục 8). Vẫn dựng khi thiếu quyền nhưng khóa
+          kèm lý do, giống các nút khác — màn đó tự kiểm quyền lần nữa và backend trả 403.
+        */}
+        <IconButton
+          title={can(user, 'conflict.resolve') ? 'Danh sách lệch dữ liệu HIS ↔ RIS' : deniedReason('conflict.resolve')}
+          disabled={!can(user, 'conflict.resolve')}
+          onClick={onOpenConflicts}
+          className={!can(user, 'conflict.resolve') ? 'cursor-not-allowed opacity-40' : undefined}
+        >
+          <Warning size={14} />
         </IconButton>
         <div className="relative">
           <IconButton

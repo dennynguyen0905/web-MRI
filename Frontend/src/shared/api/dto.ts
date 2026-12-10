@@ -4,8 +4,8 @@
  * ở `shared/lib/types.ts`. Đổi tên trường ở `mappers.ts`.
  */
 import type {
-  DobPrecision, Gender, Modality, OrderSource, PatientClass, ReportOrigin, ReportStatus,
-  RoleCode, StudyStatus, SyncStatus,
+  ConflictResolution, ConflictSource, DobPrecision, Gender, Modality, OrderSource, PatientClass,
+  ReportOrigin, ReportStatus, RoleCode, StudyStatus, SyncStatus,
 } from '../lib/types'
 
 export interface UserRefDto {
@@ -265,4 +265,112 @@ export interface StudyImageUploadResultDto {
   rejected: { filename: string; reason: string }[]
   /** Trạng thái ca sau khi nhận ảnh (backend có thể tự chuyển T2 hoặc để người dùng bấm). */
   study_status?: StudyStatus
+}
+
+/* ----------------------------------------------------- Admin & Audit DTOs */
+
+export type AuditActionDto =
+  | 'READ' | 'VIEW_IMAGE' | 'CREATE' | 'UPDATE' | 'DELETE' | 'STATUS_CHANGE'
+  | 'LOGIN' | 'PRINT' | 'EXPORT' | 'LOGIN_FAILED' | 'ACCESS_DENIED'
+
+export type AuditEntityTypeDto =
+  | 'PATIENT' | 'IMAGING_ORDER' | 'STUDY' | 'REPORT' | 'CLINICAL_SNAPSHOT'
+  | 'IDENTITY_CONFLICT' | 'APP_USER' | 'AUDIT_LOG' | 'BED_ASSIGNMENT'
+
+export interface AuditLogDto {
+  id: number
+  actor_user_id?: number | null
+  actor_username: string
+  action: AuditActionDto
+  entity_type: AuditEntityTypeDto
+  entity_id?: number | null
+  patient_id?: number | null
+  before_value?: string | null
+  after_value?: string | null
+  ip_address?: string | null
+  occurred_at: string
+}
+
+
+/** Bí danh giữ tương thích với màn quản trị; nguồn thật ở `lib/types.ts`. */
+export type ConflictSourceDto = ConflictSource
+export type ConflictResolutionDto = ConflictResolution
+
+/** `GET /identity-conflicts` — một dòng lệch dữ liệu HIS ↔ RIS. */
+export interface IdentityConflictDto {
+  id: number
+  patient_id?: number | null
+  order_id?: number | null
+  source: ConflictSource
+  field_name: string
+  ris_value?: string | null
+  his_value?: string | null
+  detected_at: string
+  resolution: ConflictResolution
+  resolved_by?: UserRefDto | null
+  resolved_by_user_id?: number | null
+  resolved_at?: string | null
+}
+
+/** Body của `POST /identity-conflicts/{id}/resolution`. */
+export interface ConflictResolutionRequestDto {
+  resolution: Exclude<ConflictResolution, 'PENDING'>
+  manual_value?: string | null
+  note?: string | null
+}
+
+/** Tham số lọc của `GET /identity-conflicts`. */
+export interface ConflictQueryDto {
+  resolution?: ConflictResolution
+  source?: ConflictSource
+  field_name?: string
+  patient_id?: number
+  detected_from?: string
+  detected_to?: string
+  page?: number
+  page_size?: number
+  sort?: string
+}
+
+export interface AdminUserDto {
+  id: number
+  username: string
+  full_name: string
+  email?: string | null
+  department_id?: number | null
+  is_active: boolean
+  created_at: string
+  roles: RoleCode[]
+}
+
+export interface AdminDepartmentDto extends DepartmentDto {
+  is_active: boolean
+}
+
+export interface AdminDeviceDto extends DeviceDto {
+  station_name?: string | null
+  is_active: boolean
+}
+
+export interface AdminServiceItemDto extends ServiceItemDto {
+  is_active: boolean
+}
+
+export interface AdminBedOccupantDto {
+  assignment_id: number
+  patient_id: number
+  patient_code: string
+  patient_name: string
+  visit_code?: string | null
+  assigned_at: string
+}
+
+export interface AdminBedOverviewDto extends BedDto {
+  is_active: boolean
+  occupant?: AdminBedOccupantDto | null
+}
+
+export interface AdminRoomOverviewDto extends RoomDto {
+  is_active: boolean
+  beds: AdminBedOverviewDto[]
 }
