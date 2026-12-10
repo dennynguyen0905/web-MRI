@@ -12,8 +12,8 @@
  * R-03: toàn bộ là dữ liệu hư cấu — họ tên, số điện thoại, số BHXH, mã bệnh nhân không thuộc người thật nào.
  */
 import type {
-  BedAssignmentDto, BedDto, CurrentUserDto, DepartmentDto, DeviceDto, ImagingOrderDto, PatientDto, ReportDto,
-  RoomDto, ServiceItemDto, StatusHistoryEntryDto, StudyDto, UserRefDto,
+  BedAssignmentDto, BedDto, CurrentUserDto, DepartmentDto, DeviceDto, IdentityConflictDto, ImagingOrderDto,
+  PatientDto, ReportDto, RoomDto, ServiceItemDto, StatusHistoryEntryDto, StudyDto, UserRefDto,
 } from '../dto'
 
 /** Mật khẩu chung của 7 tài khoản demo (`doc/12` mục 3.2). Chỉ dùng cho dev. */
@@ -328,6 +328,20 @@ export const STATUS_HISTORY: StatusHistoryEntryDto[] = [
   { id: 120, study_id: 35, from_status: 'READ', to_status: 'APPROVING', changed_by: userRef(5), changed_at: '2026-12-03T11:25:00Z', reason: null, note: null },
   { id: 121, study_id: 35, from_status: 'APPROVING', to_status: 'APPROVED', changed_by: userRef(5), changed_at: '2026-12-03T11:50:00Z', reason: null, note: null },
   { id: 122, study_id: 36, from_status: null, to_status: 'SCHEDULED', changed_by: userRef(3), changed_at: '2026-12-04T02:15:00Z', reason: null, note: null },
+]
+
+/**
+ * `identity_conflict` — chép đúng V13 mục 7 (3 dòng `PENDING`).
+ *
+ * Dòng 1 là known issue README 2.5 (năm sinh RIS 1958 vs HIS 1952) và **không gắn `order_id`**,
+ * đúng trường hợp "chưa khớp chỉ định" ở `doc/04-his-ris-reconciliation.md` mục 1.1.
+ * Giá trị `ris_value`/`his_value` lưu dạng chuỗi thô y như cột DB (ngày sinh có thể chỉ có năm,
+ * giới tính là mã `M`/`F`).
+ */
+export const IDENTITY_CONFLICTS: IdentityConflictDto[] = [
+  { id: 1, patient_id: 2, order_id: null, source: 'HIS', field_name: 'date_of_birth', ris_value: '1958', his_value: '1952', detected_at: '2026-10-31T03:00:00Z', resolution: 'PENDING', resolved_by: null, resolved_at: null },
+  { id: 2, patient_id: 3, order_id: 3, source: 'HIS', field_name: 'full_name', ris_value: 'Trần Quốc Thành', his_value: 'Trần Quốc Thanh', detected_at: '2026-11-05T03:10:00Z', resolution: 'PENDING', resolved_by: null, resolved_at: null },
+  { id: 3, patient_id: 7, order_id: 8, source: 'HIS', field_name: 'gender', ris_value: 'M', his_value: 'F', detected_at: '2026-11-05T03:15:00Z', resolution: 'PENDING', resolved_by: null, resolved_at: null },
 ]
 
 /**

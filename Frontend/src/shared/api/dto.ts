@@ -4,8 +4,8 @@
  * ở `shared/lib/types.ts`. Đổi tên trường ở `mappers.ts`.
  */
 import type {
-  DobPrecision, Gender, Modality, OrderSource, PatientClass, ReportOrigin, ReportStatus,
-  RoleCode, StudyStatus, SyncStatus,
+  ConflictResolution, ConflictSource, DobPrecision, Gender, Modality, OrderSource, PatientClass,
+  ReportOrigin, ReportStatus, RoleCode, StudyStatus, SyncStatus,
 } from '../lib/types'
 
 export interface UserRefDto {
@@ -265,4 +265,40 @@ export interface StudyImageUploadResultDto {
   rejected: { filename: string; reason: string }[]
   /** Trạng thái ca sau khi nhận ảnh (backend có thể tự chuyển T2 hoặc để người dùng bấm). */
   study_status?: StudyStatus
+}
+
+/** `GET /identity-conflicts` — một dòng lệch dữ liệu HIS ↔ RIS. */
+export interface IdentityConflictDto {
+  id: number
+  patient_id?: number | null
+  order_id?: number | null
+  source: ConflictSource
+  field_name: string
+  ris_value?: string | null
+  his_value?: string | null
+  detected_at: string
+  resolution: ConflictResolution
+  resolved_by?: UserRefDto | null
+  resolved_by_user_id?: number | null
+  resolved_at?: string | null
+}
+
+/** Body của `POST /identity-conflicts/{id}/resolution`. */
+export interface ConflictResolutionRequestDto {
+  resolution: Exclude<ConflictResolution, 'PENDING'>
+  manual_value?: string | null
+  note?: string | null
+}
+
+/** Tham số lọc của `GET /identity-conflicts`. */
+export interface ConflictQueryDto {
+  resolution?: ConflictResolution
+  source?: ConflictSource
+  field_name?: string
+  patient_id?: number
+  detected_from?: string
+  detected_to?: string
+  page?: number
+  page_size?: number
+  sort?: string
 }

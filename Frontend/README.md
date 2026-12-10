@@ -34,6 +34,10 @@ VITE_API_MODE=live npm run dev
 Mock server dùng đúng 7 tài khoản seed của `database/migrations/V7` + `V8`, mật khẩu chung `123456`:
 `admin`, `bslamsang`, `ktv`, `bscdha`, `bscdha2`, `bsduyet`, `bsduyet2`.
 
+Hai route cần đăng nhập: `/worklist` (worklist) và `/conflicts` (**Danh sách lệch dữ liệu HIS ↔ RIS**,
+vào bằng icon cảnh báo trên thanh công cụ; chỉ `ADMIN` và `TECHNICIAN` có `conflict.resolve` thấy dữ
+liệu, vai trò khác vào URL vẫn chỉ nhận thông báo thiếu quyền).
+
 Chưa đăng nhập mà vào `/worklist` thì bị chuyển về `/login` và quay lại đúng chỗ sau khi đăng nhập.
 Access token giữ trong **bộ nhớ** (không phải localStorage) theo đề xuất ở `doc/09` mục 1.2, nên tải lại
 trang là mất phiên — đổi hành vi này bằng `VITE_PERSIST_SESSION`, nhưng phải ghi nợ kỹ thuật.
@@ -68,6 +72,8 @@ src/
     auth/                      api, useAuth, RequireAuth, LoginPage
     worklist/                  api, hooks, Sidebar/TopBar/WorklistTable/PatientPanel/RelatedOrders/Pagination, WorklistPage
     clinical/                  api + ClinicalModal (5 tab)
+    conflicts/                 api, hook, lib (nhãn trường + mã lỗi), ConflictTable,
+                               ResolveConflictDialog, ConflictsPage — màn "Danh sách lệch dữ liệu"
     reports/                   api, useStudyReport, ReportModal
     studies/                   AddStudyModal, UpdateStudyModal, UpdateFromHisModal,
                                UploadImagesModal (tải ảnh DICOM lên PACS)
@@ -123,6 +129,7 @@ Các nút **"Tải danh sách"** và **"In danh sách"** trên thanh công cụ 
 | **Đánh dấu đã có ảnh** (T2) · **Hủy ca** (T10) | `POST /studies/{id}/transitions` | Nút ở `PatientPanel`, chỉ hiện khi ca `SCHEDULED` |
 | **Tải ảnh lên PACS** (`UploadImagesModal`) | `POST /studies/{id}/images` (multipart) | Nút **"Tải ảnh lên"** ở `PatientPanel` — xem mục "Tải ảnh MRI lên PACS" dưới đây |
 | **Cập nhật từ HIS** | `GET /imaging-orders`, `GET /patients` | Chỉ **tra cứu**; nút "Cập nhật" khóa vì chưa có endpoint đồng bộ HIS (H-03 [HOÃN]) |
+| **Xử lý lệch dữ liệu** (`ResolveConflictDialog`, route `/conflicts`) | `GET /identity-conflicts`, `POST /identity-conflicts/{id}/resolution`, `GET /patients/{id}` | `KEEP_RIS` không đổi gì; `TAKE_HIS`/`MANUAL_EDIT` **đổi hồ sơ `patient`** và ghi `audit_log` kèm `before_value`/`after_value` (backend áp, không phải Frontend) |
 
 Mã lỗi backend được dịch sang câu người dùng đọc được trong `features/studies/components/AddStudyModal.tsx`
 (`messageFor`): `409 PATIENT_DUPLICATE_CODE`, `409 PATIENT_SUSPECTED_DUPLICATE`, `400 VALIDATION_ERROR`,
@@ -252,8 +259,8 @@ npm run test
 
 ## Chưa làm
 
-- Màn **audit log** (IN-15, `audit.view`), **quản lý người dùng**, màn **"Danh sách lệch dữ liệu"**
-  (`conflict.resolve`) và nút **"Giải phóng khóa mềm"** (`study.release`) — xem
+- Màn **audit log** (IN-15, `audit.view`), **quản lý người dùng** và nút **"Giải phóng khóa mềm"**
+  (`study.release`) — xem
   `doc/06b-ui-permission-spec.md` mục 3.
 - `PATCH /studies/{id}` đã có trong `openapi.yaml` và mock server, nhưng **backend chưa cài**
   (KAN-34) — ở chế độ `live` phần đổi máy chụp sẽ báo chưa lưu được.

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { ClinicalModal } from '@/features/clinical/components/ClinicalModal'
 import { saveBlob } from '@/features/printing/api/printApi'
 import { PrintModal } from '@/features/printing/components/PrintModal'
@@ -81,6 +82,7 @@ const EXPORT_ALL_FILTERS: WorklistFilters = {
 export function WorklistPage() {
   const user = useCurrentUser()
   const { signOut, forbiddenMessage, reportForbidden, clearForbidden } = useAuth()
+  const navigate = useNavigate()
   const toast = useToast()
 
   const [tab, setTab] = useState<WorklistTab>('PENDING')
@@ -342,6 +344,7 @@ export function WorklistPage() {
         onReset={resetAll}
         onReload={refresh}
         onAddPatient={() => setModal('ADD')}
+        onOpenConflicts={() => navigate('/conflicts')}
         onExportAll={() => void handleExportList(true)}
         onPrintAll={() => void handlePrintList(true)}
         user={user}

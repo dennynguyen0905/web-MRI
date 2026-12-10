@@ -7,6 +7,8 @@ interface Props {
   total: number
   onPage: (p: number) => void
   onPageSize: (n: number) => void
+  /** Tên đơn vị đếm trong dòng "Hiển thị …" — màn khác worklist đếm thứ khác. */
+  unitLabel?: string
 }
 
 /** Dải số trang rút gọn: 1 2 3 … n */
@@ -24,7 +26,7 @@ function pageItems(current: number, last: number): (number | '…')[] {
   return out
 }
 
-export function Pagination({ page, pageSize, total, onPage, onPageSize }: Props) {
+export function Pagination({ page, pageSize, total, onPage, onPageSize, unitLabel = 'ca chụp' }: Props) {
   const last = Math.max(1, Math.ceil(total / pageSize))
   const start = total === 0 ? 0 : (page - 1) * pageSize + 1
   const end = Math.min(total, page * pageSize)
@@ -32,7 +34,7 @@ export function Pagination({ page, pageSize, total, onPage, onPageSize }: Props)
   return (
     <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-2 border-t border-line bg-white px-3 py-1.5 desktop:flex-nowrap desktop:gap-3 desktop:py-0">
       <span className="text-[11.5px] text-ink-3 desktop:text-[12px]">
-        Hiển thị {start}–{end} trên {total} ca chụp
+        Hiển thị {start}–{end} trên {total} {unitLabel}
       </span>
 
       <div className="flex flex-1 flex-wrap items-center justify-end gap-2">

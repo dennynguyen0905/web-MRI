@@ -205,3 +205,30 @@ export interface StatusCounts {
   total: number
   byStatus: Record<StudyStatus, number>
 }
+
+/* ---------------------------------- Lệch dữ liệu HIS ↔ RIS (identity_conflict) */
+
+/** Cách xử lý một bản ghi lệch (`doc/04-his-ris-reconciliation.md` mục 2). */
+export type ConflictResolution = 'PENDING' | 'KEEP_RIS' | 'TAKE_HIS' | 'MANUAL_EDIT'
+
+/** Nguồn phát hiện lệch: so với HIS, hay do người dùng sửa tay. */
+export type ConflictSource = 'HIS' | 'MANUAL'
+
+/**
+ * Một dòng lệch dữ liệu danh tính. Khóa đối chiếu và quy tắc xử lý ở
+ * `doc/04-his-ris-reconciliation.md`; `fieldName` dùng **tên cột DB** (`date_of_birth`,
+ * `full_name`, `gender`…) đúng như backend ghi vào `identity_conflict`.
+ */
+export interface IdentityConflict {
+  id: number
+  patientId: number | null
+  orderId: number | null
+  source: ConflictSource
+  fieldName: string
+  risValue: string | null
+  hisValue: string | null
+  detectedAt: string
+  resolution: ConflictResolution
+  resolvedBy: UserRef | null
+  resolvedAt: string | null
+}

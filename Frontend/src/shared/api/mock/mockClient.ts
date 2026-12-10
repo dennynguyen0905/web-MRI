@@ -6,7 +6,8 @@
  */
 import { ApiError, type HttpClient, type HttpRequest, type HttpUploadRequest, type QueryValue } from '../http'
 import type {
-  BedAssignmentDto, BedDto, ClinicalSnapshotDto, LoginResponseDto, PageDto, ReportDto, ReportWriteDto, RoomDto,
+  BedAssignmentDto, BedDto, ClinicalSnapshotDto, IdentityConflictDto, LoginResponseDto, PageDto, ReportDto,
+  ReportWriteDto, RoomDto,
   StatusCountsDto,
   StatusHistoryEntryDto, StudyDto, StudyImageUploadResultDto, TransitionRequestDto, TransitionResultDto,
   WorklistRowDto,
@@ -17,8 +18,8 @@ import { bedBelongsToRoom, isValidBedCode, isValidRoomCode } from '@/shared/lib/
 import { TRANSITIONS } from '@/shared/lib/stateMachine'
 import type { RoleCode, StudyStatus } from '@/shared/lib/types'
 import {
-  BED_ASSIGNMENTS, BEDS, CLINICAL_SNAPSHOTS, DEMO_PASSWORD, DEPARTMENTS, DEVICES, IMAGING_ORDERS, PATIENTS,
-  REPORTS, ROOMS, SERVICE_ITEMS, STATUS_HISTORY, STUDIES, USERS, userRef,
+  BED_ASSIGNMENTS, BEDS, CLINICAL_SNAPSHOTS, DEMO_PASSWORD, DEPARTMENTS, DEVICES, IDENTITY_CONFLICTS,
+  IMAGING_ORDERS, PATIENTS, REPORTS, ROOMS, SERVICE_ITEMS, STATUS_HISTORY, STUDIES, USERS, userRef,
   type MockBed, type MockRoom,
 } from './seed'
 
@@ -38,6 +39,7 @@ const history = STATUS_HISTORY.map(h => ({ ...h }))
 const rooms: MockRoom[] = ROOMS.map(r => ({ ...r }))
 const beds: MockBed[] = BEDS.map(b => ({ ...b }))
 const bedAssignments: BedAssignmentDto[] = BED_ASSIGNMENTS.map(a => ({ ...a }))
+const conflicts: IdentityConflictDto[] = IDENTITY_CONFLICTS.map(c => ({ ...c }))
 let bedAssignmentSeq = bedAssignments.length + 1
 let historySeq = history.length + 1
 let reportSeq = reports.length + 1
@@ -64,6 +66,7 @@ export function resetMockState(): void {
   refill(rooms, ROOMS)
   refill(beds, BEDS)
   refill(bedAssignments, BED_ASSIGNMENTS)
+  refill(conflicts, IDENTITY_CONFLICTS)
   bedAssignmentSeq = bedAssignments.length + 1
   historySeq = history.length + 1
   reportSeq = reports.length + 1
@@ -78,7 +81,7 @@ export function resetMockState(): void {
  * (ví dụ ca APPROVING mất báo cáo do dữ liệu lệch — backend vẫn phải chặn T7). Gọi
  * `resetMockState()` sau đó để trả lại seed.
  */
-export const mockDbForTests = { studies, reports, rooms, beds, bedAssignments }
+export const mockDbForTests = { studies, reports, rooms, beds, bedAssignments, conflicts, patients }
 
 /* ------------------------------------------------------------------ Tiện ích */
 
@@ -1029,6 +1032,173 @@ async function uploadStudyImages(studyId: number, form: FormData): Promise<Study
   }
 }
 
+
+/* ------------------------------ Lệch dữ liệu HIS ↔ RIS (identity_conflict) */
+
+/*
+ * Chép đúng `service/impl/IdentityConflictServiceImpl` của backend: cùng thứ tự kiểm và cùng mã
+ * lỗi, để chạy mock rồi đổi sang `live` không lộ ra hành vi khác. Backend vẫn là nơi chốt.
+ */
+
+const CONFLICT_ROLES: RoleCode[] = ['ADMIN', 'TECHNICIAN']
+
+function requireConflictPermission() {
+  if (!CONFLICT_ROLES.some(hasRole)) {
+    throw new ApiError(403, 'FORBIDDEN', 'Chỉ ADMIN hoặc TECHNICIAN được xem/xử lý lệch dữ liệu.')
+  }
+}
+
+function conflictDto(c: IdentityConflictDto): IdentityConflictDto {
+  return { ...c }
+}
+
+function listConflicts(query: Record<string, QueryValue>): PageDto<IdentityConflictDto> {
+  const text = (v: QueryValue) => (v == null ? '' : String(v).trim())
+  const resolution = text(query.resolution)
+  const source = text(query.source)
+  const fieldName = text(query.field_name)
+  const patientId = query.patient_id != null ? Number(query.patient_id) : null
+  const from = text(query.detected_from)
+  const to = text(query.detected_to)
+  const ascending = text(query.sort).endsWith(':asc')
+
+  const matched = conflicts
+    .filter(c => {
+      if (resolution && c.resolution !== resolution) return false
+      if (source && c.source !== source) return false
+      if (fieldName && c.field_name !== fieldName) return false
+      if (patientId != null && c.patient_id !== patientId) return false
+      if (from && c.detected_at < from) return false
+      if (to && c.detected_at > to) return false
+      return true
+    })
+    .sort((a, b) => (ascending ? 1 : -1) * a.detected_at.localeCompare(b.detected_at))
+    .map(conflictDto)
+
+  const page = Number(query.page ?? 1)
+  const pageSize = Number(query.page_size ?? 20)
+  return {
+    page,
+    page_size: pageSize,
+    total: matched.length,
+    items: matched.slice((page - 1) * pageSize, page * pageSize),
+  }
+}
+
+function findConflict(id: number): IdentityConflictDto {
+  const c = conflicts.find(x => x.id === id)
+  if (!c) throw new ApiError(404, 'IDENTITY_CONFLICT_NOT_FOUND', `Không tìm thấy lệch dữ liệu id=${id}.`)
+  return c
+}
+
+/** Các trường backend áp tự động được (`applyFieldValue`). */
+const CONFLICT_APPLICABLE_FIELDS = [
+  'patient_code', 'full_name', 'social_insurance_no', 'phone', 'address', 'gender', 'date_of_birth',
+]
+
+function resolveConflictRecord(id: number, body: Record<string, unknown>): IdentityConflictDto {
+  const conflict = findConflict(id)
+  const resolution = String(body.resolution ?? '')
+  const manualValue = body.manual_value == null ? null : String(body.manual_value)
+
+  if (conflict.resolution !== 'PENDING') {
+    throw new ApiError(409, 'IDENTITY_CONFLICT_ALREADY_RESOLVED',
+      `Lệch dữ liệu id=${id} không còn ở trạng thái PENDING.`)
+  }
+  if (!['KEEP_RIS', 'TAKE_HIS', 'MANUAL_EDIT'].includes(resolution)) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'resolution phải là KEEP_RIS, TAKE_HIS hoặc MANUAL_EDIT.')
+  }
+  if (resolution === 'MANUAL_EDIT' && (manualValue == null || manualValue.trim() === '')) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'manual_value là bắt buộc khi resolution = MANUAL_EDIT.')
+  }
+
+  if (resolution === 'TAKE_HIS' || resolution === 'MANUAL_EDIT') {
+    const newValue = resolution === 'TAKE_HIS' ? conflict.his_value : manualValue
+    if (newValue == null || newValue.trim() === '') {
+      throw new ApiError(422, 'IDENTITY_CONFLICT_VALUE_INVALID',
+        `Lệch dữ liệu id=${id} không có giá trị HIS — dùng KEEP_RIS hoặc MANUAL_EDIT.`)
+    }
+    applyConflictValue(conflict, newValue.trim())
+  }
+
+  conflict.resolution = resolution as IdentityConflictDto['resolution']
+  conflict.resolved_by = currentUserId == null ? null : userRef(currentUserId)
+  conflict.resolved_at = new Date().toISOString()
+  return conflictDto(conflict)
+}
+
+function applyConflictValue(conflict: IdentityConflictDto, newValue: string) {
+  if (conflict.patient_id == null) {
+    throw new ApiError(422, 'IDENTITY_CONFLICT_PATIENT_NOT_LINKED',
+      `Lệch dữ liệu id=${conflict.id} chưa gắn với bệnh nhân nào — không thể TAKE_HIS/MANUAL_EDIT.`)
+  }
+  const patient = patients.find(p => p.id === conflict.patient_id)
+  if (!patient) {
+    throw new ApiError(422, 'IDENTITY_CONFLICT_PATIENT_NOT_LINKED',
+      `Không tìm thấy bệnh nhân id=${conflict.patient_id}.`)
+  }
+  const field = conflict.field_name
+  if (!CONFLICT_APPLICABLE_FIELDS.includes(field)) {
+    throw new ApiError(422, 'IDENTITY_CONFLICT_FIELD_UNSUPPORTED',
+      `Trường '${field}' chưa được hỗ trợ áp dụng tự động.`)
+  }
+
+  if (field === 'patient_code' && patients.some(p => p.id !== patient.id && p.patient_code === newValue)) {
+    throw new ApiError(409, 'PATIENT_DUPLICATE_CODE', `Mã bệnh nhân '${newValue}' đã tồn tại.`)
+  }
+  if (field === 'social_insurance_no'
+    && patients.some(p => p.id !== patient.id && p.social_insurance_no === newValue)) {
+    throw new ApiError(409, 'PATIENT_SUSPECTED_DUPLICATE',
+      'Số BHXH đã gắn với bệnh nhân khác — nghi trùng người.')
+  }
+
+  switch (field) {
+    case 'patient_code': patient.patient_code = newValue; break
+    case 'full_name': patient.full_name = newValue; break
+    case 'social_insurance_no': patient.social_insurance_no = newValue; break
+    case 'phone': patient.phone = newValue; break
+    case 'address': patient.address = newValue; break
+    case 'gender': {
+      const upper = newValue.toUpperCase()
+      if (!['M', 'F', 'O', 'U'].includes(upper)) {
+        throw new ApiError(422, 'IDENTITY_CONFLICT_VALUE_INVALID',
+          `Giá trị giới tính '${newValue}' không hợp lệ (M/F/O/U).`)
+      }
+      patient.gender = upper as typeof patient.gender
+      break
+    }
+    case 'date_of_birth': applyConflictDob(patient, newValue); break
+  }
+}
+
+/** Ngày sinh nhận `YYYY`, `YYYY-MM`, `YYYY-MM-DD`; độ chính xác suy từ độ dài (`doc/02-erd` mục 4.1). */
+function applyConflictDob(patient: (typeof patients)[number], raw: string) {
+  const value = raw.trim()
+  let iso: string
+  let precision: 'YEAR' | 'MONTH' | 'DAY'
+  if (/^\d{4}$/.test(value)) { iso = `${value}-01-01`; precision = 'YEAR' }
+  else if (/^\d{4}-\d{2}$/.test(value)) { iso = `${value}-01`; precision = 'MONTH' }
+  else if (/^\d{4}-\d{2}-\d{2}$/.test(value)) { iso = value; precision = 'DAY' }
+  else {
+    throw new ApiError(422, 'IDENTITY_CONFLICT_VALUE_INVALID',
+      `Không parse được giá trị ngày sinh '${raw}' (hỗ trợ YYYY, YYYY-MM, YYYY-MM-DD).`)
+  }
+  const d = new Date(`${iso}T00:00:00Z`)
+  // So lại từng phần: `new Date('2026-02-30')` không ném lỗi mà tự nhảy sang tháng 3.
+  const [y, mo, da] = iso.split('-').map(Number)
+  const valid = !Number.isNaN(d.getTime())
+    && d.getUTCFullYear() === y && d.getUTCMonth() + 1 === mo && d.getUTCDate() === da
+  if (!valid) {
+    throw new ApiError(422, 'IDENTITY_CONFLICT_VALUE_INVALID', `Ngày sinh '${raw}' không tồn tại.`)
+  }
+  if (d.getTime() > Date.now() || y < 1900) {
+    throw new ApiError(422, 'IDENTITY_CONFLICT_VALUE_INVALID',
+      `Ngày sinh '${raw}' nằm ngoài khoảng hợp lệ (1900 đến hôm nay).`)
+  }
+  patient.date_of_birth = iso
+  patient.dob_precision = precision
+}
+
 /* ------------------------------------------------------------------- Client */
 
 export function createMockClient(): HttpClient {
@@ -1098,6 +1268,14 @@ export function createMockClient(): HttpClient {
 
     if (method === 'POST' && path === '/patients') {
       return createPatient(req.body as Record<string, unknown>)
+    }
+
+    if ((m = matchPath('/patients/:id', path)) && method === 'GET') {
+      const id = Number(m.id)
+      if (!patients.some(p => p.id === id)) {
+        throw new ApiError(404, 'PATIENT_NOT_FOUND', `Không tìm thấy bệnh nhân id=${id}.`)
+      }
+      return patientDto(id)
     }
 
     if ((m = matchPath('/patients/:id', path)) && method === 'PATCH') {
@@ -1245,6 +1423,23 @@ export function createMockClient(): HttpClient {
         patient_id: body.patient_id ?? null,
       })
       return undefined
+    }
+
+    /* ------------------------- Lệch dữ liệu HIS ↔ RIS (doc/04 mục 8) */
+
+    if (method === 'GET' && path === '/identity-conflicts') {
+      requireConflictPermission()
+      return listConflicts(query)
+    }
+
+    if ((m = matchPath('/identity-conflicts/:id/resolution', path)) && method === 'POST') {
+      requireConflictPermission()
+      return resolveConflictRecord(Number(m.id), req.body as Record<string, unknown>)
+    }
+
+    if ((m = matchPath('/identity-conflicts/:id', path)) && method === 'GET') {
+      requireConflictPermission()
+      return conflictDto(findConflict(Number(m.id)))
     }
 
     if ((m = matchPath('/imaging-orders/:id/clinical-snapshot', path)) && method === 'GET') {
