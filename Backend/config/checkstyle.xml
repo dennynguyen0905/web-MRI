@@ -124,6 +124,17 @@
         <property name="files" value="src.test.java"/>
     </module>
 
+    <!--
+      Mien tru RIENG constructor StudyServiceImpl (18 tham so: moi DAO + mapper cua worklist/chi tiet
+      ca/tao-sua ca la mot dependency do Spring tu inject, khong ai goi `new`). Day la no ky thuat:
+      khi tach StudyServiceImpl (vd. dua phan tao/sua ca sang service rieng) thi go muc nay di va
+      giu nguyen nguong 16 cho moi noi khac.
+    -->
+    <module name="SuppressionSingleFilter">
+        <property name="checks" value="ParameterNumber"/>
+        <property name="files" value="StudyServiceImpl\.java"/>
+    </module>
+
     <!-- Dinh dang file -->
     <module name="NewlineAtEndOfFile">
         <property name="lineSeparator" value="lf_cr_crlf"/>

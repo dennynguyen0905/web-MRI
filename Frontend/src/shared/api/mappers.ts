@@ -83,7 +83,7 @@ export const toServiceItem = (d: ServiceItemDto): ServiceItem => ({
   code: d.code,
   name: d.name,
   modality: d.modality,
-  bodyPart: d.body_part,
+  bodyPart: d.body_part ?? '',
 })
 
 export const toPatient = (d: PatientDto): Patient => ({

@@ -1,5 +1,7 @@
 package com.vrris.pacs.audit;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vrris.pacs.security.JwtService;
 import com.vrris.pacs.support.AbstractIntegrationTest;
 import org.junit.jupiter.api.AfterEach;
@@ -37,6 +39,8 @@ class AuditLogCommittedTransactionTest extends AbstractIntegrationTest {
     private static final String USERNAME = "audit_tx_user";
     private static final String PASSWORD = "Audit@123";
     private static final String PATIENT_CODE = "AUDITTX0001";
+    /** Tai khoan dung rieng cho nhanh bi @PreAuthorize chan o controller (RBAC-14). */
+    private static final String PREAUTHORIZE_USERNAME = "preauth_audit_tx";
 
     @Autowired
     private MockMvc mockMvc;
@@ -49,6 +53,9 @@ class AuditLogCommittedTransactionTest extends AbstractIntegrationTest {
 
     @Autowired
     private JwtService jwtService;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     private Long userId;
     private Long patientId;
@@ -67,8 +74,9 @@ class AuditLogCommittedTransactionTest extends AbstractIntegrationTest {
 
     @AfterEach
     void cleanup() {
-        jdbcTemplate.update("DELETE FROM audit_log WHERE actor_username IN (?, ?, ?, ?)",
-                USERNAME, "khong_ton_tai_audit_tx", "admin_audit_tx", "clinician_audit_tx");
+        jdbcTemplate.update("DELETE FROM audit_log WHERE actor_username IN (?, ?, ?, ?, ?)",
+                USERNAME, "khong_ton_tai_audit_tx", "admin_audit_tx", "clinician_audit_tx",
+                PREAUTHORIZE_USERNAME);
         jdbcTemplate.update("DELETE FROM user_role WHERE user_id IN (SELECT id FROM app_user WHERE username = ?)", USERNAME);
         jdbcTemplate.update("DELETE FROM app_user WHERE username = ?", USERNAME);
         jdbcTemplate.update("DELETE FROM patient WHERE patient_code = ?", PATIENT_CODE);
@@ -165,5 +173,38 @@ class AuditLogCommittedTransactionTest extends AbstractIntegrationTest {
                 "SELECT COUNT(*) FROM audit_log WHERE action = 'LOGIN_FAILED' AND actor_username = ?",
                 Integer.class, "khong_ton_tai_audit_tx");
         assertThat(count).isEqualTo(1);
+    }
+
+    /**
+     * RBAC-14 / IN-15: 403 do @PreAuthorize chan ngay o CONTROLLER cung phai de lai audit_log.
+     *
+     * Khac voi test o tren (403 nem tu tang service, di qua AuditLogAspect), truong hop nay dung
+     * truoc khi vao service nen aspect khong thay. Truoc 2026-12-07 no khong ghi gi ca - chinh
+     * javadoc cua AuditLogAspect goi day la "no ky thuat da biet". Nay
+     * GlobalExceptionHandler phat AccessDeniedAuditEvent va AccessDeniedAuditListener ghi dong
+     * audit_log, nen test nay phai thay dung mot dong.
+     *
+     * Chon GET /audit-logs vi no la endpoint chi ADMIN goi duoc (@PreAuthorize(ADMIN_ROLE)),
+     * giong het kich ban RBAC-07 trong doc/06 muc 8.
+     */
+    @Test
+    void preauthorize_tu_choi_403_o_controller_van_de_lai_audit_ACCESS_DENIED() throws Exception {
+        String token = jwtService.generateToken(PREAUTHORIZE_USERNAME, List.of("CLINICIAN"));
+        mockMvc.perform(get("/audit-logs").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isForbidden());
+
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM audit_log WHERE action = 'ACCESS_DENIED' AND actor_username = ?",
+                Integer.class, PREAUTHORIZE_USERNAME);
+        assertThat(count).isEqualTo(1);
+
+        // Dong audit phai noi ro endpoint nao bi tu choi, khong chi ghi "co ai do bi tu choi".
+        String detail = jdbcTemplate.queryForObject(
+                "SELECT after_value FROM audit_log WHERE action = 'ACCESS_DENIED' AND actor_username = ?",
+                String.class, PREAUTHORIZE_USERNAME);
+        JsonNode detailJson = objectMapper.readTree(detail);
+        assertThat(detailJson.path("http_method").asText()).isEqualTo("GET");
+        assertThat(detailJson.path("path").asText()).isEqualTo("/audit-logs");
+        assertThat(detailJson.path("error_code").asText()).isEqualTo("FORBIDDEN");
     }
 }

@@ -1,0 +1,14 @@
+{
+  "Primary": "Chính",
+  "Recent": "Gần đây",
+  "All": "Tất cả",
+  "Tracked Series": "Chuỗi đang theo dõi",
+  "Tag Browser": "Xem thẻ DICOM",
+  "Add as Layer": "Thêm thành lớp",
+  "Series Number": "Số hiệu chuỗi",
+  "Series Date": "Ngày chụp chuỗi",
+  "Thumbnail Double Click": "Bấm hai lần vào ảnh nhỏ",
+  "The selected display sets could not be added to the viewport.": "Không thêm được các ảnh đã chọn vào khung nhìn.",
+  "thumbnails": "Xem dạng ảnh nhỏ",
+  "list": "Xem dạng danh sách"
+}

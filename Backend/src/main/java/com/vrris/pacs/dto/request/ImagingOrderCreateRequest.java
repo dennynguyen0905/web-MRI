@@ -13,6 +13,10 @@ import java.util.List;
  * Body tạo chỉ định nhập tay, kèm ít nhất một ca chụp.
  *
  * Không có mã phiếu: order_code do server sinh.
+ *
+ * {@code visitCode} (mã LSVV) là TÙY CHỌN: để trống thì service dùng lại mã lần khám trong ngày của
+ * chính bệnh nhân đó, hoặc cấp mã mới theo thứ tự trong ngày ({@code rule.VisitCodeGenerator}).
+ * Chỉ gửi mã khi nhận chỉ định từ HIS, hoặc khi thêm chỉ định vào đúng một lần khám đang mở.
  */
 public record ImagingOrderCreateRequest(
         @NotNull Long patientId,

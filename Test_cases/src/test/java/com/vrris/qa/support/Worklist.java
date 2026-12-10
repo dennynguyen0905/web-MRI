@@ -96,6 +96,65 @@ public final class Worklist {
         return true;
     }
 
+    /**
+     * Panel chi tiet ben phai.
+     *
+     * <p>Phai khoanh vung: sau T6 app tu mo hop thoai "Báo cáo kết quả", ma hop thoai do cung co
+     * nut "Duyệt"/"Trả lại để sửa" rieng. Khong khoanh thi {@code getByRole(BUTTON, "Duyệt")}
+     * khop 2 phan tu va dinh loi strict mode.
+     */
+    public static Locator panel(Page page) {
+        return page.locator("aside").last();
+    }
+
+    /** Nut trong panel chi tiet, tim theo ten chinh xac. */
+    public static Locator panelButton(Page page, String name) {
+        return panel(page).getByRole(AriaRole.BUTTON,
+                new Locator.GetByRoleOptions().setName(name).setExact(true));
+    }
+
+    /**
+     * Gia tri mot o thong tin trong PatientPanel, lay theo NHAN chu khong theo thu tu DOM.
+     *
+     * <p>Vi du {@code panelField(page, "Đang duyệt")} tra ve ten bac si dang mo duyet ca.
+     * Tra ve {@code null} khi panel khong co o do.
+     */
+    public static String panelField(Page page, String label) {
+        Locator cell = page.locator("[data-field=\"" + label + "\"]");
+        if (cell.count() == 0) {
+            return null;
+        }
+        String text = cell.first().innerText().trim();
+        return text.startsWith(label) ? text.substring(label.length()).trim() : text;
+    }
+
+    /**
+     * Chon hang dau tien o trang thai {@code statusLabel} ma o {@code holderLabel} cua panel
+     * khop (hoac KHONG khop, tuy {@code shouldMatch}) voi {@code holderFullName}.
+     *
+     * <p>Dung de dung hai tinh huong doi nhau cua luat khoa mem: ca do CHINH minh giu, va ca do
+     * NGUOI KHAC giu.
+     *
+     * @return {@code false} khi khong co hang nao thoa — test goi tu quyet dinh bo qua.
+     */
+    public static boolean selectRowByHolder(
+            Page page, String statusLabel, String holderLabel, String holderFullName, boolean shouldMatch) {
+        if (!selectRowWithStatus(page, statusLabel)) {
+            return false;
+        }
+        Locator rows = rows(page);
+        int n = rows.count();
+        for (int i = 0; i < n; i++) {
+            rows.nth(i).click();
+            page.waitForTimeout(350);
+            String holder = panelField(page, holderLabel);
+            if (holder != null && holderFullName.equals(holder) == shouldMatch) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Cac nut chuyen trang thai dang hien trong PatientPanel, da sap xep. */
     public static List<String> visibleTransitionButtons(Page page) {
         List<String> found = new ArrayList<>();

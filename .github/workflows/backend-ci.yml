@@ -1,13 +1,19 @@
 name: Backend CI
 
 on:
+  # `database/migrations/**` PHAI co trong danh sach. Build cua Backend chep thu muc do vao
+  # target/classes/db/migration (maven-resources-plugin trong pom.xml), con test Flyway doc thang
+  # `filesystem:../database/migrations`. Thieu dong nay thi sua migration lam vo test ma CI khong
+  # chay lai -> van thay xanh. Da gap dung loi nay o frontend-ci.yml voi `Test_cases/**`.
   push:
     paths:
       - "Backend/**"
+      - "database/migrations/**"
       - ".github/workflows/backend-ci.yml"
   pull_request:
     paths:
       - "Backend/**"
+      - "database/migrations/**"
       - ".github/workflows/backend-ci.yml"
 
 jobs:

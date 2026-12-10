@@ -1,9 +1,10 @@
 import { type Permission, can, deniedReason } from '@/shared/lib/auth'
 import { dash, formatAge, formatDateTime, formatDob, genderLabel } from '@/shared/lib/format'
+import { holderBlockReason } from '@/shared/lib/transitionHolder'
 import type { AppUser, Report, WorklistRow } from '@/shared/lib/types'
 import { Button } from '@/shared/ui/controls'
 import {
-  Check, ChevronRight, Edit, Eye, FileText, Lock, Printer, Refresh, Stethoscope, Sync, Trash, Upload, User,
+  Check, ChevronRight, Edit, Eye, FileText, Folder, Lock, Printer, Refresh, Stethoscope, Sync, Trash, Upload, User,
   Warning,
 } from '@/shared/ui/Icon'
 
@@ -16,6 +17,7 @@ interface Props {
   onUpdateFromHis: () => void
   onAddOrder: () => void
   onClinical: () => void
+  onIngestImage: () => void
   onViewImage: () => void
   onReport: () => void
   onPrint: () => void
@@ -47,7 +49,7 @@ interface Props {
  * theo trạng thái hiện hành của ca chụp và phân quyền RBAC.
  */
 export function PatientPanel({
-  row, user, report, onClose, onUpdate, onUpdateFromHis, onAddOrder, onClinical, onViewImage, onReport,
+  row, user, report, onClose, onUpdate, onUpdateFromHis, onAddOrder, onClinical, onIngestImage, onViewImage, onReport,
   onPrint, onUploadImages, onMarkReceived, onCancelStudy, onStartReading, onAbandonReading, onFinishReading,
   onStartApproving, onApproveStudy, onReturnForRevision, onReopenStudy,
 }: Props) {
@@ -93,6 +95,23 @@ export function PatientPanel({
 
   const reportReadyForT5 = Boolean(technique?.trim() && conclusion?.trim())
 
+  /*
+   * KHOA MEM: ai dang giu ca. Luat o `shared/lib/transitionHolder.ts` — dung chung voi
+   * `ReportModal`, de hai man hinh khong lech nhau. Backend van la noi chot.
+   */
+  const holderCtx = { user, study: row.study, reportAuthor: report?.createdBy ?? null }
+  const readingHolder = row.study.readingUser
+  const approvingHolder = row.study.approvingUser
+  const isReadingHolder = readingHolder?.id === user.id
+  const isApprovingHolder = approvingHolder?.id === user.id
+
+  const abandonReadingDenied = holderBlockReason('T4', holderCtx)
+  const finishReadingDenied = holderBlockReason('T5', holderCtx)
+    ?? (reportReadyForT5 ? undefined : 'Cần nhập Kỹ thuật và Kết luận trong mục Báo cáo trước khi chốt đọc')
+  const startApprovingDenied = holderBlockReason('T6', holderCtx)
+  const approveDenied = holderBlockReason('T7', holderCtx)
+  const returnForRevisionDenied = holderBlockReason('T8', holderCtx)
+
   return (
     <aside className="flex w-[260px] shrink-0 flex-col overflow-hidden border-l border-line bg-white desktop:w-[300px]">
       <div className="flex h-[30px] shrink-0 items-center gap-1.5 border-b border-line bg-[#e7eefb] px-2 text-[11.5px] font-semibold text-[#1e3a6b]">
@@ -134,15 +153,24 @@ export function PatientPanel({
         {isScheduled ? (
           <>
             {can(user, 'study.markReceived') && (
-              <Button
-                variant="primary"
-                icon={<Check size={12} />}
-                disabled={Boolean(markReceivedDenied)}
-                title={markReceivedDenied}
-                onClick={onMarkReceived}
-              >
-                Đánh dấu đã có ảnh
-              </Button>
+              <>
+                <Button
+                  variant="primary"
+                  icon={<Folder size={12} />}
+                  onClick={onIngestImage}
+                >
+                  Nạp ảnh chụp
+                </Button>
+                <Button
+                  variant={hasImage ? 'primary' : 'outline'}
+                  icon={<Check size={12} />}
+                  disabled={Boolean(markReceivedDenied)}
+                  title={markReceivedDenied}
+                  onClick={onMarkReceived}
+                >
+                  Đánh dấu đã có ảnh
+                </Button>
+              </>
             )}
             {can(user, 'study.cancel') && (
               <Button
@@ -167,6 +195,15 @@ export function PatientPanel({
             >
               Xem ảnh chụp
             </Button>
+            {status === 'UNREAD' && can(user, 'study.markReceived') && (
+              <Button
+                variant="outline"
+                icon={<Folder size={12} />}
+                onClick={onIngestImage}
+              >
+                Nạp lại ảnh
+              </Button>
+            )}
             <Button variant="outline" icon={<Edit size={12} />} onClick={onReport}>Báo cáo</Button>
 
             {/* Luồng đọc: UNREAD -> READING (T3) */}
@@ -186,8 +223,8 @@ export function PatientPanel({
                 <Button
                   variant="primary"
                   icon={<Check size={12} />}
-                  disabled={!reportReadyForT5}
-                  title={reportReadyForT5 ? undefined : 'Cần nhập Kỹ thuật và Kết luận trong mục Báo cáo trước khi chốt đọc'}
+                  disabled={Boolean(finishReadingDenied)}
+                  title={finishReadingDenied}
                   onClick={onFinishReading}
                 >
                   Chốt đọc
@@ -195,6 +232,8 @@ export function PatientPanel({
                 <Button
                   variant="danger"
                   icon={<Warning size={12} />}
+                  disabled={Boolean(abandonReadingDenied)}
+                  title={abandonReadingDenied}
                   onClick={onAbandonReading}
                 >
                   Bỏ dở
@@ -217,6 +256,8 @@ export function PatientPanel({
               <Button
                 variant="primary"
                 icon={<Check size={12} />}
+                disabled={Boolean(startApprovingDenied)}
+                title={startApprovingDenied}
                 onClick={onStartApproving}
               >
                 Mở ca để duyệt
@@ -229,6 +270,8 @@ export function PatientPanel({
                 <Button
                   variant="primary"
                   icon={<Check size={12} />}
+                  disabled={Boolean(approveDenied)}
+                  title={approveDenied}
                   onClick={onApproveStudy}
                 >
                   Duyệt
@@ -236,6 +279,8 @@ export function PatientPanel({
                 <Button
                   variant="danger"
                   icon={<Warning size={12} />}
+                  disabled={Boolean(returnForRevisionDenied)}
+                  title={returnForRevisionDenied}
                   onClick={onReturnForRevision}
                 >
                   Trả lại để sửa
@@ -281,7 +326,41 @@ export function PatientPanel({
           <Field label="Khoa chỉ định" value={row.department?.name ?? '—'} />
           <Field label="Chỉ định" value={row.service.name} multiline />
           <Field label="Máy chụp" value={row.device?.name ?? '—'} />
+          <Field
+            label="Trạng thái ảnh"
+            value={hasImage ? 'Đã nạp ảnh vào hồ sơ' : 'Chưa nạp ảnh chụp'}
+            strong={hasImage}
+            hint={row.study.studyInstanceUid ?? undefined}
+          />
         </Group>
+
+        {/*
+          Ai dang giu ca. Khong co dong nay thi nut "Duyệt"/"Chốt đọc" bi khoa ma nguoi dung
+          khong hieu vi sao — phai ro chuot vao nut moi doc duoc ly do.
+        */}
+        {(status === 'READING' || status === 'APPROVING') && (
+          <Group>
+            {status === 'READING' && (
+              <Field
+                label="Đang đọc"
+                value={readingHolder?.fullName ?? '—'}
+                hint={isReadingHolder ? undefined : 'Chỉ người đang giữ ca mới chốt đọc hoặc bỏ dở được'}
+                strong={isReadingHolder}
+              />
+            )}
+            {status === 'APPROVING' && (
+              <>
+                <Field label="Đã đọc" value={readingHolder?.fullName ?? '—'} />
+                <Field
+                  label="Đang duyệt"
+                  value={approvingHolder?.fullName ?? '—'}
+                  hint={isApprovingHolder ? undefined : 'Chỉ người đã mở duyệt mới duyệt hoặc trả lại được'}
+                  strong={isApprovingHolder}
+                />
+              </>
+            )}
+          </Group>
+        )}
 
         <Group>
           <Field label="Kỹ thuật" value={dash(technique)} multiline />
@@ -333,7 +412,8 @@ function Field({ label, value, strong, multiline, hint }: {
   hint?: string
 }) {
   return (
-    <div className="flex gap-2 text-[11.5px] leading-snug desktop:text-[12px]">
+    // `data-field` de bo kiem thu doc duoc gia tri theo nhan, khong phai do theo thu tu DOM.
+    <div data-field={label} className="flex gap-2 text-[11.5px] leading-snug desktop:text-[12px]">
       <span className="w-[92px] shrink-0 text-ink-4 desktop:w-[104px]">{label}</span>
       <span className={multiline ? 'flex-1 break-words' : 'flex-1 truncate'} title={hint ?? value}>
         <span className={strong ? 'font-semibold text-ink' : 'text-ink-2'}>{value}</span>

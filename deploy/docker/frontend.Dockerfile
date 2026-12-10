@@ -21,6 +21,8 @@ COPY Frontend/package.json Frontend/package-lock.json ./
 RUN npm ci
 
 COPY Frontend/ ./
+ENV VITE_API_MODE=live
+ENV VITE_PERSIST_SESSION=true
 # "npm run build" = "tsc -b && vite build" (Frontend/package.json) -> xuat ra ./dist/.
 RUN npm run build
 

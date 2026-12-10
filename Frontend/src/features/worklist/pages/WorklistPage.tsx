@@ -7,6 +7,7 @@ import { printHtml } from '@/features/printing/lib/printSheet'
 import { ReportModal } from '@/features/reports/components/ReportModal'
 import { fetchCurrentReport } from '@/features/reports/api/reportApi'
 import { AddStudyModal } from '@/features/studies/components/AddStudyModal'
+import { IngestStudyImageModal } from '@/features/studies/components/IngestStudyImageModal'
 import { UpdateFromHisModal } from '@/features/studies/components/UpdateFromHisModal'
 import { UpdateStudyModal } from '@/features/studies/components/UpdateStudyModal'
 import { UploadImagesModal } from '@/features/studies/components/UploadImagesModal'
@@ -15,6 +16,7 @@ import { useAuth, useCurrentUser } from '@/features/auth/hooks/useAuth'
 import { useAsync } from '@/shared/hooks/useAsync'
 import { StudyTransitionDialog } from '@/features/studies/components/StudyTransitionDialog'
 import { type Permission, can, deniedReason } from '@/shared/lib/auth'
+import { useSystemConfig } from '@/shared/lib/systemConfig'
 import { compactNumber } from '@/shared/lib/format'
 import { DONE_STATUSES, STATUS_META } from '@/shared/lib/status'
 import { TRANSITIONS, type Transition } from '@/shared/lib/stateMachine'
@@ -32,7 +34,7 @@ import {
   WorklistTable, useOptionalColumns, type ColumnFilters, type ColumnKey,
 } from '../components/WorklistTable'
 import { downloadStudiesCsv, logListExportEvent } from '../api/exportApi'
-import { fetchWorklist, type WorklistFilters } from '../api/worklistApi'
+import { fetchStudy, fetchWorklist, type WorklistFilters } from '../api/worklistApi'
 import { useReferenceData, useStatusCounts, useWorklist } from '../hooks/useWorklist'
 import { buildWorklistPrintHtml } from '../lib/listPrintSheet'
 
@@ -84,6 +86,7 @@ export function WorklistPage() {
   const { signOut, forbiddenMessage, reportForbidden, clearForbidden } = useAuth()
   const navigate = useNavigate()
   const toast = useToast()
+  const { config: systemConfig } = useSystemConfig()
 
   const [tab, setTab] = useState<WorklistTab>('PENDING')
   const [topbar, setTopbar] = useState<TopBarState>(DEFAULT_TOPBAR)
@@ -91,14 +94,26 @@ export function WorklistPage() {
   const [columnFilters, setColumnFilters] = useState<ColumnFilters>(EMPTY_COLUMN_FILTERS)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const [pageSize, setPageSize] = useState<number>(() => systemConfig.defaultPageSize)
   const [sort, setSort] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
+
+  useEffect(() => {
+    setPageSize(systemConfig.defaultPageSize)
+  }, [systemConfig.defaultPageSize])
+
+  useEffect(() => {
+    if (systemConfig.autoRefreshSeconds <= 0) return
+    const id = window.setInterval(() => {
+      setRefreshKey(k => k + 1)
+    }, systemConfig.autoRefreshSeconds * 1000)
+    return () => window.clearInterval(id)
+  }, [systemConfig.autoRefreshSeconds])
 
   const { visible: optionalCols, toggle: toggleOptional } = useOptionalColumns()
   const [columnFilterMode, setColumnFilterMode] = useState(false)
   const [modal, setModal] = useState<
-    null | 'ADD' | 'ADD_FOR_PATIENT' | 'UPDATE' | 'HIS' | 'CLINICAL' | 'REPORT' | 'PRINT' | 'UPLOAD'
+    null | 'ADD' | 'ADD_FOR_PATIENT' | 'UPDATE' | 'HIS' | 'CLINICAL' | 'REPORT' | 'PRINT' | 'UPLOAD' | 'INGEST'
   >(null)
   const [pendingTransition, setPendingTransition] = useState<Transition | null>(null)
   const [busyExport, setBusyExport] = useState(false)
@@ -161,11 +176,24 @@ export function WorklistPage() {
     return true
   }), [rows, filters.serviceItemId, filters.bodyPart])
 
-  const selected = useMemo(
+  const rowInCurrentPage = useMemo(
     () => visibleRows.find(r => r.study.id === selectedId)
       ?? rows.find(r => r.study.id === selectedId)
       ?? null,
     [visibleRows, rows, selectedId],
+  )
+
+  // Khi một ca vừa nạp ảnh / đổi trạng thái rời khỏi tab hiện tại (vd SCHEDULED -> UNREAD khi đang ở tab Chờ),
+  // vẫn tải chi tiết ca đó qua `GET /studies/{id}` để PatientPanel cập nhật ngay mà không cần ép nhảy tab hay bật filter.
+  const selectedFallback = useAsync<WorklistRow>(
+    signal => fetchStudy(selectedId!, signal),
+    [selectedId, refreshKey],
+    { enabled: selectedId != null && rowInCurrentPage == null },
+  )
+
+  const selected = useMemo(
+    () => rowInCurrentPage ?? (selectedFallback.data?.study.id === selectedId ? selectedFallback.data : null),
+    [rowInCurrentPage, selectedFallback.data, selectedId],
   )
 
   /* --------------------------------- Các ca khác của cùng bệnh nhân (IN-08) */
@@ -247,7 +275,7 @@ export function WorklistPage() {
     setPage(1)
   }
 
-  const openGated = (want: 'report.print' | 'clinical.view', target: typeof modal) => {
+  const openGated = (want: 'report.print' | 'clinical.view' | 'study.markReceived', target: typeof modal) => {
     if (!can(user, want)) {
       reportForbidden(`Không đủ quyền. ${deniedReason(want)}.`)
       return
@@ -470,7 +498,14 @@ export function WorklistPage() {
               columns={tab === 'PENDING' ? PENDING_COLUMNS : DONE_COLUMNS}
               selectedId={selectedId}
               onSelect={r => setSelectedId(r.study.id)}
-              onOpen={r => { setSelectedId(r.study.id); openGated('clinical.view', 'CLINICAL') }}
+              onOpen={r => {
+                setSelectedId(r.study.id)
+                if (systemConfig.doubleClickAction === 'VIEWER' && r.study.studyInstanceUid && can(user, 'study.viewImage')) {
+                  void openStudyViewer(r.study.id, toast)
+                } else {
+                  openGated('clinical.view', 'CLINICAL')
+                }
+              }}
               visibleOptional={optionalCols}
               onToggleOptional={toggleOptional}
               columnFilterMode={columnFilterMode}
@@ -509,6 +544,7 @@ export function WorklistPage() {
             onUpdateFromHis={() => setModal('HIS')}
             onAddOrder={() => setModal('ADD_FOR_PATIENT')}
             onClinical={() => openGated('clinical.view', 'CLINICAL')}
+            onIngestImage={() => openGated('study.markReceived', 'INGEST')}
             onViewImage={() => void openStudyViewer(selected.study.id, toast)}
             onReport={() => setModal('REPORT')}
             onPrint={() => openGated('report.print', 'PRINT')}
@@ -543,6 +579,8 @@ export function WorklistPage() {
         user={user}
         // Mở từ panel bên phải thì đã biết bệnh nhân -> hiện thẳng hồ sơ, không bắt gõ lại.
         patient={modal === 'ADD_FOR_PATIENT' ? (selected?.patient ?? null) : null}
+        // Thêm chỉ định vào ca đang chọn thì dùng lại đúng mã LSVV của ca đó.
+        visitCode={modal === 'ADD_FOR_PATIENT' ? (selected?.order.visitCode ?? null) : null}
         onCreated={refresh}
       />
       <UpdateStudyModal
@@ -573,6 +611,20 @@ export function WorklistPage() {
         }}
       />
       <PrintModal open={modal === 'PRINT'} onClose={() => setModal(null)} row={selected} user={user} />
+      <IngestStudyImageModal
+        open={modal === 'INGEST'}
+        onClose={() => setModal(null)}
+        row={selected}
+        user={user}
+        onIngested={nextStatus => {
+          // Không tự động nhảy từ tab "Chờ" sang "Đã thực hiện" để tránh bật toàn bộ bộ lọc trạng thái ("Tất cả").
+          // Nếu đang sẵn ở tab "Đã thực hiện", chỉ đảm bảo đúng trạng thái đích đang hiển thị.
+          if (nextStatus && tab === 'DONE') {
+            ensureStatusVisible(nextStatus)
+          }
+          refresh()
+        }}
+      />
       <StudyTransitionDialog
         open={pendingTransition != null}
         onClose={() => setPendingTransition(null)}

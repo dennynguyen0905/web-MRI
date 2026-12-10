@@ -1,0 +1,12 @@
+{
+  "Appearance": "Giao diện",
+  "Theme": "Bộ màu",
+  "Default Theme": "Bộ màu mặc định",
+  "Custom": "Tự chọn",
+  "Custom Theme": "Bộ màu tự chọn",
+  "Hide": "Ẩn",
+  "Apply": "Áp dụng",
+  "Clear": "Xoá",
+  "No valid theme tokens found": "Không đọc được mã màu nào. Mỗi dòng phải có dạng --primary: 220 90% 60%",
+  "Paste your custom theme color tokens here": "Dán mã màu của bộ màu tự chọn vào đây"
+}

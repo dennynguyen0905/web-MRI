@@ -7,3 +7,17 @@ process/
 # Model AI (332 MB) va bo ma nguon NeuroView: gui rieng cho nguoi can, KHONG commit.
 Bo_ma_nguon_NeuroView/
 *.pt
+
+# Artifact runtime/build nang cua module NeuroView (giao_dien ~125 MB, du_lieu DICOM, cache)
+neuroview/desktop/giao_dien/
+neuroview/desktop/du_lieu/
+neuroview/desktop/ai/
+neuroview/ohif/dicom_out/
+neuroview/**/__pycache__/
+
+# File ghi chu, cau hinh IDE/moi truong cuc bo va script ca nhan (khong phai ma nguon)
+todo/
+.idea/web-MRI.iml
+Frontend/.env
+start_web.bat
+start_tailscale.bat

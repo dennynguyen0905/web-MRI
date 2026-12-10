@@ -50,4 +50,28 @@ public class DepartmentDaoImpl extends AbstractHibernateDao<Department, Long> im
                 cb.isTrue(root.get("isActive")));
         return entityManager.createQuery(query).getResultStream().findFirst();
     }
+
+    @Override
+    public List<Department> findAllOrderedByTree() {
+        CriteriaBuilder cb = criteriaBuilder();
+        CriteriaQuery<Department> query = cb.createQuery(Department.class);
+        Root<Department> root = query.from(Department.class);
+        query.select(root)
+                .orderBy(
+                        cb.asc(root.get("parentId")),
+                        cb.asc(root.get("sortOrder")),
+                        cb.asc(root.get("id"))
+                );
+        return entityManager.createQuery(query).getResultList();
+    }
+
+    @Override
+    public Optional<Department> findByCode(String code) {
+        CriteriaBuilder cb = criteriaBuilder();
+        CriteriaQuery<Department> query = cb.createQuery(Department.class);
+        Root<Department> root = query.from(Department.class);
+        query.select(root).where(
+                cb.equal(cb.upper(root.get("code")), code.toUpperCase(java.util.Locale.ROOT)));
+        return entityManager.createQuery(query).getResultStream().findFirst();
+    }
 }

@@ -29,6 +29,7 @@ import com.vrris.pacs.model.AppUser;
 import com.vrris.pacs.model.ClinicalSnapshot;
 import com.vrris.pacs.model.ImagingOrder;
 import com.vrris.pacs.rule.OrderCodeGenerator;
+import com.vrris.pacs.rule.VisitCodeGenerator;
 import com.vrris.pacs.service.BedAssignmentService;
 import com.vrris.pacs.service.ImagingOrderService;
 import com.vrris.pacs.service.StudyService;
@@ -140,20 +141,24 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
         validateDepartment(request.orderingDepartmentId());
         AuditContext.recordPatientId(request.patientId());
 
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        // Mã LSVV do hệ thống cấp, không để bác sĩ gõ (cùng lý do với patient_code).
+        String visitCode = resolveVisitCode(request.patientId(), request.visitCode(), now.toLocalDate());
+
         // Buồng và giường phải nằm trong danh mục: kiểm đúng quy tắc đặt tên, thuộc khoa chỉ định,
         // rồi xếp bệnh nhân vào giường. Bỏ trống cả hai thì không đụng tới bed_assignment.
         String room = blankToNull(request.room());
         String bed = blankToNull(request.bed());
         if (room != null || bed != null) {
-            bedAssignmentService.placePatientForOrder(request.patientId(), request.visitCode(),
+            bedAssignmentService.placePatientForOrder(request.patientId(), visitCode,
                     request.orderingDepartmentId(), request.patientClass(), room, bed);
         }
-
-        LocalDateTime now = LocalDateTime.now(clock);
 
         ImagingOrder entity = imagingOrderMapper.toEntity(request);
         entity.setRoom(room);
         entity.setBed(bed);
+        entity.setVisitCode(visitCode);
         entity.setOrderCode(nextOrderCode(now.toLocalDate()));
         entity.setSource(OrderSource.MANUAL);
         entity.setSyncStatus(SyncStatus.NOT_SYNCED);
@@ -269,6 +274,48 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
     /** Map chỉ định sang DTO kèm danh sách ca chụp con. */
     private ImagingOrderResponse toResponseWithStudies(ImagingOrder order) {
         return imagingOrderMapper.toResponse(order, studyService.listByOrderId(order.getId()));
+    }
+
+    /**
+     * Mã LSVV dùng cho một chỉ định mới. Thứ tự ưu tiên:
+     *
+     * <ol>
+     *   <li>mã client gửi lên — luồng HIS, hoặc khi thêm chỉ định vào đúng lần khám đang mở;</li>
+     *   <li>mã của lần khám gần nhất TRONG NGÀY của chính bệnh nhân đó — thêm chỉ định cho bệnh
+     *       nhân đã vào viện hôm nay thì gom vào cùng một lần khám, không sinh mã mới;</li>
+     *   <li>cấp mã mới theo thứ tự trong ngày.</li>
+     * </ol>
+     */
+    private String resolveVisitCode(Long patientId, String requested, LocalDate date) {
+        String trimmed = blankToNull(requested);
+        if (trimmed != null) {
+            return trimmed;
+        }
+        return imagingOrderDao.findLatestVisitCodeOfPatientOn(patientId, date)
+                .orElseGet(() -> nextVisitCode(date));
+    }
+
+    /**
+     * Cấp visit_code kế tiếp của ngày.
+     *
+     * Cùng cách làm với order_code và patient_code: số thứ tự lấy nguyên tử từ bảng daily_sequence,
+     * bỏ qua mã đã bị dùng (dữ liệu seed hoặc mã nhập tay từ HIS) thay vì để ràng buộc vỡ thành lỗi
+     * 500. Hết số trong ngày thì trả 409.
+     */
+    private String nextVisitCode(LocalDate date) {
+        String key = VisitCodeGenerator.sequenceKey(date);
+        while (true) {
+            int sequence = dailySequenceDao.next(key);
+            if (sequence > VisitCodeGenerator.MAX_SEQUENCE_PER_DAY) {
+                throw new ApiException(HttpStatus.CONFLICT, "VISIT_CODE_SEQUENCE_EXHAUSTED",
+                        "Da het so ma LSVV trong ngay " + date
+                                + " (toi da " + VisitCodeGenerator.MAX_SEQUENCE_PER_DAY + ")");
+            }
+            String candidate = VisitCodeGenerator.format(date, sequence);
+            if (imagingOrderDao.findByVisitCode(candidate).isEmpty()) {
+                return candidate;
+            }
+        }
     }
 
     /**

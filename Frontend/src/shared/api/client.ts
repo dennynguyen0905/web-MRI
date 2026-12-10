@@ -9,8 +9,15 @@ import { getAccessToken, notifyUnauthenticated } from './session'
  */
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
 
-/** `mock` (mặc định) chạy mock server trong trình duyệt; `live` gọi backend thật. */
-export const API_MODE: 'mock' | 'live' = import.meta.env.VITE_API_MODE === 'live' ? 'live' : 'mock'
+/**
+ * Mặc định chạy `live` nối trực tiếp Backend + MySQL thật khi chạy dev/production để mọi dữ liệu
+ * (nạp ảnh chụp, chuyển trạng thái, quản trị) được lưu bền vững vào database.
+ * Riêng môi trường kiểm thử đơn vị (`vitest`, `MODE === 'test'`) hoặc khi đặt tường minh
+ * `VITE_API_MODE=mock` thì dùng mock server trong trình duyệt.
+ */
+const isTestEnv = import.meta.env.MODE === 'test'
+export const API_MODE: 'mock' | 'live' =
+  isTestEnv ? 'mock' : (import.meta.env.VITE_API_MODE === 'mock' ? 'mock' : 'live')
 
 export const isMockMode = API_MODE === 'mock'
 

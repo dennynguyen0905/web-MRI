@@ -28,9 +28,9 @@ COPY Backend/src ./Backend/src
 # muc 1) - khong chay duoc trong lop build cua image (khong co Docker-trong-Docker o day). Test da
 # chay o CI (.github/workflows/backend-ci.yml) va "mvn verify" tren may dev truoc khi build image -
 # xem quy trinh trien khai o doc/14-devops-trien-khai.md muc 8.
-# -Dspotless.check.skip: checkout Windows (autocrlf) co file .java CRLF, Spotless trong container doi LF
-# -> bao hang tram vi pham gia. Spotless la lint, CI Linux van chay no.
-RUN mvn -f Backend/pom.xml -B -q -DskipTests -Dspotless.check.skip=true clean package
+# -Dspotless.check.skip / -Dcheckstyle.skip: checkout Windows (autocrlf) co file .java CRLF, Spotless trong
+# container doi LF -> bao hang tram vi pham gia. Day la lint, CI Linux (mvn verify) van chay ca hai.
+RUN mvn -f Backend/pom.xml -B -q -DskipTests -Dspotless.check.skip=true -Dcheckstyle.skip=true clean package
 
 # ---------- Stage 2: runtime (JRE, khong Maven/JDK) ----------
 # eclipse-temurin:21-jre-alpine - chi co JRE (khong co compiler/Maven) -> image nho hon nhieu so

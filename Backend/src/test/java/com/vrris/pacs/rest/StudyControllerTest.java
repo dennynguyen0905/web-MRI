@@ -642,7 +642,7 @@ class StudyControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.study_id").value(study.getId()))
                 .andExpect(jsonPath("$.patient_id").value(patientId))
                 .andExpect(jsonPath("$.study_instance_uid").value("1.2.826.0.1.3680043.8.498.10000001"))
-                .andExpect(jsonPath("$.viewer_url").value("http://localhost:8043/viewer/1.2.826.0.1.3680043.8.498.10000001"));
+                .andExpect(jsonPath("$.viewer_url").value("http://127.0.0.1:8899/mo-ca?uid=1.2.826.0.1.3680043.8.498.10000001"));
 
         Integer auditCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM audit_log WHERE action = 'VIEW_IMAGE' AND entity_type = 'STUDY' "

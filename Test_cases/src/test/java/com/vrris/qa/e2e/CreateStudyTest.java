@@ -14,6 +14,7 @@ import com.vrris.qa.support.BaseE2ETest;
 import com.vrris.qa.support.Worklist;
 import java.time.LocalDate;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -289,5 +290,100 @@ class CreateStudyTest extends BaseE2ETest {
         boolean valid = (Boolean) dob.evaluate("el => el.checkValidity()");
         assertFalse(valid, "Ngay sinh 2030-01-01 phai bi trinh duyet danh dau khong hop le");
         shot("L1-ngay-sinh-tuong-lai-bi-chan");
+    }
+
+    /* ============================== Ma he thong tu cap (YC 2026-12-05) */
+
+    /**
+     * Ba yeu cau cua nhom ve hop thoai them benh nhan / them chi dinh:
+     *
+     * <ol>
+     *   <li>ma benh nhan KHONG bat go tay — he thong cap theo thu tu trong ngay
+     *       ({@code rule.PatientCodeGenerator}: "BN" + YYMMDD + 3 chu so);</li>
+     *   <li>buong va giuong phai la o CHON, khong phai o go;</li>
+     *   <li>ma LSVV tu sinh moi lan tao ca moi; them chi dinh vao ca dang chon thi dung lai
+     *       dung ma lan kham cua ca do, bac si khong go va khong sua duoc.</li>
+     * </ol>
+     */
+    @Nested
+    @DisplayName("Ma he thong tu cap, khong bat go tay")
+    class SystemAssignedCodes {
+
+        @Test
+        @DisplayName("khong con o go \"Mã bệnh nhân\"; hien o chi doc \"Tự cấp khi lưu\"")
+        void patientCodeIsNotTyped() {
+            Worklist.login(page, Accounts.CLINICIAN.username());
+            Locator dlg = openAddFromTopBar();
+
+            assertEquals(0, dlg.getByLabel("Mã bệnh nhân *").count(),
+                    "ma benh nhan phai do he thong cap, khong duoc la o nhap");
+            Locator box = dlg.getByTestId("patient-code-box");
+            assertThat(box).isVisible();
+            assertThat(box).containsText("Tự cấp khi lưu");
+        }
+
+        @Test
+        @DisplayName("ma LSVV la o chi doc, khong go va khong sua duoc")
+        void visitCodeIsNotTyped() {
+            Worklist.login(page, Accounts.CLINICIAN.username());
+            Locator dlg = openAddFromTopBar();
+
+            Locator box = dlg.getByTestId("visit-code-box");
+            assertThat(box).isVisible();
+            assertThat(box).containsText("Hệ thống tự cấp khi tạo");
+            assertEquals(0, box.locator("input").count(), "o ma LSVV khong duoc chua the nhap");
+        }
+
+        @Test
+        @DisplayName("buong va giuong la o CHON chu khong phai o go")
+        void roomAndBedAreDropdowns() {
+            Worklist.login(page, Accounts.CLINICIAN.username());
+            Locator dlg = openAddFromTopBar();
+
+            for (String label : new String[] {"Buồng", "Giường"}) {
+                Locator f = dlg.getByLabel(label).first();
+                assertThat(f).isVisible();
+                assertEquals("select", f.evaluate("el => el.tagName.toLowerCase()"),
+                        "truong \"" + label + "\" phai la danh sach chon");
+            }
+        }
+
+        @Test
+        @DisplayName("chi can ho ten + dien thoai + gioi tinh: he thong cap ma theo thu tu trong ngay")
+        void onlyNamePhoneGenderNeeded() {
+            Worklist.login(page, Accounts.CLINICIAN.username());
+            Locator dlg = openAddFromTopBar();
+
+            dlg.getByLabel("Họ tên *").fill("Nguyễn Văn Kiểm Thử");
+            dlg.getByLabel("Điện thoại").fill("0901234567");
+            dlg.getByLabel("Giới tính").selectOption(new SelectOption().setLabel("Nam"));
+            fillOrder(dlg);
+            dlg.getByRole(AriaRole.BUTTON,
+                    new Locator.GetByRoleOptions().setName("Tạo mới").setExact(true)).click();
+            page.waitForTimeout(1500);
+
+            Locator ok = page.getByTestId("toast").filter(
+                    new Locator.FilterOptions().setHasText("Đã tạo chỉ định và ca chụp"));
+            assertThat(ok).isVisible();
+            String text = ok.first().innerText();
+            assertTrue(text.matches("(?s).*BN\\d{6}\\d{3}.*"),
+                    "thong bao phai bao ma he thong vua cap dang BN+YYMMDD+3 so, dang la: " + text);
+            shot("yc-ma-benh-nhan-tu-cap");
+        }
+
+        @Test
+        @DisplayName("them chi dinh vao ca dang chon thi dung lai dung ma LSVV cua ca do")
+        void addingOrderReusesVisitCodeOfSelectedStudy() {
+            Worklist.login(page, Accounts.CLINICIAN.username());
+            assertTrue(Worklist.selectRowWithStatus(page, "Chờ thực hiện"));
+
+            Locator dlg = openAddForSelectedPatient();
+            String shown = dlg.getByTestId("visit-code-box").innerText().trim();
+            assertTrue(shown.matches("VV\\d{9}"),
+                    "phai hien lai ma LSVV cua ca dang chon, dang la: " + shown);
+            assertEquals(0, dlg.getByTestId("visit-code-box").locator("input").count(),
+                    "ma LSVV ke thua van phai la chi doc");
+            shot("yc-lsvv-ke-thua");
+        }
     }
 }

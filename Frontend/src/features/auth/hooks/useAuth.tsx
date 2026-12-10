@@ -8,7 +8,7 @@ interface AuthContextValue {
   user: AppUser | null
   /** true trong lúc kiểm tra phiên cũ lúc khởi động — chưa biết đã đăng nhập hay chưa. */
   initializing: boolean
-  signIn: (username: string, password: string) => Promise<void>
+  signIn: (username: string, password: string) => Promise<AppUser>
   signOut: () => Promise<void>
   /** Thông báo 403 gần nhất, để màn hình hiện "không đủ quyền" mà không đăng xuất. */
   forbiddenMessage: string | null
@@ -44,11 +44,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => controller.abort()
   }, [])
 
-  const signIn = useCallback(async (username: string, password: string) => {
+  const signIn = useCallback(async (username: string, password: string): Promise<AppUser> => {
     const result = await authApi.login(username, password)
     setAccessToken(result.accessToken)
     setUser(result.user)
     setForbiddenMessage(null)
+    return result.user
   }, [])
 
   const signOut = useCallback(async () => {
