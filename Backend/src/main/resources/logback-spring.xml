@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Thêm file log riêng cho lỗi báo từ trình duyệt (POST /client-logs, xem ClientLogServiceImpl) —
+  trước đây backend chỉ in log ra console đang chạy lệnh, không có file nào giữ lại được. Giữ
+  nguyên console appender mặc định của Spring Boot cho mọi log khác.
+
+  Thư mục logs/ không commit vào git (xem .gitignore) — mỗi máy chạy backend có log riêng.
+-->
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${CONSOLE_LOG_PATTERN}</pattern>
+        </encoder>
+    </appender>
+
+    <appender name="CLIENT_LOG_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>logs/client-errors.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>logs/client-errors.%d{yyyy-MM-dd}.log</fileNamePattern>
+            <maxHistory>30</maxHistory>
+        </rollingPolicy>
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss} %-5level %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- Bản .txt giống hệt bản .log — chỉ khác đuôi file để dễ mở bằng Notepad/trình đọc text thông thường. -->
+    <appender name="CLIENT_LOG_FILE_TXT" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>logs/client-errors.txt</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>logs/client-errors.%d{yyyy-MM-dd}.txt</fileNamePattern>
+            <maxHistory>30</maxHistory>
+        </rollingPolicy>
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss} %-5level %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- additivity="false": không in trùng lên CONSOLE qua root, chỉ ghi file cho riêng logger này. -->
+    <logger name="com.vrris.pacs.clientlog" level="INFO" additivity="false">
+        <appender-ref ref="CLIENT_LOG_FILE"/>
+        <appender-ref ref="CLIENT_LOG_FILE_TXT"/>
+        <appender-ref ref="CONSOLE"/>
+    </logger>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

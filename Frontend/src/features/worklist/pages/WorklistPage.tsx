@@ -9,6 +9,7 @@ import { AddStudyModal } from '@/features/studies/components/AddStudyModal'
 import { IngestStudyImageModal } from '@/features/studies/components/IngestStudyImageModal'
 import { UpdateFromHisModal } from '@/features/studies/components/UpdateFromHisModal'
 import { UpdateStudyModal } from '@/features/studies/components/UpdateStudyModal'
+import { UploadImagesModal } from '@/features/studies/components/UploadImagesModal'
 import { openStudyViewer } from '@/features/studies/api/viewerApi'
 import { useAuth, useCurrentUser } from '@/features/auth/hooks/useAuth'
 import { useAsync } from '@/shared/hooks/useAsync'
@@ -109,7 +110,9 @@ export function WorklistPage() {
 
   const { visible: optionalCols, toggle: toggleOptional } = useOptionalColumns()
   const [columnFilterMode, setColumnFilterMode] = useState(false)
-  const [modal, setModal] = useState<null | 'ADD' | 'ADD_FOR_PATIENT' | 'UPDATE' | 'HIS' | 'CLINICAL' | 'REPORT' | 'PRINT' | 'INGEST'>(null)
+  const [modal, setModal] = useState<
+    null | 'ADD' | 'ADD_FOR_PATIENT' | 'UPDATE' | 'HIS' | 'CLINICAL' | 'REPORT' | 'PRINT' | 'UPLOAD'
+  >(null)
   const [pendingTransition, setPendingTransition] = useState<Transition | null>(null)
   const [busyExport, setBusyExport] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -542,6 +545,15 @@ export function WorklistPage() {
             onViewImage={() => void openStudyViewer(selected.study.id, toast)}
             onReport={() => setModal('REPORT')}
             onPrint={() => openGated('report.print', 'PRINT')}
+            onUploadImages={() => {
+              // Cùng vai trò với T2 (KTV/Admin) — xem ghi chú trong PatientPanel.
+              if (!can(user, 'study.markReceived')) {
+                reportForbidden(`Không đủ quyền. ${deniedReason('study.markReceived')}.`)
+                return
+              }
+              clearForbidden()
+              setModal('UPLOAD')
+            }}
             onMarkReceived={() => openTransition('T2', 'study.markReceived')}
             onCancelStudy={() => openTransition('T10', 'study.cancel')}
             onStartReading={() => openTransition('T3', 'report.write')}
@@ -574,6 +586,14 @@ export function WorklistPage() {
         row={selected}
         user={user}
         onSaved={refresh}
+      />
+      <UploadImagesModal
+        open={modal === 'UPLOAD'}
+        onClose={() => setModal(null)}
+        row={selected}
+        user={user}
+        // Tải ảnh xong, `study_instance_uid` đã có nên nút "Xem ảnh chụp" và T2 phải mở ra ngay.
+        onUploaded={refresh}
       />
       <UpdateFromHisModal open={modal === 'HIS'} onClose={() => setModal(null)} row={selected} user={user} />
       <ClinicalModal open={modal === 'CLINICAL'} onClose={() => setModal(null)} row={selected} />

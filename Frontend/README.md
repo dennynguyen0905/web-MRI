@@ -51,9 +51,13 @@ src/
   app/App.tsx                  router + AuthProvider + RequireAuth
   shared/
     ui/                        Icon, controls (Button/Input/Select/Modal/Popover/Tag/Textarea), StatusChip
-    lib/                       types (mã ERD), status, stateMachine, auth (RBAC), format
+    lib/                       types (mã ERD), status, stateMachine, auth (RBAC), format,
+                               fileBytes (đọc byte từ File), dicom (đọc header DICOM),
+                               dicomWrite (ghi file DICOM), nifti (đọc NIfTI-1),
+                               niftiToDicom (chuyển NIfTI → DICOM), dicomFiles (luật nhận file)
     api/
-      http.ts                  HttpClient trên fetch + ApiError (401/403)
+      http.ts                  HttpClient trên fetch + ApiError (401/403); tải file lên dùng XHR
+                               (`requestUpload`) để có tiến độ gửi
       dto.ts                   DTO snake_case đúng openapi.yaml
       mappers.ts               DTO → kiểu miền camelCase
       session.ts               nơi giữ access token
@@ -65,7 +69,8 @@ src/
     worklist/                  api, hooks, Sidebar/TopBar/WorklistTable/PatientPanel/RelatedOrders/Pagination, WorklistPage
     clinical/                  api + ClinicalModal (5 tab)
     reports/                   api, useStudyReport, ReportModal
-    studies/                   AddStudyModal, UpdateStudyModal, UpdateFromHisModal
+    studies/                   AddStudyModal, UpdateStudyModal, UpdateFromHisModal,
+                               UploadImagesModal (tải ảnh DICOM lên PACS)
     printing/                  api, printSheet, PrintModal
 ```
 
@@ -116,6 +121,7 @@ Các nút **"Tải danh sách"** và **"In danh sách"** trên thanh công cụ 
 | **Thêm ca chụp** (`AddStudyModal`) | `POST /patients` → `POST /imaging-orders` | Backend bắt buộc `studies` không rỗng, nên một lần tạo luôn sinh **một chỉ định + một ca chụp**. Bỏ tick "Thêm mới bệnh nhân" để tìm bệnh nhân có sẵn qua `GET /patients` |
 | **Cập nhật ca chụp** (`UpdateStudyModal`) | `PATCH /patients/{id}`, `PATCH /imaging-orders/{id}`, `PATCH /studies/{id}` | Có ô đổi máy chụp và bảng so sánh chỉ gồm trường đã đổi |
 | **Đánh dấu đã có ảnh** (T2) · **Hủy ca** (T10) | `POST /studies/{id}/transitions` | Nút ở `PatientPanel`, chỉ hiện khi ca `SCHEDULED` |
+| **Tải ảnh lên PACS** (`UploadImagesModal`) | `POST /studies/{id}/images` (multipart) | Nút **"Tải ảnh lên"** ở `PatientPanel` — xem mục "Tải ảnh MRI lên PACS" dưới đây |
 | **Cập nhật từ HIS** | `GET /imaging-orders`, `GET /patients` | Chỉ **tra cứu**; nút "Cập nhật" khóa vì chưa có endpoint đồng bộ HIS (H-03 [HOÃN]) |
 
 Mã lỗi backend được dịch sang câu người dùng đọc được trong `features/studies/components/AddStudyModal.tsx`
@@ -142,6 +148,7 @@ trạng thái ca (T2…T10), lưu nháp / chốt / duyệt báo cáo, in phiếu
 | `UpdateStudyModal` | Có ít nhất một trường trong bảng so sánh đã đổi |
 | `ReportModal` | Đã gõ nội dung báo cáo chưa "Lưu nháp" (cờ `dirty`) |
 | `StudyTransitionDialog` | Đã gõ lý do |
+| `UploadImagesModal` | Đã chọn ít nhất một file mà chưa tải lên xong |
 | `ClinicalModal`, `PrintModal`, `UpdateFromHisModal` | Chỉ xem/tra cứu — không hỏi |
 
 Cách dùng cho hộp thoại mới: `const guard = useConfirmClose(open, dirty, onClose)`; truyền `guard.requestClose`
@@ -149,10 +156,94 @@ cho `Modal.onClose` và nút "Hủy"; đặt `{guard.dialog}` cạnh `<Modal>`; 
 Kiểm bằng `Test_cases/.../ConfirmExitAndToastTest.java` (Playwright): vị trí góc trên phải, tự tắt trong ~4 giây,
 Esc/X/bấm ra ngoài đều hỏi, hộp thoại chưa sửa đóng ngay.
 
+## Tải ảnh MRI lên PACS (`UploadImagesModal`)
+
+Nút **"Tải ảnh lên"** ở panel bên phải (`PatientPanel`), ngay trước "Đánh dấu đã có ảnh" / "Xem ảnh
+chụp" — đó là thứ tự thao tác thật: có ảnh trong PACS trước, rồi mới chuyển trạng thái hoặc mở viewer.
+Ca đã có ảnh thì nhãn đổi thành "Tải thêm ảnh".
+
+Đặc tả: `doc/07-pacs-dicom.md` mục 5.3 · contract: `doc/api/openapi.yaml`, operationId
+`uploadStudyImages`.
+
+**Đây là đường phụ.** Đường bình thường là máy chụp gửi ảnh **thẳng vào PACS** bằng C-STORE
+(`doc/07` mục 5.1); màn này dùng khi máy không nối được PACS, khi nhận đĩa/USB từ nơi khác, hoặc cho
+dữ liệu demo. Hộp thoại nói rõ điều đó ngay dòng đầu để không ai hiểu thành luồng chính.
+
+**RIS không lưu ảnh** (R-02): file đi `trình duyệt → backend RIS → PACS`, RIS chỉ ghi lại
+`study_instance_uid`. Trình duyệt **không** gọi thẳng Orthanc vì Orthanc/OHIF không được mở công
+khai và vì mỗi lần đẩy ảnh phải ghi `audit_log` kèm `patient_id`.
+
+Định dạng file nhận (`shared/lib/dicomFiles.ts`):
+
+| Nhận | Không nhận (kèm lý do hiện trên từng dòng) |
+|---|---|
+| `.dcm`, `.dicom`, `.dic`, `.dcm30`, `.ima` | FreeSurfer `.mgz`, MINC `.mnc`, ANALYZE `.hdr`, Philips `.par`/`.rec`, NRRD, MetaImage — đổi sang NIfTI hoặc DICOM trước (`dcm2niix`, 3D Slicer…) |
+| File **không có phần mở rộng** (máy chụp hay xuất `IM_0001`, `I10`) — nhận diện bằng magic `DICM` | PNG/JPEG/BMP/TIFF — không có tag định danh nên PACS không nối được về ca chụp |
+| `.zip` chứa cả một chuỗi (PACS tự giải nén) | `.rar`, `.7z`, `.tar`, `.gz`; `.pdf` (dùng mục Báo cáo) |
+| **NIfTI** `.nii` / `.nii.gz` — RIS tự chuyển sang DICOM, xem mục dưới | |
+
+Trước khi gửi, trình duyệt đọc **header** từng file (`shared/lib/dicom.ts` — chỉ ~256 KB đầu file,
+**không bao giờ** đọc pixel data) để hiện bảng xem trước và cảnh báo:
+
+- file không có magic `DICM` → loại ngay, nói rõ lý do, không chặn các file còn lại;
+- nhiều `StudyInstanceUID` hoặc nhiều `PatientID` trong cùng lần chọn → rất có thể lẫn file của ca khác;
+- `StudyInstanceUID` trong file khác UID ca chụp đang có trong RIS → PACS sẽ lưu thành study khác;
+- `Modality` không phải `MR` → cảnh báo nhưng vẫn cho tải (ca có thể là CT/CR trong demo).
+
+### NIfTI → DICOM (BraTS và các bộ ảnh nghiên cứu)
+
+Bộ ảnh MRI dùng cho phần AI phát hành dưới dạng NIfTI, không phải DICOM. Chọn một file `.nii` /
+`.nii.gz` thì dòng đó hiện kích thước thể tích (`240×240×155 · float32`) kèm nút **"Chuyển sang
+DICOM"**; chuyển xong mới gửi lên được. Đặc tả đầy đủ: `doc/07-pacs-dicom.md` mục 5.3.1.
+
+Lý do không gửi thẳng file `.nii` **không phải** định dạng container, mà là NIfTI **không có tag
+định danh** — không `PatientID`, không `AccessionNumber` — nên study vào PACS sẽ mồ côi, không nối
+về ca chụp được. Vì vậy bộ chuyển đổi lấy **toàn bộ danh tính từ hồ sơ RIS của ca đang chọn**, không
+lấy từ file; `StudyInstanceUID` dùng lại UID ca chụp nếu đã có, chưa có thì sinh mới dạng
+`2.25.<UUID>` và trả về để RIS ghi lại. File 4D (BraTS gộp 4 chuỗi xung) ra **4 series riêng**.
+
+Ảnh sinh ra đánh dấu `ImageType = DERIVED\SECONDARY` + `DerivationDescription` ghi tên file nguồn:
+đây là ảnh **dẫn xuất**, không phải ảnh gốc từ máy chụp.
+
+Ba chỗ dễ sai, đã có test khóa lại (`shared/lib/niftiToDicom.test.ts`):
+
+- **hệ tọa độ** — NIfTI dùng RAS, DICOM dùng LPS, phải đảo dấu hai trục đầu; bỏ bước này thì ảnh bị
+  lật trái–phải và viewer ghi nhãn L/R sai;
+- **voxel float** — DICOM MR không có kiểu voxel số thực, nên co về 16-bit kèm
+  `RescaleSlope`/`RescaleIntercept` (viewer nhân lại ra giá trị gốc); min/max tính trên cả thể tích
+  để cuộn qua các lát không nhảy độ sáng;
+- **chiều ảnh** — `Rows = ny`, `Columns = nx`, `PixelSpacing = [dj, di]`.
+
+Ba ô [CHƯA CHỐT] của `doc/07` được xử lý theo hướng **không khẳng định sai**, chốt lại thì mỗi câu
+chỉ sửa một hàm trong `niftiToDicom.ts`: ngày sinh chỉ có năm → để trống `PatientBirthDate` kèm cảnh
+báo, không bịa ngày (P-04); giới tính `U` → ghi rỗng, không ghi `O` vì `O` nghĩa là "giới tính khác"
+(P-05); tách họ/tên → ghi cả chuỗi vào thành phần đầu (P-03).
+
+Giới hạn: chỉ đọc NIfTI-1 một file, 3D/4D, 8 kiểu voxel số nguyên/thực hay gặp. NIfTI-2, cặp
+`.hdr`/`.img` rời, ảnh RGB, ảnh >4 chiều đều báo lỗi rõ chứ không đọc sai. `.nii.gz` giải nén bằng
+`DecompressionStream` của trình duyệt. Chuyển đổi chạy trong tab nên thể tích rất lớn có thể hết bộ
+nhớ — thông báo nói rõ khi gặp.
+
+Tiến độ gửi lấy từ `XMLHttpRequest.upload.onprogress` (`shared/api/http.ts`, `requestUpload`) — một
+chuỗi MRI nặng hàng trăm MB nên cần thanh tiến độ và nút **"Hủy tải lên"** (`AbortController`).
+
+**Không tự chuyển trạng thái:** tải xong, ca vẫn ở trạng thái cũ; người dùng phải bấm "Đánh dấu đã
+có ảnh" (T2). Giữ đúng nguyên tắc không để máy tự chuyển trạng thái thay người.
+
+Quyền: dùng lại `study.markReceived` (ADMIN, TECHNICIAN) — cùng vai trò được đặt
+`study_instance_uid` (`doc/06-rbac-matrix.md` mục 5). Không thêm permission mới vì ma trận quyền bị
+`auth.test.ts` khóa vào `doc/06b` mục 1; nếu nhóm muốn tách riêng `study.uploadImage` thì phải sửa
+tài liệu trước.
+
+Test: `src/shared/lib/dicom.test.ts` (parser DICOM, luật nhận file),
+`src/shared/lib/niftiToDicom.test.ts` (đọc NIfTI, chuyển đổi, đổi hệ RAS→LPS, rescale float,
+P-03/P-04/P-05) và `src/features/studies/api/imageUploadApi.test.ts` (contract của endpoint trong
+mock: 401/403/404/409/422, file rác bị loại, tiến độ, không tự đổi trạng thái).
+
 ## Quyền hiển thị nút
 
 `src/shared/lib/auth.ts` là nguồn duy nhất, khớp `doc/06b-ui-permission-spec.md` mục 1.
-`src/shared/lib/auth.test.ts` **khóa bảng này lại**: ma trận 16 permission × 5 vai trò và bảng
+`src/shared/lib/auth.test.ts` **khóa bảng này lại**: ma trận 18 permission × 5 vai trò và bảng
 T2–T10 được chép tay từ tài liệu, nên sửa code mà quên sửa tài liệu (hoặc ngược lại) là test đỏ.
 
 ```bash
@@ -166,6 +257,11 @@ npm run test
   `doc/06b-ui-permission-spec.md` mục 3.
 - `PATCH /studies/{id}` đã có trong `openapi.yaml` và mock server, nhưng **backend chưa cài**
   (KAN-34) — ở chế độ `live` phần đổi máy chụp sẽ báo chưa lưu được.
+- `POST /studies/{id}/images` (tải ảnh lên PACS) đã có contract trong `openapi.yaml` và chạy đầy đủ
+  ở chế độ `mock`, nhưng **backend chưa cài**: ở chế độ `live` sẽ trả 404/405 và hộp thoại nói rõ
+  điều đó. Hai điểm backend phải chốt trước khi cài: P-18 (tag lệch ca chụp thì 422 hay ghi
+  `identity_conflict`) và P-19 (đẩy sang Orthanc bằng REST `POST /instances` hay STOW-RS, giới hạn
+  dung lượng) — `doc/07-pacs-dicom.md` mục 10.
 - Lọc theo **Chỉ định** và **Bộ phận chụp** hiện lọc phía client trên trang đang xem, vì
   `GET /studies` chưa có tham số tương ứng trong `openapi.yaml`.
 - Chế độ `live` vẫn **chưa đăng nhập được**: backend chưa có `/auth/login`.
