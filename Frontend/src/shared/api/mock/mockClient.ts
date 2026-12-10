@@ -6,14 +6,15 @@
  */
 import { ApiError, type HttpClient, type HttpRequest, type HttpUploadRequest, type QueryValue } from '../http'
 import type {
-  BedAssignmentDto, BedDto, ClinicalSnapshotDto, LoginResponseDto, PageDto, ReportDto, ReportWriteDto, RoomDto,
-  StatusCountsDto,
-  StatusHistoryEntryDto, StudyDto, StudyImageUploadResultDto, TransitionRequestDto, TransitionResultDto,
-  WorklistRowDto,
+  AdminBedOverviewDto, AdminDepartmentDto, AdminDeviceDto, AdminRoomOverviewDto, AdminServiceItemDto,
+  AdminUserDto, AuditActionDto, AuditEntityTypeDto, AuditLogDto, BedAssignmentDto, BedDto, ClinicalSnapshotDto,
+  ConflictResolutionDto, ConflictResolutionRequestDto, IdentityConflictDto, LoginResponseDto, PageDto, ReportDto,
+  ReportWriteDto, RoomDto, StatusCountsDto, StatusHistoryEntryDto, StudyDto, StudyImageUploadResultDto,
+  TransitionRequestDto, TransitionResultDto, WorklistRowDto,
 } from '../dto'
 import { MAGIC_BYTES, hasDicmMagic, readFileHead } from '@/shared/lib/dicom'
 import { isArchive } from '@/shared/lib/dicomFiles'
-import { bedBelongsToRoom, isValidBedCode, isValidRoomCode } from '@/shared/lib/roomBed'
+import { bedBelongsToRoom, floorOf, isValidBedCode, isValidRoomCode } from '@/shared/lib/roomBed'
 import { TRANSITIONS } from '@/shared/lib/stateMachine'
 import { getSystemConfig, resolveUrlForActiveHost } from '@/shared/lib/systemConfig'
 import type { Modality, RoleCode, StudyStatus } from '@/shared/lib/types'
@@ -1276,6 +1277,600 @@ async function uploadStudyImages(studyId: number, form: FormData): Promise<Study
   }
 }
 
+/* ------------------------------------------------- Quản trị hệ thống (mock) */
+
+function requireAdmin() {
+  if (!hasRole('ADMIN')) {
+    throw new ApiError(403, 'FORBIDDEN', 'Chức năng này chỉ dành cho Quản trị hệ thống (ADMIN).')
+  }
+}
+
+function listAuditLogs(query: Record<string, QueryValue>): PageDto<AuditLogDto> {
+  requireAdmin()
+  const patientId = query.patient_id != null && query.patient_id !== '' ? Number(query.patient_id) : null
+  const actorUserId = query.actor_user_id != null && query.actor_user_id !== '' ? Number(query.actor_user_id) : null
+  const entityId = query.entity_id != null && query.entity_id !== '' ? Number(query.entity_id) : null
+  const action = str(query.action)?.toUpperCase() ?? null
+  const entityType = str(query.entity_type)?.toUpperCase() ?? null
+  const from = str(query.occurred_from) ? new Date(str(query.occurred_from)!) : null
+  const to = str(query.occurred_to) ? new Date(str(query.occurred_to)!) : null
+
+  let matched = auditLogs.filter(entry => {
+    if (patientId != null && entry.patient_id !== patientId) return false
+    if (actorUserId != null && entry.actor_user_id !== actorUserId) return false
+    if (entityId != null && entry.entity_id !== entityId) return false
+    if (action && entry.action !== action) return false
+    if (entityType && entry.entity_type !== entityType) return false
+    if (from || to) {
+      const at = new Date(entry.occurred_at)
+      if (from && at < from) return false
+      if (to && at > to) return false
+    }
+    return true
+  })
+
+  matched = [...matched].sort((a, b) => b.occurred_at.localeCompare(a.occurred_at) || b.id - a.id)
+  const page = Math.max(1, Number(query.page ?? 1))
+  const pageSize = Math.max(1, Math.min(200, Number(query.page_size ?? 20)))
+  return {
+    page,
+    page_size: pageSize,
+    total: matched.length,
+    items: matched.slice((page - 1) * pageSize, page * pageSize),
+  }
+}
+
+function listIdentityConflicts(query: Record<string, QueryValue>): PageDto<IdentityConflictDto> {
+  if (!hasRole('ADMIN') && !hasRole('TECHNICIAN')) {
+    throw new ApiError(403, 'FORBIDDEN', 'Chỉ ADMIN hoặc KTV được tra cứu bản ghi lệch dữ liệu HIS–RIS.')
+  }
+  const resolution = str(query.resolution)?.toUpperCase() ?? null
+  const source = str(query.source)?.toUpperCase() ?? null
+  const fieldName = str(query.field_name)?.toLowerCase() ?? null
+  const patientId = query.patient_id != null && query.patient_id !== '' ? Number(query.patient_id) : null
+
+  let matched = identityConflicts.filter(c => {
+    if (resolution && c.resolution !== resolution) return false
+    if (source && c.source !== source) return false
+    if (fieldName && c.field_name.toLowerCase() !== fieldName) return false
+    if (patientId != null && c.patient_id !== patientId) return false
+    return true
+  })
+
+  matched = [...matched].sort((a, b) => b.detected_at.localeCompare(a.detected_at) || b.id - a.id)
+  const page = Math.max(1, Number(query.page ?? 1))
+  const pageSize = Math.max(1, Math.min(200, Number(query.page_size ?? 20)))
+  return {
+    page,
+    page_size: pageSize,
+    total: matched.length,
+    items: matched.slice((page - 1) * pageSize, page * pageSize),
+  }
+}
+
+function applyConflictValueToPatient(conflict: IdentityConflictDto, rawValue: string) {
+  if (conflict.patient_id == null) {
+    throw new ApiError(422, 'IDENTITY_CONFLICT_PATIENT_NOT_LINKED', 'Bản ghi lệch chưa gắn với bệnh nhân nào.')
+  }
+  const patient = patients.find(p => p.id === conflict.patient_id)
+  if (!patient) {
+    throw new ApiError(422, 'IDENTITY_CONFLICT_PATIENT_NOT_LINKED', `Không tìm thấy bệnh nhân id=${conflict.patient_id}.`)
+  }
+  const field = conflict.field_name
+  const oldValue = (patient as unknown as Record<string, unknown>)[field] ?? null
+
+  if (field === 'patient_code' && patients.some(p => p.id !== patient.id && p.patient_code.toLowerCase() === rawValue.toLowerCase())) {
+    throw new ApiError(409, 'PATIENT_DUPLICATE_CODE', `Mã bệnh nhân '${rawValue}' đã tồn tại.`)
+  }
+  if (field === 'social_insurance_no' && patients.some(p => p.id !== patient.id && p.social_insurance_no === rawValue)) {
+    throw new ApiError(409, 'PATIENT_SUSPECTED_DUPLICATE', 'Số BHXH đã gắn với bệnh nhân khác — nghi trùng người.')
+  }
+
+  switch (field) {
+    case 'patient_code': patient.patient_code = rawValue; break
+    case 'full_name': patient.full_name = rawValue; break
+    case 'social_insurance_no': patient.social_insurance_no = rawValue; break
+    case 'phone': patient.phone = rawValue; break
+    case 'address': patient.address = rawValue; break
+    case 'gender': {
+      const upper = rawValue.toUpperCase()
+      if (!['M', 'F', 'O', 'U'].includes(upper)) {
+        throw new ApiError(422, 'IDENTITY_CONFLICT_VALUE_INVALID', `Giới tính '${rawValue}' không hợp lệ (M/F/O/U).`)
+      }
+      patient.gender = upper as 'M' | 'F' | 'O' | 'U'
+      break
+    }
+    case 'date_of_birth': {
+      const trimmed = rawValue.trim()
+      if (/^\d{4}$/.test(trimmed)) {
+        patient.date_of_birth = `${trimmed}-01-01`
+        patient.dob_precision = 'YEAR'
+      } else if (/^\d{4}-\d{2}$/.test(trimmed)) {
+        patient.date_of_birth = `${trimmed}-01`
+        patient.dob_precision = 'MONTH'
+      } else if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+        patient.date_of_birth = trimmed
+        patient.dob_precision = 'DAY'
+      } else {
+        throw new ApiError(422, 'IDENTITY_CONFLICT_VALUE_INVALID', 'Định dạng ngày sinh phải là YYYY, YYYY-MM hoặc YYYY-MM-DD.')
+      }
+      break
+    }
+    default:
+      throw new ApiError(422, 'IDENTITY_CONFLICT_FIELD_UNSUPPORTED', `Trường '${field}' chưa được hỗ trợ áp dụng tự động.`)
+  }
+
+  return { oldValue }
+}
+
+function resolveIdentityConflict(id: number, body: ConflictResolutionRequestDto): IdentityConflictDto {
+  if (!hasRole('ADMIN') && !hasRole('TECHNICIAN')) {
+    throw new ApiError(403, 'FORBIDDEN', 'Chỉ ADMIN hoặc KTV được xử lý lệch dữ liệu HIS–RIS.')
+  }
+  const conflict = identityConflicts.find(c => c.id === id)
+  if (!conflict) throw new ApiError(404, 'IDENTITY_CONFLICT_NOT_FOUND', `Không tìm thấy bản ghi lệch id=${id}.`)
+  if (conflict.resolution !== 'PENDING') {
+    throw new ApiError(409, 'IDENTITY_CONFLICT_ALREADY_RESOLVED', 'Bản ghi lệch này đã được xử lý trước đó.')
+  }
+  const resolution = body.resolution as ConflictResolutionDto
+  if (!['KEEP_RIS', 'TAKE_HIS', 'MANUAL_EDIT'].includes(resolution)) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'resolution phải là KEEP_RIS, TAKE_HIS hoặc MANUAL_EDIT.')
+  }
+  if (resolution === 'MANUAL_EDIT' && !body.manual_value?.trim()) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'manual_value là bắt buộc khi chọn MANUAL_EDIT.')
+  }
+
+  let beforeSnap: Record<string, unknown> = { resolution: 'PENDING', field_name: conflict.field_name }
+  let afterSnap: Record<string, unknown> = { resolution, field_name: conflict.field_name, note: body.note?.trim() || null }
+
+  if (resolution === 'TAKE_HIS' || resolution === 'MANUAL_EDIT') {
+    const nextValue = resolution === 'TAKE_HIS' ? conflict.his_value : body.manual_value
+    if (!nextValue?.trim()) {
+      throw new ApiError(422, 'IDENTITY_CONFLICT_VALUE_INVALID', 'Không có giá trị HIS hợp lệ — dùng KEEP_RIS hoặc MANUAL_EDIT.')
+    }
+    const { oldValue } = applyConflictValueToPatient(conflict, nextValue.trim())
+    beforeSnap = { ...beforeSnap, value: oldValue }
+    afterSnap = { ...afterSnap, value: nextValue.trim() }
+  }
+
+  conflict.resolution = resolution
+  conflict.resolved_by = mockUserRef(currentUserId!)
+  conflict.resolved_at = new Date().toISOString()
+
+  recordAudit({
+    action: 'UPDATE',
+    entityType: 'IDENTITY_CONFLICT',
+    entityId: conflict.id,
+    patientId: conflict.patient_id ?? null,
+    before: beforeSnap,
+    after: afterSnap,
+  })
+  return { ...conflict }
+}
+
+function listAdminUsers(query: Record<string, QueryValue>): AdminUserDto[] {
+  requireAdmin()
+  const q = str(query.q)?.toLowerCase() ?? ''
+  const role = str(query.role)?.toUpperCase() ?? ''
+  const deptId = query.department_id != null && query.department_id !== '' ? Number(query.department_id) : null
+  const isActive = query.is_active === true || query.is_active === 'true'
+    ? true
+    : query.is_active === false || query.is_active === 'false'
+      ? false
+      : null
+
+  return users
+    .filter(u => {
+      if (isActive != null && u.is_active !== isActive) return false
+      if (deptId != null && u.department_id !== deptId) return false
+      if (role && !u.roles.includes(role as RoleCode)) return false
+      if (q) {
+        const hit = u.username.toLowerCase().includes(q)
+          || u.full_name.toLowerCase().includes(q)
+          || (u.email ?? '').toLowerCase().includes(q)
+        if (!hit) return false
+      }
+      return true
+    })
+    .map(u => ({ ...u, roles: [...u.roles] }))
+}
+
+function createAdminUser(body: Record<string, unknown>): AdminUserDto {
+  requireAdmin()
+  requireFields(body, ['username', 'password', 'full_name'])
+  const username = str(body.username)!.toLowerCase()
+  const password = String(body.password ?? '')
+  if (!/^[a-z0-9._-]{3,100}$/.test(username)) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Tên đăng nhập chỉ gồm chữ thường, số, ".", "_" hoặc "-" (từ 3 ký tự).')
+  }
+  if (password.length < 6) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Mật khẩu phải có ít nhất 6 ký tự.')
+  }
+  if (users.some(u => u.username.toLowerCase() === username)) {
+    throw new ApiError(409, 'USER_DUPLICATE_USERNAME', `Tên đăng nhập '${username}' đã tồn tại.`)
+  }
+  const rolesRaw = Array.isArray(body.roles) ? body.roles.map(r => String(r).toUpperCase()) : []
+  const validRoles: RoleCode[] = ['ADMIN', 'CLINICIAN', 'TECHNICIAN', 'RADIOLOGIST', 'APPROVER']
+  const roles = Array.from(new Set(rolesRaw)).filter(r => validRoles.includes(r as RoleCode)) as RoleCode[]
+  if (roles.length === 0) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Tài khoản phải được gán ít nhất 1 vai trò hợp lệ.')
+  }
+  const departmentId = body.department_id == null || body.department_id === '' ? null : Number(body.department_id)
+  if (departmentId != null && !departments.some(d => d.id === departmentId)) {
+    throw new ApiError(422, 'USER_DEPARTMENT_NOT_FOUND', `Không tìm thấy khoa/phòng id=${departmentId}.`)
+  }
+
+  const created: AdminUserDto = {
+    id: userSeq++,
+    username,
+    full_name: str(body.full_name)!,
+    email: str(body.email),
+    department_id: departmentId,
+    is_active: body.is_active === false ? false : true,
+    created_at: new Date().toISOString(),
+    roles: roles.sort(),
+  }
+  users.push(created)
+  userPasswords.set(created.id, password)
+
+  recordAudit({
+    action: 'CREATE',
+    entityType: 'APP_USER',
+    entityId: created.id,
+    after: { username: created.username, full_name: created.full_name, roles: created.roles, is_active: created.is_active },
+  })
+  return { ...created, roles: [...created.roles] }
+}
+
+function updateAdminUser(id: number, body: Record<string, unknown>): AdminUserDto {
+  requireAdmin()
+  const user = users.find(u => u.id === id)
+  if (!user) throw new ApiError(404, 'USER_NOT_FOUND', `Không tìm thấy tài khoản id=${id}.`)
+
+  const before = {
+    full_name: user.full_name,
+    email: user.email,
+    department_id: user.department_id,
+    is_active: user.is_active,
+    roles: [...user.roles],
+  }
+
+  const nextActive = typeof body.is_active === 'boolean' ? body.is_active : user.is_active
+  let nextRoles = [...user.roles]
+  if (Array.isArray(body.roles)) {
+    const validRoles: RoleCode[] = ['ADMIN', 'CLINICIAN', 'TECHNICIAN', 'RADIOLOGIST', 'APPROVER']
+    nextRoles = Array.from(new Set(body.roles.map(r => String(r).toUpperCase())))
+      .filter(r => validRoles.includes(r as RoleCode)) as RoleCode[]
+    if (nextRoles.length === 0) {
+      throw new ApiError(400, 'VALIDATION_ERROR', 'Tài khoản phải có ít nhất 1 vai trò.')
+    }
+  }
+
+  if (user.id === currentUserId && (!nextActive || !nextRoles.includes('ADMIN'))) {
+    throw new ApiError(409, 'ADMIN_SELF_LOCK_FORBIDDEN', 'Không thể tự khóa tài khoản hoặc tự gỡ vai trò ADMIN của chính bạn.')
+  }
+  if (user.is_active && user.roles.includes('ADMIN') && (!nextActive || !nextRoles.includes('ADMIN'))) {
+    const activeAdmins = users.filter(u => u.is_active && u.roles.includes('ADMIN')).length
+    if (activeAdmins <= 1) {
+      throw new ApiError(409, 'LAST_ADMIN_PROTECTED', 'Hệ thống phải còn ít nhất một tài khoản ADMIN đang hoạt động.')
+    }
+  }
+
+  if ('full_name' in body && str(body.full_name)) user.full_name = str(body.full_name)!
+  if ('email' in body) user.email = str(body.email)
+  if (body.clear_department === true) {
+    user.department_id = null
+  } else if ('department_id' in body && body.department_id !== undefined) {
+    const deptId = body.department_id == null || body.department_id === '' ? null : Number(body.department_id)
+    if (deptId != null && !departments.some(d => d.id === deptId)) {
+      throw new ApiError(422, 'USER_DEPARTMENT_NOT_FOUND', `Không tìm thấy khoa/phòng id=${deptId}.`)
+    }
+    user.department_id = deptId
+  }
+  user.roles = nextRoles.sort()
+  user.is_active = nextActive
+
+  recordAudit({
+    action: 'UPDATE',
+    entityType: 'APP_USER',
+    entityId: user.id,
+    before,
+    after: {
+      full_name: user.full_name,
+      email: user.email,
+      department_id: user.department_id,
+      is_active: user.is_active,
+      roles: [...user.roles],
+    },
+  })
+  return { ...user, roles: [...user.roles] }
+}
+
+function resetAdminUserPassword(id: number, body: Record<string, unknown>) {
+  requireAdmin()
+  const user = users.find(u => u.id === id)
+  if (!user) throw new ApiError(404, 'USER_NOT_FOUND', `Không tìm thấy tài khoản id=${id}.`)
+  const newPassword = String(body.new_password ?? '')
+  if (newPassword.length < 6) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Mật khẩu mới phải có ít nhất 6 ký tự.')
+  }
+  userPasswords.set(user.id, newPassword)
+  recordAudit({
+    action: 'UPDATE',
+    entityType: 'APP_USER',
+    entityId: user.id,
+    after: { username: user.username, password_reset: true },
+  })
+}
+
+function createAdminDepartment(body: Record<string, unknown>): AdminDepartmentDto {
+  requireAdmin()
+  requireFields(body, ['code', 'name', 'type'])
+  const code = str(body.code)!.toUpperCase()
+  if (departments.some(d => d.code.toUpperCase() === code)) {
+    throw new ApiError(409, 'DEPARTMENT_DUPLICATE_CODE', `Mã khoa/nhóm '${code}' đã tồn tại.`)
+  }
+  const type = String(body.type).toUpperCase() as 'KHOA' | 'NHOM'
+  const parentId = body.parent_id == null || body.parent_id === '' ? null : Number(body.parent_id)
+  if (type === 'NHOM' && parentId == null) {
+    throw new ApiError(422, 'DEPARTMENT_PARENT_REQUIRED', 'Nhóm chuyên môn phải thuộc một khoa cha.')
+  }
+  if (parentId != null && !departments.some(d => d.id === parentId)) {
+    throw new ApiError(422, 'DEPARTMENT_PARENT_NOT_FOUND', `Không tìm thấy khoa cha id=${parentId}.`)
+  }
+  const created: AdminDepartmentDto = {
+    id: departmentSeq++,
+    code,
+    name: str(body.name)!,
+    parent_id: parentId,
+    type,
+    sort_order: Number(body.sort_order ?? 0),
+    is_active: body.is_active === false ? false : true,
+  }
+  departments.push(created)
+  return { ...created }
+}
+
+function updateAdminDepartment(id: number, body: Record<string, unknown>): AdminDepartmentDto {
+  requireAdmin()
+  const dept = departments.find(d => d.id === id)
+  if (!dept) throw new ApiError(404, 'DEPARTMENT_NOT_FOUND', `Không tìm thấy khoa/nhóm id=${id}.`)
+  const nextType = (body.type ? String(body.type).toUpperCase() : dept.type) as 'KHOA' | 'NHOM'
+  const nextParentId = body.clear_parent === true
+    ? null
+    : body.parent_id !== undefined
+      ? (body.parent_id == null || body.parent_id === '' ? null : Number(body.parent_id))
+      : dept.parent_id
+  if (nextParentId === id) {
+    throw new ApiError(422, 'DEPARTMENT_INVALID_PARENT', 'Khoa/nhóm không thể tự chọn chính mình làm khoa cha.')
+  }
+  if (nextType === 'NHOM' && nextParentId == null) {
+    throw new ApiError(422, 'DEPARTMENT_PARENT_REQUIRED', 'Nhóm chuyên môn phải thuộc một khoa cha.')
+  }
+  if ('name' in body && str(body.name)) dept.name = str(body.name)!
+  dept.type = nextType
+  dept.parent_id = nextParentId
+  if (body.sort_order != null) dept.sort_order = Number(body.sort_order)
+  if (typeof body.is_active === 'boolean') dept.is_active = body.is_active
+  return { ...dept }
+}
+
+function createAdminDevice(body: Record<string, unknown>): AdminDeviceDto {
+  requireAdmin()
+  requireFields(body, ['code', 'name', 'modality', 'department_id'])
+  const code = str(body.code)!.toUpperCase()
+  if (devices.some(d => d.code.toUpperCase() === code)) {
+    throw new ApiError(409, 'DEVICE_DUPLICATE_CODE', `Mã máy chụp '${code}' đã tồn tại.`)
+  }
+  const departmentId = Number(body.department_id)
+  if (!departments.some(d => d.id === departmentId)) {
+    throw new ApiError(422, 'DEVICE_DEPARTMENT_NOT_FOUND', `Không tìm thấy khoa/nhóm id=${departmentId}.`)
+  }
+  const created: AdminDeviceDto = {
+    id: deviceSeq++,
+    code,
+    name: str(body.name)!,
+    modality: String(body.modality).toUpperCase() as Modality,
+    department_id: departmentId,
+    ae_title: str(body.ae_title),
+    station_name: str(body.station_name),
+    is_active: body.is_active === false ? false : true,
+  }
+  devices.push(created)
+  return { ...created }
+}
+
+function updateAdminDevice(id: number, body: Record<string, unknown>): AdminDeviceDto {
+  requireAdmin()
+  const dev = devices.find(d => d.id === id)
+  if (!dev) throw new ApiError(404, 'DEVICE_NOT_FOUND', `Không tìm thấy máy chụp id=${id}.`)
+  if ('name' in body && str(body.name)) dev.name = str(body.name)!
+  if (body.modality) dev.modality = String(body.modality).toUpperCase() as Modality
+  if (body.department_id != null) {
+    const departmentId = Number(body.department_id)
+    if (!departments.some(d => d.id === departmentId)) {
+      throw new ApiError(422, 'DEVICE_DEPARTMENT_NOT_FOUND', `Không tìm thấy khoa/nhóm id=${departmentId}.`)
+    }
+    dev.department_id = departmentId
+  }
+  if ('ae_title' in body) dev.ae_title = str(body.ae_title)
+  if ('station_name' in body) dev.station_name = str(body.station_name)
+  if (typeof body.is_active === 'boolean') dev.is_active = body.is_active
+  return { ...dev }
+}
+
+function createAdminServiceItem(body: Record<string, unknown>): AdminServiceItemDto {
+  requireAdmin()
+  requireFields(body, ['code', 'name', 'modality'])
+  const code = str(body.code)!.toUpperCase()
+  if (serviceItems.some(s => s.code.toUpperCase() === code)) {
+    throw new ApiError(409, 'SERVICE_ITEM_DUPLICATE_CODE', `Mã dịch vụ '${code}' đã tồn tại.`)
+  }
+  const created: AdminServiceItemDto = {
+    id: serviceItemSeq++,
+    code,
+    name: str(body.name)!,
+    modality: String(body.modality).toUpperCase() as Modality,
+    body_part: str(body.body_part) ?? '',
+    is_active: body.is_active === false ? false : true,
+  }
+  serviceItems.push(created)
+  return { ...created }
+}
+
+function updateAdminServiceItem(id: number, body: Record<string, unknown>): AdminServiceItemDto {
+  requireAdmin()
+  const item = serviceItems.find(s => s.id === id)
+  if (!item) throw new ApiError(404, 'SERVICE_ITEM_NOT_FOUND', `Không tìm thấy dịch vụ id=${id}.`)
+  if ('name' in body && str(body.name)) item.name = str(body.name)!
+  if (body.modality) item.modality = String(body.modality).toUpperCase() as Modality
+  if ('body_part' in body) item.body_part = str(body.body_part) ?? ''
+  if (typeof body.is_active === 'boolean') item.is_active = body.is_active
+  return { ...item }
+}
+
+function toBedOverview(b: MockBed): AdminBedOverviewDto {
+  const open = b.is_occupied ? openAssignmentOfBed(b.id) : undefined
+  const patient = open ? patients.find(p => p.id === open.patient_id) : undefined
+  return {
+    id: b.id,
+    room_id: b.room_id,
+    code: b.code,
+    bed_no: b.bed_no,
+    is_active: b.is_active,
+    is_occupied: b.is_occupied,
+    occupant: open
+      ? {
+          assignment_id: open.id,
+          patient_id: open.patient_id,
+          patient_code: patient?.patient_code ?? `BN#${open.patient_id}`,
+          patient_name: patient?.full_name ?? 'Không rõ',
+          visit_code: open.visit_code,
+          assigned_at: open.assigned_at,
+        }
+      : null,
+  }
+}
+
+function toRoomOverview(r: MockRoom): AdminRoomOverviewDto {
+  return {
+    id: r.id,
+    code: r.code,
+    floor_no: r.floor_no,
+    department_id: r.department_id,
+    is_active: r.is_active,
+    is_full: r.is_full,
+    beds: beds
+      .filter(b => b.room_id === r.id)
+      .sort((a, b) => a.bed_no - b.bed_no)
+      .map(toBedOverview),
+  }
+}
+
+function listAdminRooms(query: Record<string, QueryValue>): AdminRoomOverviewDto[] {
+  requireAdmin()
+  const departmentId = query.department_id != null && query.department_id !== '' ? Number(query.department_id) : null
+  return rooms
+    .filter(r => departmentId == null || r.department_id === departmentId)
+    .sort((a, b) => a.floor_no - b.floor_no || a.code.localeCompare(b.code))
+    .map(toRoomOverview)
+}
+
+function createAdminRoom(body: Record<string, unknown>): AdminRoomOverviewDto {
+  requireAdmin()
+  requireFields(body, ['code', 'department_id'])
+  const code = str(body.code)!
+  if (!isValidRoomCode(code)) {
+    unprocessable('ROOM_CODE_INVALID', `Mã buồng '${code}' sai quy tắc (tầng + số phòng 2 chữ số, ví dụ 103, 1103).`)
+  }
+  if (rooms.some(r => r.code === code)) {
+    throw new ApiError(409, 'ROOM_DUPLICATE_CODE', `Mã buồng '${code}' đã tồn tại.`)
+  }
+  const departmentId = Number(body.department_id)
+  if (!departments.some(d => d.id === departmentId)) {
+    unprocessable('ROOM_DEPARTMENT_NOT_FOUND', `Không tìm thấy khoa id=${departmentId}.`)
+  }
+  const initialBeds = body.initial_bed_count == null ? 0 : Number(body.initial_bed_count)
+  if (Number.isNaN(initialBeds) || initialBeds < 0 || initialBeds > 20) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Số giường khởi tạo phải từ 0 đến 20.')
+  }
+  const room: MockRoom = {
+    id: roomSeq++,
+    code,
+    floor_no: floorOf(code)!,
+    department_id: departmentId,
+    is_active: body.is_active === false ? false : true,
+    is_full: false,
+  }
+  rooms.push(room)
+  for (let n = 1; n <= initialBeds; n++) {
+    beds.push({
+      id: bedSeq++,
+      room_id: room.id,
+      code: `${room.code}.${n}`,
+      bed_no: n,
+      is_active: true,
+      is_occupied: false,
+    })
+  }
+  return toRoomOverview(room)
+}
+
+function updateAdminRoom(id: number, body: Record<string, unknown>): AdminRoomOverviewDto {
+  requireAdmin()
+  const room = rooms.find(r => r.id === id)
+  if (!room) throw new ApiError(404, 'ROOM_NOT_FOUND', `Không tìm thấy buồng id=${id}.`)
+  if (body.is_active === false && beds.some(b => b.room_id === id && b.is_occupied)) {
+    throw new ApiError(409, 'ROOM_HAS_OCCUPIED_BEDS', `Buồng ${room.code} đang có bệnh nhân nằm, cần trả giường trước.`)
+  }
+  if (body.department_id != null) {
+    const departmentId = Number(body.department_id)
+    if (!departments.some(d => d.id === departmentId)) {
+      unprocessable('ROOM_DEPARTMENT_NOT_FOUND', `Không tìm thấy khoa id=${departmentId}.`)
+    }
+    room.department_id = departmentId
+  }
+  if (typeof body.is_active === 'boolean') room.is_active = body.is_active
+  return toRoomOverview(room)
+}
+
+function createAdminBed(roomId: number, body: Record<string, unknown>): AdminBedOverviewDto {
+  requireAdmin()
+  const room = rooms.find(r => r.id === roomId)
+  if (!room) throw new ApiError(404, 'ROOM_NOT_FOUND', `Không tìm thấy buồng id=${roomId}.`)
+  const bedNo = Number(body.bed_no)
+  if (!Number.isInteger(bedNo) || bedNo < 1) {
+    unprocessable('BED_CODE_INVALID', 'Số giường phải là số nguyên >= 1.')
+  }
+  const code = `${room.code}.${bedNo}`
+  if (beds.some(b => b.code === code)) {
+    throw new ApiError(409, 'BED_DUPLICATE_CODE', `Giường '${code}' đã tồn tại.`)
+  }
+  const created: MockBed = {
+    id: bedSeq++,
+    room_id: room.id,
+    code,
+    bed_no: bedNo,
+    is_active: body.is_active === false ? false : true,
+    is_occupied: false,
+  }
+  beds.push(created)
+  recomputeRoomFull(room.id)
+  return toBedOverview(created)
+}
+
+function updateAdminBed(id: number, body: Record<string, unknown>): AdminBedOverviewDto {
+  requireAdmin()
+  const bed = beds.find(b => b.id === id)
+  if (!bed) throw new ApiError(404, 'BED_NOT_FOUND', `Không tìm thấy giường id=${id}.`)
+  if (body.is_active === false && bed.is_occupied) {
+    throw new ApiError(409, 'BED_CURRENTLY_OCCUPIED', `Giường ${bed.code} đang có bệnh nhân nằm, cần trả giường trước khi bảo trì.`)
+  }
+  if (typeof body.is_active === 'boolean') bed.is_active = body.is_active
+  recomputeRoomFull(bed.room_id)
+  return toBedOverview(bed)
+}
+
 /* ------------------------------------------------------------------- Client */
 
 export function createMockClient(): HttpClient {
@@ -1350,9 +1945,101 @@ export function createMockClient(): HttpClient {
       return undefined
     }
 
-    if (method === 'GET' && path === '/departments') return DEPARTMENTS
-    if (method === 'GET' && path === '/devices') return DEVICES
-    if (method === 'GET' && path === '/service-items') return SERVICE_ITEMS
+    // Danh mục công khai không lộ trường chỉ dành cho màn quản trị (is_active, station_name).
+    const stripAdminFields = (o: object, ...keys: string[]): Record<string, unknown> => {
+      const copy: Record<string, unknown> = { ...(o as Record<string, unknown>) }
+      for (const k of keys) delete copy[k]
+      return copy
+    }
+    if (method === 'GET' && path === '/departments') {
+      return departments.filter(d => d.is_active).map(d => stripAdminFields(d, 'is_active'))
+    }
+    if (method === 'GET' && path === '/devices') {
+      return devices.filter(d => d.is_active).map(d => stripAdminFields(d, 'is_active', 'station_name'))
+    }
+    if (method === 'GET' && path === '/service-items') {
+      return serviceItems.filter(s => s.is_active).map(s => stripAdminFields(s, 'is_active'))
+    }
+
+    /* ---------------------- Quản trị hệ thống, Audit Log & Lệch HIS-RIS */
+
+    if (method === 'GET' && path === '/audit-logs') return listAuditLogs(query)
+
+    if (method === 'GET' && path === '/identity-conflicts') return listIdentityConflicts(query)
+    if ((m = matchPath('/identity-conflicts/:id', path)) && method === 'GET') {
+      if (!hasRole('ADMIN') && !hasRole('TECHNICIAN')) {
+        throw new ApiError(403, 'FORBIDDEN', 'Chỉ ADMIN hoặc KTV được xem bản ghi lệch dữ liệu.')
+      }
+      const c = identityConflicts.find(x => x.id === Number(m!.id))
+      if (!c) throw new ApiError(404, 'IDENTITY_CONFLICT_NOT_FOUND', `Không tìm thấy bản ghi lệch id=${m.id}.`)
+      return { ...c }
+    }
+    if ((m = matchPath('/identity-conflicts/:id/resolution', path)) && method === 'POST') {
+      return resolveIdentityConflict(Number(m.id), req.body as ConflictResolutionRequestDto)
+    }
+
+    if (method === 'GET' && path === '/admin/users') return listAdminUsers(query)
+    if (method === 'POST' && path === '/admin/users') return createAdminUser(req.body as Record<string, unknown>)
+    if ((m = matchPath('/admin/users/:id', path)) && method === 'PATCH') {
+      return updateAdminUser(Number(m.id), req.body as Record<string, unknown>)
+    }
+    if ((m = matchPath('/admin/users/:id/reset-password', path)) && method === 'POST') {
+      resetAdminUserPassword(Number(m.id), req.body as Record<string, unknown>)
+      return undefined
+    }
+
+    if (method === 'GET' && path === '/admin/departments') {
+      requireAdmin()
+      return [...departments]
+        .sort((a, b) => (a.parent_id ?? 0) - (b.parent_id ?? 0) || a.sort_order - b.sort_order || a.id - b.id)
+        .map(d => ({ ...d }))
+    }
+    if (method === 'POST' && path === '/admin/departments') {
+      return createAdminDepartment(req.body as Record<string, unknown>)
+    }
+    if ((m = matchPath('/admin/departments/:id', path)) && method === 'PATCH') {
+      return updateAdminDepartment(Number(m.id), req.body as Record<string, unknown>)
+    }
+
+    if (method === 'GET' && path === '/admin/devices') {
+      requireAdmin()
+      return [...devices]
+        .sort((a, b) => a.department_id - b.department_id || a.code.localeCompare(b.code))
+        .map(d => ({ ...d }))
+    }
+    if (method === 'POST' && path === '/admin/devices') {
+      return createAdminDevice(req.body as Record<string, unknown>)
+    }
+    if ((m = matchPath('/admin/devices/:id', path)) && method === 'PATCH') {
+      return updateAdminDevice(Number(m.id), req.body as Record<string, unknown>)
+    }
+
+    if (method === 'GET' && path === '/admin/service-items') {
+      requireAdmin()
+      return [...serviceItems]
+        .sort((a, b) => a.modality.localeCompare(b.modality) || a.code.localeCompare(b.code))
+        .map(s => ({ ...s }))
+    }
+    if (method === 'POST' && path === '/admin/service-items') {
+      return createAdminServiceItem(req.body as Record<string, unknown>)
+    }
+    if ((m = matchPath('/admin/service-items/:id', path)) && method === 'PATCH') {
+      return updateAdminServiceItem(Number(m.id), req.body as Record<string, unknown>)
+    }
+
+    if (method === 'GET' && path === '/admin/rooms') return listAdminRooms(query)
+    if (method === 'POST' && path === '/admin/rooms') {
+      return createAdminRoom(req.body as Record<string, unknown>)
+    }
+    if ((m = matchPath('/admin/rooms/:id', path)) && method === 'PATCH') {
+      return updateAdminRoom(Number(m.id), req.body as Record<string, unknown>)
+    }
+    if ((m = matchPath('/admin/rooms/:id/beds', path)) && method === 'POST') {
+      return createAdminBed(Number(m.id), req.body as Record<string, unknown>)
+    }
+    if ((m = matchPath('/admin/beds/:id', path)) && method === 'PATCH') {
+      return updateAdminBed(Number(m.id), req.body as Record<string, unknown>)
+    }
 
     /* --------------------------- Buồng / giường (doc/17-quan-ly-buong-giuong.md) */
 
@@ -1587,7 +2274,11 @@ export function createMockClient(): HttpClient {
   }
 
   return {
-    request: <T,>(req: HttpRequest) => handle(req) as Promise<T>,
+    request: async <T,>(req: HttpRequest) => {
+      const result = (await handle(req)) as T
+      if (req.method !== 'GET') saveMockState()
+      return result
+    },
 
     requestUpload: async <T,>(req: HttpUploadRequest): Promise<T> => {
       await delay()
@@ -1596,6 +2287,7 @@ export function createMockClient(): HttpClient {
       if (m && req.method === 'POST') {
         await fakeProgress(req.onProgress)
         const result = await uploadStudyImages(Number(m.id), req.form)
+        saveMockState()
         req.onProgress?.(1)
         return result as T
       }

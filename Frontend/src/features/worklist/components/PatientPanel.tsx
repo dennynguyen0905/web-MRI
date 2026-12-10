@@ -4,7 +4,7 @@ import { holderBlockReason } from '@/shared/lib/transitionHolder'
 import type { AppUser, Report, WorklistRow } from '@/shared/lib/types'
 import { Button } from '@/shared/ui/controls'
 import {
-  Check, ChevronRight, Edit, Eye, FileText, Lock, Printer, Refresh, Stethoscope, Sync, Trash, Upload, User,
+  Check, ChevronRight, Edit, Eye, FileText, Folder, Lock, Printer, Refresh, Stethoscope, Sync, Trash, Upload, User,
   Warning,
 } from '@/shared/ui/Icon'
 
@@ -49,7 +49,7 @@ interface Props {
  * theo trạng thái hiện hành của ca chụp và phân quyền RBAC.
  */
 export function PatientPanel({
-  row, user, report, onClose, onUpdate, onUpdateFromHis, onAddOrder, onClinical, onViewImage, onReport,
+  row, user, report, onClose, onUpdate, onUpdateFromHis, onAddOrder, onClinical, onIngestImage, onViewImage, onReport,
   onPrint, onUploadImages, onMarkReceived, onCancelStudy, onStartReading, onAbandonReading, onFinishReading,
   onStartApproving, onApproveStudy, onReturnForRevision, onReopenStudy,
 }: Props) {
