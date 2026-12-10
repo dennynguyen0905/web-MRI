@@ -1,0 +1,14 @@
+{
+  "emptyFilenameError": "Tên tệp không được để trống.",
+  "fileType": "Định dạng tệp",
+  "filename": "Tên tệp",
+  "formTitle": "Chọn kích thước, tên tệp và định dạng cho ảnh sắp lưu.",
+  "imageHeight": "Chiều cao ảnh (điểm ảnh)",
+  "imagePreview": "Xem trước",
+  "imageWidth": "Chiều rộng ảnh (điểm ảnh)",
+  "keepAspectRatio": "Giữ đúng tỉ lệ",
+  "loadingPreview": "Đang dựng ảnh xem trước…",
+  "minHeightError": "Chiều cao nhỏ nhất là 100 điểm ảnh.",
+  "minWidthError": "Chiều rộng nhỏ nhất là 100 điểm ảnh.",
+  "showAnnotations": "Hiện các ghi chú trên ảnh"
+}

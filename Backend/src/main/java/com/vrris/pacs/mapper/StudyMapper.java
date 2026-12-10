@@ -12,6 +12,15 @@ import org.mapstruct.Mapping;
 @Mapper(componentModel = "spring")
 public interface StudyMapper {
 
+    @Mapping(target = "performedBy", ignore = true)
+    @Mapping(target = "readingUser", ignore = true)
+    @Mapping(target = "approvingUser", ignore = true)
+    @Mapping(target = "patient", ignore = true)
+    @Mapping(target = "order", ignore = true)
+    @Mapping(target = "serviceItem", ignore = true)
+    @Mapping(target = "device", ignore = true)
+    @Mapping(target = "department", ignore = true)
+    @Mapping(target = "currentReport", ignore = true)
     StudyResponse toResponse(Study study);
 
     @Mapping(target = "id", ignore = true)

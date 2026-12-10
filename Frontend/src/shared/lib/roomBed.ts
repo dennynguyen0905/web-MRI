@@ -16,6 +16,12 @@ export const isValidRoomCode = (code: string): boolean => ROOM_CODE.test(code)
 
 export const isValidBedCode = (code: string): boolean => BED_CODE.test(code)
 
+/** Suy ra số tầng từ mã buồng hợp lệ: `"103"` → `1`, `"1103"` → `11`. */
+export function floorOf(code: string): number | null {
+  if (!isValidRoomCode(code)) return null
+  return Number(code.slice(0, -2))
+}
+
 /** `roomCode(1, 3)` = `"103"`; ném lỗi khi tầng < 1 hoặc phòng ngoài 1…99. */
 export function roomCode(floorNo: number, roomNo: number): string {
   if (!Number.isInteger(floorNo) || floorNo < 1) throw new RangeError(`Số tầng phải >= 1: ${floorNo}`)

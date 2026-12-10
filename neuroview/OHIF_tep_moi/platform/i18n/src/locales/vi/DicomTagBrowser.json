@@ -1,0 +1,12 @@
+{
+  "DICOM Tag Browser": "Xem thẻ dữ liệu DICOM",
+  "Series": "Chuỗi ảnh",
+  "Select Series": "Chọn chuỗi ảnh",
+  "Instance Number": "Số thứ tự lát ảnh",
+  "of": "trên",
+  "Search metadata": "Tìm trong thẻ dữ liệu",
+  "Tag": "Mã thẻ",
+  "VR": "Kiểu dữ liệu",
+  "Keyword": "Tên thẻ",
+  "Value": "Giá trị"
+}

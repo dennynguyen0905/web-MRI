@@ -35,9 +35,14 @@ services:
       SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/vr_ris?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC"
       SPRING_DATASOURCE_USERNAME: ris
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-ris_dev_pw}
+      SERVER_PORT: "8080"
+      SPRING_FLYWAY_ENABLED: "true"
+      SPRING_FLYWAY_CONNECT_RETRIES: "10"
       TZ: UTC
-      # Base URL cua OHIF Viewer cho deep-link (IN-19, IN-23)
-      APP_OHIF_BASE_URL: "http://localhost:8043"
+      # Base URL cua NeuroView Viewer cho link xem anh (IN-19, IN-23)
+      APP_OHIF_BASE_URL: "http://127.0.0.1:8899"
+      APP_SECURITY_JWT_EXPIRATION_MINUTES: "480"
+      APP_CORS_ALLOWED_ORIGINS: "http://localhost,http://localhost:*,http://127.0.0.1,http://127.0.0.1:*,http://[::1],http://[::1]:*,http://100.*,http://100.*:*,http://1ada2000,http://1ada2000:*,http://*.ts.net,http://*.ts.net:*,https://*.ts.net,https://*.ts.net:*"
       # Profile "default" (KHONG "k8s"): o day van co service "flyway" rieng (tu database/docker-compose.yml,
       # dong vai tro giong het trong k8s la Flyway tu backend chay) lam migration TRUOC qua
       # "depends_on: condition: service_completed_successfully" - backend giu spring.flyway.enabled=false

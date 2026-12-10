@@ -22,4 +22,7 @@ public interface RoomDao extends BaseDao<Room, Long> {
      * cờ buồng hết chỗ. Khóa nhiều buồng thì khóa theo id tăng dần để không deadlock.
      */
     Optional<Room> findByIdForUpdate(Long id);
+
+    /** Toàn bộ buồng (gồm cả buồng ngừng dùng), sắp theo tầng rồi mã buồng cho màn quản trị. */
+    List<Room> findAllOrdered();
 }

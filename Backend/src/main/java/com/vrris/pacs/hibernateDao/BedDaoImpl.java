@@ -80,4 +80,22 @@ public class BedDaoImpl extends AbstractHibernateDao<Bed, Long> implements BedDa
         query.select(root).where(cb.equal(root.get("roomId"), roomId)).orderBy(cb.asc(root.get("bedNo")));
         return entityManager.createQuery(query).setLockMode(LockModeType.PESSIMISTIC_WRITE).getResultList();
     }
+
+    @Override
+    public List<Bed> findAllOrdered() {
+        CriteriaBuilder cb = criteriaBuilder();
+        CriteriaQuery<Bed> query = cb.createQuery(Bed.class);
+        Root<Bed> root = query.from(Bed.class);
+        query.select(root).orderBy(cb.asc(root.get("roomId")), cb.asc(root.get("bedNo")));
+        return entityManager.createQuery(query).getResultList();
+    }
+
+    @Override
+    public List<Bed> findAllByRoomId(Long roomId) {
+        CriteriaBuilder cb = criteriaBuilder();
+        CriteriaQuery<Bed> query = cb.createQuery(Bed.class);
+        Root<Bed> root = query.from(Bed.class);
+        query.select(root).where(cb.equal(root.get("roomId"), roomId)).orderBy(cb.asc(root.get("bedNo")));
+        return entityManager.createQuery(query).getResultList();
+    }
 }

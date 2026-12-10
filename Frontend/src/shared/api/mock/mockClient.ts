@@ -15,10 +15,11 @@ import { MAGIC_BYTES, hasDicmMagic, readFileHead } from '@/shared/lib/dicom'
 import { isArchive } from '@/shared/lib/dicomFiles'
 import { bedBelongsToRoom, isValidBedCode, isValidRoomCode } from '@/shared/lib/roomBed'
 import { TRANSITIONS } from '@/shared/lib/stateMachine'
-import type { RoleCode, StudyStatus } from '@/shared/lib/types'
+import { getSystemConfig, resolveUrlForActiveHost } from '@/shared/lib/systemConfig'
+import type { Modality, RoleCode, StudyStatus } from '@/shared/lib/types'
 import {
-  BED_ASSIGNMENTS, BEDS, CLINICAL_SNAPSHOTS, DEMO_PASSWORD, DEPARTMENTS, DEVICES, IMAGING_ORDERS, PATIENTS,
-  REPORTS, ROOMS, SERVICE_ITEMS, STATUS_HISTORY, STUDIES, USERS, userRef,
+  AUDIT_LOGS, BED_ASSIGNMENTS, BEDS, CLINICAL_SNAPSHOTS, DEMO_PASSWORD, DEPARTMENTS, DEVICES,
+  IDENTITY_CONFLICTS, IMAGING_ORDERS, PATIENTS, REPORTS, ROOMS, SERVICE_ITEMS, STATUS_HISTORY, STUDIES, USERS,
   type MockBed, type MockRoom,
 } from './seed'
 
@@ -29,7 +30,21 @@ const delay = () => new Promise<void>(resolve => setTimeout(resolve, LATENCY_MS)
 
 /* --------------------------------------------------------------- Trạng thái */
 
-// Bản sao có thể sửa: thao tác trong phiên (tạo bệnh nhân, chuyển trạng thái, lưu nháp) ghi vào đây.
+// Bản sao có thể sửa: thao tác trong phiên (tạo bệnh nhân, chuyển trạng thái, lưu nháp, quản trị) ghi vào đây.
+const users: AdminUserDto[] = USERS.map(u => ({
+  id: u.id,
+  username: u.username,
+  full_name: u.full_name,
+  email: u.email ?? null,
+  department_id: u.department_id ?? null,
+  is_active: true,
+  created_at: '2026-10-25T08:00:00Z',
+  roles: [...u.roles],
+}))
+const userPasswords = new Map<number, string>(USERS.map(u => [u.id, DEMO_PASSWORD]))
+const departments: AdminDepartmentDto[] = DEPARTMENTS.map(d => ({ ...d, is_active: true }))
+const devices: AdminDeviceDto[] = DEVICES.map(d => ({ ...d, station_name: d.code, is_active: true }))
+const serviceItems: AdminServiceItemDto[] = SERVICE_ITEMS.map(s => ({ ...s, is_active: true }))
 const patients = PATIENTS.map(p => ({ ...p }))
 const orders = IMAGING_ORDERS.map(o => ({ ...o }))
 const studies = STUDIES.map(s => ({ ...s }))
@@ -38,17 +53,133 @@ const history = STATUS_HISTORY.map(h => ({ ...h }))
 const rooms: MockRoom[] = ROOMS.map(r => ({ ...r }))
 const beds: MockBed[] = BEDS.map(b => ({ ...b }))
 const bedAssignments: BedAssignmentDto[] = BED_ASSIGNMENTS.map(a => ({ ...a }))
+const identityConflicts: IdentityConflictDto[] = IDENTITY_CONFLICTS.map(c => ({ ...c }))
+const auditLogs: AuditLogDto[] = AUDIT_LOGS.map(l => ({ ...l }))
+
+let userSeq = Math.max(...users.map(u => u.id), 0) + 1
+let departmentSeq = Math.max(...departments.map(d => d.id), 0) + 1
+let deviceSeq = Math.max(...devices.map(d => d.id), 0) + 1
+let serviceItemSeq = Math.max(...serviceItems.map(s => s.id), 0) + 1
+let roomSeq = Math.max(...rooms.map(r => r.id), 0) + 1
+let bedSeq = Math.max(...beds.map(b => b.id), 0) + 1
 let bedAssignmentSeq = bedAssignments.length + 1
 let historySeq = history.length + 1
 let reportSeq = reports.length + 1
 let patientSeq = patients.length + 1
 let orderSeq = orders.length + 1
 let studySeq = studies.length + 1
+let auditLogSeq = Math.max(...auditLogs.map(l => l.id), 0) + 1
 let currentUserId: number | null = null
+
+function mockUserRef(id: number) {
+  const u = users.find(x => x.id === id)
+  return { id, username: u?.username, full_name: u?.full_name ?? `Người dùng ${id}` }
+}
+
+function recordAudit(input: {
+  action: AuditActionDto
+  entityType: AuditEntityTypeDto
+  entityId?: number | null
+  patientId?: number | null
+  before?: unknown
+  after?: unknown
+  actorUsername?: string
+  actorUserId?: number | null
+}) {
+  const actor = currentUserId != null ? users.find(u => u.id === currentUserId) : null
+  auditLogs.push({
+    id: auditLogSeq++,
+    actor_user_id: input.actorUserId !== undefined ? input.actorUserId : (actor?.id ?? null),
+    actor_username: input.actorUsername ?? actor?.username ?? 'system',
+    action: input.action,
+    entity_type: input.entityType,
+    entity_id: input.entityId ?? null,
+    patient_id: input.patientId ?? null,
+    before_value: input.before != null ? JSON.stringify(input.before) : null,
+    after_value: input.after != null ? JSON.stringify(input.after) : null,
+    ip_address: '127.0.0.1',
+    occurred_at: new Date().toISOString(),
+  })
+}
 
 const refill = <T extends object>(target: T[], source: readonly T[]) => {
   target.splice(0, target.length, ...source.map(x => ({ ...x })))
 }
+
+const MOCK_STORAGE_KEY = 'vr-ris.mock-db.v1'
+
+function canUseMockStorage(): boolean {
+  return typeof window !== 'undefined' && import.meta.env.MODE !== 'test' && typeof window.localStorage !== 'undefined'
+}
+
+function saveMockState(): void {
+  if (!canUseMockStorage()) return
+  try {
+    window.localStorage.setItem(MOCK_STORAGE_KEY, JSON.stringify({
+      users,
+      userPasswords: Array.from(userPasswords.entries()),
+      departments,
+      devices,
+      serviceItems,
+      patients,
+      orders,
+      studies,
+      reports,
+      history,
+      rooms,
+      beds,
+      bedAssignments,
+      identityConflicts,
+      auditLogs,
+    }))
+  } catch {
+    // Bỏ qua lỗi quota / chế độ riêng tư
+  }
+}
+
+function hydrateMockState(): void {
+  if (!canUseMockStorage()) return
+  try {
+    const raw = window.localStorage.getItem(MOCK_STORAGE_KEY)
+    if (!raw) return
+    const parsed = JSON.parse(raw) as Record<string, unknown>
+    if (Array.isArray(parsed.users)) users.splice(0, users.length, ...(parsed.users as AdminUserDto[]))
+    if (Array.isArray(parsed.userPasswords)) {
+      userPasswords.clear()
+      for (const [id, pw] of parsed.userPasswords as [number, string][]) userPasswords.set(id, pw)
+    }
+    if (Array.isArray(parsed.departments)) departments.splice(0, departments.length, ...(parsed.departments as AdminDepartmentDto[]))
+    if (Array.isArray(parsed.devices)) devices.splice(0, devices.length, ...(parsed.devices as AdminDeviceDto[]))
+    if (Array.isArray(parsed.serviceItems)) serviceItems.splice(0, serviceItems.length, ...(parsed.serviceItems as AdminServiceItemDto[]))
+    if (Array.isArray(parsed.patients)) patients.splice(0, patients.length, ...(parsed.patients as typeof patients))
+    if (Array.isArray(parsed.orders)) orders.splice(0, orders.length, ...(parsed.orders as typeof orders))
+    if (Array.isArray(parsed.studies)) studies.splice(0, studies.length, ...(parsed.studies as typeof studies))
+    if (Array.isArray(parsed.reports)) reports.splice(0, reports.length, ...(parsed.reports as typeof reports))
+    if (Array.isArray(parsed.history)) history.splice(0, history.length, ...(parsed.history as typeof history))
+    if (Array.isArray(parsed.rooms)) rooms.splice(0, rooms.length, ...(parsed.rooms as MockRoom[]))
+    if (Array.isArray(parsed.beds)) beds.splice(0, beds.length, ...(parsed.beds as MockBed[]))
+    if (Array.isArray(parsed.bedAssignments)) bedAssignments.splice(0, bedAssignments.length, ...(parsed.bedAssignments as BedAssignmentDto[]))
+    if (Array.isArray(parsed.identityConflicts)) identityConflicts.splice(0, identityConflicts.length, ...(parsed.identityConflicts as IdentityConflictDto[]))
+    if (Array.isArray(parsed.auditLogs)) auditLogs.splice(0, auditLogs.length, ...(parsed.auditLogs as AuditLogDto[]))
+    userSeq = Math.max(...users.map(u => u.id), 0) + 1
+    departmentSeq = Math.max(...departments.map(d => d.id), 0) + 1
+    deviceSeq = Math.max(...devices.map(d => d.id), 0) + 1
+    serviceItemSeq = Math.max(...serviceItems.map(s => s.id), 0) + 1
+    roomSeq = Math.max(...rooms.map(r => r.id), 0) + 1
+    bedSeq = Math.max(...beds.map(b => b.id), 0) + 1
+    bedAssignmentSeq = Math.max(...bedAssignments.map(a => a.id), 0) + 1
+    historySeq = Math.max(...history.map(h => h.id), 0) + 1
+    reportSeq = Math.max(...reports.map(r => r.id), 0) + 1
+    patientSeq = Math.max(...patients.map(p => p.id), 0) + 1
+    orderSeq = Math.max(...orders.map(o => o.id), 0) + 1
+    studySeq = Math.max(...studies.map(s => s.id), 0) + 1
+    auditLogSeq = Math.max(...auditLogs.map(l => l.id), 0) + 1
+  } catch {
+    // Dữ liệu lỗi thì giữ seed mặc định
+  }
+}
+
+hydrateMockState()
 
 /**
  * Đưa mock server về đúng seed ban đầu và đăng xuất. Chỉ dùng trong test: trạng thái mock là
@@ -56,6 +187,24 @@ const refill = <T extends object>(target: T[], source: readonly T[]) => {
  * trong `beforeEach` để không phụ thuộc thứ tự chạy.
  */
 export function resetMockState(): void {
+  if (typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
+    try { window.localStorage.removeItem(MOCK_STORAGE_KEY) } catch { /* ignore */ }
+  }
+  users.splice(0, users.length, ...USERS.map(u => ({
+    id: u.id,
+    username: u.username,
+    full_name: u.full_name,
+    email: u.email ?? null,
+    department_id: u.department_id ?? null,
+    is_active: true,
+    created_at: '2026-10-25T08:00:00Z',
+    roles: [...u.roles],
+  })))
+  userPasswords.clear()
+  for (const u of USERS) userPasswords.set(u.id, DEMO_PASSWORD)
+  departments.splice(0, departments.length, ...DEPARTMENTS.map(d => ({ ...d, is_active: true })))
+  devices.splice(0, devices.length, ...DEVICES.map(d => ({ ...d, station_name: d.code, is_active: true })))
+  serviceItems.splice(0, serviceItems.length, ...SERVICE_ITEMS.map(s => ({ ...s, is_active: true })))
   refill(patients, PATIENTS)
   refill(orders, IMAGING_ORDERS)
   refill(studies, STUDIES)
@@ -64,12 +213,21 @@ export function resetMockState(): void {
   refill(rooms, ROOMS)
   refill(beds, BEDS)
   refill(bedAssignments, BED_ASSIGNMENTS)
+  refill(identityConflicts, IDENTITY_CONFLICTS)
+  refill(auditLogs, AUDIT_LOGS)
+  userSeq = Math.max(...users.map(u => u.id), 0) + 1
+  departmentSeq = Math.max(...departments.map(d => d.id), 0) + 1
+  deviceSeq = Math.max(...devices.map(d => d.id), 0) + 1
+  serviceItemSeq = Math.max(...serviceItems.map(s => s.id), 0) + 1
+  roomSeq = Math.max(...rooms.map(r => r.id), 0) + 1
+  bedSeq = Math.max(...beds.map(b => b.id), 0) + 1
   bedAssignmentSeq = bedAssignments.length + 1
   historySeq = history.length + 1
   reportSeq = reports.length + 1
   patientSeq = patients.length + 1
   orderSeq = orders.length + 1
   studySeq = studies.length + 1
+  auditLogSeq = Math.max(...auditLogs.map(l => l.id), 0) + 1
   currentUserId = null
 }
 
@@ -115,9 +273,9 @@ function rowOf(study: StudyDto): WorklistRowDto {
     study,
     order,
     patient: patientDto(order.patient_id),
-    service_item: SERVICE_ITEMS.find(s => s.id === study.service_item_id)!,
-    device: study.device_id == null ? null : DEVICES.find(d => d.id === study.device_id)!,
-    department: DEPARTMENTS.find(d => d.id === order.ordering_department_id) ?? null,
+    service_item: serviceItems.find(s => s.id === study.service_item_id)!,
+    device: study.device_id == null ? null : devices.find(d => d.id === study.device_id) ?? null,
+    department: departments.find(d => d.id === order.ordering_department_id) ?? null,
     report_summary: report
       ? { version: report.version, status: report.status, technique: report.technique, conclusion: report.conclusion }
       : null,
@@ -130,7 +288,7 @@ function departmentBranch(ids: number[]): Set<number> {
   let added = true
   while (added) {
     added = false
-    for (const d of DEPARTMENTS) {
+    for (const d of departments) {
       if (d.parent_id != null && out.has(d.parent_id) && !out.has(d.id)) {
         out.add(d.id)
         added = true
@@ -159,7 +317,7 @@ function requireAuth() {
 }
 
 function hasRole(role: RoleCode): boolean {
-  return USERS.find(u => u.id === currentUserId)?.roles.includes(role) ?? false
+  return users.find(u => u.id === currentUserId)?.roles.includes(role) ?? false
 }
 
 /* --------------------------------------------------------------- Định tuyến */
@@ -299,7 +457,7 @@ function newDraftReport(studyId: number, version: number, authorId: number, temp
     diagnosis: template?.diagnosis ?? null,
     conclusion: template?.conclusion ?? null,
     recommendation: template?.recommendation ?? null,
-    created_by: userRef(authorId),
+    created_by: mockUserRef(authorId),
     created_at: new Date().toISOString(),
     approved_by: null,
     approved_at: null,
@@ -349,11 +507,11 @@ function applyTransition(studyId: number, body: TransitionRequestDto): Transitio
         throw new ApiError(409, 'STUDY_LOCKED_BY_ANOTHER', 'Ca chụp đang được mở đọc bởi bác sĩ khác.')
       }
       study.status = 'READING'
-      study.reading_user = userRef(callerId)
+      study.reading_user = mockUserRef(callerId)
       // started_at/completed_at là thời gian CHỤP — T3 (mở đọc) không đặt started_at (khớp backend).
       // Chỉ tạo DRAFT v1 khi chưa có báo cáo; bản RETURNED/DRAFT có sẵn giữ nguyên trạng thái.
       if (!report) report = newDraftReport(studyId, 1, callerId)
-      else if (report.status === 'DRAFT') report.created_by = userRef(callerId)
+      else if (report.status === 'DRAFT') report.created_by = mockUserRef(callerId)
       break
 
     case 'T4':
@@ -380,7 +538,7 @@ function applyTransition(studyId: number, body: TransitionRequestDto): Transitio
       requireRole(isApprover, 'Chỉ BS duyệt được mở ca để duyệt.')
       requireApproverNotReader(study, report, callerId)
       study.status = 'APPROVING'
-      study.approving_user = userRef(callerId)
+      study.approving_user = mockUserRef(callerId)
       break
 
     case 'T7':
@@ -396,7 +554,7 @@ function applyTransition(studyId: number, body: TransitionRequestDto): Transitio
       study.status = 'APPROVED'
       // Không ghi đè completed_at (thời gian chụp, đặt ở T2) — khớp backend.
       report.status = 'APPROVED'
-      report.approved_by = userRef(callerId)
+      report.approved_by = mockUserRef(callerId)
       report.approved_at = now
       break
 
@@ -442,12 +600,22 @@ function applyTransition(studyId: number, body: TransitionRequestDto): Transitio
     from_status: from,
     to_status: to,
     transition_code: transition.code,
-    changed_by: userRef(callerId),
+    changed_by: mockUserRef(callerId),
     changed_at: now,
     reason: body.reason?.trim() || null,
     note: body.note?.trim() || null,
   }
   history.push(entry)
+
+  const order = orders.find(o => o.id === study.order_id)
+  recordAudit({
+    action: 'STATUS_CHANGE',
+    entityType: 'STUDY',
+    entityId: study.id,
+    patientId: order?.patient_id ?? null,
+    before: { status: from },
+    after: { status: to, transition: transition.code, reason: entry.reason },
+  })
 
   return { study, history_entry: entry, report: report ?? null }
 }
@@ -550,6 +718,13 @@ function createPatient(body: Record<string, unknown>) {
     health_check_code: null,
   }
   patients.push(created)
+  recordAudit({
+    action: 'CREATE',
+    entityType: 'PATIENT',
+    entityId: created.id,
+    patientId: created.id,
+    after: { patient_code: created.patient_code, full_name: created.full_name },
+  })
   return patientDto(created.id)
 }
 
@@ -570,6 +745,15 @@ function updatePatient(patientId: number, body: Record<string, unknown>) {
       `Mã BHXH "${bhxh}" đã gắn với một bệnh nhân khác — cần đối chiếu.`)
   }
 
+  const before = {
+    full_name: patient.full_name,
+    date_of_birth: patient.date_of_birth,
+    gender: patient.gender,
+    social_insurance_no: patient.social_insurance_no,
+    phone: patient.phone,
+    address: patient.address,
+  }
+
   // PATCH là cập nhật từng phần: chỉ ghi đè trường thực sự được gửi lên.
   if ('full_name' in body && str(body.full_name)) patient.full_name = str(body.full_name)!
   if ('date_of_birth' in body) patient.date_of_birth = str(body.date_of_birth)
@@ -580,6 +764,22 @@ function updatePatient(patientId: number, body: Record<string, unknown>) {
   if ('social_insurance_no' in body) patient.social_insurance_no = str(body.social_insurance_no)
   if ('phone' in body) patient.phone = str(body.phone)
   if ('address' in body) patient.address = str(body.address)
+
+  recordAudit({
+    action: 'UPDATE',
+    entityType: 'PATIENT',
+    entityId: patient.id,
+    patientId: patient.id,
+    before,
+    after: {
+      full_name: patient.full_name,
+      date_of_birth: patient.date_of_birth,
+      gender: patient.gender,
+      social_insurance_no: patient.social_insurance_no,
+      phone: patient.phone,
+      address: patient.address,
+    },
+  })
   return patientDto(patient.id)
 }
 
@@ -601,11 +801,11 @@ function nextAccessionNumber(now: Date) {
 
 function buildStudy(orderId: number, body: Record<string, unknown>): StudyDto {
   const serviceItemId = Number(body.service_item_id)
-  if (!SERVICE_ITEMS.some(s => s.id === serviceItemId)) {
+  if (!serviceItems.some(s => s.id === serviceItemId)) {
     throw new ApiError(422, 'STUDY_SERVICE_ITEM_NOT_FOUND', 'Dịch vụ chụp không tồn tại.')
   }
   const deviceId = body.device_id == null ? null : Number(body.device_id)
-  if (deviceId != null && !DEVICES.some(d => d.id === deviceId)) {
+  if (deviceId != null && !devices.some(d => d.id === deviceId)) {
     throw new ApiError(422, 'STUDY_DEVICE_NOT_FOUND', 'Máy chụp không tồn tại.')
   }
   const now = new Date()
@@ -631,7 +831,7 @@ function buildStudy(orderId: number, body: Record<string, unknown>): StudyDto {
     study_id: study.id,
     from_status: null,
     to_status: 'SCHEDULED',
-    changed_by: userRef(currentUserId!),
+    changed_by: mockUserRef(currentUserId!),
     changed_at: now.toISOString(),
     reason: null,
     note: null,
@@ -752,6 +952,14 @@ function releaseBed(bedId: number): BedAssignmentDto {
   open.released_at = new Date().toISOString()
   bed.is_occupied = false
   recomputeRoomFull(bed.room_id)
+  recordAudit({
+    action: 'UPDATE',
+    entityType: 'BED_ASSIGNMENT',
+    entityId: open.id,
+    patientId: open.patient_id,
+    before: { bed_code: bed.code, occupied: true },
+    after: { bed_code: bed.code, occupied: false, released_at: open.released_at },
+  })
   return open
 }
 
@@ -807,7 +1015,7 @@ function createImagingOrder(body: Record<string, unknown>) {
     throw new ApiError(422, 'IMAGING_ORDER_PATIENT_NOT_FOUND', 'Bệnh nhân không tồn tại.')
   }
   const departmentId = Number(body.ordering_department_id)
-  if (!DEPARTMENTS.some(d => d.id === departmentId)) {
+  if (!departments.some(d => d.id === departmentId)) {
     throw new ApiError(422, 'IMAGING_ORDER_DEPARTMENT_NOT_FOUND', 'Khoa chỉ định không tồn tại.')
   }
   const studyBodies = Array.isArray(body.studies) ? (body.studies as Record<string, unknown>[]) : []
@@ -879,7 +1087,7 @@ function updateImagingOrder(orderId: number, body: Record<string, unknown>) {
   }
   if ('ordering_department_id' in body && body.ordering_department_id != null) {
     const departmentId = Number(body.ordering_department_id)
-    if (!DEPARTMENTS.some(d => d.id === departmentId)) {
+    if (!departments.some(d => d.id === departmentId)) {
       throw new ApiError(422, 'IMAGING_ORDER_DEPARTMENT_NOT_FOUND', 'Khoa chỉ định không tồn tại.')
     }
     order.ordering_department_id = departmentId
@@ -916,14 +1124,14 @@ function updateStudy(studyId: number, body: Record<string, unknown>) {
 
   if ('service_item_id' in body && body.service_item_id != null) {
     const id = Number(body.service_item_id)
-    if (!SERVICE_ITEMS.some(s => s.id === id)) {
+    if (!serviceItems.some(s => s.id === id)) {
       throw new ApiError(422, 'STUDY_SERVICE_ITEM_NOT_FOUND', 'Dịch vụ chụp không tồn tại.')
     }
     study.service_item_id = id
   }
   if ('device_id' in body) {
     const id = body.device_id == null || body.device_id === '' ? null : Number(body.device_id)
-    if (id != null && !DEVICES.some(d => d.id === id)) {
+    if (id != null && !devices.some(d => d.id === id)) {
       throw new ApiError(422, 'STUDY_DEVICE_NOT_FOUND', 'Máy chụp không tồn tại.')
     }
     study.device_id = id
@@ -1079,16 +1287,39 @@ export function createMockClient(): HttpClient {
 
     if (method === 'POST' && path === '/auth/login') {
       const { username, password } = req.body as { username: string; password: string }
-      const user = USERS.find(u => u.username === username.trim().toLowerCase())
-      if (!user || password !== DEMO_PASSWORD) {
+      const normalized = username.trim().toLowerCase()
+      const user = users.find(u => u.username === normalized)
+      const expectedPassword = user ? (userPasswords.get(user.id) ?? DEMO_PASSWORD) : null
+      if (!user || !user.is_active || password !== expectedPassword) {
+        recordAudit({
+          action: 'LOGIN_FAILED',
+          entityType: 'APP_USER',
+          entityId: user?.id ?? null,
+          actorUsername: normalized || 'unknown',
+          actorUserId: user?.id ?? null,
+          after: { attempted_action: 'LOGIN', error_code: 'UNAUTHORIZED' },
+        })
         throw new ApiError(401, 'UNAUTHORIZED', 'Tên đăng nhập hoặc mật khẩu không đúng.')
       }
       currentUserId = user.id
+      recordAudit({
+        action: 'LOGIN',
+        entityType: 'APP_USER',
+        entityId: user.id,
+        after: { roles: user.roles },
+      })
       const res: LoginResponseDto = {
         access_token: `mock.${user.username}.${Date.now()}`,
         token_type: 'Bearer',
         expires_in: 3600,
-        user,
+        user: {
+          id: user.id,
+          username: user.username,
+          full_name: user.full_name,
+          email: user.email ?? undefined,
+          department_id: user.department_id,
+          roles: [...user.roles],
+        },
       }
       return res
     }
@@ -1100,7 +1331,15 @@ export function createMockClient(): HttpClient {
 
     if (method === 'GET' && path === '/auth/me') {
       requireAuth()
-      return USERS.find(u => u.id === currentUserId)!
+      const u = users.find(x => x.id === currentUserId)!
+      return {
+        id: u.id,
+        username: u.username,
+        full_name: u.full_name,
+        email: u.email ?? undefined,
+        department_id: u.department_id,
+        roles: [...u.roles],
+      }
     }
 
     requireAuth()
@@ -1224,20 +1463,19 @@ export function createMockClient(): HttpClient {
       if (!s.study_instance_uid) {
         throw new ApiError(422, 'STUDY_NO_DICOM_IMAGE', 'Ca chụp chưa có ảnh trong PACS (study_instance_uid is null).')
       }
-      const base = import.meta.env.VITE_OHIF_BASE_URL || 'http://localhost:8043'
-      // UID phai nam trong PATH ("/viewer/<uid>"), KHONG phai query string ("?StudyInstanceUIDs=").
-      // Ban OHIF dang chay (ohif/viewer:v4.12.51.21579) dung route cu "ConnectedStandaloneRouting"
-      // (schema "servers.dicomWeb", xem deploy/docker/ohif-app-config.js) - route nay chi khop path
-      // "/viewer/:studyInstanceUids"; dang "?StudyInstanceUIDs=" roi ve route khac (doc file don le
-      // qua "?url="), gay loi "No URL was specified" (phat hien bang tay 2026-11-09, xem
-      // doc/07-pacs-dicom.md).
-      const viewerUrl = `${base.replace(/\/$/, '')}/viewer/${s.study_instance_uid}`
+      const configured = typeof window !== 'undefined' ? getSystemConfig().neuroviewBaseUrl : ''
+      const base = resolveUrlForActiveHost(configured || import.meta.env.VITE_OHIF_BASE_URL || 'http://127.0.0.1:8899')
+      // Route /mo-ca?uid=<uid> tren NeuroView (:8899) tra cuu ca vua nap trong du_lieu/ va 302 sang
+      // /segmentation/dicomjson?url=...&StudyInstanceUIDs=<uid>; ca mau chua nap rieng thi 302 ve '/'
+      // de giu nguyen thiet ke HomeRedirectRoute goc.
+      const viewerUrl = `${base.replace(/\/$/, '')}/mo-ca?uid=${encodeURIComponent(s.study_instance_uid)}`
       const order = orders.find(o => o.id === s.order_id)
-      console.info('[mock] audit_log VIEW_IMAGE', {
-        study_id: s.id,
-        patient_id: order?.patient_id ?? 1,
-        study_instance_uid: s.study_instance_uid,
-        viewer_url: viewerUrl,
+      recordAudit({
+        action: 'VIEW_IMAGE',
+        entityType: 'STUDY',
+        entityId: s.id,
+        patientId: order?.patient_id ?? 1,
+        after: { study_instance_uid: s.study_instance_uid, viewer_url: viewerUrl },
       })
       return {
         study_id: s.id,
@@ -1258,11 +1496,12 @@ export function createMockClient(): HttpClient {
       const body = req.body as { study_id: number; sections: string[] }
       const patient = patients.find(p => p.id === Number(m!.id))
       if (!patient) throw new ApiError(404, 'PATIENT_NOT_FOUND', 'Không tìm thấy bệnh nhân.')
-      console.info('[mock] audit_log PRINT', {
-        patient_id: patient.id,
-        patient_code: patient.patient_code,
-        study_id: body.study_id,
-        sections: body.sections,
+      recordAudit({
+        action: 'PRINT',
+        entityType: 'REPORT',
+        entityId: body.study_id,
+        patientId: patient.id,
+        after: { study_id: body.study_id, sections: body.sections },
       })
       return undefined
     }
@@ -1277,11 +1516,11 @@ export function createMockClient(): HttpClient {
       if (body.patient_id != null && !patients.some(p => p.id === body.patient_id)) {
         throw new ApiError(404, 'PATIENT_NOT_FOUND', 'Không tìm thấy bệnh nhân.')
       }
-      console.info('[mock] audit_log EXPORT', {
-        target: body.target,
-        mode: body.mode,
-        row_count: body.row_count ?? 0,
-        patient_id: body.patient_id ?? null,
+      recordAudit({
+        action: body.mode === 'PRINT' ? 'PRINT' : 'EXPORT',
+        entityType: body.target === 'PATIENTS' ? 'PATIENT' : 'STUDY',
+        patientId: body.patient_id ?? null,
+        after: { target: body.target, mode: body.mode, row_count: body.row_count ?? 0 },
       })
       return undefined
     }

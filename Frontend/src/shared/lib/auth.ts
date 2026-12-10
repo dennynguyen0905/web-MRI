@@ -46,7 +46,30 @@ export type Permission =
  * - `study.cancel`, `study.release`, `conflict.resolve`, `audit.view`: quyền mới, chưa có nút/màn
  *   nào trong Frontend dùng tới — xem `doc/06b-ui-permission-spec.md` cột "Trạng thái".
  */
-const PERMISSIONS: Record<RoleCode, Permission[]> = {
+export const ROLE_ORDER: RoleCode[] = ['ADMIN', 'CLINICIAN', 'TECHNICIAN', 'RADIOLOGIST', 'APPROVER']
+
+export const PERMISSION_META: Record<Permission, { label: string; group: string; note: string }> = {
+  'patient.create': { label: 'Tạo bệnh nhân / chỉ định', group: 'Chỉ định & Hồ sơ', note: 'Đăng ký ca chụp mới' },
+  'patient.update': { label: 'Cập nhật bệnh nhân / chỉ định', group: 'Chỉ định & Hồ sơ', note: 'Sửa hành chính & thông tin ca (US-ADMIN-05)' },
+  'order.sync': { label: 'Đồng bộ chỉ định từ HIS', group: 'Tích hợp HIS', note: 'Lấy phiếu chỉ định mới từ HIS' },
+  'clinical.view': { label: 'Xem thông tin lâm sàng', group: 'Lâm sàng', note: 'Đọc bệnh sử, xét nghiệm, đơn thuốc' },
+  'report.write': { label: 'Đọc ảnh & nhập báo cáo', group: 'Chẩn đoán hình ảnh', note: 'Bị cấm với ADMIN theo nguyên tắc D15' },
+  'report.approve': { label: 'Ký duyệt / trả lại báo cáo', group: 'Chẩn đoán hình ảnh', note: 'Bị cấm với ADMIN (D15), người duyệt ≠ người đọc' },
+  'study.markReceived': { label: 'Xác nhận PACS nhận đủ ảnh (T2)', group: 'Kỹ thuật & PACS', note: 'Nạp ảnh MRI NeuroView & chuyển SCHEDULED → UNREAD' },
+  'study.reopen': { label: 'Mở lại ca đã duyệt (T9)', group: 'Xử lý ngoại lệ', note: 'Tạo phiên bản báo cáo mới có lý do (US-ADMIN-01)' },
+  'study.cancel': { label: 'Hủy ca chưa có ảnh (T10)', group: 'Xử lý ngoại lệ', note: 'Chỉ hủy khi chưa có study_instance_uid' },
+  'study.release': { label: 'Giải phóng khóa mềm đọc (T4)', group: 'Xử lý ngoại lệ', note: 'Thu hồi ca READING bị treo khóa (US-ADMIN-06)' },
+  'conflict.resolve': { label: 'Xử lý lệch định danh HIS–RIS', group: 'Tích hợp HIS', note: 'KEEP_RIS / TAKE_HIS / MANUAL_EDIT (US-ADMIN-02/03)' },
+  'audit.view': { label: 'Xem nhật ký kiểm toán (IN-15)', group: 'Bảo mật & Kiểm toán', note: 'Độc quyền Quản trị hệ thống (US-ADMIN-04)' },
+  'list.print': { label: 'In / xuất danh sách ca chụp', group: 'Báo cáo & Xuất dữ liệu', note: 'Ghi nhận audit_log EXPORT/PRINT' },
+  'report.print': { label: 'In phiếu kết quả bệnh nhân', group: 'Báo cáo & Xuất dữ liệu', note: 'Bắt buộc ghi audit_log PRINT kèm patient_id' },
+  'study.viewImage': { label: 'Mở ảnh DICOM / NeuroView AI', group: 'Kỹ thuật & PACS', note: 'Deep-link sang trình xem MRI & phân vùng AI' },
+  'bed.assign': { label: 'Xếp / chuyển giường nội trú', group: 'Buồng & Giường', note: 'Gắn bệnh nhân nội trú vào giường trống' },
+  'bed.release': { label: 'Trả giường nội trú', group: 'Buồng & Giường', note: 'Giải phóng giường khi BN xuất viện hoặc cưỡng bức' },
+  'config.system': { label: 'Quản trị & cấu hình hệ thống', group: 'Quản trị hệ thống', note: 'Truy cập Cổng Quản trị /admin, tài khoản, danh mục' },
+}
+
+export const PERMISSIONS: Record<RoleCode, Permission[]> = {
   ADMIN: [
     'patient.create', 'patient.update', 'order.sync', 'clinical.view',
     'study.markReceived', 'study.reopen', 'study.cancel', 'study.release', 'conflict.resolve', 'audit.view',
@@ -67,6 +90,14 @@ const PERMISSIONS: Record<RoleCode, Permission[]> = {
 export function can(user: AppUser | null, permission: Permission): boolean {
   if (!user) return false
   return user.roles.some(r => PERMISSIONS[r].includes(permission))
+}
+
+export function isAdminUser(user: AppUser | null): boolean {
+  return Boolean(user?.roles.includes('ADMIN'))
+}
+
+export function defaultRouteForUser(user: AppUser | null): string {
+  return isAdminUser(user) ? '/admin' : '/worklist'
 }
 
 /** Nhãn vai trò hiển thị cạnh tên người dùng, ví dụ "Admin · BS CĐHA". */

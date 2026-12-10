@@ -9,6 +9,7 @@ import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Root;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -36,6 +37,15 @@ public class BedAssignmentDaoImpl extends AbstractHibernateDao<BedAssignment, Lo
         query.select(root.get("bedId"))
                 .where(cb.equal(root.get("patientId"), patientId), cb.isNull(root.get("releasedAt")));
         return entityManager.createQuery(query).getResultStream().findFirst();
+    }
+
+    @Override
+    public List<BedAssignment> findAllOpen() {
+        CriteriaBuilder cb = criteriaBuilder();
+        CriteriaQuery<BedAssignment> query = cb.createQuery(BedAssignment.class);
+        Root<BedAssignment> root = query.from(BedAssignment.class);
+        query.select(root).where(cb.isNull(root.get("releasedAt")));
+        return entityManager.createQuery(query).getResultList();
     }
 
     @Override

@@ -1,0 +1,46 @@
+{
+  "name": "neuroview-108",
+  "version": "1.2.1",
+  "description": "Phần mềm phân tích ảnh MRI u não — BV TƯQĐ 108",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^32.2.7",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "vn.bv108.neuroview",
+    "productName": "NeuroView 108",
+    "copyright": "BV TƯQĐ 108",
+    "files": [
+      "main.js",
+      "package.json"
+    ],
+    "extraResources": [
+      { "from": "giao_dien", "to": "giao_dien" },
+      { "from": "du_lieu", "to": "du_lieu" },
+      { "from": "ai", "to": "ai" },
+      { "from": "bieu_tuong.ico", "to": "bieu_tuong.ico" }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "bieu_tuong.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "NeuroView 108",
+      "artifactName": "Cai_dat_NeuroView_108_${version}.exe",
+      "language": "1066"
+    },
+    "directories": {
+      "output": "ban_cai"
+    }
+  }
+}
