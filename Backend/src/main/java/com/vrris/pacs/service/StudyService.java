@@ -66,7 +66,7 @@ public interface StudyService {
     /**
      * Sửa thông tin ca chụp; trường null trong request được bỏ qua.
      *
-     * Chỉ TECHNICIAN và ADMIN được đặt studyInstanceUid, vai trò khác đặt trường này sẽ bị chặn 403.
+     * Chỉ TECHNICIAN được đặt studyInstanceUid (ADMIN không, từ 2026-12-11), vai trò khác đặt trường này sẽ bị chặn 403.
      * Ca đã APPROVED hoặc CANCELLED: 409 STUDY_NOT_EDITABLE — danh sách trạng thái được phép sửa
      * CHƯA được nhóm chốt, hiện tạm chặn hai trạng thái cuối. studyInstanceUid đã gán cho ca khác:
      * 409 STUDY_INSTANCE_UID_DUPLICATE.

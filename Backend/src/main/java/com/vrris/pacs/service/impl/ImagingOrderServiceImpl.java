@@ -231,7 +231,8 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
                         "Chi dinh id=" + orderId + " chua co du lieu lam sang."));
 
         return new ClinicalSnapshotResponse(
-                snapshot.getOrderId(), snapshot.getSource(), snapshot.getFetchedAt(), readPayload(snapshot));
+                snapshot.getOrderId(), snapshot.getSource(), snapshot.getFetchedAt(), readPayload(snapshot),
+                snapshot.getVersionNo(), snapshot.getUpdatedAt(), snapshot.getUpdatedBy());
     }
 
     /** Kiểm khoa chỉ định có tồn tại; không có thì trả 422. */

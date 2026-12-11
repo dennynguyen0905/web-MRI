@@ -8,6 +8,7 @@ import { ApiError, type HttpClient, type HttpRequest, type HttpUploadRequest, ty
 import type {
   AdminBedOverviewDto, AdminDepartmentDto, AdminDeviceDto, AdminRoomOverviewDto, AdminServiceItemDto,
   AdminUserDto, AuditActionDto, AuditEntityTypeDto, AuditLogDto, BedAssignmentDto, BedDto, ClinicalSnapshotDto,
+  ClinicalSnapshotUpdateDto, ClinicalSnapshotVersionDto, ClinicalSnapshotVersionSummaryDto,
   IdentityConflictDto, LoginResponseDto, PageDto, ReportDto, ReportWriteDto, RoomDto, StatusCountsDto,
   StatusHistoryEntryDto, StudyDto, StudyImageUploadResultDto, TransitionRequestDto, TransitionResultDto,
   WorklistRowDto,
@@ -102,6 +103,216 @@ function recordAudit(input: {
     ip_address: '127.0.0.1',
     occurred_at: new Date().toISOString(),
   })
+}
+
+/* ---------------------------------------- Thông tin lâm sàng (khớp ClinicalSnapshotServiceImpl, V15) */
+
+/*
+ * Mock giữ snapshot theo từng chỉ định cùng lịch sử phiên bản, đúng hành vi backend: sửa = ghi phiên bản mới
+ * (kèm bản gốc là phiên bản 1 khi sửa lần đầu), `base_version` lệch thì 409, CLINICIAN chỉ đụng được chỉ định
+ * do mình chỉ định (D34), phần `functional` và khóa lạ trong payload được giữ nguyên.
+ */
+interface MockClinicalSnapshot {
+  order_id: number
+  source: 'SEED' | 'HIS' | 'MANUAL'
+  fetched_at: string
+  version_no: number
+  updated_at: string | null
+  updated_by: string | null
+  payload: Record<string, unknown>
+  versions: ClinicalSnapshotVersionDto[]
+}
+
+const clinicalSnapshots = new Map<number, MockClinicalSnapshot>()
+
+const cloneJson = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
+
+function initClinicalSnapshots() {
+  clinicalSnapshots.clear()
+  for (const [id, payload] of Object.entries(CLINICAL_SNAPSHOTS)) {
+    const orderId = Number(id)
+    const fetchedAt = '2026-10-31T03:00:00Z'
+    const body = cloneJson(payload) as unknown as Record<string, unknown>
+    clinicalSnapshots.set(orderId, {
+      order_id: orderId,
+      source: 'SEED',
+      fetched_at: fetchedAt,
+      version_no: 1,
+      updated_at: null,
+      updated_by: null,
+      payload: body,
+      versions: [{
+        order_id: orderId, version_no: 1, source: 'SEED', edited_at: fetchedAt, edited_by: null,
+        change_note: 'Bản gốc', current: true, payload: cloneJson(body),
+      }],
+    })
+  }
+}
+initClinicalSnapshots()
+
+const clinicalSnapshotDto = (s: MockClinicalSnapshot): ClinicalSnapshotDto => ({
+  order_id: s.order_id,
+  source: s.source,
+  fetched_at: s.fetched_at,
+  payload: cloneJson(s.payload),
+  version_no: s.version_no,
+  updated_at: s.updated_at,
+  updated_by: s.updated_by,
+})
+
+const CLINICAL_LAB_MAX = 100
+const clinicalValidation = (message: string) => new ApiError(400, 'VALIDATION_ERROR', message)
+
+/** Cùng các ràng buộc `ClinicalSnapshotUpdateRequest` của backend (400 VALIDATION_ERROR). */
+function validateClinicalUpdate(body: Record<string, unknown>): ClinicalSnapshotUpdateDto {
+  const baseVersion = body.base_version
+  if (typeof baseVersion !== 'number' || !Number.isInteger(baseVersion) || baseVersion < 0) {
+    throw clinicalValidation('base_version phải là số nguyên không âm.')
+  }
+  const overview = body.overview
+  if (!overview || typeof overview !== 'object' || Array.isArray(overview)) throw clinicalValidation('overview là bắt buộc.')
+  const overviewEntries = Object.entries(overview as Record<string, unknown>)
+  if (overviewEntries.length > 40) throw clinicalValidation('overview tối đa 40 mục.')
+  for (const [k, v] of overviewEntries) {
+    if (!k.trim() || k.length > 100) throw clinicalValidation('Tên mục của overview không hợp lệ.')
+    if (typeof v !== 'string' || v.length > 2000) throw clinicalValidation('Nội dung mục của overview không hợp lệ.')
+  }
+  const list = (name: string, max: number): Record<string, unknown>[] => {
+    const v = body[name]
+    if (!Array.isArray(v)) throw clinicalValidation(`${name} là bắt buộc.`)
+    if (v.length > max) throw clinicalValidation(`${name} tối đa ${max} dòng.`)
+    return v as Record<string, unknown>[]
+  }
+  const blankStr = (v: unknown, max: number) => typeof v !== 'string' || !v.trim() || v.length > max
+  const labs = list('labs', CLINICAL_LAB_MAX)
+  for (const l of labs) {
+    if (blankStr(l.ten, 300) || blankStr(l.trang_thai, 30)) throw clinicalValidation('Dòng xét nghiệm không hợp lệ.')
+  }
+  const drugs = list('drugs', 100)
+  for (const d of drugs) {
+    const qty = d.so_luong
+    if (blankStr(d.ten, 200) || blankStr(d.don_vi, 30)
+      || typeof qty !== 'number' || !Number.isInteger(qty) || qty < 1 || qty > 10000) {
+      throw clinicalValidation('Dòng đơn thuốc không hợp lệ.')
+    }
+  }
+  const surgery = list('surgery', 50)
+  for (const r of surgery) {
+    const ngay = r.ngay
+    if (blankStr(r.ten, 300)
+      || (ngay != null && (typeof ngay !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(ngay)))
+      || (r.ghi_chu != null && (typeof r.ghi_chu !== 'string' || r.ghi_chu.length > 1000))) {
+      throw clinicalValidation('Dòng phẫu thuật/thủ thuật không hợp lệ.')
+    }
+  }
+  const note = body.change_note
+  if (note != null && (typeof note !== 'string' || note.length > 500)) throw clinicalValidation('change_note tối đa 500 ký tự.')
+  return body as unknown as ClinicalSnapshotUpdateDto
+}
+
+function findClinicalOrder(orderId: number) {
+  const order = orders.find(o => o.id === orderId)
+  if (!order) throw new ApiError(404, 'IMAGING_ORDER_NOT_FOUND', `Không tìm thấy chỉ định id=${orderId}.`)
+  return order
+}
+
+/** D34: CLINICIAN chỉ đụng được chỉ định do chính mình chỉ định. */
+function enforceMockClinicianScope(order: { id: number; ordering_doctor_name: string }) {
+  if (!hasRole('CLINICIAN')) return
+  const me = users.find(u => u.id === currentUserId)
+  if (!me || me.full_name !== order.ordering_doctor_name) {
+    throw new ApiError(403, 'FORBIDDEN', `Chỉ định id=${order.id} không thuộc phạm vi của CLINICIAN đang đăng nhập.`)
+  }
+}
+
+function loadClinicalSnapshotForRead(orderId: number): MockClinicalSnapshot {
+  const order = findClinicalOrder(orderId)
+  enforceMockClinicianScope(order)
+  const snap = clinicalSnapshots.get(orderId)
+  if (!snap) throw new ApiError(404, 'CLINICAL_SNAPSHOT_NOT_FOUND', `Chỉ định id=${orderId} chưa có dữ liệu lâm sàng.`)
+  return snap
+}
+
+function updateClinicalSnapshot(orderId: number, raw: Record<string, unknown>): ClinicalSnapshotDto {
+  // Thứ tự kiểm đúng backend: vai trò (@PreAuthorize) → dữ liệu vào → chỉ định → phạm vi → phiên bản.
+  requireRole(hasRole('CLINICIAN'), 'Chỉ bác sĩ lâm sàng được sửa thông tin lâm sàng.')
+  const body = validateClinicalUpdate(raw)
+  const order = findClinicalOrder(orderId)
+  enforceMockClinicianScope(order)
+
+  const actor = users.find(u => u.id === currentUserId)?.username ?? 'system'
+  const now = new Date().toISOString()
+  const note = body.change_note?.trim() || null
+  const existing = clinicalSnapshots.get(orderId)
+  if (!existing && body.base_version !== 0) {
+    throw new ApiError(409, 'CLINICAL_SNAPSHOT_VERSION_CONFLICT',
+      `Chỉ định id=${orderId} chưa có dữ liệu lâm sàng; base_version phải là 0.`)
+  }
+  if (existing && body.base_version !== existing.version_no) {
+    throw new ApiError(409, 'CLINICAL_SNAPSHOT_VERSION_CONFLICT',
+      `Dữ liệu lâm sàng đã ở phiên bản ${existing.version_no}, bạn đang sửa phiên bản ${body.base_version}. Hãy tải lại rồi sửa tiếp.`)
+  }
+
+  const payload: Record<string, unknown> = existing ? cloneJson(existing.payload) : {}
+  const overview: Record<string, string> = {}
+  for (const [k, v] of Object.entries(body.overview)) {
+    if (k.trim() && v.trim()) overview[k.trim()] = v.trim()
+  }
+  payload.overview = overview
+  payload.labs = body.labs.map((l, i) => ({ stt: i + 1, ten: l.ten.trim(), trang_thai: l.trang_thai.trim() }))
+  payload.drugs = body.drugs.map(d => ({ ten: d.ten.trim(), so_luong: d.so_luong, don_vi: d.don_vi.trim() }))
+  payload.surgery = body.surgery.map(r => ({
+    ten: r.ten.trim(),
+    ...(r.ngay ? { ngay: r.ngay } : {}),
+    ...(r.ghi_chu?.trim() ? { ghi_chu: r.ghi_chu.trim() } : {}),
+  }))
+  if (!('functional' in payload)) payload.functional = []
+
+  const snap: MockClinicalSnapshot = existing ?? {
+    order_id: orderId, source: 'MANUAL', fetched_at: now, version_no: 0,
+    updated_at: null, updated_by: null, payload: {}, versions: [],
+  }
+  const previousVersion = existing ? existing.version_no : null
+  const previousSource = existing ? existing.source : null
+  snap.version_no = existing ? existing.version_no + 1 : 1
+  snap.source = 'MANUAL'
+  snap.updated_at = now
+  snap.updated_by = actor
+  snap.payload = payload
+  snap.versions.push({
+    order_id: orderId, version_no: snap.version_no, source: 'MANUAL', edited_at: now, edited_by: actor,
+    change_note: note, current: true, payload: cloneJson(payload),
+  })
+  clinicalSnapshots.set(orderId, snap)
+
+  recordAudit({
+    action: 'UPDATE', entityType: 'CLINICAL_SNAPSHOT', entityId: orderId, patientId: order.patient_id,
+    before: previousVersion != null ? { version_no: previousVersion, source: previousSource } : undefined,
+    after: { version_no: snap.version_no, source: 'MANUAL', ...(note ? { change_note: note } : {}) },
+  })
+  return clinicalSnapshotDto(snap)
+}
+
+const versionSummary = (v: ClinicalSnapshotVersionDto, currentNo: number): ClinicalSnapshotVersionSummaryDto => ({
+  version_no: v.version_no, source: v.source, edited_at: v.edited_at, edited_by: v.edited_by,
+  change_note: v.change_note, current: v.version_no === currentNo,
+})
+
+function listClinicalVersions(orderId: number): ClinicalSnapshotVersionSummaryDto[] {
+  const snap = loadClinicalSnapshotForRead(orderId)
+  return [...snap.versions]
+    .sort((a, b) => b.version_no - a.version_no)
+    .map(v => versionSummary(v, snap.version_no))
+}
+
+function getClinicalVersion(orderId: number, versionNo: number): ClinicalSnapshotVersionDto {
+  const snap = loadClinicalSnapshotForRead(orderId)
+  const v = snap.versions.find(x => x.version_no === versionNo)
+  if (!v) {
+    throw new ApiError(404, 'CLINICAL_SNAPSHOT_VERSION_NOT_FOUND',
+      `Chỉ định id=${orderId} không có phiên bản lâm sàng số ${versionNo}.`)
+  }
+  return { ...versionSummary(v, snap.version_no), order_id: orderId, payload: cloneJson(v.payload) }
 }
 
 const refill = <T extends object>(target: T[], source: readonly T[]) => {
@@ -217,6 +428,7 @@ export function resetMockState(): void {
   refill(bedAssignments, BED_ASSIGNMENTS)
   refill(conflicts, IDENTITY_CONFLICTS)
   refill(auditLogs, AUDIT_LOGS)
+  initClinicalSnapshots()
   userSeq = Math.max(...users.map(u => u.id), 0) + 1
   departmentSeq = Math.max(...departments.map(d => d.id), 0) + 1
   deviceSeq = Math.max(...devices.map(d => d.id), 0) + 1
@@ -423,6 +635,11 @@ function requireRole(allowed: boolean, message: string) {
   if (!allowed) throw forbidden(message)
 }
 
+/** Khớp `RestSupport.WRITE_ORDER_ROLES` (backend): tạo/sửa bệnh nhân, chỉ định, ca chụp — ADMIN không làm. */
+function requireWriteOrderRole() {
+  requireRole(hasRole('CLINICIAN') || hasRole('TECHNICIAN'), 'Chỉ bác sĩ lâm sàng và KTV được tạo/sửa bệnh nhân, chỉ định, ca chụp.')
+}
+
 function requireReason(reason: string | null | undefined, message: string) {
   if (!reason?.trim()) throw new ApiError(422, 'TRANSITION_REASON_REQUIRED', message)
 }
@@ -494,7 +711,7 @@ function applyTransition(studyId: number, body: TransitionRequestDto): Transitio
 
   switch (transition.code) {
     case 'T2':
-      requireRole(isAdmin || isTech, 'Chỉ KTV và Admin được chuyển SCHEDULED → UNREAD.')
+      requireRole(isTech, 'Chỉ KTV được chuyển SCHEDULED → UNREAD.')
       if (!study.study_instance_uid) {
         throw new ApiError(422, 'STUDY_NO_DICOM_IMAGE', 'Chưa có study_instance_uid, không thể chuyển sang UNREAD.')
       }
@@ -690,6 +907,7 @@ function visitCodeForNewOrder(patientId: number, requested: string | null, now =
 }
 
 function createPatient(body: Record<string, unknown>) {
+  requireWriteOrderRole()
   requireFields(body, ['full_name', 'dob_precision', 'gender'])
   // `patient_code` là TÙY CHỌN: không gửi thì mock cấp mã theo thứ tự trong ngày, giống backend.
   const code = str(body.patient_code) ?? nextPatientCode()
@@ -731,13 +949,14 @@ function createPatient(body: Record<string, unknown>) {
 }
 
 function updatePatient(patientId: number, body: Record<string, unknown>) {
+  requireWriteOrderRole()
   const patient = patients.find(p => p.id === patientId)
   if (!patient) throw new ApiError(404, 'PATIENT_NOT_FOUND', 'Không tìm thấy bệnh nhân.')
 
-  // Khớp PatientServiceImpl.update: ngoài ADMIN/TECHNICIAN, gửi BẤT KỲ trường định danh nào
+  // Khớp PatientServiceImpl.update: ngoài TECHNICIAN, gửi BẤT KỲ trường định danh nào
   // (khác null) là bị từ chối — kể cả khi giá trị không đổi. Frontend vì vậy chỉ gửi trường đã đổi.
   const identityFields = ['full_name', 'date_of_birth', 'dob_precision', 'gender', 'social_insurance_no']
-  if (!hasRole('ADMIN') && !hasRole('TECHNICIAN') && identityFields.some(f => body[f] != null)) {
+  if (!hasRole('TECHNICIAN') && identityFields.some(f => body[f] != null)) {
     throw new ApiError(403, 'FORBIDDEN', 'CLINICIAN không được sửa các trường định danh bệnh nhân (D24).')
   }
   const bhxh = str(body.social_insurance_no)
@@ -1011,6 +1230,7 @@ function placePatientForOrder(
 }
 
 function createImagingOrder(body: Record<string, unknown>) {
+  requireWriteOrderRole()
   requireFields(body, ['patient_id', 'ordering_department_id', 'ordering_doctor_name', 'patient_class'])
   const patientId = Number(body.patient_id)
   if (!patients.some(p => p.id === patientId)) {
@@ -1062,6 +1282,7 @@ function createImagingOrder(body: Record<string, unknown>) {
 }
 
 function updateImagingOrder(orderId: number, body: Record<string, unknown>) {
+  requireWriteOrderRole()
   const order = orders.find(o => o.id === orderId)
   if (!order) throw new ApiError(404, 'IMAGING_ORDER_NOT_FOUND', 'Không tìm thấy chỉ định.')
 
@@ -1108,6 +1329,7 @@ function updateImagingOrder(orderId: number, body: Record<string, unknown>) {
 }
 
 function addStudyToOrder(orderId: number, body: Record<string, unknown>) {
+  requireWriteOrderRole()
   const order = orders.find(o => o.id === orderId)
   if (!order) throw new ApiError(404, 'IMAGING_ORDER_NOT_FOUND', 'Không tìm thấy chỉ định.')
   requireFields(body, ['service_item_id'])
@@ -1116,12 +1338,13 @@ function addStudyToOrder(orderId: number, body: Record<string, unknown>) {
 
 /** `PATCH /studies/{id}` theo openapi `StudyUpdate`; `status` không đổi được ở đây. */
 function updateStudy(studyId: number, body: Record<string, unknown>) {
+  requireWriteOrderRole()
   const study = studies.find(s => s.id === studyId)
   if (!study) throw new ApiError(404, 'STUDY_NOT_FOUND', 'Không tìm thấy ca chụp.')
 
-  // Khớp StudyServiceImpl.update: chỉ TECHNICIAN/ADMIN được đặt study_instance_uid.
-  if (body.study_instance_uid != null && !hasRole('ADMIN') && !hasRole('TECHNICIAN')) {
-    throw new ApiError(403, 'FORBIDDEN', 'Chỉ KTV và Admin được đặt study_instance_uid.')
+  // Khớp StudyServiceImpl.update: chỉ TECHNICIAN được đặt study_instance_uid.
+  if (body.study_instance_uid != null && !hasRole('TECHNICIAN')) {
+    throw new ApiError(403, 'FORBIDDEN', 'Chỉ KTV được đặt study_instance_uid.')
   }
 
   if ('service_item_id' in body && body.service_item_id != null) {
@@ -1220,8 +1443,8 @@ async function uploadStudyImages(studyId: number, form: FormData): Promise<Study
   const study = studies.find(s => s.id === studyId)
   if (!study) throw new ApiError(404, 'STUDY_NOT_FOUND', 'Không tìm thấy ca chụp.')
 
-  if (!hasRole('ADMIN') && !hasRole('TECHNICIAN')) {
-    throw new ApiError(403, 'FORBIDDEN', 'Chỉ KTV và Admin được tải ảnh lên PACS.')
+  if (!hasRole('TECHNICIAN')) {
+    throw new ApiError(403, 'FORBIDDEN', 'Chỉ KTV được tải ảnh lên PACS.')
   }
   if (study.status === 'CANCELLED') {
     throw new ApiError(409, 'STUDY_CANCELLED', 'Ca chụp đã hủy nên không nhận thêm ảnh.')
@@ -1532,8 +1755,8 @@ function createAdminUser(body: Record<string, unknown>): AdminUserDto {
   if (!/^[a-z0-9._-]{3,100}$/.test(username)) {
     throw new ApiError(400, 'VALIDATION_ERROR', 'Tên đăng nhập chỉ gồm chữ thường, số, ".", "_" hoặc "-" (từ 3 ký tự).')
   }
-  if (password.length < 6) {
-    throw new ApiError(400, 'VALIDATION_ERROR', 'Mật khẩu phải có ít nhất 6 ký tự.')
+  if (password.length < 8) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Mật khẩu phải có ít nhất 8 ký tự.')
   }
   if (users.some(u => u.username.toLowerCase() === username)) {
     throw new ApiError(409, 'USER_DUPLICATE_USERNAME', `Tên đăng nhập '${username}' đã tồn tại.`)
@@ -1598,6 +1821,10 @@ function updateAdminUser(id: number, body: Record<string, unknown>): AdminUserDt
   if (user.id === currentUserId && (!nextActive || !nextRoles.includes('ADMIN'))) {
     throw new ApiError(409, 'ADMIN_SELF_LOCK_FORBIDDEN', 'Không thể tự khóa tài khoản hoặc tự gỡ vai trò ADMIN của chính bạn.')
   }
+  if (user.id === currentUserId && Array.isArray(body.roles)
+    && [...nextRoles].sort().join(',') !== [...user.roles].sort().join(',')) {
+    throw new ApiError(409, 'ADMIN_SELF_ROLE_CHANGE_FORBIDDEN', 'Không thể tự thay đổi vai trò của chính bạn; hãy nhờ quản trị viên khác thực hiện.')
+  }
   if (user.is_active && user.roles.includes('ADMIN') && (!nextActive || !nextRoles.includes('ADMIN'))) {
     const activeAdmins = users.filter(u => u.is_active && u.roles.includes('ADMIN')).length
     if (activeAdmins <= 1) {
@@ -1640,8 +1867,8 @@ function resetAdminUserPassword(id: number, body: Record<string, unknown>) {
   const user = users.find(u => u.id === id)
   if (!user) throw new ApiError(404, 'USER_NOT_FOUND', `Không tìm thấy tài khoản id=${id}.`)
   const newPassword = String(body.new_password ?? '')
-  if (newPassword.length < 6) {
-    throw new ApiError(400, 'VALIDATION_ERROR', 'Mật khẩu mới phải có ít nhất 6 ký tự.')
+  if (newPassword.length < 8) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Mật khẩu mới phải có ít nhất 8 ký tự.')
   }
   userPasswords.set(user.id, newPassword)
   recordAudit({
@@ -2278,17 +2505,23 @@ export function createMockClient(): HttpClient {
 
     if ((m = matchPath('/imaging-orders/:id/clinical-snapshot', path)) && method === 'GET') {
       const id = Number(m.id)
-      const payload = CLINICAL_SNAPSHOTS[id]
-      if (!payload) {
+      const snap = clinicalSnapshots.get(id)
+      if (!snap) {
         throw new ApiError(404, 'CLINICAL_SNAPSHOT_NOT_FOUND', `Chỉ định id=${id} chưa có dữ liệu lâm sàng.`)
       }
-      const res: ClinicalSnapshotDto = {
-        order_id: id,
-        source: 'SEED',
-        fetched_at: '2026-10-31T03:00:00Z',
-        payload: payload as unknown as Record<string, unknown>,
-      }
-      return res
+      return clinicalSnapshotDto(snap)
+    }
+
+    if ((m = matchPath('/imaging-orders/:id/clinical-snapshot', path)) && method === 'PUT') {
+      return updateClinicalSnapshot(Number(m.id), req.body as Record<string, unknown>)
+    }
+
+    if ((m = matchPath('/imaging-orders/:id/clinical-snapshot/versions', path)) && method === 'GET') {
+      return listClinicalVersions(Number(m.id))
+    }
+
+    if ((m = matchPath('/imaging-orders/:id/clinical-snapshot/versions/:versionNo', path)) && method === 'GET') {
+      return getClinicalVersion(Number(m.id), Number(m.versionNo))
     }
 
     throw new ApiError(404, 'NOT_FOUND', `Mock server chưa cài endpoint ${method} ${path}.`)

@@ -19,6 +19,7 @@ export type Permission =
   | 'patient.update'      // cập nhật ca chụp
   | 'order.sync'          // cập nhật chỉ định từ HIS
   | 'clinical.view'       // mở modal thông tin lâm sàng
+  | 'clinical.edit'       // sửa thông tin lâm sàng (bệnh án, xét nghiệm, đơn thuốc, phẫu thuật) — V15
   | 'report.write'        // nhập, sửa, lưu báo cáo
   | 'report.approve'      // duyệt / trả lại báo cáo
   | 'study.markReceived'  // xác nhận PACS đã nhận đủ ảnh
@@ -53,6 +54,7 @@ export const PERMISSION_META: Record<Permission, { label: string; group: string;
   'patient.update': { label: 'Cập nhật bệnh nhân / chỉ định', group: 'Chỉ định & Hồ sơ', note: 'Sửa hành chính & thông tin ca (US-ADMIN-05)' },
   'order.sync': { label: 'Đồng bộ chỉ định từ HIS', group: 'Tích hợp HIS', note: 'Lấy phiếu chỉ định mới từ HIS' },
   'clinical.view': { label: 'Xem thông tin lâm sàng', group: 'Lâm sàng', note: 'Đọc bệnh sử, xét nghiệm, đơn thuốc' },
+  'clinical.edit': { label: 'Sửa thông tin lâm sàng', group: 'Lâm sàng', note: 'CLINICIAN chỉ sửa chỉ định do mình chỉ định (D34); mỗi lần sửa ghi một phiên bản' },
   'report.write': { label: 'Đọc ảnh & nhập báo cáo', group: 'Chẩn đoán hình ảnh', note: 'Bị cấm với ADMIN theo nguyên tắc D15' },
   'report.approve': { label: 'Ký duyệt / trả lại báo cáo', group: 'Chẩn đoán hình ảnh', note: 'Bị cấm với ADMIN (D15), người duyệt ≠ người đọc' },
   'study.markReceived': { label: 'Xác nhận PACS nhận đủ ảnh (T2)', group: 'Kỹ thuật & PACS', note: 'Nạp ảnh MRI NeuroView & chuyển SCHEDULED → UNREAD' },
@@ -70,13 +72,13 @@ export const PERMISSION_META: Record<Permission, { label: string; group: string;
 }
 
 export const PERMISSIONS: Record<RoleCode, Permission[]> = {
+  // ADMIN chỉ quản trị và xử lý ngoại lệ: không nhập dữ liệu nghiệp vụ (bệnh nhân, chỉ định, lâm sàng, ảnh, T2) — gỡ 2026-12-11.
   ADMIN: [
-    'patient.create', 'patient.update', 'order.sync', 'clinical.view',
-    'study.markReceived', 'study.reopen', 'study.cancel', 'study.release', 'conflict.resolve', 'audit.view',
+    'clinical.view', 'study.reopen', 'study.cancel', 'study.release', 'conflict.resolve', 'audit.view',
     'list.print', 'report.print', 'study.viewImage', 'bed.assign', 'bed.release', 'config.system',
   ],
   CLINICIAN: [
-    'patient.create', 'patient.update', 'order.sync', 'clinical.view', 'list.print', 'report.print',
+    'patient.create', 'patient.update', 'order.sync', 'clinical.view', 'clinical.edit', 'list.print', 'report.print',
     'study.viewImage', 'bed.assign', 'bed.release',
   ],
   TECHNICIAN: [

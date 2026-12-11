@@ -98,7 +98,9 @@ Cột **Nguồn**: trỏ đúng mục đã đặc tả cơ chế (không lặp l
 | `clinical_snapshot` | **33 dòng** (mọi chỉ định): tab Tổng quan (lý do khám, bệnh sử, tiền sử, dị ứng, sinh hiệu, khám lâm sàng, chẩn đoán, hướng xử trí), tab Xét nghiệm (kèm giá trị và đánh giá), tab Đơn thuốc; tab Phẫu thuật vẫn "chờ HIS" | IN-11 |
 | `bed_assignment` | 10 bệnh nhân nội trú đang nằm: `201.3`, `202.1`, `202.3`, `204.4`, `301.3`, `302.3`, `101.4`, và 3 giường thêm ngày 2026-12-05 — `204.2` (id 31), `102.2` (id 32), `302.1` (id 33); các giường này được chọn vì không test nào dùng | IN-26 |
 
-Tổng sau V13: **7 tài khoản**, **33 bệnh nhân RIS** (+2 "bệnh nhân HIS" chỉ tồn tại trong `his-orders.json`, chưa vào RIS), **33 chỉ định**, **36 ca chụp** (7 trạng thái), **3 `identity_conflict`**.
+[LƯU Ý] **`V14__seed_more_patients.sql` (2026-12-11) thêm 50 bệnh nhân** (id 34–83, `BN2609275`…`BN2610651`) vào bảng `patient`, đủ thông tin, **chỉ** bảng `patient`: chưa có chỉ định/ca chụp nên **chưa hiện ở worklist**, các bảng còn lại không đổi. Tổng `patient` sau V14 là **83**; mọi con số khác ở bảng trên không đổi. Xem mục 3.2.5.
+
+Tổng sau V13 (chưa tính V14): **7 tài khoản**, **33 bệnh nhân RIS** (+2 "bệnh nhân HIS" chỉ tồn tại trong `his-orders.json`, chưa vào RIS), **33 chỉ định**, **36 ca chụp** (7 trạng thái), **3 `identity_conflict`**.
 
 Ba nơi chứa cùng bộ dữ liệu này và phải khớp nhau: `database/migrations/V13__reseed_vietnamese_demo_data.sql`, `Frontend/src/shared/api/mock/seed.ts` (chế độ mock) và `Backend/src/main/resources/his-mock/his-orders.json` (phía HIS).
 
@@ -138,6 +140,53 @@ Successfully applied 1 migration to schema `vr_ris`, now at version v8
 ```
 
 [OK] **Đã chạy thật** trên MySQL 8.4 (container `vr-ris-mysql` đang dùng cho vòng dev) trong phiên làm việc này — không phải suy luận. Cũng đã chạy lại từ đầu (`docker compose down -v && up -d`) để xác nhận toàn bộ `V1`…`V8` áp được liên tục trên schema rỗng — khớp đúng kịch bản k8s sẽ gặp (`doc/14-devops-trien-khai.md` mục 5.3).
+
+#### 3.2.5. Quy tắc sinh dữ liệu bệnh nhân giả [NHÁP — suy ngược từ V13, 2026-12-11]
+
+[LƯU Ý] **Nguồn gốc mục này:** đầu `V13__reseed_vietnamese_demo_data.sql` ghi bộ dữ liệu được "sinh bằng script từ một bộ dữ liệu duy nhất", nhưng **script đó không có trong repo** (`git ls-files` không có file sinh seed nào; các lớp `*CodeGenerator` trong `Backend/.../rule/` là lớp sinh mã lúc chạy, không phải script seed). Các quy tắc dưới đây do **đọc ngược 33 dòng `patient`** trong `V13` / `Frontend/src/shared/api/mock/seed.ts` và đo trực tiếp, **không phải** bản chép lại của script gốc. Nhóm chưa xác nhận; nếu tìm lại được script gốc thì đối chiếu và sửa mục này theo script.
+
+Mục đích: ai thêm bệnh nhân mới vào seed (file `V…__seed_…` mới, xem `database/README.md`) thì làm **cùng kiểu**, để dữ liệu không lộ ra là chắp vá và để `V13`, `seed.ts`, `his-orders.json` khớp nhau (mục 3.2.1).
+
+**Nguyên tắc chung (bất biến, `README.md` mục 0 và `AGENTS.md` mục 3):** mọi giá trị là hư cấu, **không** lấy từ người thật, **không** lấy từ ảnh chụp màn hình tham chiếu. Tên người xuất hiện trong ảnh tham chiếu không được đưa vào seed. Không dùng tên, mã, số điện thoại của người quen hay thành viên nhóm.
+
+| Trường | Quy tắc quan sát được | Ví dụ giả |
+|---|---|---|
+| `patient_code` | `BN` + 7 chữ số, **tăng dần theo `id`**, hai số đầu `26` (đoán là năm 2026), khoảng cách giữa hai mã liền nhau ngẫu nhiên (đo được từ 1 đến 62). Duy nhất (`UK(patient_code)`, `02-erd.md` mục 6). Id 31–33 thêm sau vẫn nối tiếp dãy | `BN2608436` … `BN2609216` |
+| `full_name` | Họ + tên đệm + tên, viết hoa chữ cái đầu, có dấu. **Họ** lấy từ nhóm họ phổ biến ở Việt Nam (Nguyễn, Trần, Lê, Phạm, Hoàng, Vũ, Đặng, Bùi…), hai họ Nguyễn/Trần/Lê/Bùi có thể lặp, còn lại mỗi họ một lần. **Nữ:** tên đệm đầu luôn là `Thị` (16/16 người nữ). **Nam:** tên đệm lấy trong `Văn`, `Minh`, `Quốc`, `Quang`, `Đức`, `Gia`, `Công`. 22 người có 3 chữ, 11 người (đều là nữ) có 4 chữ nhờ thêm một tên đệm thứ hai. Tên không trùng nhau. Tên là tổ hợp ngẫu nhiên, **không** phải tên người có thật | `Lê Thị Hương`, `Nguyễn Thị Ngọc Ánh` |
+| `gender` | `M`/`F`, phân bố gần đều (17 nam, 16 nữ); khớp với tên đệm ở trên | `M` |
+| `date_of_birth` + `dob_precision` | Năm sinh từ 1947 đến 2015 (có đủ người cao tuổi, người trẻ và trẻ em: id 14 sinh 2008, id 17 sinh 2015, id 22 sinh 2012). 27/33 người có `DAY` (ngày sinh đủ). **Phần không biết thì điền `01`**: `YEAR` lưu `<năm>-01-01`, `MONTH` lưu `<năm>-<tháng>-01`. Giá trị lưu vì thế **không** phải ngày sinh thật, tuổi chỉ tính qua `AgeCalculator` (hiển thị `1958`, `06/1975`, `~68`). Không ngày sinh: `date_of_birth = NULL`, `dob_precision` giữ mặc định `DAY` | id 2 `1958-01-01`/`YEAR`; id 3 `1975-06-01`/`MONTH`; id 5 `NULL`/`DAY` |
+| `social_insurance_no` | **15 ký tự = 2 chữ cái + 1 chữ số + 2 chữ số + 10 chữ số.** 2 chữ cái là nhóm đối tượng (`HT`, `GD`, `HC`, `DN`, `CN`); 1 chữ số là mức hưởng (2, 3 hoặc 4); **2 chữ số tiếp theo là mã tỉnh/thành đúng với `address`** (đã đối chiếu cả 29 dòng có BHXH: `01` Hà Nội, `79` TP.HCM, `48` Đà Nẵng, `31` Hải Phòng, `92` Cần Thơ, `38` Thanh Hóa, `30` Hải Dương, `56` Khánh Hòa, `46` Huế, `75` Đồng Nai, `74` Bình Dương, `40` Nghệ An); 10 chữ số cuối ngẫu nhiên. Cố ý **để trống** cho một số người: id 4, 5, 25, 30 | `HT4011213593422` (`HT` · `4` · `01` Hà Nội · 10 số) |
+| `phone` | 10 chữ số, bắt đầu `0`, đầu số di động Việt Nam hợp lệ: `03x`, `07x`, `08x`, `09x`, rải đều nhiều đầu số (20 đầu số khác nhau cho 32 số). Để trống ở id 5 | `0335356056` |
+| `address` | Một dòng, **địa danh có thật nhưng số nhà/ngõ/căn hộ là bịa**. Nhiều kiểu để giao diện thử độ dài khác nhau: `Số N đường X, phường Y, quận Z, <thành phố>`; có `ngõ`/`phố`; số nhà dạng `215/9`; chung cư (`Căn hộ B1205, chung cư …`); nông thôn (`Xóm 3, xã …, huyện …`; `Tổ 7`; `Khối 5`). Trải đều Hà Nội, TP.HCM, Đà Nẵng, Hải Phòng, Cần Thơ, Huế và một số tỉnh. Để trống ở id 5 | `Số 8 đường Nguyễn Trãi, phường Thanh Xuân Trung, quận Thanh Xuân, Hà Nội` |
+| `created_at`, `created_by` | Mốc thời gian cố định, đo được từ 29/10/2026 đến 04/12/2026, **không** tăng đều theo `id` (ví dụ id 8 sớm hơn id 7); ngày seed sẽ "cũ" so với ngày demo thật, xem D12-02; `created_by = 'ktv'` cho cả 33 dòng | `2026-10-29 02:10:00`, `ktv` |
+
+**Dòng "đặc biệt" phải giữ.** Một số bệnh nhân không sinh ngẫu nhiên mà được **gán vai trò** để test case và tài liệu khác còn đúng (đầu `V13` ghi rõ). Không đổi các dòng này nếu không sửa luôn tài liệu/test tham chiếu:
+
+| `id` | Vai trò trong dữ liệu | Tham chiếu |
+|---|---|---|
+| 1 | Ngày sinh đủ ngày; khớp hoàn toàn với HIS | `his-orders.json` (`HISO2026110500007`) |
+| 2 | Chỉ có năm sinh; **lệch ngày sinh với HIS** (RIS `1958`, HIS `1952`) | known issue README 2.5, TC-08 |
+| 3 | Chỉ có tháng sinh; **lệch họ tên** với HIS | RC-01, TC-13 |
+| 4 | Không có BHXH; BHXH này lại **trùng với một người khác phía HIS** | RC-07 (case C) |
+| 5 | Không có ngày sinh, số điện thoại, địa chỉ (hồ sơ tối thiểu) | `AgeCalculator`, hiển thị `—` |
+| 7 | **Lệch giới tính** với HIS; có ca bị hủy | RC-12, TC-13 |
+| 9, 10 | Có ảnh DICOM thật trong Orthanc cục bộ (qua ca chụp `study.id` 10 và 11) | TC-12, TC-16 |
+| 31–33 | Ba bệnh nhân nội trú thêm sau (2026-12-05), mỗi người một giường chưa test nào dùng | IN-26 |
+
+**Quan hệ với các bảng khác** (chi tiết số lượng ở mục 3.2.1): mỗi bệnh nhân đi kèm một `imaging_order`, `clinical_snapshot` riêng; bệnh nhân nội trú có `bed_assignment` và mã buồng/giường theo `doc/17`; nội dung báo cáo và lâm sàng theo từng dịch vụ chụp. Hai "bệnh nhân HIS" `BN2609124`, `BN2609135` chỉ có trong `his-orders.json`, cố ý **không** có dòng `patient`.
+
+**Khi thêm bệnh nhân mới vào seed:**
+1. Thêm bằng file migration mới `V15__seed_…` (`V14` đã dùng; không sửa `V13`/`V14` đã vào main — `AGENTS.md` mục 7). Dùng `id` và `patient_code` nối tiếp dãy, không trùng. Cách nhanh nhất: sao `database/tools/gen_seed_patients.py`, đổi `RANDOM_SEED`, `COUNT`, tên file đầu ra (script đọc `V13` để không trùng, nên với V15 phải cho nó đọc thêm V14).
+2. Dùng đúng quy tắc ở bảng trên. Đừng để mã tỉnh trong BHXH lệch với địa chỉ.
+3. Sửa **cả ba nơi** (mục 3.2.1): migration, `Frontend/src/shared/api/mock/seed.ts`, và nếu bệnh nhân có phía HIS thì `Backend/src/main/resources/his-mock/his-orders.json`. Thêm tên bệnh nhân vào chỗ nào khác (ví dụ test) cũng phải là tên giả.
+4. Test backend **bỏ qua** các migration seed (`support.SchemaMigrationsAfterSeedConfig.SEED_VERSIONS`, hiện có `13`). Thêm một migration seed mới thì khai báo phiên bản của nó ở đó, nếu không test sẽ nạp cả dữ liệu seed.
+5. Cập nhật bảng số lượng ở mục 3.2.1, và kiểm tra các test hay tài liệu có đếm số bệnh nhân/ca chụp (chưa rà trong lần viết này).
+
+[LƯU Ý] **Mã bệnh nhân lúc chạy khác mã trong seed.** Bệnh nhân tạo qua giao diện được `PatientCodeGenerator` cấp mã `BN` + `yyMMdd` + 3 chữ số trong ngày (ví dụ `BN261205001`). Mã trong seed (`BN` + 7 chữ số, như `BN2608436`) **không** theo công thức đó. Hai kiểu cùng tồn tại được vì cột chỉ yêu cầu duy nhất, nhưng định dạng mã chưa chốt (`02-erd.md` mục 9, [CHƯA CHỐT]) nên chưa nên viết test giả định một định dạng duy nhất cho mọi bệnh nhân.
+
+**`V14` (50 bệnh nhân thêm ngày 2026-12-11) khác `V13` ở chỗ có script thật trong repo:** `database/tools/gen_seed_patients.py`, dùng đúng các quy tắc ở bảng trên (nên bảng trên vừa là suy ngược từ V13 vừa là đặc tả của script). Khác biệt có chủ ý của V14 so với V13: **cả 50 người đều đủ thông tin** (`dob_precision = DAY`, có BHXH, điện thoại, địa chỉ; không có dòng "hồ sơ tối thiểu"), 25 nam / 25 nữ, tuổi 3–88 (3 trẻ dưới 18, 20 người từ 60 tuổi trở lên; trẻ em dùng nhóm BHXH `GD`), địa chỉ nông thôn kết thúc bằng cấp tỉnh. Script dùng seed cố định (`RANDOM_SEED = 20261211`) và **V14 đã commit là nguồn sự thật** — chạy `python database/tools/gen_seed_patients.py --check` để biết file còn khớp script (thoát mã 1 nếu lệch). Chạy script không kèm `--check` sẽ **ghi đè V14** và in khối TypeScript cho `seed.ts`: chỉ làm khi cố ý, vì sửa V14 đã áp lên DB của người khác làm Flyway báo lệch checksum.
+
+[CHƯA CHỐT] Câu hỏi mở của mục này: **D12-06** ở mục 6.
 
 ---
 
@@ -271,6 +320,7 @@ Không cần sơ đồ mới cho tài liệu này (không có luồng mới ngo�
 | D12-03 | "Danh sách lệch dữ liệu" (bước 8 mục 4) — Frontend có kịp code trước tuần 8 không | 4 | Kịch bản demo — đã có phương án thay thế (xem cảnh báo dưới bảng mục 4) |
 | D12-04 | Có cần thêm migration `V9` để minh họa `CLINICIAN` xem được đúng chỉ định của mình (TC-20) **sau khi** backend code xong đề xuất D34, hay seed hiện tại (V8) đã đủ | 3.2.1 | Không chặn 8 tuần — chỉ chặn việc *chứng minh* D34 chạy được, không chặn việc code D34 |
 | D12-05 | Giữ nguyên đề xuất "không tiền tố TEST riêng" (mục 3.2.2) hay nhóm muốn đổi | 3.2.2 | Không chặn — chỉ là quy ước đặt mã |
+| D12-06 | Script sinh `V13` (đầu file ghi "sinh bằng script") **không có trong repo** — tìm lại được không. **Đã giải quyết một phần (2026-12-11):** `V14` có script `database/tools/gen_seed_patients.py` trong repo. Còn lại: nhóm có muốn nâng script thành một nguồn duy nhất cho cả `V…__seed_….sql`, `seed.ts` (hiện phải chép khối TypeScript sang tay) và `his-orders.json` không | 3.2.5 | Không chặn — quy tắc 3.2.5 cho V13 vẫn là suy ngược; dữ liệu mới vẫn phải chép tay sang `seed.ts` |
 
 ---
 

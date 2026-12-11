@@ -329,6 +329,9 @@ function UserEditorModal({
 }) {
   const isCreate = mode === 'CREATE'
   const toast = useToast()
+  const currentUser = useCurrentUser()
+  // Backend chặn admin tự đổi vai trò của chính mình (ADMIN_SELF_ROLE_CHANGE_FORBIDDEN).
+  const isSelfEdit = !isCreate && mode.id === currentUser.id
 
   const [username, setUsername] = useState(isCreate ? '' : mode.username)
   const [password, setPassword] = useState('')
@@ -348,8 +351,8 @@ function UserEditorModal({
     || (roles.includes('RADIOLOGIST') && roles.includes('APPROVER'))
 
   const submit = async () => {
-    if (isCreate && (!username.trim() || password.length < 6)) {
-      toast.error('Thiếu thông tin bắt buộc', ['Tên đăng nhập không được trống và mật khẩu tối thiểu 6 ký tự.'])
+    if (isCreate && (!username.trim() || password.length < 8)) {
+      toast.error('Thiếu thông tin bắt buộc', ['Tên đăng nhập không được trống và mật khẩu tối thiểu 8 ký tự.'])
       return
     }
     if (!fullName.trim() || roles.length === 0) {
@@ -455,11 +458,17 @@ function UserEditorModal({
 
         <div>
           <div className="mb-1.5 text-ink-3">Gán vai trò RBAC *</div>
+          {isSelfEdit && (
+            <div className="mb-1.5 text-[11px] text-ink-4">
+              Không thể tự đổi vai trò của chính bạn — nhờ quản trị viên khác thực hiện.
+            </div>
+          )}
           <div className="grid gap-2 sm:grid-cols-2">
             {ROLE_ORDER.map(role => (
               <div key={role} className="rounded-md border border-line bg-[#fafbfc] px-2.5 py-2">
                 <Checkbox
                   checked={roles.includes(role)}
+                  disabled={isSelfEdit}
                   onChange={checked => toggleRole(role, checked)}
                   label={(
                     <span>
@@ -501,8 +510,8 @@ function ResetPasswordModal({
   const [busy, setBusy] = useState(false)
 
   const submit = async () => {
-    if (newPassword.length < 6) {
-      toast.error('Mật khẩu chưa đạt chuẩn', ['Mật khẩu mới phải có tối thiểu 6 ký tự.'])
+    if (newPassword.length < 8) {
+      toast.error('Mật khẩu chưa đạt chuẩn', ['Mật khẩu mới phải có tối thiểu 8 ký tự.'])
       return
     }
     setBusy(true)

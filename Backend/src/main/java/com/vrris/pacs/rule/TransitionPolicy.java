@@ -15,7 +15,7 @@ import java.util.Set;
  * ApiException; việc thay đổi dữ liệu của từng bước vẫn nằm ở tầng service.
  *
  * Những điểm sau đã cài ở đây nhưng CHƯA được nhóm xác nhận: ADMIN giải phóng khóa ở T4,
- * ADMIN/APPROVER ở T9, ADMIN/TECHNICIAN ở T10, người duyệt phải khác người đọc (T6, T7),
+ * ADMIN/APPROVER ở T9 (T2 chỉ TECHNICIAN từ 2026-12-11), ADMIN/TECHNICIAN ở T10, người duyệt phải khác người đọc (T6, T7),
  * bắt buộc có technique và conclusion ở T5.
  */
 public final class TransitionPolicy {
@@ -75,8 +75,8 @@ public final class TransitionPolicy {
     }
 
     private static Optional<Violation> checkT2(Actor actor, StudyFacts study) {
-        if (!actor.has(UserRole.ADMIN) && !actor.has(UserRole.TECHNICIAN)) {
-            return forbidden("Chi TECHNICIAN va ADMIN duoc chuyen SCHEDULED -> UNREAD");
+        if (!actor.has(UserRole.TECHNICIAN)) {
+            return forbidden("Chi TECHNICIAN duoc chuyen SCHEDULED -> UNREAD");
         }
         if (!study.hasImage()) {
             return violation(Kind.UNPROCESSABLE, "STUDY_NO_DICOM_IMAGE",

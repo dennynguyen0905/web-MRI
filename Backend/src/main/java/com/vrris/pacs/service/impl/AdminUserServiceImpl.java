@@ -147,6 +147,13 @@ public class AdminUserServiceImpl implements AdminUserService {
                     "Khong the tu khoa tai khoan hoac tu go vai tro ADMIN cua chinh ban");
         }
 
+        // Admin khong duoc tu doi vai tro cua chinh minh (vd tu them RADIOLOGIST/APPROVER de lach D15).
+        if (caller.equalsIgnoreCase(user.getUsername()) && request.roles() != null
+                && !roleCodes(nextRoles).equals(roleCodes(user.getRoles()))) {
+            throw new ApiException(HttpStatus.CONFLICT, "ADMIN_SELF_ROLE_CHANGE_FORBIDDEN",
+                    "Khong the tu thay doi vai tro cua chinh ban; hay nho quan tri vien khac thuc hien");
+        }
+
         // Chan khoa hoac go vai tro ADMIN cua quan tri vien dang hoat dong cuoi cung trong he thong.
         if (currentlyAdmin && Boolean.TRUE.equals(user.getIsActive()) && (!nextActive || !nextAdmin)) {
             long activeAdmins = appUserDao.findAllOrdered().stream()
@@ -230,6 +237,10 @@ public class AdminUserServiceImpl implements AdminUserService {
             resolved.add(role);
         }
         return resolved;
+    }
+
+    private static Set<String> roleCodes(Set<Role> roles) {
+        return roles == null ? Set.of() : roles.stream().map(Role::getCode).collect(java.util.stream.Collectors.toSet());
     }
 
     private static boolean hasAdminRole(Set<Role> roles) {

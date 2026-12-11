@@ -116,7 +116,8 @@ public class PrintServiceImpl implements PrintService {
             }
             case DRUGS -> table = arrayTable(snapshotNode(ctx, "drugs"), List.of("ten", "so_luong", "don_vi"),
                     List.of("Ten thuoc/vat tu", "So luong", "Don vi"));
-            case SURGERY -> table = arrayTable(snapshotNode(ctx, "surgery"), List.of("ten"), List.of("Noi dung"));
+            case SURGERY -> table = arrayTable(snapshotNode(ctx, "surgery"), List.of("ten", "ngay", "ghi_chu"),
+                    List.of("Phau thuat/thu thuat", "Ngay thuc hien", "Ghi chu"));
         }
 
         String footer = "Nguoi in: %s · In luc %s · Ma ho so %s · Ma benh nhan %s".formatted(

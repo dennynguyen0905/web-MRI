@@ -286,6 +286,49 @@ class RbacIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("RBAC-16: ADMIN khong nhap lieu nghiep vu (benh nhan, chi dinh, T2, study_instance_uid) -> 403")
+    void rbac16_admin_khong_nhap_lieu_nghiep_vu_tra_403() throws Exception {
+        java.util.Map<String, Object> patient = new java.util.LinkedHashMap<>();
+        patient.put("full_name", "Benh Nhan Test RBAC");
+        patient.put("dob_precision", "DAY");
+        patient.put("gender", "M");
+        mockMvc.perform(post("/patients")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(patient)))
+                .andExpect(status().isForbidden());
+
+        java.util.Map<String, Object> study = new java.util.LinkedHashMap<>();
+        study.put("service_item_id", 1);
+        study.put("scheduled_at", "2026-11-10T08:00:00");
+        java.util.Map<String, Object> order = new java.util.LinkedHashMap<>();
+        order.put("patient_id", 1);
+        order.put("ordering_department_id", 1);
+        order.put("ordering_doctor_name", "BS Test");
+        order.put("patient_class", "OUTPATIENT");
+        order.put("studies", java.util.List.of(study));
+        mockMvc.perform(post("/imaging-orders")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(order)))
+                .andExpect(status().isForbidden());
+
+        Study scheduled = createStudy("ACC_RBAC_16", StudyStatus.SCHEDULED, "1.2.3.16", null, null);
+
+        mockMvc.perform(patch("/studies/" + scheduled.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"study_instance_uid\":\"1.2.3.99\"}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/studies/" + scheduled.getId() + "/transitions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new TransitionRequest(StudyStatus.UNREAD, null, null))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     @DisplayName("RBAC-06: ADMIN chuyen T7 (duyet) -> POST /studies/{id}/transitions tra 403")
     void rbac06_admin_chuyen_t7_duyet_tra_403() throws Exception {
         Study study = createStudy("ACC_RBAC_06", StudyStatus.APPROVING, "1.2.3.6", rad1User.getId(), approverUser.getId());

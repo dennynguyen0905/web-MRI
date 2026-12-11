@@ -56,7 +56,7 @@ Mật khẩu của cả 5 tài khoản đều là `123456`, chỉ dùng để de
 | `bscdha` | `RADIOLOGIST` |
 | `bsduyet` | `APPROVER` |
 
-33 bệnh nhân mẫu (mã `BN26…`, họ tên kiểu phổ biến ở Việt Nam, số điện thoại và số BHXH sinh ngẫu nhiên đúng định dạng — nạp bởi `V13`) là **dữ liệu hư cấu**. Tuyệt đối không nhập dữ liệu bệnh nhân thật vào database này (nguyên tắc bất biến của dự án).
+83 bệnh nhân mẫu (mã `BN26…`, họ tên kiểu phổ biến ở Việt Nam, số điện thoại và số BHXH sinh ngẫu nhiên đúng định dạng — nạp bởi `V13` — 33 người đầu — và `V14` — thêm 50 người) là **dữ liệu hư cấu**. Tuyệt đối không nhập dữ liệu bệnh nhân thật vào database này (nguyên tắc bất biến của dự án).
 
 ## Các bảng
 
@@ -68,6 +68,7 @@ Mật khẩu của cả 5 tài khoản đều là `123456`, chỉ dùng để de
 | `V4__workflow.sql` | `study_status_history`, `report` |
 | `V5__audit_and_conflict.sql` | `audit_log`, `identity_conflict` |
 | `V6__clinical_snapshot.sql` | `clinical_snapshot` |
+| `V15__clinical_snapshot_versioning.sql` | `clinical_snapshot_version` (mới); thêm cột `version_no`/`row_version`/`updated_at`/`updated_by` cho `clinical_snapshot` và ghi sẵn phiên bản 1 cho dữ liệu hiện có. **Là migration schema nên vẫn chạy trong test** (không thuộc `SEED_VERSIONS`) |
 | `V7__seed_demo_data.sql` | chỉ có dữ liệu giả, không tạo bảng |
 | `V8__rbac_and_demo_extras.sql` | chỉ bổ sung dữ liệu giả còn thiếu (tài khoản demo thứ hai, `his_order_id` khớp `his-mock/orders.json`, một ca `CANCELLED`) — không tạo bảng. Xem `doc/12-seed-data-va-kich-ban-demo.md` mục 3.2 |
 | `V9__optimistic_lock_and_daily_sequence.sql` | thêm cột `row_version` (khóa lạc quan) cho `study`, `report`, `imaging_order`; tạo bảng `daily_sequence` sinh `accession_number`/`order_code` nguyên tử, khởi tạo từ dữ liệu đang có. Xem `doc/02-erd.md` mục 4.12. [NHÁP] Mới chạy trên MySQL 8.0.36 (Testcontainers), **chưa chạy trên MySQL 8.4.9 của `docker compose`** |
@@ -75,6 +76,7 @@ Mật khẩu của cả 5 tài khoản đều là `123456`, chỉ dùng để de
 | `V11__room_bed_catalog.sql` | `room`, `bed`, `bed_assignment` — danh mục buồng/giường, hai cờ `is_full`/`is_occupied`, ràng buộc `CHECK` quy tắc mã (`103`, `103.2`) và `UNIQUE` trên cột sinh `open_bed_id`/`open_patient_id` (một giường một bệnh nhân đang nằm). Xem `doc/17-quan-ly-buong-giuong.md` |
 | `V12__seed_room_bed.sql` | chỉ dữ liệu giả: 10 buồng (tầng 1 Cấp cứu, tầng 2 Nội, tầng 3 Ngoại), 40 giường, `UPDATE` hai chỉ định nội trú cũ từ `P101`/`3`, `P102`/`1` sang `201`/`201.3`, `202`/`202.1`, hai bản ghi `bed_assignment` mở. Bị bỏ qua trong test (`SchemaMigrationsAfterSeedConfig`) như V7/V8 |
 | `V13__reseed_vietnamese_demo_data.sql` | chỉ dữ liệu giả: **xóa sạch** bệnh nhân / chỉ định / ca chụp / báo cáo / lịch sử trạng thái / lệch HIS / snapshot lâm sàng / xếp giường của V7, V8, V12 rồi nạp lại 33 bệnh nhân hư cấu theo kiểu tên, số điện thoại, ngày sinh, hồ sơ lâm sàng thật hơn (36 ca chụp đủ 7 trạng thái, 10 bệnh nhân nội trú đang nằm giường). Không đụng tài khoản, khoa, máy, danh mục dịch vụ, danh mục buồng/giường và `audit_log`. Bị bỏ qua trong test (`SchemaMigrationsAfterSeedConfig.SEED_VERSIONS`). Nội dung khớp từng dòng với `Frontend/src/shared/api/mock/seed.ts` và `Backend/src/main/resources/his-mock/his-orders.json` |
+| `V14__seed_more_patients.sql` | chỉ dữ liệu giả: **thêm 50 bệnh nhân** (id 34-83, mã `BN2609275`…`BN2610651`), đủ thông tin (ngày sinh đủ ngày, BHXH, số điện thoại, địa chỉ). **Chỉ bảng `patient`** — chưa có chỉ định/ca chụp nên chưa hiện ở worklist; không đụng dữ liệu `V13`. Sinh bằng `tools/gen_seed_patients.py` (seed ngẫu nhiên cố định; `python tools/gen_seed_patients.py --check` kiểm file còn khớp script). Bị bỏ qua trong test (`SchemaMigrationsAfterSeedConfig`) như V7/V8/V12/V13. Quy tắc sinh: `doc/12` mục 3.2.5 |
 
 Ngoài 14 bảng trên (và `daily_sequence` từ V9, `room`/`bed`/`bed_assignment` từ V11), Flyway tự tạo thêm bảng `flyway_schema_history` để ghi nhớ đã chạy file nào. Đừng sửa bảng này.
 

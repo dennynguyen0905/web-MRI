@@ -294,9 +294,9 @@ public class StudyServiceImpl implements StudyService {
         AuditContext.recordPatientId(resolvePatientId(imagingOrderDao, study));
 
         String newUid = request.studyInstanceUid();
-        if (newUid != null && !hasAnyRole(currentAuth(), UserRole.ADMIN, UserRole.TECHNICIAN)) {
+        if (newUid != null && !hasAnyRole(currentAuth(), UserRole.TECHNICIAN)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
-                    "Chi TECHNICIAN va ADMIN duoc dat study_instance_uid");
+                    "Chi TECHNICIAN duoc dat study_instance_uid");
         }
         StudyStatus status = parseStoredStatus(study);
         if (NON_EDITABLE_STATUSES.contains(status)) {

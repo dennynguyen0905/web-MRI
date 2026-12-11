@@ -89,6 +89,13 @@ class TransitionPolicyTest {
     @Nested
     class T2 {
         @Test
+        void ADMIN_khong_duoc_chuyen_T2_chi_TECHNICIAN() {
+            assertViolation(TransitionPolicy.check(TransitionCode.T2, actor(ADMIN, UserRole.ADMIN),
+                            study(UID, null, null), null, null),
+                    TransitionPolicy.Kind.FORBIDDEN, "FORBIDDEN");
+        }
+
+        @Test
         void technician_chuyen_duoc_khi_da_co_uid() {
             assertAllowed(TransitionPolicy.check(TransitionCode.T2, actor(TECH, UserRole.TECHNICIAN),
                     study(UID, null, null), null, null));

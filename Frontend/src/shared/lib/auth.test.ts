@@ -15,13 +15,14 @@ const ROLES: RoleCode[] = ['ADMIN', 'CLINICIAN', 'TECHNICIAN', 'RADIOLOGIST', 'A
 
 /** Thứ tự cột: ADMIN · CLINICIAN · TECHNICIAN · RADIOLOGIST · APPROVER. */
 const MATRIX: Record<Permission, [boolean, boolean, boolean, boolean, boolean]> = {
-  'patient.create': [true, true, true, false, false],
-  'patient.update': [true, true, true, false, false],
-  'order.sync': [true, true, true, false, false],
+  'patient.create': [false, true, true, false, false],
+  'patient.update': [false, true, true, false, false],
+  'order.sync': [false, true, true, false, false],
   'clinical.view': [true, true, true, true, true],
+  'clinical.edit': [false, true, false, false, false],
   'report.write': [false, false, false, true, false],
   'report.approve': [false, false, false, false, true],
-  'study.markReceived': [true, false, true, false, false],
+  'study.markReceived': [false, false, true, false, false],
   'study.reopen': [true, false, false, false, true],
   'study.cancel': [true, false, true, false, false],
   'study.release': [true, false, false, false, false],
@@ -55,14 +56,14 @@ describe('ma trận quyền khớp doc/06b mục 1', () => {
   it('không có permission nào thiếu trong bảng đối chiếu', () => {
     // Nếu ai thêm permission mới vào auth.ts thì phải thêm cả vào bảng trên và vào tài liệu.
     const declared = Object.keys(MATRIX).length
-    expect(declared).toBe(18)
+    expect(declared).toBe(19)
   })
 })
 
 describe('bước chuyển trạng thái gắn đúng quyền (doc/06 mục 4)', () => {
   // Nguồn: doc/06-rbac-matrix.md mục 4, cột "được phép" rút về permission tương ứng.
   const EXPECTED: Record<string, { to: string; permission: Permission; roles: RoleCode[] }> = {
-    T2: { to: 'UNREAD', permission: 'study.markReceived', roles: ['ADMIN', 'TECHNICIAN'] },
+    T2: { to: 'UNREAD', permission: 'study.markReceived', roles: ['TECHNICIAN'] },
     T3: { to: 'READING', permission: 'report.write', roles: ['RADIOLOGIST'] },
     T4: { to: 'UNREAD', permission: 'report.write', roles: ['RADIOLOGIST'] },
     T5: { to: 'READ', permission: 'report.write', roles: ['RADIOLOGIST'] },

@@ -101,6 +101,7 @@ class StudyControllerTest extends AbstractIntegrationTest {
     private JdbcTemplate jdbcTemplate;
 
     private String adminToken;
+    private String technicianToken;
     private Long studyId;
     private Long patientId;
     private Long orderId;
@@ -111,6 +112,7 @@ class StudyControllerTest extends AbstractIntegrationTest {
     @BeforeEach
     void seed() {
         adminToken = jwtService.generateToken("admin", List.of("ADMIN"));
+        technicianToken = jwtService.generateToken("ktv", List.of("TECHNICIAN"));
 
         patientId = savePatient("TEST0001", "Benh nhan TEST0001").getId();
         departmentId = saveDepartment("K01", null).getId();
@@ -716,7 +718,7 @@ class StudyControllerTest extends AbstractIntegrationTest {
         String tooLong = "1." + "2".repeat(63);
         for (String bad : List.of("", "abc", "1..2", "1.2.", tooLong)) {
             mockMvc.perform(patch("/studies/" + studyId)
-                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(java.util.Map.of("study_instance_uid", bad))))
                     .andExpect(status().isBadRequest())
@@ -729,7 +731,7 @@ class StudyControllerTest extends AbstractIntegrationTest {
         saveStudyWithUid("2026103100002", orderId, serviceItemId, StudyStatus.UNREAD, "1.2.840.10008.999");
 
         mockMvc.perform(patch("/studies/" + studyId)
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"study_instance_uid\":\"1.2.840.10008.999\"}"))
                 .andExpect(status().isConflict())
@@ -741,7 +743,7 @@ class StudyControllerTest extends AbstractIntegrationTest {
         Study study = saveStudyWithUid("2026103100002", orderId, serviceItemId, StudyStatus.SCHEDULED, "1.2.840.10008.777");
 
         mockMvc.perform(patch("/studies/" + study.getId())
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"study_instance_uid\":\"1.2.840.10008.777\"}"))
                 .andExpect(status().isOk());
@@ -753,7 +755,7 @@ class StudyControllerTest extends AbstractIntegrationTest {
             Study study = saveStudy("20261031000" + (finalStatus == StudyStatus.APPROVED ? "11" : "12"),
                     orderId, serviceItemId, deviceId, finalStatus, null, null);
             mockMvc.perform(patch("/studies/" + study.getId())
-                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"scheduled_at\":\"2026-11-20T08:00:00\"}"))
                     .andExpect(status().isConflict())
@@ -769,7 +771,7 @@ class StudyControllerTest extends AbstractIntegrationTest {
         String body = "{\"service_item_id\":" + serviceItemId + ",\"scheduled_at\":\"2026-11-20T08:00:00\"}";
 
         mockMvc.perform(post("/imaging-orders/" + orderId + "/studies")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().is2xxSuccessful())
@@ -777,7 +779,7 @@ class StudyControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.status").value("SCHEDULED"));
 
         mockMvc.perform(post("/imaging-orders/" + orderId + "/studies")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().is2xxSuccessful())

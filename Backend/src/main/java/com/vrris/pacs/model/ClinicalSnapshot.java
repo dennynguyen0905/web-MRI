@@ -9,6 +9,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.time.LocalDateTime;
 
@@ -39,6 +40,22 @@ public class ClinicalSnapshot {
     @Column(name = "source", nullable = false)
     @Enumerated(EnumType.STRING)
     private SnapshotSource source;
+
+    /** Số phiên bản hiện hành (bắt đầu 1, +1 mỗi lần sửa); khớp một dòng trong clinical_snapshot_version. */
+    @Column(name = "version_no", nullable = false)
+    private int versionNo = 1;
+
+    /** Khóa lạc quan: hai lần sửa đồng thời không cùng ghi được lên một bản ghi. */
+    @Version
+    @Column(name = "row_version", nullable = false)
+    private Long rowVersion;
+
+    /** Lần sửa gần nhất trong RIS; null nếu chưa ai sửa. */
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+
+    @Column(name = "updated_by")
+    private String updatedBy;
 
     public Long getId() {
         return id;
@@ -78,5 +95,33 @@ public class ClinicalSnapshot {
 
     public void setSource(SnapshotSource source) {
         this.source = source;
+    }
+
+    public int getVersionNo() {
+        return versionNo;
+    }
+
+    public void setVersionNo(int versionNo) {
+        this.versionNo = versionNo;
+    }
+
+    public Long getRowVersion() {
+        return rowVersion;
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(LocalDateTime updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    public String getUpdatedBy() {
+        return updatedBy;
+    }
+
+    public void setUpdatedBy(String updatedBy) {
+        this.updatedBy = updatedBy;
     }
 }
