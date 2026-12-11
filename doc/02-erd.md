@@ -418,6 +418,8 @@ Các file này đã được viết thật ở `database/migrations/` (chạy b�
 | V8–V10 | Bổ sung dữ liệu giả/RBAC, khóa lạc quan + `daily_sequence`, chuẩn hóa `audit_log.entity_type` (xem `database/README.md`) |
 | V11__room_bed_catalog.sql | room, bed, bed_assignment (mục 4.13) |
 | V12__seed_room_bed.sql | Dữ liệu giả: 10 buồng, 40 giường, đổi mã `room`/`bed` của 2 chỉ định nội trú cũ, 2 bản ghi nằm giường |
+| V13__reseed_vietnamese_demo_data.sql | Dữ liệu giả: xóa và nạp lại toàn bộ dữ liệu nghiệp vụ demo (33 bệnh nhân, 36 ca chụp…) — xem `12-seed-data-va-kich-ban-demo.md` mục 3.2.1 |
+| V14__seed_more_patients.sql | Dữ liệu giả: thêm 50 bệnh nhân (id 34-83), chỉ bảng `patient` — xem `12-seed-data-va-kich-ban-demo.md` mục 3.2.5 |
 
 ## 8. Ngoài phạm vi ERD này
 

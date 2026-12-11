@@ -1,0 +1,62 @@
+-- V14: THÊM 50 BỆNH NHÂN GIẢ (2026-12-11). TOÀN BỘ LÀ DỮ LIỆU HƯ CẤU.
+--   * Họ tên là tổ hợp ngẫu nhiên; số điện thoại, số BHXH, mã bệnh nhân do máy sinh ngẫu nhiên đúng định dạng;
+--     số nhà là bịa. KHÔNG thuộc người thật nào (README mục 0, AGENTS.md mục 3).
+--   * id 34-83, mã BN nối tiếp dãy của V13 (sau BN2609216). Đủ thông tin:
+--     ngày sinh đủ ngày (dob_precision = DAY), BHXH, số điện thoại, địa chỉ đều có giá trị.
+--   * CHỈ thêm bảng patient — chưa có chỉ định / ca chụp nên chưa hiện ở worklist. Không đụng bảng nào khác,
+--     không đụng dữ liệu V13.
+--   * Sinh bằng database/tools/gen_seed_patients.py (seed ngẫu nhiên cố định) — chạy lại với `--check` để
+--     kiểm file này còn khớp script. Phải khớp với Frontend/src/shared/api/mock/seed.ts (PATIENTS).
+--   * Test backend KHÔNG chạy file này (support.SchemaMigrationsAfterSeedConfig.SEED_VERSIONS có 14).
+
+INSERT INTO patient (id, patient_code, full_name, date_of_birth, dob_precision, gender, social_insurance_no, phone, address, created_at, updated_at, created_by) VALUES
+    (34, 'BN2609275', 'Tô Văn Kiên', '1985-08-13', 'DAY', 'M', 'HC3017307935712', '0915091566', 'Số 50 ngõ 226 đường Cầu Giấy, phường Quan Hoa, quận Cầu Giấy, Hà Nội', '2026-12-06 08:50:00', '2026-12-06 08:50:00', 'ktv'),
+    (35, 'BN2609330', 'Hoàng Minh Tài', '2000-07-21', 'DAY', 'M', 'CN4402096070578', '0383682903', 'Xóm 2, xã Nghi Phong, huyện Nghi Lộc, tỉnh Nghệ An', '2026-12-06 09:20:00', '2026-12-06 09:20:00', 'ktv'),
+    (36, 'BN2609351', 'Vũ Thị Lan', '1967-01-27', 'DAY', 'F', 'CN3017845612970', '0989881985', 'Số 71 đường Khuất Duy Tiến, phường Nhân Chính, quận Thanh Xuân, Hà Nội', '2026-12-06 13:10:00', '2026-12-06 13:10:00', 'ktv'),
+    (37, 'BN2609400', 'Võ Thị Diệu Nhung', '1944-11-03', 'DAY', 'F', 'HT3310023175154', '0399618895', 'Số 130 đường Nguyễn Văn Linh, phường Niệm Nghĩa, quận Lê Chân, Hải Phòng', '2026-12-06 18:10:00', '2026-12-06 18:10:00', 'ktv'),
+    (38, 'BN2609411', 'Ngô Thị Thủy', '1967-03-18', 'DAY', 'F', 'DN4794184958676', '0915461365', 'Số 48 ngõ 38 đường Lê Quang Định, phường 14, quận Bình Thạnh, TP. Hồ Chí Minh', '2026-12-06 21:10:00', '2026-12-06 21:10:00', 'ktv'),
+    (39, 'BN2609449', 'Nguyễn Thị Nhi', '1972-03-14', 'DAY', 'F', 'DN3753393929284', '0965481384', 'Số 124 đường Nguyễn Ái Quốc, phường Trảng Dài, thành phố Biên Hòa, tỉnh Đồng Nai', '2026-12-06 21:10:00', '2026-12-06 21:10:00', 'ktv'),
+    (40, 'BN2609489', 'Lê Anh Tâm', '1964-12-31', 'DAY', 'M', 'DN2409253909844', '0386126186', '52/1 đường Quang Trung, phường Quang Trung, thành phố Vinh, tỉnh Nghệ An', '2026-12-06 23:10:00', '2026-12-06 23:10:00', 'ktv'),
+    (41, 'BN2609523', 'Phạm Đức Khoa', '1999-06-22', 'DAY', 'M', 'HT4319167822564', '0791036000', 'Số 60 ngõ 5 đường Nguyễn Văn Linh, phường Niệm Nghĩa, quận Lê Chân, Hải Phòng', '2026-12-06 23:40:00', '2026-12-06 23:40:00', 'ktv'),
+    (42, 'BN2609530', 'Lê Xuân Quân', '1998-06-23', 'DAY', 'M', 'GD4300957838217', '0762168779', '249/28 đường Quang Trung, phường Quang Trung, thành phố Hải Dương, tỉnh Hải Dương', '2026-12-07 10:00:00', '2026-12-07 10:00:00', 'ktv'),
+    (43, 'BN2609560', 'Dương Văn Lộc', '1976-05-02', 'DAY', 'M', 'GD3483321452786', '0374325240', 'Số 2 ngõ 213 đường Hoàng Diệu, phường Hải Châu 1, quận Hải Châu, Đà Nẵng', '2026-12-07 12:10:00', '2026-12-07 12:10:00', 'ktv'),
+    (44, 'BN2609563', 'Phan Văn Khoa', '1938-09-23', 'DAY', 'M', 'HT3798586728139', '0376405374', 'Số 224 đường Tô Hiến Thành, phường 15, quận 10, TP. Hồ Chí Minh', '2026-12-07 16:00:00', '2026-12-07 16:00:00', 'ktv'),
+    (45, 'BN2609597', 'Nguyễn Thị Bích Châu', '1975-01-25', 'DAY', 'F', 'CN3017576914749', '0792788647', 'Số 30 đường Hoàng Hoa Thám, phường Vĩnh Phúc, quận Ba Đình, Hà Nội', '2026-12-07 17:20:00', '2026-12-07 17:20:00', 'ktv'),
+    (46, 'BN2609625', 'Tô Thanh Thành', '1978-07-07', 'DAY', 'M', 'DN3484339291792', '0812379298', 'Số 298 đường Hoàng Diệu, phường Hải Châu 1, quận Hải Châu, Đà Nẵng', '2026-12-07 18:40:00', '2026-12-07 18:40:00', 'ktv'),
+    (47, 'BN2609644', 'Nguyễn Ngọc Toàn', '2000-07-18', 'DAY', 'M', 'GD2757688045633', '0774989747', '127/21 đường Đồng Khởi, phường Tân Phong, thành phố Biên Hòa, tỉnh Đồng Nai', '2026-12-07 21:10:00', '2026-12-07 21:10:00', 'ktv'),
+    (48, 'BN2609647', 'Trần Minh Sơn', '2009-10-04', 'DAY', 'M', 'GD2791638825437', '0865825017', 'Số 37 ngõ 36 đường Tô Hiến Thành, phường 15, quận 10, TP. Hồ Chí Minh', '2026-12-07 21:30:00', '2026-12-07 21:30:00', 'ktv'),
+    (49, 'BN2609650', 'Trần Thị Bích Xuân', '1992-04-14', 'DAY', 'F', 'HC4315053316360', '0382064927', 'Số 39 đường Hoàng Văn Thụ, phường Minh Khai, quận Hồng Bàng, Hải Phòng', '2026-12-07 22:20:00', '2026-12-07 22:20:00', 'ktv'),
+    (50, 'BN2609701', 'Nguyễn Quốc Nam', '2016-08-02', 'DAY', 'M', 'GD2793063235312', '0787244157', '119/25 đường Lê Văn Sỹ, phường 14, quận 3, TP. Hồ Chí Minh', '2026-12-07 22:40:00', '2026-12-07 22:40:00', 'ktv'),
+    (51, 'BN2609759', 'Vũ Thị Cẩm Nhung', '1967-02-21', 'DAY', 'F', 'CN3012537587790', '0888553751', 'Xóm 9, xã Tiền Phong, huyện Thường Tín, Hà Nội', '2026-12-07 23:10:00', '2026-12-07 23:10:00', 'ktv'),
+    (52, 'BN2609766', 'Trần Hữu Đông', '1940-05-11', 'DAY', 'M', 'HT3791472242603', '0707551661', 'Số 7 ngõ 87 đường Hoàng Văn Thụ, phường 4, quận Tân Bình, TP. Hồ Chí Minh', '2026-12-08 00:30:00', '2026-12-08 00:30:00', 'ktv'),
+    (53, 'BN2609806', 'Lê Thị Diệp', '1940-12-04', 'DAY', 'F', 'HT2019524271029', '0860519803', 'Căn hộ A1612, chung cư Hapulico Complex, đường Nguyễn Huy Tưởng, phường Thanh Xuân Trung, quận Thanh Xuân, Hà Nội', '2026-12-08 00:40:00', '2026-12-08 00:40:00', 'ktv'),
+    (54, 'BN2609815', 'Huỳnh Văn Dũng', '1972-12-02', 'DAY', 'M', 'HT3317192637763', '0330732086', 'Số 149 đường Lạch Tray, phường Lạch Tray, quận Ngô Quyền, Hải Phòng', '2026-12-08 01:30:00', '2026-12-08 01:30:00', 'ktv'),
+    (55, 'BN2609868', 'Nguyễn Thị Tâm', '1946-03-30', 'DAY', 'F', 'HT3017623286420', '0887927467', 'Xóm 3, xã Tiền Phong, huyện Thường Tín, Hà Nội', '2026-12-08 03:10:00', '2026-12-08 03:10:00', 'ktv'),
+    (56, 'BN2609903', 'Lương Xuân Quân', '1952-12-12', 'DAY', 'M', 'HT3382518963160', '0371033174', 'Số 9 ngõ 174 đường Quang Trung, phường Ngọc Trạo, thành phố Thanh Hóa, tỉnh Thanh Hóa', '2026-12-08 06:00:00', '2026-12-08 06:00:00', 'ktv'),
+    (57, 'BN2609916', 'Lê Thị Hoài Anh', '1974-11-08', 'DAY', 'F', 'HC4486271364391', '0379446241', 'Số 280 đường Nguyễn Văn Linh, phường Nam Dương, quận Hải Châu, Đà Nẵng', '2026-12-08 07:40:00', '2026-12-08 07:40:00', 'ktv'),
+    (58, 'BN2609917', 'Nguyễn Thị Mỹ Trinh', '1977-02-21', 'DAY', 'F', 'HT3792907134329', '0985851664', '161/1 đường Lê Văn Sỹ, phường 14, quận 3, TP. Hồ Chí Minh', '2026-12-08 07:50:00', '2026-12-08 07:50:00', 'ktv'),
+    (59, 'BN2609919', 'Lê Quang Quân', '1973-07-24', 'DAY', 'M', 'HC4928561168059', '0912637878', 'Số 287 đường 30 Tháng 4, phường Xuân Khánh, quận Ninh Kiều, Cần Thơ', '2026-12-08 08:00:00', '2026-12-08 08:00:00', 'ktv'),
+    (60, 'BN2609955', 'Trần Văn Quân', '1984-09-16', 'DAY', 'M', 'HC3468164244452', '0322348795', 'Số 143 đường Phan Chu Trinh, phường Phú Hội, thành phố Huế', '2026-12-08 10:50:00', '2026-12-08 10:50:00', 'ktv'),
+    (61, 'BN2610009', 'Hoàng Thị Nhi', '1967-09-04', 'DAY', 'F', 'DN3791085824134', '0778254922', 'Căn hộ B1402, chung cư Sunrise City, đường Nguyễn Hữu Thọ, phường Tân Hưng, quận 7, TP. Hồ Chí Minh', '2026-12-08 11:00:00', '2026-12-08 11:00:00', 'ktv'),
+    (62, 'BN2610023', 'Lê Văn Khánh', '1956-01-24', 'DAY', 'M', 'HC2483255712870', '0881558505', 'Số 237 đường Nguyễn Văn Linh, phường Nam Dương, quận Hải Châu, Đà Nẵng', '2026-12-08 12:30:00', '2026-12-08 12:30:00', 'ktv'),
+    (63, 'BN2610046', 'Trần Thị Diễm Hạnh', '1957-04-16', 'DAY', 'F', 'DN4016825671962', '0389141200', 'Số 137 đường Lạc Long Quân, phường Nghĩa Đô, quận Cầu Giấy, Hà Nội', '2026-12-08 15:30:00', '2026-12-08 15:30:00', 'ktv'),
+    (64, 'BN2610055', 'Phạm Minh Kiên', '1942-12-22', 'DAY', 'M', 'HT2315028645953', '0373652521', '107/4 đường Lạch Tray, phường Lạch Tray, quận Ngô Quyền, Hải Phòng', '2026-12-08 17:10:00', '2026-12-08 17:10:00', 'ktv'),
+    (65, 'BN2610084', 'Nguyễn Minh Tuấn', '2008-09-21', 'DAY', 'M', 'DN4403722451590', '0337381058', 'Số 33 ngõ 62 đường Quang Trung, phường Quang Trung, thành phố Vinh, tỉnh Nghệ An', '2026-12-08 17:40:00', '2026-12-08 17:40:00', 'ktv'),
+    (66, 'BN2610115', 'Phan Thị Uyên', '1987-12-11', 'DAY', 'F', 'HT4793658137317', '0864795447', 'Căn hộ A0804, chung cư Sunrise City, đường Nguyễn Hữu Thọ, phường Tân Hưng, quận 7, TP. Hồ Chí Minh', '2026-12-08 20:20:00', '2026-12-08 20:20:00', 'ktv'),
+    (67, 'BN2610155', 'Ngô Thị Lệ', '1956-09-21', 'DAY', 'F', 'HT4406098335953', '0895159204', '133/4 đường Nguyễn Sỹ Sách, phường Hưng Dũng, thành phố Vinh, tỉnh Nghệ An', '2026-12-09 03:30:00', '2026-12-09 03:30:00', 'ktv'),
+    (68, 'BN2610176', 'Võ Văn Kiên', '1960-02-12', 'DAY', 'M', 'HT3315914593024', '0931799967', 'Số 14 ngõ 190 đường Nguyễn Văn Linh, phường Niệm Nghĩa, quận Lê Chân, Hải Phòng', '2026-12-09 03:50:00', '2026-12-09 03:50:00', 'ktv'),
+    (69, 'BN2610183', 'Nguyễn Thị Ngọc Mai', '1939-02-09', 'DAY', 'F', 'HT3011837129635', '0979189037', 'Số 46 đường Cầu Giấy, phường Quan Hoa, quận Cầu Giấy, Hà Nội', '2026-12-09 05:40:00', '2026-12-09 05:40:00', 'ktv'),
+    (70, 'BN2610229', 'Nguyễn Thị Hoa', '1979-05-01', 'DAY', 'F', 'HC4794314197840', '0823530007', 'Số 184 đường Lý Thường Kiệt, phường 7, quận Tân Bình, TP. Hồ Chí Minh', '2026-12-09 05:50:00', '2026-12-09 05:50:00', 'ktv'),
+    (71, 'BN2610245', 'Lý Thị Bích Nga', '2023-06-23', 'DAY', 'F', 'GD4792511482385', '0919077778', 'Số 55 đường Cách Mạng Tháng Tám, phường 10, quận 3, TP. Hồ Chí Minh', '2026-12-09 08:30:00', '2026-12-09 08:30:00', 'ktv'),
+    (72, 'BN2610280', 'Nguyễn Thị Uyên', '1945-01-04', 'DAY', 'F', 'HT4749437203157', '0399056064', 'Số 234 đường 30 Tháng 4, phường Chánh Nghĩa, thành phố Thủ Dầu Một, tỉnh Bình Dương', '2026-12-09 13:10:00', '2026-12-09 13:10:00', 'ktv'),
+    (73, 'BN2610306', 'Hoàng Thị Thảo', '1993-01-03', 'DAY', 'F', 'DN2011916597062', '0912039905', 'Số 240 đường Minh Khai, phường Minh Khai, quận Hai Bà Trưng, Hà Nội', '2026-12-09 14:50:00', '2026-12-09 14:50:00', 'ktv'),
+    (74, 'BN2610317', 'Nguyễn Văn Quân', '1950-10-20', 'DAY', 'M', 'HT4014496346137', '0909915145', 'Số 111 đường Hoàng Hoa Thám, phường Vĩnh Phúc, quận Ba Đình, Hà Nội', '2026-12-09 15:20:00', '2026-12-09 15:20:00', 'ktv'),
+    (75, 'BN2610371', 'Huỳnh Văn Khoa', '1955-06-20', 'DAY', 'M', 'HT4017306181292', '0847992595', '123/29 đường Quang Trung, phường Quang Trung, quận Hà Đông, Hà Nội', '2026-12-09 18:00:00', '2026-12-09 18:00:00', 'ktv'),
+    (76, 'BN2610410', 'Nguyễn Thị Minh Nga', '1945-01-05', 'DAY', 'F', 'HT4796707868174', '0797348851', 'Số 42 đường Cách Mạng Tháng Tám, phường 10, quận 3, TP. Hồ Chí Minh', '2026-12-09 18:10:00', '2026-12-09 18:10:00', 'ktv'),
+    (77, 'BN2610421', 'Phan Thị Phương Linh', '1949-11-03', 'DAY', 'F', 'HT2011028128888', '0995042760', 'Số 119 đường Xuân Thủy, phường Dịch Vọng Hậu, quận Cầu Giấy, Hà Nội', '2026-12-10 00:30:00', '2026-12-10 00:30:00', 'ktv'),
+    (78, 'BN2610445', 'Trần Thị Diễm Dung', '2008-08-12', 'DAY', 'F', 'CN4792490338083', '0813673718', 'Căn hộ A1210, chung cư Sunrise City, đường Nguyễn Hữu Thọ, phường Tân Hưng, quận 7, TP. Hồ Chí Minh', '2026-12-10 00:40:00', '2026-12-10 00:40:00', 'ktv'),
+    (79, 'BN2610497', 'Hoàng Thị Tuyết Trang', '1980-03-17', 'DAY', 'F', 'HT2407397555825', '0363149560', 'Số 314 đường Lê Mao, phường Lê Mao, thành phố Vinh, tỉnh Nghệ An', '2026-12-10 02:20:00', '2026-12-10 02:20:00', 'ktv'),
+    (80, 'BN2610533', 'Phạm Thanh Trung', '1978-03-17', 'DAY', 'M', 'GD4798304678314', '0376963847', 'Căn hộ B2302, chung cư Sunrise City, đường Nguyễn Hữu Thọ, phường Tân Hưng, quận 7, TP. Hồ Chí Minh', '2026-12-10 06:40:00', '2026-12-10 06:40:00', 'ktv'),
+    (81, 'BN2610555', 'Vũ Văn Cường', '1950-02-07', 'DAY', 'M', 'HT4014907307024', '0376143599', 'Số 42 đường Trần Duy Hưng, phường Trung Hòa, quận Cầu Giấy, Hà Nội', '2026-12-10 08:40:00', '2026-12-10 08:40:00', 'ktv'),
+    (82, 'BN2610615', 'Thái Văn Long', '1978-04-27', 'DAY', 'M', 'CN3400308736953', '0917187557', 'Xóm 5, xã Nghi Phong, huyện Nghi Lộc, tỉnh Nghệ An', '2026-12-10 10:30:00', '2026-12-10 10:30:00', 'ktv'),
+    (83, 'BN2610651', 'Nguyễn Thị Khánh Quyên', '1942-04-30', 'DAY', 'F', 'HT2791074167848', '0363467268', 'Số 264 đường Nguyễn Văn Linh, phường Tân Phong, quận 7, TP. Hồ Chí Minh', '2026-12-10 15:20:00', '2026-12-10 15:20:00', 'ktv');
