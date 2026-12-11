@@ -1,7 +1,11 @@
 package com.vrris.pacs.enums;
 
-/** Dữ liệu lâm sàng được nạp sẵn (seed) hay lấy từ HIS (cột clinical_snapshot.source). */
+/**
+ * Nguồn của dữ liệu lâm sàng (cột clinical_snapshot.source): nạp sẵn (seed), lấy từ HIS, hoặc có người nhập/sửa
+ * trong RIS (MANUAL, từ V15).
+ */
 public enum SnapshotSource {
     SEED,
-    HIS
+    HIS,
+    MANUAL
 }

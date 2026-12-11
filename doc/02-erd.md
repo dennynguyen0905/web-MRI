@@ -280,7 +280,8 @@ erDiagram
 | device | Máy chụp | ae_title để trống trong 8 tuần, dùng khi làm MWL |
 | department | Khoa / nhóm, tự tham chiếu | Dựng cây lọc khoa → nhóm → máy ở README 3.2 |
 | identity_conflict | Log lệch dữ liệu HIS ↔ RIS | Bắt buộc theo README 2.5 |
-| clinical_snapshot | Dữ liệu lâm sàng từ HIS, lưu nguyên khối JSON | Xem mục 5 |
+| clinical_snapshot | Dữ liệu lâm sàng (từ HIS hoặc nhập tay trong RIS), lưu nguyên khối JSON; thêm `version_no`, `row_version`, `updated_at`, `updated_by` từ V15 | Xem mục 5 |
+| clinical_snapshot_version | Lịch sử phiên bản của `clinical_snapshot`: mỗi lần sửa một dòng chứa toàn bộ payload (thêm 2026-12-11, V15) | Mục 5; UNIQUE(`snapshot_id`, `version_no`) |
 | app_user / role / user_role | Người dùng & vai trò | 5 vai trò theo README mục 5 |
 | audit_log | Nhật ký truy vết | Append-only, không UPDATE/DELETE |
 | room / bed / bed_assignment | Danh mục buồng, giường và lịch sử nằm giường (thêm 2026-12-04) | Mục 4.13, `17-quan-ly-buong-giuong.md` |
@@ -386,6 +387,8 @@ Hai điều này không làm bây giờ nhưng đã biết trước: his_message
 
 5 tab ở README 3.3 (sinh hiệu, xét nghiệm, chẩn đoán chức năng, đơn thuốc/vật tư, phẫu thuật thủ thuật) là dữ liệu của HIS, RIS chỉ đọc và hiển thị. Mô hình hóa đầy đủ sẽ tốn khoảng 15 bảng, không bảng nào RIS được quyền ghi, và gần như chắc chắn sai so với cấu trúc HIS thật.
 
+**Sửa và lịch sử phiên bản (V15, 2026-12-11).** Đoạn trên đúng cho dữ liệu HIS, nhưng RIS nay cho phép bác sĩ chỉ định **nhập tay** tab 1, 2, 4, 5 (`01-scope.md` mục 3.3). Mô hình: `clinical_snapshot` giữ **bản hiện hành** (`version_no` bắt đầu 1, `+1` mỗi lần sửa; `row_version` là khóa lạc quan Hibernate `@Version` cùng quy ước V9; `updated_at`/`updated_by` = lần sửa gần nhất, `NULL` nếu chưa ai sửa; `source` thêm `MANUAL`). Bảng `clinical_snapshot_version` giữ **mọi phiên bản** (`snapshot_id`, `version_no`, `payload` JSON đầy đủ, `source`, `edited_at`, `edited_by`, `change_note`; UNIQUE `(snapshot_id, version_no)`) — lưu cả payload thay vì diff cho đơn giản và khôi phục được ngay. Migration ghi sẵn bản gốc của mọi snapshot đang có thành phiên bản 1. Sửa lần đầu trên snapshot cũ chưa có dòng phiên bản thì server tự lưu bản gốc trước. Khôi phục = ghi nội dung phiên bản cũ thành phiên bản mới; phiên bản cũ không bao giờ bị sửa/xóa. Cấu trúc payload các phần sửa được: `overview` (object tên mục → nội dung), `labs` (`[{stt, ten, trang_thai}]`, `stt` do server đánh), `drugs` (`[{ten, so_luong, don_vi}]`), `surgery` (`[{ten, ngay?, ghi_chu?}]`); `functional` (tab 3) và khóa lạ trong payload được giữ nguyên khi sửa.
+
 Trong 8 tuần: lưu nguyên payload JSON theo order_id, render theo từng tab. Khi tích hợp HIS thật, nếu cần lọc/thống kê theo chỉ số lâm sàng thì mới bóc tách ra bảng riêng. Ghi vào nợ kỹ thuật ở tuần 8.
 
 ## 6. Chỉ mục đề xuất
@@ -419,6 +422,7 @@ Các file này đã được viết thật ở `database/migrations/` (chạy b�
 | V11__room_bed_catalog.sql | room, bed, bed_assignment (mục 4.13) |
 | V12__seed_room_bed.sql | Dữ liệu giả: 10 buồng, 40 giường, đổi mã `room`/`bed` của 2 chỉ định nội trú cũ, 2 bản ghi nằm giường |
 | V13__reseed_vietnamese_demo_data.sql | Dữ liệu giả: xóa và nạp lại toàn bộ dữ liệu nghiệp vụ demo (33 bệnh nhân, 36 ca chụp…) — xem `12-seed-data-va-kich-ban-demo.md` mục 3.2.1 |
+| V15__clinical_snapshot_versioning.sql | `clinical_snapshot` thêm `version_no`/`row_version`/`updated_at`/`updated_by`, `source` nới thành `SEED\|HIS\|MANUAL`; bảng mới `clinical_snapshot_version`; ghi sẵn bản gốc = phiên bản 1 (mục 5) |
 | V14__seed_more_patients.sql | Dữ liệu giả: thêm 50 bệnh nhân (id 34-83), chỉ bảng `patient` — xem `12-seed-data-va-kich-ban-demo.md` mục 3.2.5 |
 
 ## 8. Ngoài phạm vi ERD này

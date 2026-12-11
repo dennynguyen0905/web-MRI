@@ -68,6 +68,7 @@ Mật khẩu của cả 5 tài khoản đều là `123456`, chỉ dùng để de
 | `V4__workflow.sql` | `study_status_history`, `report` |
 | `V5__audit_and_conflict.sql` | `audit_log`, `identity_conflict` |
 | `V6__clinical_snapshot.sql` | `clinical_snapshot` |
+| `V15__clinical_snapshot_versioning.sql` | `clinical_snapshot_version` (mới); thêm cột `version_no`/`row_version`/`updated_at`/`updated_by` cho `clinical_snapshot` và ghi sẵn phiên bản 1 cho dữ liệu hiện có. **Là migration schema nên vẫn chạy trong test** (không thuộc `SEED_VERSIONS`) |
 | `V7__seed_demo_data.sql` | chỉ có dữ liệu giả, không tạo bảng |
 | `V8__rbac_and_demo_extras.sql` | chỉ bổ sung dữ liệu giả còn thiếu (tài khoản demo thứ hai, `his_order_id` khớp `his-mock/orders.json`, một ca `CANCELLED`) — không tạo bảng. Xem `doc/12-seed-data-va-kich-ban-demo.md` mục 3.2 |
 | `V9__optimistic_lock_and_daily_sequence.sql` | thêm cột `row_version` (khóa lạc quan) cho `study`, `report`, `imaging_order`; tạo bảng `daily_sequence` sinh `accession_number`/`order_code` nguyên tử, khởi tạo từ dữ liệu đang có. Xem `doc/02-erd.md` mục 4.12. [NHÁP] Mới chạy trên MySQL 8.0.36 (Testcontainers), **chưa chạy trên MySQL 8.4.9 của `docker compose`** |

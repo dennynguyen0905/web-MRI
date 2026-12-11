@@ -313,9 +313,9 @@ export function AdminOperationsSection({ initialTab = 'locks', allStudies, onCha
       {tab === 'scheduled' && (
         <div className="card overflow-hidden">
           <div className="border-b border-line bg-[#fafbfc] px-3.5 py-2.5">
-            <div className="text-[12.5px] font-semibold text-ink">Ca chờ chụp tồn đọng (SCHEDULED — Hủy ca T10 / Nhận ảnh T2)</div>
+            <div className="text-[12.5px] font-semibold text-ink">Ca chờ chụp tồn đọng (SCHEDULED — Hủy ca T10; T2 do KTV)</div>
             <div className="text-[11px] text-ink-4">
-              Chỉ được hủy (T10) đối với ca chưa phát sinh ảnh DICOM (study_instance_uid rỗng). Ca đã gắn ảnh chỉ có thể xác nhận nhận ảnh (T2).
+              Chỉ được hủy (T10) đối với ca chưa phát sinh ảnh DICOM (study_instance_uid rỗng). Ca đã gắn ảnh do KTV xác nhận nhận ảnh (T2); admin không thực hiện T2.
             </div>
           </div>
           <div className="overflow-x-auto">
@@ -350,19 +350,9 @@ export function AdminOperationsSection({ initialTab = 'locks', allStudies, onCha
                       </td>
                       <td className="px-3 py-2 text-right">
                         {hasImage ? (
-                          <Button
-                            variant="outline"
-                            onClick={() => openAction({
-                              row: r,
-                              toStatus: 'UNREAD',
-                              code: 'T2',
-                              title: `Xác nhận PACS đã nhận đủ ảnh (${r.study.accessionNumber})`,
-                              description: 'Chuyển ca sang hàng đợi UNREAD cho bác sĩ CĐHA tiếp nhận đọc.',
-                              requireReason: false,
-                            })}
-                          >
-                            Xác nhận nhận ảnh (T2)
-                          </Button>
+                          <span className="text-[11px] text-ink-4" title="T2 chỉ KTV thực hiện (doc/06 mục 4)">
+                            Chờ KTV xác nhận nhận ảnh (T2)
+                          </span>
                         ) : (
                           <Button
                             variant="danger"

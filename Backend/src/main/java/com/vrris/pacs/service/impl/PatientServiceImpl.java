@@ -153,7 +153,7 @@ public class PatientServiceImpl implements PatientService {
     public PatientResponse update(Long id, PatientUpdateRequest request) {
         Patient patient = findOrThrow(id);
 
-        if (!hasAnyAuthority(currentAuth(), UserRole.ADMIN.authority(), UserRole.TECHNICIAN.authority()) && hasIdentityFieldChange(patient, request)) {
+        if (!hasAnyAuthority(currentAuth(), UserRole.TECHNICIAN.authority()) && hasIdentityFieldChange(patient, request)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
                     "CLINICIAN khong duoc sua cac truong dinh danh benh nhan (D24)");
         }

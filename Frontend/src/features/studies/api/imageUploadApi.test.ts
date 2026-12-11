@@ -71,14 +71,14 @@ describe('POST /studies/{id}/images (mock)', () => {
   })
 
   it('tải thêm chuỗi vào ca đã có ảnh thì giữ nguyên UID cũ', async () => {
-    await loginAs(client, 'admin')
+    await loginAs(client, 'ktv')
     await upload(client, SCHEDULED_STUDY, formOf([dicomFile()], UID_IN_FILE))
     const second = await upload(client, SCHEDULED_STUDY, formOf([dicomFile('IM_0002.dcm')], 'uid-khac'))
     expect(second.study_instance_uid).toBe(UID_IN_FILE)
   })
 
-  it('vai trò không phải KTV/Admin bị 403', async () => {
-    for (const username of ['bslamsang', 'bscdha', 'bsduyet']) {
+  it('vai trò không phải KTV (kể cả ADMIN) bị 403', async () => {
+    for (const username of ['admin', 'bslamsang', 'bscdha', 'bsduyet']) {
       resetMockState()
       const c = createMockClient()
       await loginAs(c, username)

@@ -14,13 +14,14 @@ trò — không phải đọc lại toàn bộ `06-rbac-matrix.md` mỗi lần c
 
 | Permission | ADMIN | CLINICIAN | TECHNICIAN | RADIOLOGIST | APPROVER |
 |---|---|---|---|---|---|
-| `patient.create` | Có | Có | Có | — | — |
-| `patient.update` | Có | Có | Có | — | — |
-| `order.sync` | Có | Có | Có | — | — |
+| `patient.create` | — | Có | Có | — | — |
+| `patient.update` | — | Có | Có | — | — |
+| `order.sync` | — | Có | Có | — | — |
 | `clinical.view` | Có | Có | Có | Có | Có |
+| `clinical.edit` | — | Có | — | — | — |
 | `report.write` | — | — | — | Có | — |
 | `report.approve` | — | — | — | — | Có |
-| `study.markReceived` | Có | — | Có | — | — |
+| `study.markReceived` | — | — | Có | — | — |
 | `study.reopen` | Có | — | — | — | Có |
 | `study.cancel` **(mới)** | Có | — | Có | — | — |
 | `study.release` **(mới)** | Có | — | — | — | — |
@@ -32,6 +33,8 @@ trò — không phải đọc lại toàn bộ `06-rbac-matrix.md` mỗi lần c
 | `config.system` | Có | — | — | — | — |
 | `bed.assign` **(mới, `doc/17`)** | Có | Có | — | — | — |
 | `bed.release` **(mới, `doc/17`)** | Có | Có | — | — | — |
+
+**2026-12-11:** gỡ `patient.create`, `patient.update`, `order.sync`, `clinical.edit`, `study.markReceived` khỏi `ADMIN` — admin chỉ quản trị và xử lý ngoại lệ, không nhập dữ liệu nghiệp vụ (khớp backend `RestSupport`, `TransitionPolicy` T2).
 
 Đổi so với bản trước (T30): bỏ `report.write`/`report.approve` khỏi `ADMIN` (D15); thêm `APPROVER`
 vào `study.reopen` (D16); thêm 4 permission mới `study.cancel`, `study.release`,
@@ -51,7 +54,7 @@ Thêm (2026-12-04): `bed.assign`, `bed.release` cho ADMIN và CLINICIAN (`17-qua
 | `AddStudyModal` | `features/studies/components/AddStudyModal.tsx` | `bed.assign` (ô Buồng/Giường; mở hộp thoại qua nút đã gated `patient.create` ở `TopBar`/`PatientPanel`) | — | — | [OK] **Đã nối API 2026-11-12** — `POST /patients` (khi tick "Thêm mới bệnh nhân") rồi `POST /imaging-orders` kèm một ca chụp; xử lý 409 `PATIENT_DUPLICATE_CODE`/`PATIENT_SUSPECTED_DUPLICATE` và 400 `VALIDATION_ERROR` — **Buồng/Giường (2026-12-04):** dropdown Khoa → Buồng → Giường từ `GET /rooms`, `GET /rooms/{id}/beds`; khóa khi ngoại trú hoặc thiếu `bed.assign` (`doc/17` mục 5.1) |
 | `UpdateStudyModal` | `features/studies/components/UpdateStudyModal.tsx` | `bed.assign` (ô Buồng/Giường; mở hộp thoại qua nút đã gated `patient.update` ở `PatientPanel`) | — | **Có (mới, T30):** `CLINICIAN` — khóa (disable, không ẩn) 5 trường định danh `Mã` (`patient_code`), `Họ tên` (`full_name`), `Ngày sinh` (`date_of_birth`), `Giới tính` (`gender`), `BHXH` (`social_insurance_no`), tooltip "Chỉ KTV hoặc Admin được sửa trường này". `TECHNICIAN`/`ADMIN` sửa được tất cả. `Địa chỉ`, `Chẩn đoán ban đầu`, `StudyInstanceUID` không bị khóa thêm (ngoài phạm vi D24) | [OK] **Đã nối API 2026-11-12** — trường bệnh nhân đi `PATCH /patients/{id}`, trường chỉ định đi `PATCH /imaging-orders/{id}`, trường ca chụp (máy chụp, `study_instance_uid`) đi `PATCH /studies/{id}`. Thêm **ô đổi máy chụp** (nguồn `GET /devices`) và **bảng so sánh chỉ gồm trường đã đổi** hiện trước khi bấm Lưu. `PATCH /studies/{id}` đã có trong `openapi.yaml` nhưng backend chưa cài (KAN-34) → ở chế độ `live` báo rõ phần nào chưa lưu được — **Buồng/Giường (2026-12-04):** như `AddStudyModal`; đổi buồng bắt buộc chọn lại giường |
 | `UpdateFromHisModal` | `features/studies/components/UpdateFromHisModal.tsx` | Không tự kiểm (mở qua nút đã gated `order.sync` ở `PatientPanel`) | — | — | [LƯU Ý] **Tra cứu đã nối API 2026-11-12** (`GET /imaging-orders`, `GET /patients`), nhưng nút "Cập nhật" **vẫn khóa**: chưa có endpoint đồng bộ HIS nào trong `openapi.yaml`, Mock HIS theo HL7 v2 còn `H-03` [HOÃN]. Không phải màn "Danh sách lệch dữ liệu" (`conflict.resolve`) |
-| `ClinicalModal` | `features/clinical/components/ClinicalModal.tsx` | `clinical.view` (mở qua `openGated` ở `WorklistPage`); `study.viewImage` (nút "Xem ảnh" tab 3, IN-23 cửa vào b) | — | — | Đã code (tab 1–3 nối dữ liệu thật; tab 4–5 bảng rỗng theo thiết kế) |
+| `ClinicalModal` | `features/clinical/components/ClinicalModal.tsx` | `clinical.view` (mở qua `openGated` ở `WorklistPage`); **`clinical.edit`** (nút "Sửa", "Nhập thông tin lâm sàng", "Khôi phục phiên bản" — CLINICIAN chỉ chỉ định của mình do backend kiểm); `study.viewImage` (nút "Xem ảnh" tab 3, IN-23 cửa vào b) | — | — | Đã code (tab 1–3 nối dữ liệu thật; từ 2026-12-11 tab 1, 2, 4, 5 sửa được bằng `clinical.edit` kèm lịch sử phiên bản; tab 3 chỉ đọc) |
 | `ReportModal` | `features/reports/components/ReportModal.tsx` | `report.write` (sửa nội dung báo cáo + nút "Lưu nháp"); mỗi nút chuyển trạng thái sinh từ `stateMachine.TRANSITIONS`, lọc theo `can(user, t.permission)`: T3/T4/T5 → `report.write`, T6/T7/T8 → `report.approve`, T9 → `study.reopen` | — | — | Đã code — **chưa kiểm** điều kiện bắt buộc (trường rỗng, khóa mềm, người duyệt ≠ người đọc); backend phải kiểm lại (`03-state-machine.md` mục 2.4) |
 | `PrintModal` | `features/printing/components/PrintModal.tsx` | `report.print` (mở qua `openGated` ở `WorklistPage`) | — | — | Đã code |
 | `ConflictsPage` | `features/conflicts/pages/ConflictsPage.tsx` | **`conflict.resolve`** — thiếu quyền thì **không gọi API**, chỉ hiện `EmptyState` nói cần vai trò nào (route `/conflicts` không chặn ở `RequireAuth` ngoài việc đòi đăng nhập) | — | — | [OK] **Đã nối API 2026-12-08** — `GET /identity-conflicts` (lọc theo `resolution`, `source`, `field_name`, phân trang, `sort=detected_at:asc|desc`) |
@@ -71,7 +74,7 @@ dùng tới** — không tự tạo giao diện mới ngoài phạm vi được 
 | `study.release` | `ADMIN` | Nút "Giải phóng khóa mềm" khi `ADMIN` muốn thực hiện T4 thay người đang đọc — Frontend hiện **không có khóa mềm** (`reading_user_id`/`approving_user_id`), nút T4 trong `ReportModal` hiện dùng chung `report.write` (chỉ `RADIOLOGIST`), không phân biệt được trường hợp `ADMIN` giải phóng khóa | US-ADMIN-06 |
 | ~~`conflict.resolve`~~ | `ADMIN`, `TECHNICIAN` | [OK] **Đã làm 2026-12-08** — route `/conflicts` (`features/conflicts`), bảng danh sách + hộp thoại ba lựa chọn `KEEP_RIS`/`TAKE_HIS`/`MANUAL_EDIT` gọi `GET /identity-conflicts`, `POST /identity-conflicts/{id}/resolution`. Lối vào: icon cảnh báo ở `TopBar`. `UpdateFromHisModal` vẫn **không phải** màn này | US-KTV-07, US-ADMIN-02, US-ADMIN-03 |
 | `bed.release` | `ADMIN`, `CLINICIAN` | Nút "Trả giường" (ra viện / bỏ vị trí) — API `POST /beds/{id}/release` và quyền đã có, chưa có nút nào gọi (`17-quan-ly-buong-giuong.md` mục 1, [HOÃN]) | — |
-| `audit.view` | `ADMIN` | Màn xem `audit_log` theo bệnh nhân/ca — chưa có route, chưa có component | US-ADMIN-04 |
+| `audit.view` | `ADMIN` | Màn xem `audit_log`: đã có trong cổng `/admin` (`AdminAuditSection`, `GET /audit-logs`); chưa có bộ lọc theo bệnh nhân/ca riêng. Cập nhật 2026-12-11 | US-ADMIN-04 |
 
 **Cập nhật 2026-11-12.** `study.markReceived` trước đây cũng không có nút riêng — chỉ chạm tới được
 qua `ReportModal` (vì `TRANSITIONS` có `T2` và modal sinh nút từ đó), tức là KTV phải mở màn "Báo cáo"

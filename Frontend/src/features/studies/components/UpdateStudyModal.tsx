@@ -53,8 +53,8 @@ export function UpdateStudyModal({ open, onClose, row, user, onSaved }: {
   // Ổn định danh tính mảng: `?? []` tạo mảng mới mỗi render làm `fields`/`changed` tính lại liên tục.
   const devices = useMemo(() => reference.data?.devices ?? [], [reference.data])
 
-  // CLINICIAN không có ADMIN/TECHNICIAN: khóa trường định danh, chỉ xem (D24).
-  const lockIdentityFields = !user.roles.some(r => r === 'ADMIN' || r === 'TECHNICIAN')
+  // Chỉ TECHNICIAN sửa trường định danh (D24); CLINICIAN bị khóa, chỉ xem. ADMIN không mở được modal này.
+  const lockIdentityFields = !user.roles.some(r => r === 'TECHNICIAN')
   const allowed = can(user, 'patient.update')
 
   const initial = useMemo(() => (row ? formOf(row) : emptyForm()), [row])

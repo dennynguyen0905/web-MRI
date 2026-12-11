@@ -55,11 +55,13 @@ class PatientControllerTest extends AbstractIntegrationTest {
     private JdbcTemplate jdbcTemplate;
 
     private String adminToken;
+    private String technicianToken;
     private String radiologistToken;
 
     @BeforeEach
     void seed() {
         adminToken = jwtService.generateToken("admin", List.of("ADMIN"));
+        technicianToken = jwtService.generateToken("ktv", List.of("TECHNICIAN"));
         radiologistToken = jwtService.generateToken("bs.cdha", List.of("RADIOLOGIST"));
 
         save("TEST0001", "Nguyen Van Gia A", "GIA0000000001");
@@ -111,7 +113,7 @@ class PatientControllerTest extends AbstractIntegrationTest {
         body.put("gender", "M");
 
         mockMvc.perform(post("/patients")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isCreated())
@@ -133,7 +135,7 @@ class PatientControllerTest extends AbstractIntegrationTest {
         body.put("phone", "0912345678");
 
         String first = mockMvc.perform(post("/patients")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isCreated())
@@ -143,7 +145,7 @@ class PatientControllerTest extends AbstractIntegrationTest {
 
         body.put("full_name", "Benh Nhan Khong Ma Hai");
         String second = mockMvc.perform(post("/patients")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isCreated())
@@ -169,7 +171,7 @@ class PatientControllerTest extends AbstractIntegrationTest {
         body.put("gender", "F");
 
         mockMvc.perform(post("/patients")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isConflict())
@@ -186,7 +188,7 @@ class PatientControllerTest extends AbstractIntegrationTest {
         body.put("social_insurance_no", "GIA0000000001");
 
         mockMvc.perform(post("/patients")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isConflict())
@@ -205,7 +207,7 @@ class PatientControllerTest extends AbstractIntegrationTest {
         body.put("gender", "F");
 
         mockMvc.perform(post("/patients")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isBadRequest())
@@ -235,7 +237,7 @@ class PatientControllerTest extends AbstractIntegrationTest {
         body.put("phone", "0911111111");
 
         mockMvc.perform(patch("/patients/" + id)
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isOk())
@@ -249,7 +251,7 @@ class PatientControllerTest extends AbstractIntegrationTest {
         body.put("phone", "0911111111");
 
         mockMvc.perform(patch("/patients/999999")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isNotFound())

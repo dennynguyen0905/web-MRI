@@ -11,6 +11,8 @@ import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.model.AppUser;
 import com.vrris.pacs.model.Department;
 import com.vrris.pacs.model.Role;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +35,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -103,7 +106,7 @@ class AdminUserServiceImplTest {
         when(appUserDao.findByUsername("admin")).thenReturn(Optional.of(existing));
 
         assertThatThrownBy(() -> service.createUser(new AdminUserCreateRequest(
-                "admin", "123456", "Dup Admin", null, null, List.of("ADMIN"), true)))
+                "admin", "12345678", "Dup Admin", null, null, List.of("ADMIN"), true)))
                 .isInstanceOf(ApiException.class)
                 .satisfies(ex -> {
                     ApiException api = (ApiException) ex;
@@ -171,5 +174,84 @@ class AdminUserServiceImplTest {
 
         assertThat(target.getPasswordHash()).isEqualTo("$2a$new");
         verify(appUserDao).save(target);
+    }
+
+    @Test
+    void updateUser_blocksSelfRoleChange() {
+        Role adminRole = new Role("ADMIN", "Quản trị");
+        AppUser self = new AppUser();
+        self.setId(1L);
+        self.setUsername("admin");
+        self.setFullName("Quản trị viên");
+        self.setIsActive(true);
+        self.setRoles(Set.of(adminRole));
+
+        when(appUserDao.findById(1L)).thenReturn(Optional.of(self));
+        when(roleDao.findByCode("ADMIN")).thenReturn(Optional.of(adminRole));
+        when(roleDao.findByCode("RADIOLOGIST")).thenReturn(Optional.of(new Role("RADIOLOGIST", "BS CĐHA")));
+
+        assertThatThrownBy(() -> service.updateUser(1L, new AdminUserUpdateRequest(
+                null, null, null, null, List.of("ADMIN", "RADIOLOGIST"), null)))
+                .isInstanceOf(ApiException.class)
+                .satisfies(ex -> {
+                    ApiException api = (ApiException) ex;
+                    assertThat(api.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(api.getCode()).isEqualTo("ADMIN_SELF_ROLE_CHANGE_FORBIDDEN");
+                });
+        verify(appUserDao, never()).save(any());
+    }
+
+    @Test
+    void updateUser_allowsResendingOwnUnchangedRoles() {
+        Role adminRole = new Role("ADMIN", "Quản trị");
+        AppUser self = new AppUser();
+        self.setId(1L);
+        self.setUsername("admin");
+        self.setFullName("Quản trị viên");
+        self.setIsActive(true);
+        self.setRoles(Set.of(adminRole));
+
+        when(appUserDao.findById(1L)).thenReturn(Optional.of(self));
+        when(roleDao.findByCode("ADMIN")).thenReturn(Optional.of(adminRole));
+        when(appUserDao.save(any(AppUser.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        AdminUserResponse res = service.updateUser(1L, new AdminUserUpdateRequest(
+                "Quản trị viên (đổi tên)", null, null, null, List.of("ADMIN"), null));
+
+        assertThat(res.fullName()).isEqualTo("Quản trị viên (đổi tên)");
+    }
+
+    @Test
+    void updateUser_allowsChangingAnotherUsersRoles() {
+        Role techRole = new Role("TECHNICIAN", "KTV");
+        Role radRole = new Role("RADIOLOGIST", "BS CĐHA");
+        AppUser other = new AppUser();
+        other.setId(3L);
+        other.setUsername("ktv");
+        other.setFullName("KTV");
+        other.setIsActive(true);
+        other.setRoles(Set.of(techRole));
+
+        when(appUserDao.findById(3L)).thenReturn(Optional.of(other));
+        when(roleDao.findByCode("RADIOLOGIST")).thenReturn(Optional.of(radRole));
+        when(appUserDao.save(any(AppUser.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        AdminUserResponse res = service.updateUser(3L, new AdminUserUpdateRequest(
+                null, null, null, null, List.of("RADIOLOGIST"), null));
+
+        assertThat(res.roles()).containsExactly("RADIOLOGIST");
+    }
+
+    @Test
+    void passwordRequests_requireAtLeastEightCharacters() {
+        try (var factory = Validation.buildDefaultValidatorFactory()) {
+            Validator validator = factory.getValidator();
+            assertThat(validator.validate(new AdminPasswordResetRequest("1234567"))).hasSize(1);
+            assertThat(validator.validate(new AdminPasswordResetRequest("12345678"))).isEmpty();
+            assertThat(validator.validate(new AdminUserCreateRequest(
+                    "ktvmoi", "1234567", "KTV Mới", null, null, List.of("TECHNICIAN"), true))).hasSize(1);
+            assertThat(validator.validate(new AdminUserCreateRequest(
+                    "ktvmoi", "12345678", "KTV Mới", null, null, List.of("TECHNICIAN"), true))).isEmpty();
+        }
     }
 }

@@ -5,6 +5,6 @@ import jakarta.validation.constraints.Size;
 
 /** Body đặt lại mật khẩu do quản trị viên thực hiện. */
 public record AdminPasswordResetRequest(
-        @NotBlank @Size(min = 6, max = 100) String newPassword
+        @NotBlank @Size(min = 8, max = 100) String newPassword
 ) {
 }

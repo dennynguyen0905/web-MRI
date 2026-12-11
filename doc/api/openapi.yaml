@@ -42,12 +42,13 @@ info:
     | `POST /auth/login`, `GET /auth/me`, `POST /auth/logout` | ✔ | ✔ | ✔ | ✔ | ✔ |
     | `GET /patients`, `GET /imaging-orders`, `GET /studies` và chi tiết | ✔ | ✔ (chỉ bệnh nhân mình chỉ định ❓) | ✔ | ✔ | ✔ |
     | `GET /patients/export`, `GET /studies/export`, `POST /patients/export-events` ❓ | ✔ | ✔ (chỉ bệnh nhân mình chỉ định ❓) | ✔ | ✔ | ✔ |
-    | `POST/PATCH /patients`, `POST/PATCH /imaging-orders`, `POST …/studies` | ✔ | ✔ | ✔ | — | — |
-    | `PATCH /studies/{id}` | ✔ | ✔ (trừ `study_instance_uid`) | ✔ | — | — |
+    | `POST/PATCH /patients`, `POST/PATCH /imaging-orders`, `POST …/studies` (ADMIN không nhập liệu nghiệp vụ, 2026-12-11) | — | ✔ | ✔ | — | — |
+    | `PATCH /studies/{id}` (`study_instance_uid` chỉ TECHNICIAN) | — | ✔ (trừ `study_instance_uid`) | ✔ | — | — |
     | `POST /studies/{id}/transitions` | Theo `to_status`, xem `03-state-machine.md` mục 2.5 | | | | |
     | `PUT /studies/{id}/reports/current` | — | — | — | ✔ (người đang đọc) | — |
     | `GET /studies/{id}/reports*` | ✔ | ✔ | ✔ | ✔ | ✔ |
     | `GET /imaging-orders/{id}/clinical-snapshot` | ✔ | ✔ (chỉ chỉ định mình chỉ định, D34) | ✔ | ✔ | ✔ |
+    | `PUT /imaging-orders/{id}/clinical-snapshot` (sửa lâm sàng) | — | ✔ (chỉ chỉ định mình chỉ định, D34) | — | — | — |
     | `GET/POST /identity-conflicts*` | ✔ | — | ✔ | — | — |
     | `GET /audit-logs` | ✔ | — | — | — | — |
     | `GET /departments`, `/devices`, `/service-items` | ✔ | ✔ | ✔ | ✔ | ✔ |
@@ -180,7 +181,7 @@ paths:
       description: |
         Chặn trùng `patient_code` (IN-01). Không nhận `age`. Có đối chiếu với bệnh nhân đã có theo
         `04-his-ris-reconciliation.md` mục 1.1 (trường hợp C, D, E).
-      x-allowed-roles: [ADMIN, CLINICIAN, TECHNICIAN]
+      x-allowed-roles: [CLINICIAN, TECHNICIAN]
       x-audit: CREATE
       requestBody:
         required: true
@@ -312,7 +313,7 @@ paths:
         Sửa tay thông tin có thể đã đồng bộ từ HIS (`04-his-ris-reconciliation.md` mục 3): ghi `audit_log`
         `UPDATE` với `before_value`/`after_value`; lần đồng bộ sau không ghi đè trường đã sửa tay.
         Vai trò sửa tay trường định danh ❓ (đề xuất `TECHNICIAN`, `ADMIN`).
-      x-allowed-roles: [ADMIN, CLINICIAN, TECHNICIAN]
+      x-allowed-roles: [CLINICIAN, TECHNICIAN]
       x-audit: UPDATE
       requestBody:
         required: true
@@ -388,7 +389,7 @@ paths:
         `ORDER_LOCATION_INCOMPLETE`, `ROOM_CODE_INVALID`, `BED_CODE_INVALID`, `BED_NOT_IN_ROOM`, `ROOM_NOT_FOUND`,
         `ROOM_NOT_IN_DEPARTMENT`, `BED_NOT_FOUND`, `BED_INACTIVE`; 409 `BED_OCCUPIED`, `BED_ASSIGNMENT_CONFLICT`
         (`17-quan-ly-buong-giuong.md` mục 4.1).
-      x-allowed-roles: [ADMIN, CLINICIAN, TECHNICIAN]
+      x-allowed-roles: [CLINICIAN, TECHNICIAN]
       x-audit: CREATE
       requestBody:
         required: true
@@ -445,7 +446,7 @@ paths:
         thì 422 `ORDER_LOCATION_INCOMPLETE`. Gửi `patient_class = OUTPATIENT` cho chỉ định đang có buồng/giường thì
         giường được **trả** (nếu bệnh nhân đang nằm đúng giường đó) và `room`/`bed` trên chỉ định bị xóa; việc trả giường
         này không đòi quyền chọn giường (`17-quan-ly-buong-giuong.md` mục 4.1).
-      x-allowed-roles: [ADMIN, CLINICIAN, TECHNICIAN]
+      x-allowed-roles: [CLINICIAN, TECHNICIAN]
       x-audit: UPDATE
       requestBody:
         required: true
@@ -476,7 +477,7 @@ paths:
       operationId: addStudyToOrder
       summary: Thêm ca chụp vào chỉ định
       description: Một chỉ định có thể có nhiều ca chụp (IN-02). Ca mới ở trạng thái `SCHEDULED`.
-      x-allowed-roles: [ADMIN, CLINICIAN, TECHNICIAN]
+      x-allowed-roles: [CLINICIAN, TECHNICIAN]
       x-audit: CREATE
       requestBody:
         required: true
@@ -508,10 +509,11 @@ paths:
       summary: Thông tin lâm sàng của chỉ định (JSON)
       description: |
         Trả bản snapshot `clinical_snapshot` (JSON, IN-11). Trong 8 tuần là dữ liệu giả (`source = SEED`).
-        Tab 1 (tổng quan khám), tab 2 (xét nghiệm) đọc đầy đủ từ `payload` trả về ở đây. Tab 3 (chẩn
+        Tab 1 (tổng quan khám), tab 2 (xét nghiệm), tab 4 (đơn thuốc/vật tư), tab 5 (phẫu thuật thủ thuật)
+        đọc từ `payload` trả về ở đây; **từ V15 cả bốn tab này sửa được** bằng `PUT` cùng đường dẫn. Tab 3 (chẩn
         đoán chức năng) **không** đọc từ snapshot — Frontend tự ghép từ `service_item`/`report` hiện
-        hành (RIS tự sinh, `01-scope.md` mục 3.3). Tab 4, 5 luôn là bảng rỗng + ghi chú “chờ tích hợp
-        HIS”, bất kể `payload` có gì. `CLINICIAN` chỉ gọi được chỉ định do chính mình chỉ định —
+        hành (RIS tự sinh, `01-scope.md` mục 3.3). `version_no` là phiên bản hiện hành (bắt đầu 1) dùng làm
+        `base_version` khi sửa; `updated_at`/`updated_by` là `null` nếu chưa ai sửa trong RIS. `CLINICIAN` chỉ gọi được chỉ định do chính mình chỉ định —
         `imaging_order.ordering_doctor_name` khớp `app_user.full_name` của người gọi (D34,
         `06-rbac-matrix.md` mục 5); không khớp → `403`. Không có snapshot cho chỉ định này → `404`.
         Ghi `audit_log` (`READ`).
@@ -524,6 +526,103 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ClinicalSnapshot'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [imaging-orders]
+      operationId: updateClinicalSnapshot
+      summary: Sửa thông tin lâm sàng (ghi phiên bản mới)
+      description: |
+        Thay bốn phần `overview`/`labs`/`drugs`/`surgery` của snapshot và ghi **một phiên bản mới**
+        (`version_no + 1`, `source = MANUAL`); phiên bản cũ giữ nguyên. Chưa có snapshot thì **tạo mới**
+        với `base_version = 0` (phiên bản 1). Sửa lần đầu trên snapshot cũ thì server tự lưu bản gốc làm phiên bản trước đó.
+        Khôi phục một phiên bản cũ = gửi lại nội dung đó với `base_version` hiện hành.
+        Chỉ `ADMIN` và `CLINICIAN`; `CLINICIAN` chỉ chỉ định do mình chỉ định (D34) — không khớp → `403`.
+        `base_version` khác `version_no` hiện hành → `409 CLINICAL_SNAPSHOT_VERSION_CONFLICT` (có người sửa trước;
+        tải lại rồi sửa tiếp); khóa lạc quan Hibernate lệch → `409 CONCURRENT_MODIFICATION`.
+        Ghi `audit_log` (`UPDATE`, `entity_type = CLINICAL_SNAPSHOT`) kèm `patient_id`; `before`/`after` chỉ chứa
+        `version_no`/`source`/`change_note`, không chép nội dung lâm sàng vào audit.
+      x-allowed-roles: [CLINICIAN]
+      x-audit: UPDATE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClinicalSnapshotUpdate'
+      responses:
+        '200':
+          description: Snapshot sau khi sửa (phiên bản mới)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClinicalSnapshot'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /imaging-orders/{orderId}/clinical-snapshot/versions:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    get:
+      tags: [imaging-orders]
+      operationId: listClinicalSnapshotVersions
+      summary: Lịch sử phiên bản thông tin lâm sàng
+      description: |
+        Mọi phiên bản của snapshot, **mới nhất trước**, không kèm nội dung. Bản gốc là phiên bản 1.
+        `CLINICIAN` chỉ gọi được chỉ định của mình (D34). Chưa có snapshot → `404`. Ghi `audit_log` (`READ`).
+      x-allowed-roles: [ADMIN, CLINICIAN, TECHNICIAN, RADIOLOGIST, APPROVER]
+      x-audit: READ
+      responses:
+        '200':
+          description: Danh sách phiên bản
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ClinicalSnapshotVersionSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /imaging-orders/{orderId}/clinical-snapshot/versions/{versionNo}:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+      - name: versionNo
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [imaging-orders]
+      operationId: getClinicalSnapshotVersion
+      summary: Nội dung một phiên bản thông tin lâm sàng
+      description: |
+        Trả toàn bộ `payload` của phiên bản. Không có phiên bản đó → `404 CLINICAL_SNAPSHOT_VERSION_NOT_FOUND`;
+        chưa có snapshot → `404 CLINICAL_SNAPSHOT_NOT_FOUND`. Ghi `audit_log` (`READ`).
+      x-allowed-roles: [ADMIN, CLINICIAN, TECHNICIAN, RADIOLOGIST, APPROVER]
+      x-audit: READ
+      responses:
+        '200':
+          description: Một phiên bản
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClinicalSnapshotVersion'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -783,7 +882,7 @@ paths:
       description: |
         Sửa dịch vụ, máy, thời gian chụp, `study_instance_uid` (điền tay trong 8 tuần để deep-link OHIF, ERD 4.4).
         **Không** đổi được `status` ở đây (dùng `/transitions`). Chỉ `TECHNICIAN` và `ADMIN` được đặt `study_instance_uid`.
-      x-allowed-roles: [ADMIN, CLINICIAN, TECHNICIAN]
+      x-allowed-roles: [CLINICIAN, TECHNICIAN]
       x-audit: UPDATE
       requestBody:
         required: true
@@ -871,7 +970,7 @@ paths:
 
         Endpoint **không** tự chuyển trạng thái ca: T2 ("Đánh dấu đã có ảnh") vẫn là bước người dùng
         bấm, giữ đúng nguyên tắc không để máy tự chuyển trạng thái thay người (`03-state-machine.md`).
-      x-allowed-roles: [ADMIN, TECHNICIAN]
+      x-allowed-roles: [TECHNICIAN]
       x-audit: UPLOAD_IMAGE
       requestBody:
         required: true
@@ -1250,8 +1349,8 @@ paths:
         một tờ/file riêng". Muốn nhiều phần thì gọi nhiều lần.
 
         Dữ liệu: chỉ `FUNCTIONAL` là dữ liệu thật của RIS (tên dịch vụ + nội dung báo cáo hiện hành);
-        `OVERVIEW`/`LABS` đọc từ `clinical_snapshot` (dữ liệu giả, seed); `DRUGS`/`SURGERY` còn rỗng,
-        PDF vẫn tạo nhưng ghi rõ "chưa có dữ liệu — chờ tích hợp HIS" (`01-scope.md` mục 3.3).
+        `OVERVIEW`/`LABS`/`DRUGS`/`SURGERY` đọc từ `clinical_snapshot` (dữ liệu mẫu hoặc nhập tay trong RIS từ
+        2026-12-11); chưa có dữ liệu thì PDF vẫn tạo nhưng ghi rõ "chưa có dữ liệu" (`01-scope.md` mục 3.3).
 
         Ghi `audit_log` (`PRINT`) kèm `patient_id` — in là mang dữ liệu bệnh nhân ra khỏi hệ thống
         (IN-15, `09-bao-mat-toan-ven-du-lieu.md` mục 2.2).
@@ -2631,14 +2730,98 @@ components:
           format: int64
         source:
           type: string
-          enum: [SEED, HIS]
+          enum: [SEED, HIS, MANUAL]
+          description: '`MANUAL` = có người nhập/sửa trong RIS (V15)'
         fetched_at:
           type: string
           format: date-time
+        version_no:
+          type: integer
+          description: Phiên bản hiện hành, bắt đầu 1, +1 mỗi lần sửa; dùng làm `base_version` của `PUT`
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_by:
+          type: string
+          nullable: true
+          description: Username người sửa gần nhất
         payload:
           type: object
           description: JSON 5 tab lâm sàng. Cấu trúc do snapshot quyết định, không mô hình hóa thành bảng (`02-erd.md` mục 5)
           additionalProperties: true
+    ClinicalSnapshotUpdate:
+      type: object
+      required: [base_version, overview, labs, drugs, surgery]
+      description: |
+        Gửi **đủ bốn phần** sửa được; phần nào không đổi thì gửi lại nguyên văn. `functional` (tab 3) và các
+        khóa khác trong payload không nhận ở đây và được giữ nguyên.
+      properties:
+        base_version:
+          type: integer
+          minimum: 0
+          description: Phiên bản người dùng đang xem (`version_no`); `0` nếu chỉ định chưa có dữ liệu lâm sàng (tạo mới)
+        overview:
+          type: object
+          maxProperties: 40
+          additionalProperties:
+            type: string
+            maxLength: 2000
+          description: Tên mục → nội dung. Tên mục tối đa 100 ký tự; mục có nội dung rỗng bị bỏ
+        labs:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [ten, trang_thai]
+            properties:
+              ten: { type: string, maxLength: 300 }
+              trang_thai: { type: string, maxLength: 30 }
+          description: '`stt` do server đánh số theo thứ tự gửi'
+        drugs:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [ten, so_luong, don_vi]
+            properties:
+              ten: { type: string, maxLength: 200 }
+              so_luong: { type: integer, minimum: 1, maximum: 10000 }
+              don_vi: { type: string, maxLength: 30 }
+        surgery:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            required: [ten]
+            properties:
+              ten: { type: string, maxLength: 300 }
+              ngay: { type: string, format: date, nullable: true }
+              ghi_chu: { type: string, maxLength: 1000, nullable: true }
+        change_note:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Lý do sửa, hiển thị ở lịch sử phiên bản
+    ClinicalSnapshotVersionSummary:
+      type: object
+      properties:
+        version_no: { type: integer }
+        source: { type: string, enum: [SEED, HIS, MANUAL] }
+        edited_at: { type: string, format: date-time }
+        edited_by: { type: string, nullable: true, description: 'Username; `null` với bản gốc nạp sẵn' }
+        change_note: { type: string, nullable: true }
+        current: { type: boolean, description: Đúng với phiên bản hiện hành }
+    ClinicalSnapshotVersion:
+      allOf:
+        - $ref: '#/components/schemas/ClinicalSnapshotVersionSummary'
+        - type: object
+          properties:
+            order_id: { type: integer, format: int64 }
+            payload:
+              type: object
+              additionalProperties: true
+              description: Toàn bộ payload của phiên bản này
     AuditLog:
       type: object
       properties:

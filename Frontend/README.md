@@ -106,8 +106,9 @@ Nút **In** ở panel bệnh nhân mở hộp thoại chọn nội dung. Mỗi m
   Chỉ bật ở chế độ `live`.
 
 Dữ liệu: chỉ **Kết quả chẩn đoán chức năng chính** là dữ liệu thật của RIS; tổng quan khám và
-xét nghiệm là dữ liệu giả trong `clinical_snapshot`; đơn thuốc và phẫu thuật thủ thuật còn rỗng —
-hộp thoại ghi rõ từng mục lấy dữ liệu từ đâu.
+xét nghiệm, đơn thuốc và phẫu thuật thủ thuật nằm trong `clinical_snapshot` (dữ liệu giả lúc đầu) và
+**sửa được** từ 2026-12-11 với quyền `clinical.edit` (chỉ CLINICIAN, chỉ chỉ định của mình; ADMIN không sửa): mỗi lần lưu ghi
+một phiên bản mới, nút "Lịch sử phiên bản" xem lại và khôi phục. Hộp thoại ghi rõ từng mục lấy dữ liệu từ đâu.
 
 [LƯU Ý] In ấn phiếu lẻ vẫn là chức năng phụ `H-05` [HOÃN] ở `01-scope.md` mục 4. Muốn đưa hẳn vào IN thì phải
 ghi bảng thay đổi phạm vi (mục 9) và chốt quyền `report.print` ở `doc/06` mục 3.

@@ -1,14 +1,22 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { useAsync } from '@/shared/hooks/useAsync'
+import { ApiError } from '@/shared/api/http'
 import { dash, formatAge, formatDateTime, formatDob, genderLabel } from '@/shared/lib/format'
 import type { WorklistRow } from '@/shared/lib/types'
-import { Button, EmptyState, cx } from '@/shared/ui/controls'
-import { Eye, FileText, Stethoscope, X } from '@/shared/ui/Icon'
+import { Button, EmptyState, Tag, cx } from '@/shared/ui/controls'
+import { Clock, Edit, Eye, FileText, Plus, Stethoscope, X } from '@/shared/ui/Icon'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { can, deniedReason } from '@/shared/lib/auth'
 import { openStudyViewer } from '@/features/studies/api/viewerApi'
 import { useToast } from '@/shared/ui/Toast'
-import { fetchClinicalSnapshot } from '../api/clinicalApi'
+import { fetchClinicalSnapshot, saveClinicalSnapshot, type SnapshotVersionDetail } from '../api/clinicalApi'
+import {
+  SOURCE_LABEL, editableOf, emptySnapshot,
+  type ClinicalEdit, type ClinicalSnapshot, type EditableSection,
+} from '../lib/snapshotEdit'
+import { DrugsEditor, LabsEditor, OverviewEditor, SurgeryEditor } from './ClinicalEditors'
+import { Card, DrugsView, LabsView, OverviewView, SOURCE_TONE, SurgeryView } from './ClinicalParts'
+import { SnapshotHistory } from './SnapshotHistory'
 
 /** 5 tab lâm sàng. Thứ tự và tên đúng bản thiết kế. */
 export const CLINICAL_SECTIONS = [
@@ -21,10 +29,14 @@ export const CLINICAL_SECTIONS = [
 
 export type ClinicalSectionKey = (typeof CLINICAL_SECTIONS)[number]['key']
 
+/** Tab nào sửa được và sửa phần nào của snapshot. Tab 3 (chẩn đoán chức năng) là dữ liệu RIS tự có nên không có ở đây. */
+const EDITABLE_TAB: Partial<Record<number, EditableSection>> = { 0: 'overview', 1: 'labs', 3: 'drugs', 4: 'surgery' }
+
 /**
- * Modal thông tin lâm sàng (IN-11, rút gọn theo `01-scope.md` mục 3.3):
- * tab 1 và 2 hiển thị đầy đủ từ `clinical_snapshot`; tab 3, 4, 5 để trống kèm ghi chú
- * "chờ tích hợp HIS" vì dữ liệu đó do HIS đẩy sang, RIS không tự sinh.
+ * Modal thông tin lâm sàng (IN-11, `01-scope.md` mục 3.3).
+ * Tab 1, 2, 4, 5 đọc từ `clinical_snapshot` và **sửa được** với quyền `clinical.edit` (ADMIN, và CLINICIAN với chỉ
+ * định do mình chỉ định — backend kiểm lại): mỗi lần lưu ghi một phiên bản mới, xem lại ở "Lịch sử phiên bản".
+ * Tab 3 lấy từ dịch vụ/báo cáo của RIS, chỉ đọc.
  */
 export function ClinicalModal({ open, onClose, row }: {
   open: boolean
@@ -34,9 +46,15 @@ export function ClinicalModal({ open, onClose, row }: {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
   const [tab, setTab] = useState(0)
+  const [editing, setEditing] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [showHistory, setShowHistory] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const toast = useToast()
   const { user } = useAuth()
   const canViewImage = can(user, 'study.viewImage')
+  const canEdit = can(user, 'clinical.edit')
 
   useEffect(() => {
     if (!open) return
@@ -51,6 +69,82 @@ export function ClinicalModal({ open, onClose, row }: {
     [orderId],
     { enabled: open && orderId != null },
   )
+
+  // Mỗi lần mở lại hoặc đổi sang chỉ định khác thì bỏ trạng thái sửa/lịch sử của lần trước.
+  useEffect(() => {
+    setEditing(false)
+    setCreating(false)
+    setShowHistory(false)
+    setSaveError(null)
+  }, [orderId, open])
+
+  /** Chỉ định chưa có dữ liệu lâm sàng mà người dùng chọn "Nhập" thì dùng bản trống (base_version = 0). */
+  const view: ClinicalSnapshot | null =
+    snapshot.data ?? (creating && orderId != null ? emptySnapshot(orderId) : null)
+  const editableSection = EDITABLE_TAB[tab]
+
+  const selectTab = (i: number) => {
+    setTab(i)
+    setEditing(false)
+    setSaveError(null)
+  }
+
+  /** Gửi một phiên bản mới; 409 = có người sửa trước → tải lại bản mới nhất. */
+  async function persist(patch: Partial<ClinicalEdit>, note: string, okMessage: string): Promise<boolean> {
+    if (!view || orderId == null) return false
+    setSaving(true)
+    setSaveError(null)
+    try {
+      await saveClinicalSnapshot(orderId, view, patch, note)
+      toast.success(okMessage)
+      setEditing(false)
+      setCreating(false)
+      snapshot.reload()
+      return true
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'CLINICAL_SNAPSHOT_VERSION_CONFLICT') {
+        toast.error('Thông tin lâm sàng vừa được người khác sửa', ['Đã tải lại bản mới nhất. Hãy kiểm tra rồi sửa lại.'])
+        setEditing(false)
+        setCreating(false)
+        snapshot.reload()
+      } else {
+        setSaveError(e instanceof ApiError || e instanceof Error ? e.message : 'Không lưu được thông tin lâm sàng.')
+      }
+      return false
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const saveSection = (patch: Partial<ClinicalEdit>, note: string) =>
+    void persist(patch, note, 'Đã lưu phiên bản mới của thông tin lâm sàng')
+
+  const restoreVersion = (version: SnapshotVersionDetail) =>
+    void persist(editableOf(version.content), `Khôi phục phiên bản ${version.versionNo}`,
+      `Đã khôi phục phiên bản ${version.versionNo} thành phiên bản mới`)
+
+  const editAction = (section: EditableSection | undefined): ReactNode => {
+    if (!section || !view || editing) return null
+    if (!canEdit) {
+      return (
+        <Button variant="outline" icon={<Edit size={12} />} disabled title={deniedReason('clinical.edit')}>Sửa</Button>
+      )
+    }
+    return (
+      <Button variant="outline" icon={<Edit size={12} />} onClick={() => { setSaveError(null); setEditing(true) }}>
+        Sửa
+      </Button>
+    )
+  }
+
+  const emptyHint = (what: string) =>
+    canEdit ? `Bấm "Sửa" để nhập ${what}.` : 'Dữ liệu này do HIS đẩy sang hoặc bác sĩ lâm sàng nhập trong RIS.'
+
+  const editorProps = {
+    saving,
+    error: saveError,
+    onCancel: () => { setEditing(false); setSaveError(null); if (!snapshot.data) setCreating(false) },
+  }
 
   // ClinicalModal la modal DUY NHAT tu viet overlay rieng thay vi dung `Modal` cua
   // `shared/ui/controls.tsx`, nen ban sua a11y cho Modal chung khong cham toi day (loi A11Y-04).
@@ -106,7 +200,7 @@ export function ClinicalModal({ open, onClose, row }: {
             {CLINICAL_SECTIONS.map((s, i) => (
               <button
                 key={s.key}
-                onClick={() => setTab(i)}
+                onClick={() => selectTab(i)}
                 className={cx(
                   'mb-1 block w-full rounded-md px-2.5 py-2 text-left text-[11px] font-semibold leading-snug transition-colors desktop:text-[12px]',
                   i === tab
@@ -122,49 +216,78 @@ export function ClinicalModal({ open, onClose, row }: {
           <div className="min-h-0 flex-1 overflow-y-auto bg-app p-4 desktop:p-5">
             <PatientCard row={row} />
 
-            {snapshot.loading && (
+            {snapshot.loading && !view && (
               <div className="card p-6 text-center text-[12px] text-ink-4">Đang tải dữ liệu lâm sàng…</div>
             )}
 
-            {snapshot.error && (
+            {snapshot.error && !creating && (
               <Card title={CLINICAL_SECTIONS[tab].label}>
                 <EmptyState
                   title={snapshot.error.status === 404 ? 'Chỉ định này chưa có dữ liệu lâm sàng' : 'Không tải được dữ liệu lâm sàng'}
                   hint={snapshot.error.message}
                   icon={<FileText size={16} />}
                 />
+                {snapshot.error.status === 404 && canEdit && (
+                  <div className="mt-3 flex justify-center">
+                    <Button
+                      icon={<Plus size={12} />}
+                      onClick={() => { setSaveError(null); setCreating(true); setEditing(editableSection != null) }}
+                    >
+                      Nhập thông tin lâm sàng
+                    </Button>
+                  </div>
+                )}
               </Card>
             )}
 
-            {snapshot.data && (
+            {view && view.versionNo > 0 && (
+              <div className="mb-3 flex flex-wrap items-center gap-2 text-[11.5px] text-ink-3">
+                <Tag tone={SOURCE_TONE[view.source]}>{SOURCE_LABEL[view.source]}</Tag>
+                <span>Phiên bản {view.versionNo}</span>
+                <span className="text-ink-4">
+                  {view.updatedAt
+                    ? `· sửa ${formatDateTime(view.updatedAt)} bởi ${view.updatedBy ?? '—'}`
+                    : '· chưa chỉnh sửa trong RIS'}
+                </span>
+                <span className="flex-1" />
+                <Button variant="ghost" icon={<Clock size={12} />} onClick={() => { setShowHistory(h => !h); setEditing(false) }}>
+                  {showHistory ? 'Ẩn lịch sử' : 'Lịch sử phiên bản'}
+                </Button>
+              </div>
+            )}
+
+            {view && view.versionNo === 0 && (
+              <div className="mb-3 rounded-md border border-brand-100 bg-brand-50 px-3 py-2 text-[11.5px] text-brand-700">
+                Chỉ định này chưa có dữ liệu lâm sàng. Bạn đang nhập mới — dữ liệu chỉ được lưu khi bấm "Lưu phiên bản mới".
+              </div>
+            )}
+
+            {showHistory && view && view.versionNo > 0 && orderId != null && (
+              <SnapshotHistory
+                orderId={orderId}
+                currentVersion={view.versionNo}
+                canRestore={canEdit}
+                restoring={saving}
+                onRestore={restoreVersion}
+                onClose={() => setShowHistory(false)}
+              />
+            )}
+
+            {view && !showHistory && (
               <>
                 {tab === 0 && (
-                  <Card title="KẾT QUẢ TỔNG QUAN KHÁM">
-                    {Object.keys(snapshot.data.overview).length === 0
-                      ? <EmptyState title="Chưa có dữ liệu tổng quan khám" icon={<FileText size={16} />} />
-                      : (
-                        <div className="space-y-1.5 text-[11.5px]">
-                          {Object.entries(snapshot.data.overview).map(([k, v]) => (
-                            <div key={k} className="flex gap-3 leading-relaxed">
-                              <span className="w-[180px] shrink-0 text-ink-4">{k}</span>
-                              <span className="flex-1 text-ink-2">{v}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                  <Card title="KẾT QUẢ TỔNG QUAN KHÁM" action={editAction('overview')}>
+                    {editing && editableSection === 'overview'
+                      ? <OverviewEditor snapshot={view} {...editorProps} onSave={(v, note) => saveSection({ overview: v }, note)} />
+                      : <OverviewView overview={view.overview} hint={emptyHint('tổng quan khám')} />}
                   </Card>
                 )}
 
                 {tab === 1 && (
-                  <Card title="DANH SÁCH XÉT NGHIỆM">
-                    {snapshot.data.labs.length === 0
-                      ? <EmptyState title="Chưa có kết quả xét nghiệm" icon={<FileText size={16} />} />
-                      : (
-                        <DataTable
-                          headers={['STT', 'Tên xét nghiệm', 'Trạng thái']}
-                          rows={snapshot.data.labs.map(l => [String(l.stt), l.ten, l.trang_thai])}
-                        />
-                      )}
+                  <Card title="DANH SÁCH XÉT NGHIỆM" action={editAction('labs')}>
+                    {editing && editableSection === 'labs'
+                      ? <LabsEditor snapshot={view} {...editorProps} onSave={(v, note) => saveSection({ labs: v }, note)} />
+                      : <LabsView labs={view.labs} hint={emptyHint('xét nghiệm')} />}
                   </Card>
                 )}
 
@@ -240,21 +363,18 @@ export function ClinicalModal({ open, onClose, row }: {
                 )}
 
                 {tab === 3 && (
-                  <Card title="DANH SÁCH ĐƠN THUỐC/VẬT TƯ TRONG PHIẾU KHÁM">
-                    {snapshot.data.drugs.length === 0
-                      ? <PendingHis />
-                      : (
-                        <DataTable
-                          headers={['Tên thuốc/vật tư', 'Số lượng', 'Đơn vị']}
-                          rows={snapshot.data.drugs.map(d => [d.ten, String(d.so_luong), d.don_vi])}
-                        />
-                      )}
+                  <Card title="DANH SÁCH ĐƠN THUỐC/VẬT TƯ TRONG PHIẾU KHÁM" action={editAction('drugs')}>
+                    {editing && editableSection === 'drugs'
+                      ? <DrugsEditor snapshot={view} {...editorProps} onSave={(v, note) => saveSection({ drugs: v }, note)} />
+                      : <DrugsView drugs={view.drugs} hint={emptyHint('đơn thuốc/vật tư')} />}
                   </Card>
                 )}
 
                 {tab === 4 && (
-                  <Card title="DỮ LIỆU PHẪU THUẬT THỦ THUẬT">
-                    <PendingHis />
+                  <Card title="DỮ LIỆU PHẪU THUẬT THỦ THUẬT" action={editAction('surgery')}>
+                    {editing && editableSection === 'surgery'
+                      ? <SurgeryEditor snapshot={view} {...editorProps} onSave={(v, note) => saveSection({ surgery: v }, note)} />
+                      : <SurgeryView surgery={view.surgery} hint={emptyHint('phẫu thuật thủ thuật')} />}
                   </Card>
                 )}
               </>
@@ -267,25 +387,6 @@ export function ClinicalModal({ open, onClose, row }: {
 }
 
 /* ---------------------------------------------------------------- Khối dùng chung */
-
-function PendingHis() {
-  return (
-    <EmptyState
-      title="Chờ tích hợp HIS"
-      hint="Dữ liệu tab này do HIS đẩy sang, RIS không tự sinh (01-scope.md mục 3.3)."
-      icon={<FileText size={16} />}
-    />
-  )
-}
-
-function Card({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="card mb-3 p-3.5">
-      <h3 className="mb-2.5 text-[12px] font-bold tracking-wide text-[#1e3a6b]">{title}</h3>
-      {children}
-    </section>
-  )
-}
 
 function PatientCard({ row }: { row: WorklistRow }) {
   const p = row.patient
@@ -314,24 +415,5 @@ function PatientCard({ row }: { row: WorklistRow }) {
         ))}
       </div>
     </Card>
-  )
-}
-
-function DataTable({ headers, rows }: { headers: string[]; rows: string[][] }) {
-  return (
-    <table className="w-full border-collapse overflow-hidden rounded-md text-[11.5px]">
-      <thead>
-        <tr className="bg-[#e7eefb] text-left text-[11px] font-semibold text-[#1e3a6b]">
-          {headers.map(h => <th key={h} className="border-b border-brand-100 px-2.5 py-2">{h}</th>)}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r, i) => (
-          <tr key={i} className="border-b border-line-soft last:border-0">
-            {r.map((c, j) => <td key={j} className="px-2.5 py-2 align-top text-ink-2">{c}</td>)}
-          </tr>
-        ))}
-      </tbody>
-    </table>
   )
 }

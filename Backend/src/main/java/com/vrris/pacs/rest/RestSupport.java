@@ -18,11 +18,15 @@ final class RestSupport {
 
     static final String READ_ROLES =
             "hasAnyAuthority('ROLE_ADMIN','ROLE_CLINICIAN','ROLE_TECHNICIAN','ROLE_RADIOLOGIST','ROLE_APPROVER')";
+    /** Tạo/sửa bệnh nhân, chỉ định, ca chụp: nhập liệu nghiệp vụ, ADMIN không làm (gỡ 2026-12-11, D15 mở rộng). */
     static final String WRITE_ORDER_ROLES =
-            "hasAnyAuthority('ROLE_ADMIN','ROLE_CLINICIAN','ROLE_TECHNICIAN')";
+            "hasAnyAuthority('ROLE_CLINICIAN','ROLE_TECHNICIAN')";
     /** Quyền xếp và trả giường: chỉ bác sĩ lâm sàng và quản trị. */
     static final String BED_ROLES =
             "hasAnyAuthority('ROLE_ADMIN','ROLE_CLINICIAN')";
+    /** Sửa thông tin lâm sàng: chỉ bác sĩ lâm sàng (ca của mình, kiểm ở service — D34). ADMIN không sửa (2026-12-11). */
+    static final String CLINICAL_WRITE_ROLES =
+            "hasAuthority('ROLE_CLINICIAN')";
     static final String TECH_OR_ADMIN_ROLES =
             "hasAnyAuthority('ROLE_ADMIN','ROLE_TECHNICIAN')";
     static final String TRANSITION_ROLES =

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { login } from '@/features/auth/api/authApi'
 import { transitionStudy } from '@/features/studies/api/studiesApi'
 import { ApiError } from '@/shared/api/http'
-import { resetMockState } from '@/shared/api/mock/mockClient'
+import { createMockClient, resetMockState } from '@/shared/api/mock/mockClient'
 import { DEMO_PASSWORD } from '@/shared/api/mock/seed'
 import {
   createAdminBed, createAdminDepartment, createAdminDevice, createAdminRoom, createAdminServiceItem,
@@ -14,6 +14,22 @@ import {
 describe('adminApi (mock mode)', () => {
   beforeEach(() => {
     resetMockState()
+  })
+
+  it('ADMIN không nhập liệu nghiệp vụ: tạo bệnh nhân, chỉ định, đặt UID, T2 đều 403', async () => {
+    const client = createMockClient()
+    await client.request({ method: 'POST', path: '/auth/login', body: { username: 'admin', password: DEMO_PASSWORD } })
+    const forbidden = { status: 403 }
+    await expect(client.request({
+      method: 'POST', path: '/patients', body: { full_name: 'Bệnh Nhân Thử', dob_precision: 'DAY', gender: 'M' },
+    })).rejects.toMatchObject(forbidden)
+    await expect(client.request({
+      method: 'POST', path: '/imaging-orders',
+      body: { patient_id: 1, ordering_department_id: 6, ordering_doctor_name: 'BS. Thử', patient_class: 'OUTPATIENT', studies: [{ service_item_id: 1 }] },
+    })).rejects.toMatchObject(forbidden)
+    await expect(client.request({
+      method: 'PATCH', path: '/studies/1', body: { study_instance_uid: '1.2.3.4' },
+    })).rejects.toMatchObject(forbidden)
   })
 
   it('blocks non-admin roles from accessing admin endpoints and audit logs', async () => {
@@ -33,6 +49,17 @@ describe('adminApi (mock mode)', () => {
       status: 409,
       code: 'ADMIN_SELF_LOCK_FORBIDDEN',
     })
+
+    // Cannot change own roles (e.g. self-grant RADIOLOGIST to bypass D15)
+    await expect(updateAdminUser(1, { roles: ['ADMIN', 'RADIOLOGIST'] })).rejects.toMatchObject({
+      status: 409,
+      code: 'ADMIN_SELF_ROLE_CHANGE_FORBIDDEN',
+    })
+
+    // Password must be at least 8 characters
+    await expect(createAdminUser({
+      username: 'ktv_ngan', password: '1234567', fullName: 'KTV Ngắn', roles: ['TECHNICIAN'],
+    })).rejects.toMatchObject({ status: 400, code: 'VALIDATION_ERROR' })
 
     // Create new technician account
     const created = await createAdminUser({

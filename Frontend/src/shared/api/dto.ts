@@ -220,8 +220,38 @@ export interface StatusCountsDto {
 
 export interface ClinicalSnapshotDto {
   order_id: number
-  source: 'SEED' | 'HIS'
+  source: 'SEED' | 'HIS' | 'MANUAL'
   fetched_at: string
+  payload: Record<string, unknown>
+  /** Phiên bản hiện hành (V15); gửi lại làm `base_version` khi sửa. Backend cũ không trả thì coi là 1. */
+  version_no?: number
+  updated_at?: string | null
+  updated_by?: string | null
+}
+
+/** Body của `PUT /imaging-orders/{id}/clinical-snapshot` — gửi đủ bốn phần sửa được. */
+export interface ClinicalSnapshotUpdateDto {
+  base_version: number
+  overview: Record<string, string>
+  labs: { ten: string; trang_thai: string }[]
+  drugs: { ten: string; so_luong: number; don_vi: string }[]
+  surgery: { ten: string; ngay?: string | null; ghi_chu?: string | null }[]
+  change_note?: string | null
+}
+
+/** Một dòng của `GET /imaging-orders/{id}/clinical-snapshot/versions` (mới nhất trước). */
+export interface ClinicalSnapshotVersionSummaryDto {
+  version_no: number
+  source: 'SEED' | 'HIS' | 'MANUAL'
+  edited_at: string
+  edited_by: string | null
+  change_note: string | null
+  current: boolean
+}
+
+/** `GET /imaging-orders/{id}/clinical-snapshot/versions/{versionNo}`. */
+export interface ClinicalSnapshotVersionDto extends ClinicalSnapshotVersionSummaryDto {
+  order_id: number
   payload: Record<string, unknown>
 }
 

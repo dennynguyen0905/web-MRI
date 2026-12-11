@@ -75,6 +75,7 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
     private JdbcTemplate jdbcTemplate;
 
     private String adminToken;
+    private String technicianToken;
     private String radiologistToken;
     private Long patientId;
     private Long departmentId;
@@ -83,6 +84,7 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
     @BeforeEach
     void seed() {
         adminToken = jwtService.generateToken("admin", List.of("ADMIN"));
+        technicianToken = jwtService.generateToken("ktv", List.of("TECHNICIAN"));
         radiologistToken = jwtService.generateToken("bs.cdha", List.of("RADIOLOGIST"));
 
         patientId = savePatient("TEST0001").getId();
@@ -104,7 +106,7 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
         body.put("studies", List.of(study));
 
         mockMvc.perform(post("/imaging-orders")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isCreated())
@@ -130,7 +132,7 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
         body.put("studies", List.of(study));
 
         mockMvc.perform(post("/imaging-orders")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isUnprocessableEntity())
@@ -147,7 +149,7 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
         body.put("studies", List.of());
 
         mockMvc.perform(post("/imaging-orders")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isBadRequest())
@@ -195,7 +197,7 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
         body.put("studies", List.of(study));
 
         String created = mockMvc.perform(post("/imaging-orders")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isCreated())
@@ -204,7 +206,7 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
 
         Integer createLogs = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM audit_log WHERE action = 'CREATE' AND entity_type = 'IMAGING_ORDER' "
-                        + "AND patient_id = ? AND actor_username = 'admin'",
+                        + "AND patient_id = ? AND actor_username = 'ktv'",
                 Integer.class, patientId);
         assertThat(createLogs).isEqualTo(1);
 
@@ -240,7 +242,7 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
         body.put("studies", List.of(study));
 
         String response = mockMvc.perform(post("/imaging-orders")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isCreated())
@@ -271,7 +273,7 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
         createBody.put("studies", List.of(study));
 
         String response = mockMvc.perform(post("/imaging-orders")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(createBody)))
                 .andReturn().getResponse().getContentAsString();
@@ -281,7 +283,7 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
         updateBody.put("clinical_diagnosis", "Chan doan cap nhat");
 
         mockMvc.perform(patch("/imaging-orders/" + orderId)
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(updateBody)))
                 .andExpect(status().isOk())
@@ -302,7 +304,7 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
         createBody.put("studies", List.of(firstStudy));
 
         String response = mockMvc.perform(post("/imaging-orders")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(createBody)))
                 .andReturn().getResponse().getContentAsString();
@@ -313,7 +315,7 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
         secondStudy.put("scheduled_at", "2026-11-12T08:00:00");
 
         mockMvc.perform(post("/imaging-orders/" + orderId + "/studies")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(secondStudy)))
                 .andExpect(status().isCreated())
@@ -332,20 +334,20 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
      */
     @Test
     void update_chi_dinh_ghi_audit_log_UPDATE_kem_patient_id() throws Exception {
-        Long orderId = createOrder(adminToken, "BS Nguyen Van A");
+        Long orderId = createOrder(technicianToken, "BS Nguyen Van A");
 
         Map<String, Object> updateBody = new LinkedHashMap<>();
         updateBody.put("clinical_diagnosis", "Chan doan cap nhat");
 
         mockMvc.perform(patch("/imaging-orders/" + orderId)
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(updateBody)))
                 .andExpect(status().isOk());
 
         Integer updateLogs = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM audit_log WHERE action = 'UPDATE' AND entity_type = 'IMAGING_ORDER' "
-                        + "AND patient_id = ? AND actor_username = 'admin'",
+                        + "AND patient_id = ? AND actor_username = 'ktv'",
                 Integer.class, patientId);
         assertThat(updateLogs).isEqualTo(1);
     }
@@ -354,7 +356,7 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
 
     @Test
     void getClinicalSnapshot_tra_200_kem_payload_va_ghi_audit_log() throws Exception {
-        Long orderId = createOrder(adminToken, "BS Nguyen Van A");
+        Long orderId = createOrder(technicianToken, "BS Nguyen Van A");
         saveClinicalSnapshot(orderId, "{\"overview\":{\"chieu_cao\":\"170\"},\"labs\":[],\"drugs\":[],\"surgery\":[]}");
 
         mockMvc.perform(get("/imaging-orders/" + orderId + "/clinical-snapshot")
@@ -379,7 +381,7 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
 
     @Test
     void getClinicalSnapshot_tra_404_khi_chi_dinh_chua_co_snapshot() throws Exception {
-        Long orderId = createOrder(adminToken, "BS Nguyen Van A");
+        Long orderId = createOrder(technicianToken, "BS Nguyen Van A");
 
         mockMvc.perform(get("/imaging-orders/" + orderId + "/clinical-snapshot")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
@@ -400,7 +402,7 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
         // D34 (06-rbac-matrix.md muc 5): ordering_doctor_name khop full_name cua app_user goi API.
         saveAppUser("bslamsang.test", "BS. Lam Sang (test D34)");
         String clinicianToken = jwtService.generateToken("bslamsang.test", List.of("CLINICIAN"));
-        Long orderId = createOrder(adminToken, "BS. Lam Sang (test D34)");
+        Long orderId = createOrder(technicianToken, "BS. Lam Sang (test D34)");
         saveClinicalSnapshot(orderId, "{\"overview\":{},\"labs\":[],\"drugs\":[],\"surgery\":[]}");
 
         mockMvc.perform(get("/imaging-orders/" + orderId + "/clinical-snapshot")
@@ -413,7 +415,7 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
     void getClinicalSnapshot_CLINICIAN_tra_403_khi_khong_phai_nguoi_chi_dinh() throws Exception {
         saveAppUser("bslamsang.khac", "BS. Lam Sang Khac (test D34)");
         String clinicianToken = jwtService.generateToken("bslamsang.khac", List.of("CLINICIAN"));
-        Long orderId = createOrder(adminToken, "BS Nguyen Van A");
+        Long orderId = createOrder(technicianToken, "BS Nguyen Van A");
 
         mockMvc.perform(get("/imaging-orders/" + orderId + "/clinical-snapshot")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + clinicianToken))
