@@ -28,10 +28,27 @@ class AuthTest extends BaseE2ETest {
         assertThat(Worklist.column(page, "STT")).isVisible();
     }
 
+    /**
+     * ADMIN khong vao worklist nua.
+     *
+     * Tu 2026-12-09 {@code defaultRouteForUser} day ADMIN sang trung tam quan tri {@code /admin}
+     * (nguyen tac phan tach D15: ADMIN dieu hanh ha tang chu khong doc/duyet ket qua lam sang).
+     * Test nay chot dung dich den do; cac test worklist khac van dang nhap ADMIN duoc vi
+     * {@code Worklist.login} tu di tiep sang worklist.
+     */
     @Test
-    @DisplayName("admin (ADMIN) dang nhap duoc va hien dung tai khoan")
+    @DisplayName("admin (ADMIN) dang nhap duoc va vao trung tam quan tri")
     void adminLogsIn() {
-        assertSeedAccountLogsIn(Accounts.ADMIN);
+        Worklist.loginRaw(page, Accounts.ADMIN.username());
+
+        assertThat(page).hasURL(java.util.regex.Pattern.compile("/admin"));
+        assertThat(page.getByText(Accounts.ADMIN.username(),
+                new Page.GetByTextOptions().setExact(true)).first()).isVisible();
+        assertThat(page.getByText("TRUNG TÂM QUẢN TRỊ HỆ THỐNG").first()).isVisible();
+
+        // Van sang duoc worklist khi can giam sat.
+        Worklist.goToWorklist(page);
+        assertThat(Worklist.column(page, "STT")).isVisible();
     }
 
     @Test

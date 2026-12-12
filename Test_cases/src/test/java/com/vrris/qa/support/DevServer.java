@@ -58,11 +58,16 @@ public final class DevServer {
                 windows ? "npm.cmd" : "npm", "run", "dev", "--",
                 "--port", String.valueOf(PORT), "--strictPort", "--host", "127.0.0.1");
         try {
-            process = new ProcessBuilder(cmd)
+            ProcessBuilder builder = new ProcessBuilder(cmd)
                     .directory(frontend.toFile())
                     .redirectErrorStream(true)
-                    .redirectOutput(new File("target/vite-dev-server.log"))
-                    .start();
+                    .redirectOutput(new File("target/vite-dev-server.log"));
+            // BAT BUOC dat tuong minh. Truoc 2026-12-09 `mock` la mac dinh nen khong can dong nay;
+            // tu commit 5a52194 (`shared/api/client.ts`) mac dinh doi thanh `live`, tuc bo test se
+            // goi thang backend that. O day khong co backend, khong co MySQL, khong co Docker nen
+            // moi request tra 500 va CA BO TEST do — ma loi bao ra lai giong het loi giao dien.
+            builder.environment().put("VITE_API_MODE", "mock");
+            process = builder.start();
         } catch (IOException e) {
             throw new IllegalStateException("Khong chay duoc `npm run dev` trong " + frontend, e);
         }
