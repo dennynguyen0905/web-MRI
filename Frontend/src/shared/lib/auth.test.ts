@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { ROLE_META, can, type Permission } from './auth'
+import {
+  ROLE_META, can, defaultRouteForUser, deniedReason, isAdminUser, roleLabel, type Permission,
+} from './auth'
 import { TRANSITIONS } from './stateMachine'
 import type { AppUser, RoleCode } from './types'
 
@@ -102,6 +104,64 @@ describe('nhãn vai trò', () => {
     for (const role of ROLES) {
       expect(ROLE_META[role].label).not.toBe('')
       expect(ROLE_META[role].short).not.toBe('')
+    }
+  })
+})
+
+describe('chưa đăng nhập và người dùng nhiều vai trò', () => {
+  it('chưa đăng nhập thì không có quyền nào trong bảng', () => {
+    for (const permission of Object.keys(MATRIX) as Permission[]) {
+      expect(can(null, permission)).toBe(false)
+    }
+  })
+
+  it('quyền của người nhiều vai trò là hợp của các vai trò', () => {
+    const ktvKiemDuyet: AppUser = { ...userWith('TECHNICIAN'), roles: ['TECHNICIAN', 'APPROVER'] }
+    expect(can(ktvKiemDuyet, 'study.markReceived')).toBe(true) // từ TECHNICIAN
+    expect(can(ktvKiemDuyet, 'report.approve')).toBe(true)     // từ APPROVER
+    expect(can(ktvKiemDuyet, 'report.write')).toBe(false)      // không vai trò nào có
+    expect(can(ktvKiemDuyet, 'config.system')).toBe(false)
+  })
+
+  it('isAdminUser chỉ đúng khi trong danh sách vai trò có ADMIN', () => {
+    expect(isAdminUser(null)).toBe(false)
+    expect(isAdminUser(userWith('ADMIN'))).toBe(true)
+    for (const role of ROLES.filter(r => r !== 'ADMIN')) {
+      expect(isAdminUser(userWith(role))).toBe(false)
+    }
+    expect(isAdminUser({ ...userWith('TECHNICIAN'), roles: ['TECHNICIAN', 'ADMIN'] })).toBe(true)
+  })
+
+  it('ADMIN mở Cổng Quản trị, các vai trò khác và khách vào worklist', () => {
+    expect(defaultRouteForUser(userWith('ADMIN'))).toBe('/admin')
+    for (const role of ROLES.filter(r => r !== 'ADMIN')) {
+      expect(defaultRouteForUser(userWith(role))).toBe('/worklist')
+    }
+    expect(defaultRouteForUser(null)).toBe('/worklist')
+  })
+})
+
+describe('nhãn hiển thị cạnh tên người dùng', () => {
+  it('một vai trò thì một nhãn ngắn, nhiều vai trò nối bằng " · " theo đúng thứ tự', () => {
+    expect(roleLabel(userWith('ADMIN'))).toBe('Admin')
+    expect(roleLabel(userWith('RADIOLOGIST'))).toBe('BS CĐHA')
+    expect(roleLabel({ ...userWith('ADMIN'), roles: ['ADMIN', 'RADIOLOGIST'] })).toBe('Admin · BS CĐHA')
+    expect(roleLabel({ ...userWith('ADMIN'), roles: ['RADIOLOGIST', 'ADMIN'] })).toBe('BS CĐHA · Admin')
+  })
+})
+
+describe('lý do nút bị khóa (tooltip) liệt kê đúng vai trò của doc/06b mục 1', () => {
+  it('đúng câu chữ cho vài quyền hay gặp', () => {
+    expect(deniedReason('audit.view')).toBe('Cần vai trò: Admin')
+    expect(deniedReason('report.write')).toBe('Cần vai trò: BS CĐHA')
+    expect(deniedReason('study.cancel')).toBe('Cần vai trò: Admin, KTV')
+    expect(deniedReason('clinical.edit')).toBe('Cần vai trò: Lâm sàng')
+  })
+
+  it('mọi quyền: danh sách vai trò trong tooltip khớp bảng đối chiếu', () => {
+    for (const [permission, expected] of Object.entries(MATRIX) as [Permission, boolean[]][]) {
+      const roles = ROLES.filter((_, i) => expected[i]).map(r => ROLE_META[r].short)
+      expect(deniedReason(permission)).toBe(`Cần vai trò: ${roles.join(', ')}`)
     }
   })
 })

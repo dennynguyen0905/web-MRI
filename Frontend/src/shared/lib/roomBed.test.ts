@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  bedBelongsToRoom, bedCode, bedOptions, isValidBedCode, isValidRoomCode, roomCode, roomCodeOfBed, roomOptions,
-  withCurrent,
+  bedBelongsToRoom, bedCode, bedOptions, findRoom, floorOf, isValidBedCode, isValidRoomCode, roomCode,
+  roomCodeOfBed, roomOptions, withCurrent,
 } from './roomBed'
 import type { Bed, Room } from './types'
 
@@ -51,6 +51,15 @@ describe('quy tắc đặt mã giường', () => {
       expect(isValidBedCode(code)).toBe(false)
     })
 
+  it('mã buồng sai hoặc số giường không hợp lệ thì bedCode từ chối', () => {
+    expect(() => bedCode('100', 1)).toThrow(RangeError)
+    expect(() => bedCode('P101', 1)).toThrow(RangeError)
+    expect(() => bedCode('', 1)).toThrow(RangeError)
+    expect(() => bedCode('103', 0)).toThrow(RangeError)
+    expect(() => bedCode('103', -2)).toThrow(RangeError)
+    expect(() => bedCode('103', 1.5)).toThrow(RangeError)
+  })
+
   it('tách mã buồng khỏi mã giường và so khớp đúng buồng', () => {
     expect(roomCodeOfBed('103.10')).toBe('103')
     expect(roomCodeOfBed('1103.2')).toBe('1103')
@@ -59,6 +68,37 @@ describe('quy tắc đặt mã giường', () => {
     expect(bedBelongsToRoom('103.2', '104')).toBe(false)
     // Giường của buồng 1103 không thuộc buồng 103.
     expect(bedBelongsToRoom('1103.2', '103')).toBe(false)
+    // Mã buồng đem so sánh cũng phải hợp quy tắc, không chỉ mã giường.
+    expect(bedBelongsToRoom('100.2', '100')).toBe(false)
+  })
+})
+
+describe('suy ra tầng và tra cứu buồng', () => {
+  it('floorOf lấy phần tầng của mã buồng, mã sai thì null', () => {
+    expect(floorOf('103')).toBe(1)
+    expect(floorOf('110')).toBe(1)
+    expect(floorOf('199')).toBe(1)
+    expect(floorOf('1103')).toBe(11)
+    expect(floorOf('2099')).toBe(20)
+    // Mã sai quy tắc (`100` không có phòng 00, `P101` có chữ) không được suy ra tầng.
+    expect(floorOf('100')).toBeNull()
+    expect(floorOf('P101')).toBeNull()
+    expect(floorOf('10')).toBeNull()
+    expect(floorOf('')).toBeNull()
+  })
+
+  it('floorOf khớp đúng floorNo mà roomCode sinh ra', () => {
+    for (const [floorNo, roomNo] of [[1, 3], [1, 10], [7, 99], [11, 1], [20, 99]]) {
+      expect(floorOf(roomCode(floorNo, roomNo))).toBe(floorNo)
+    }
+  })
+
+  it('findRoom lấy đúng buồng theo mã (để gọi GET /rooms/{id}/beds)', () => {
+    const rooms = [room(1, '201'), room(2, '202', true), room(3, '1103')]
+    expect(findRoom(rooms, '202')?.id).toBe(2)
+    expect(findRoom(rooms, '1103')?.id).toBe(3)
+    expect(findRoom(rooms, '203')).toBeUndefined()
+    expect(findRoom([], '201')).toBeUndefined()
   })
 })
 
