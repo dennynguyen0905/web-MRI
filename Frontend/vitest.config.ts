@@ -9,6 +9,28 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   test: {
     environment: 'jsdom',
+    /*
+     * Độ phủ test của Frontend. JaCoCo là công cụ của Java nên chỉ dùng được cho `Backend/`;
+     * bên này dùng provider `v8` của Vitest.
+     *
+     *   npm run test:coverage        # in bảng + sinh báo cáo HTML ở coverage/
+     *
+     * Ngưỡng để ở mức hiện đang đạt được, không đặt cao hơn thực tế: ngưỡng cao hơn cái đang có
+     * chỉ làm build đỏ mỗi lần chạy, hoặc đẩy người ta viết test rỗng cho đủ số.
+     */
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'html', 'lcov'],
+      reportsDirectory: './coverage',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: [
+        'src/main.tsx',
+        'src/vite-env.d.ts',
+        'src/**/*.test.{ts,tsx}',
+        // Mock server chỉ phục vụ dev/test, không phải mã chạy thật khi deploy.
+        'src/shared/api/mock/**',
+      ],
+    },
   },
   resolve: {
     alias: {
