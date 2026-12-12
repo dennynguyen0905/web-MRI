@@ -84,4 +84,79 @@ class PatientListCsvExporterTest {
         assertThat(csv).contains("2026103100001,APPROVED,PH20261031001,LSVV001,OUTPATIENT,TEST0001,Nguyễn Văn Giả A,1990-05-10,36,M");
         assertThat(csv).contains("Chụp cộng hưởng từ sọ não,MR,Sọ não,MRI 1.5T Phòng 1");
     }
+
+    @Test
+    void thieu_do_chinh_xac_ngay_sinh_thi_coi_nhu_DAY_va_o_trong_khong_in_chu_null() {
+        LocalDate asOf = LocalDate.of(2026, 11, 7);
+        List<PatientListCsvExporter.PatientRow> rows = List.of(
+                new PatientListCsvExporter.PatientRow(
+                        "TEST0003", "HIS0003", "Trần Thị Giả C",
+                        LocalDate.of(1990, 5, 10), null, null,
+                        null, null, null,
+                        null)
+        );
+
+        String csv = new String(PatientListCsvExporter.exportPatients(rows, asOf), StandardCharsets.UTF_8);
+
+        // dob_precision null -> hieu la DAY: ngay sinh in du ngay, tuoi tinh chinh xac (36, khong phai ~36).
+        // Giới tính / ngày tạo null -> o trong, khong bao gio la chu "null".
+        assertThat(csv).contains("1,TEST0003,HIS0003,Trần Thị Giả C,1990-05-10,DAY,36,,,,,\r\n");
+        assertThat(csv).doesNotContain("null");
+    }
+
+    @Test
+    void xuat_ca_chup_khi_enum_va_moc_thoi_gian_con_trong() {
+        List<PatientListCsvExporter.StudyWorklistRow> rows = List.of(
+                new PatientListCsvExporter.StudyWorklistRow(
+                        "2026103100002", null, "PH20261031002", "LSVV002", null,
+                        "TEST0004", "Phạm Văn Giả D", null, null,
+                        null, null, "Chụp X-quang", null, null,
+                        null, null, null,
+                        null, null, null, null)
+        );
+
+        String csv = new String(PatientListCsvExporter.exportStudies(rows, LocalDate.of(2026, 11, 7)),
+                StandardCharsets.UTF_8);
+
+        // Chua co ngay sinh -> tuoi "—"; enum null -> o trong.
+        assertThat(csv).contains("1,2026103100002,,PH20261031002,LSVV002,,TEST0004,Phạm Văn Giả D,,—,,,Chụp X-quang,,,,,,,,,\r\n");
+        assertThat(csv).doesNotContain("null");
+    }
+
+    @Test
+    void formatDob_theo_tung_do_chinh_xac() {
+        LocalDate dob = LocalDate.of(1958, 3, 15);
+
+        assertThat(PatientListCsvExporter.formatDob(dob, DobPrecision.MONTH)).isEqualTo("03/1958");
+        assertThat(PatientListCsvExporter.formatDob(dob, DobPrecision.YEAR)).isEqualTo("1958");
+        assertThat(PatientListCsvExporter.formatDob(dob, DobPrecision.DAY)).isEqualTo("1958-03-15");
+        // precision null -> DAY
+        assertThat(PatientListCsvExporter.formatDob(dob, null)).isEqualTo("1958-03-15");
+        assertThat(PatientListCsvExporter.formatDob(null, DobPrecision.MONTH)).isEmpty();
+    }
+
+    @Test
+    void formatAge_thieu_do_chinh_xac_tinh_nhu_DAY_va_formatDateTime_null_tra_rong() {
+        LocalDate asOf = LocalDate.of(2026, 11, 7);
+
+        assertThat(PatientListCsvExporter.formatAge(LocalDate.of(1990, 5, 10), null, asOf)).isEqualTo("36");
+        assertThat(PatientListCsvExporter.formatAge(null, DobPrecision.DAY, asOf)).isEqualTo("—");
+        assertThat(PatientListCsvExporter.formatDateTime(null)).isEmpty();
+    }
+
+    @Test
+    void escape_chan_du_bon_ky_tu_mo_dau_cong_thuc_va_o_null() {
+        assertThat(PatientListCsvExporter.escapeCsvCell(null)).isEmpty();
+        assertThat(PatientListCsvExporter.escapeCsvCell("")).isEmpty();
+        assertThat(PatientListCsvExporter.escapeCsvCell("-2+3")).isEqualTo("'-2+3");
+        assertThat(PatientListCsvExporter.escapeCsvCell("@SUM(A1:A9)")).isEqualTo("'@SUM(A1:A9)");
+    }
+
+    @Test
+    void escape_boc_ngoac_kep_o_co_ky_tu_xuong_dong() {
+        assertThat(PatientListCsvExporter.escapeCsvCell("Dòng 1\nDòng 2"))
+                .isEqualTo("\"Dòng 1\nDòng 2\"");
+        assertThat(PatientListCsvExporter.escapeCsvCell("Dòng 1\rDòng 2"))
+                .isEqualTo("\"Dòng 1\rDòng 2\"");
+    }
 }
