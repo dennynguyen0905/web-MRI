@@ -31,12 +31,45 @@ public final class Worklist {
      * bao cao loi.
      */
     public static void login(Page page, String username) {
+        loginRaw(page, username);
+        goToWorklist(page);
+    }
+
+    /**
+     * Dang nhap va DUNG LAI o trang mac dinh cua vai tro do, khong di tiep.
+     *
+     * Dung khi test can kiem chinh trang dich (vi du ADMIN phai vao trung tam quan tri).
+     */
+    public static void loginRaw(Page page, String username) {
         page.navigate("/");
         page.getByPlaceholder("Nhập tên đăng nhập").fill(username);
         page.getByPlaceholder("Nhập mật khẩu").fill(Accounts.DEMO_PASSWORD);
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Đăng nhập").setExact(true)).click();
         page.getByPlaceholder("Nhập tên đăng nhập").waitFor(
                 new Locator.WaitForOptions().setState(com.microsoft.playwright.options.WaitForSelectorState.DETACHED));
+    }
+
+    /**
+     * Dua ve man worklist du dang dung o dau.
+     *
+     * <p>Tu 2026-12-09 ADMIN khong con vao thang worklist: {@code defaultRouteForUser} day ho sang
+     * trung tam quan tri {@code /admin}. Worklist van mo duoc (route {@code /worklist} con nguyen,
+     * trang admin co nut "Giám sát Worklist"), nhung moi test worklist dang nhap bang ADMIN se cho
+     * mai mot cai bang khong bao gio hien. Ham nay nuot khac biet do de cac test khac khong phai
+     * biet vai tro nao vao trang nao.
+     */
+    public static void goToWorklist(Page page) {
+        if (page.url().contains("/admin")) {
+            Locator link = page.getByRole(AriaRole.BUTTON,
+                    new Page.GetByRoleOptions().setName("Giám sát Worklist"));
+            if (link.count() > 0) {
+                link.first().click();
+            } else {
+                page.navigate("/worklist");
+            }
+        }
+        mainTable(page).waitFor(new Locator.WaitForOptions()
+                .setState(com.microsoft.playwright.options.WaitForSelectorState.VISIBLE));
     }
 
     /**

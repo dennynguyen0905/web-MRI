@@ -60,10 +60,17 @@ class RbacUiTest extends BaseE2ETest {
 
         private static final String STATUS = "Chờ thực hiện";
 
+        /**
+         * ADMIN khong con nut "Đánh dấu đã có ảnh" (T2).
+         *
+         * Tu commit 8ffb947 (2026-12-11) quyen {@code study.markReceived} da bi go khoi ADMIN:
+         * "ADMIN chi quan tri va xu ly ngoai le: khong nhap du lieu nghiep vu" (nguyen tac D15).
+         * Con "Hủy ca" (T10) la xu ly ngoai le nen ADMIN van giu.
+         */
         @Test
-        @DisplayName("ADMIN (admin) chi thay: Hủy ca + Đánh dấu đã có ảnh")
+        @DisplayName("ADMIN (admin) chi thay: Hủy ca")
         void admin() {
-            expectOnlyButtons(STATUS, Accounts.ADMIN.username(), "Hủy ca", "Đánh dấu đã có ảnh");
+            expectOnlyButtons(STATUS, Accounts.ADMIN.username(), "Hủy ca");
         }
 
         @Test
@@ -336,12 +343,23 @@ class RbacUiTest extends BaseE2ETest {
     @DisplayName("RBAC-03: nut tao benh nhan theo vai tro")
     class Rbac03TaoBenhNhan {
 
-        // `patient.create`: ADMIN, CLINICIAN, TECHNICIAN co; RADIOLOGIST/APPROVER khong.
+        // `patient.create`: CLINICIAN, TECHNICIAN co; ADMIN/RADIOLOGIST/APPROVER khong.
 
+        /**
+         * ADMIN khong con tao duoc benh nhan tren giao dien.
+         *
+         * Tu commit 8ffb947 (2026-12-11) quyen {@code patient.create} da bi go khoi ADMIN cung ly
+         * do voi T2 o tren (D15).
+         *
+         * LUU Y LECH TAI LIEU: `doc/06-rbac-matrix.md` muc 3 van ghi `POST /patients` cho phep
+         * ADMIN, va backend van cho qua (`RestSupport.WRITE_ORDER_ROLES` gom ca ROLE_ADMIN). Tuc
+         * hien gio giao dien an nut nhung API van nhan. Frontend khong phai lop bao ve nen day
+         * khong phai lo hong, nhung hai ben dang noi khac nhau — can nhom chot roi sua mot phia.
+         */
         @Test
-        @DisplayName("ADMIN (admin): nut \"Thêm bệnh nhân\" dung duoc")
+        @DisplayName("ADMIN (admin): nut \"Thêm bệnh nhân\" bi khoa")
         void admin() {
-            expectCreatePatientAllowed(Accounts.ADMIN.username());
+            expectCreatePatientDenied(Accounts.ADMIN.username());
         }
 
         @Test

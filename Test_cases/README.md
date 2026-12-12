@@ -12,7 +12,7 @@ Thư mục này do người phụ trách **test + frontend** sở hữu. Nó tá
 
 ```bash
 cd Test_cases
-mvn test                      # chạy toàn bộ 116 test
+mvn test                      # chạy toàn bộ 140 test
 mvn test -Dtest=SmokeTest     # chạy một lớp
 mvn test -Dtest=RbacUiTest\$ChuaDoc   # chạy một lớp lồng
 ```
@@ -47,15 +47,20 @@ trình duyệt, nếu không nó báo `Executable doesn't exist at …chromium_h
 
 ### Không cần Docker, không cần backend
 
-E2E chạy trên **mock mode** của Frontend (`VITE_API_MODE` không đặt → mặc định `mock`, xem
-`Frontend/src/shared/api/client.ts`). Toàn bộ luồng nghiệp vụ, mã lỗi 403/409/422 và dữ liệu
+E2E chạy trên **mock mode** của Frontend. `DevServer` **đặt tường minh** `VITE_API_MODE=mock` khi
+bật `npm run dev`.
+
+> Dòng này bắt buộc từ 2026-12-09. Trước đó `mock` là mặc định nên không cần; commit `5a52194` đổi
+> mặc định của `Frontend/src/shared/api/client.ts` thành `live`, nghĩa là nếu không ép thì cả bộ
+> test sẽ gọi thẳng backend thật — ở runner không có backend, không có MySQL, không có Docker nên
+> mọi request trả 500 và **cả 140 test đỏ**, mà thông báo lỗi lại trông y hệt lỗi giao diện. Toàn bộ luồng nghiệp vụ, mã lỗi 403/409/422 và dữ liệu
 seed V7/V8 đều được `Frontend/src/shared/api/mock/mockClient.ts` mô phỏng.
 
 Điều này quan trọng: container CI và máy dev thường **không có Docker daemon**, nên các file test
 integration của backend (dùng Testcontainers MySQL) không chạy được. E2E ở đây vẫn chạy.
 
-Muốn kiểm thật vào backend: đặt `VITE_API_MODE=live` và `VITE_API_BASE_URL` trước khi chạy —
-`DevServer` truyền môi trường hiện hành sang `npm run dev`.
+Muốn kiểm thật vào backend thì phải sửa `DevServer` (nay nó ép `mock`), đồng thời bật backend và
+MySQL trước.
 
 ## Cấu trúc
 
@@ -66,7 +71,7 @@ Muốn kiểm thật vào backend: đặt `VITE_API_MODE=live` và `VITE_API_BAS
 | `02-uat-checklist.md` | Kịch bản test thủ công kiểu người dùng, in ra tick tay được | commit |
 | `pom.xml` | Khai báo Maven: Java 21, JUnit 5, Playwright for Java | commit |
 | `src/test/java/com/vrris/qa/support/` | Hạ tầng dùng chung (xem bảng dưới) | commit |
-| `src/test/java/com/vrris/qa/e2e/` | 12 lớp test, 116 test | commit |
+| `src/test/java/com/vrris/qa/e2e/` | 14 lớp test, 140 test | commit |
 | `target/` | Kết quả build + báo cáo surefire | gitignore |
 | `reports/` | **Báo cáo lỗi + ảnh chụp** | **gitignore** |
 
@@ -77,7 +82,7 @@ Muốn kiểm thật vào backend: đặt `VITE_API_MODE=live` và `VITE_API_BAS
 | `DevServer` | Bật `npm run dev` của Frontend một lần cho cả lần chạy, đợi cổng lên, tắt khi JVM thoát. **Đây là thứ Playwright for Java không có sẵn** — bản JavaScript có mục `webServer` trong config, bản Java thì không. |
 | `BaseE2ETest` | Lớp cha: mở trình duyệt, cấp cho mỗi test một `BrowserContext` sạch, viewport 1600×950, timeout assert 10s, gom lỗi console, hàm `shot()`. |
 | `Accounts` | 7 tài khoản seed V7/V8 và mã bệnh nhân seed. |
-| `Worklist` | Thao tác dùng chung: `login`, `mainTable`, `column`, `rows`, `selectRowWithStatus`, `visibleTransitionButtons`. |
+| `Worklist` | Thao tác dùng chung: `login`, `loginRaw`, `goToWorklist`, `mainTable`, `column`, `rows`, `selectRowWithStatus`, `selectRowByHolder`, `panelField`, `panelButton`, `visibleTransitionButtons`. `login` tự đi tiếp sang worklist vì từ 2026-12-09 ADMIN đăng nhập xong vào thẳng trung tâm quản trị `/admin`; muốn dừng ở trang mặc định của vai trò thì dùng `loginRaw`. |
 
 ### [LƯU Ý] Về `reports/`
 
