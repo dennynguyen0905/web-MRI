@@ -51,6 +51,9 @@ public class IdentityConflictServiceImpl implements IdentityConflictService {
     private static final Pattern MONTH_PATTERN = Pattern.compile("\\d{4}-\\d{2}");
     private static final Pattern DAY_PATTERN = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
     private static final int MIN_BIRTH_YEAR = 1900;
+    /** Ba trường tạo nên "nghi trùng người theo số điện thoại" (xem PatientDuplicateSupport). */
+    private static final java.util.Set<String> PHONE_DUPLICATE_FIELDS =
+            java.util.Set.of("phone", "full_name", "date_of_birth");
 
     private final IdentityConflictDao identityConflictDao;
     private final PatientDao patientDao;
@@ -154,6 +157,13 @@ public class IdentityConflictServiceImpl implements IdentityConflictService {
         Object oldValue = currentFieldValue(patient, fieldName);
         rejectDuplicateIdentity(patient, fieldName, newValue);
         applyFieldValue(patient, fieldName, newValue);
+        // Đổi số điện thoại, họ tên hoặc ngày sinh có thể khiến hồ sơ này thành bản sao của hồ sơ khác.
+        // Kiểm SAU khi áp giá trị (cần bộ ba mới); ApiException làm transaction rollback nên giá trị vừa
+        // gán không được lưu.
+        if (PHONE_DUPLICATE_FIELDS.contains(fieldName)) {
+            PatientDuplicateSupport.rejectSuspectedDuplicate(patientDao, patient.getPhone(),
+                    patient.getFullName(), patient.getDateOfBirth(), patient.getId());
+        }
 
         patient.setUpdatedBy(currentUsername());
         patientDao.save(patient);

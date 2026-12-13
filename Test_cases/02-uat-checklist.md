@@ -170,6 +170,8 @@ kiểm tay khi đổi bảng quyền trong `auth.ts`.
 - [ ] Họ tên **rất dài** (200 ký tự) → không vỡ layout bảng?
 - [ ] Mã bệnh nhân **trùng** mã đã có → báo lỗi rõ ("Mã bệnh nhân đã tồn tại…")?
 - [ ] Mã BHXH trùng người khác → báo `PATIENT_SUSPECTED_DUPLICATE` rõ ràng?
+- [ ] Nhập số điện thoại đã có hồ sơ khác (họ tên hoặc ngày sinh khác) rồi rời ô → hiện khung cảnh báo vàng kèm nút "Dùng hồ sơ này", vẫn tạo được nếu bấm "Đây là người khác"?
+- [ ] Trùng cả số điện thoại, họ tên và ngày sinh với hồ sơ cũ → bấm "Tạo mới" bị chặn `PATIENT_SUSPECTED_DUPLICATE_PHONE`, hiện lại hồ sơ cũ để chọn?
 - [ ] Lý do hủy **rất dài** (2000 ký tự) → có chặn hay cắt?
 - [ ] Mở **2 tab trình duyệt**, cùng mở một ca để đọc → khóa mềm chặn đúng?
 - [ ] Bấm "Chốt đọc" **2 lần liên tiếp rất nhanh** → có tạo 2 báo cáo?

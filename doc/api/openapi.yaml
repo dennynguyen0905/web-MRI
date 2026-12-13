@@ -143,7 +143,11 @@ paths:
       operationId: listPatients
       summary: Tìm bệnh nhân
       description: |
-        Tìm theo mã, họ tên hoặc BHXH. Ghi `audit_log` (`READ`) vì trả dữ liệu bệnh nhân.
+        Tìm theo mã, họ tên, BHXH hoặc số điện thoại. Ghi `audit_log` (`READ`) vì trả dữ liệu bệnh nhân.
+
+        `phone` dùng cho **cảnh báo mềm** khi tiếp nhận nhập số điện thoại: trả mọi hồ sơ đang dùng số đó.
+        Khớp NGUYÊN số sau khi chuẩn hóa (bỏ khoảng trắng, dấu chấm, gạch, ngoặc; `+84…`/`84…`/`0…` coi như
+        nhau). Gửi `phone` không phải số hợp lệ (dưới 9 chữ số) thì trả danh sách rỗng, không bỏ bộ lọc.
       x-allowed-roles: [ADMIN, CLINICIAN, TECHNICIAN, RADIOLOGIST, APPROVER]
       x-audit: READ
       parameters:
@@ -158,6 +162,11 @@ paths:
             type: string
         - name: full_name
           in: query
+          schema:
+            type: string
+        - name: phone
+          in: query
+          description: Số điện thoại, khớp nguyên số sau khi chuẩn hóa (xem mô tả endpoint)
           schema:
             type: string
         - $ref: '#/components/parameters/Page'
@@ -181,6 +190,11 @@ paths:
       description: |
         Chặn trùng `patient_code` (IN-01). Không nhận `age`. Có đối chiếu với bệnh nhân đã có theo
         `04-his-ris-reconciliation.md` mục 1.1 (trường hợp C, D, E).
+
+        Trùng số điện thoại: chỉ trùng số thì **vẫn tạo được** (người thân dùng chung số; UI cảnh báo mềm
+        qua `GET /patients?phone=`). Trùng cả số điện thoại, họ tên (không phân biệt dấu/hoa thường) và
+        ngày sinh với bệnh nhân khác thì `409 PATIENT_SUSPECTED_DUPLICATE_PHONE`. Cùng quy tắc áp cho
+        `PATCH /patients/{id}` (khi đổi một trong ba trường) và `POST /identity-conflicts/{id}/resolution`.
       x-allowed-roles: [CLINICIAN, TECHNICIAN]
       x-audit: CREATE
       requestBody:
@@ -203,7 +217,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
-          description: Trùng `patient_code`, hoặc nghi trùng người (BHXH khớp bệnh nhân khác)
+          description: Trùng `patient_code` (`PATIENT_DUPLICATE_CODE`), hoặc nghi trùng người — BHXH khớp bệnh nhân khác (`PATIENT_SUSPECTED_DUPLICATE`) hoặc trùng cả số điện thoại, họ tên và ngày sinh (`PATIENT_SUSPECTED_DUPLICATE_PHONE`)
           content:
             application/json:
               schema:

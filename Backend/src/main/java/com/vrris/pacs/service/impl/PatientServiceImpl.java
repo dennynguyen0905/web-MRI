@@ -18,6 +18,7 @@ import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.mapper.PatientMapper;
 import com.vrris.pacs.model.Patient;
 import com.vrris.pacs.rule.PatientCodeGenerator;
+import com.vrris.pacs.rule.PatientDuplicateRule;
 import com.vrris.pacs.rule.PatientListCsvExporter;
 import com.vrris.pacs.service.PatientService;
 import org.springframework.http.HttpStatus;
@@ -69,14 +70,21 @@ public class PatientServiceImpl implements PatientService {
     @Override
     @Transactional(readOnly = true)
     @Audited(action = AuditAction.READ, entityType = AuditEntityType.PATIENT)
-    public PatientPageResponse search(String q, String patientCode, String fullName,
+    public PatientPageResponse search(String q, String patientCode, String fullName, String phone,
                                        Integer page, Integer pageSize, String sort) {
         int resolvedPage = safePage(page);
         int resolvedPageSize = safePageSize(pageSize);
         SortSpec sortSpec = parseSort(sort, SORTABLE_FIELDS, "fullName", true);
 
+        // Có gửi `phone` mà không phải số điện thoại hợp lệ (quá ngắn, toàn chữ) thì KHÔNG có hồ sơ nào
+        // khớp: trả rỗng chứ không được bỏ bộ lọc rồi trả cả danh sách.
+        String normalizedPhone = PatientDuplicateRule.normalizePhone(phone);
+        if (blankToNull(phone) != null && normalizedPhone == null) {
+            return new PatientPageResponse(resolvedPage, resolvedPageSize, 0, List.of());
+        }
+
         PatientDao.SearchCriteria criteria = new PatientDao.SearchCriteria(
-                blankToNull(q), blankToNull(patientCode), blankToNull(fullName),
+                blankToNull(q), blankToNull(patientCode), blankToNull(fullName), normalizedPhone,
                 resolvedPage, resolvedPageSize, sortSpec.field(), sortSpec.ascending());
         PatientDao.SearchResult result = patientDao.search(criteria);
 
@@ -111,6 +119,8 @@ public class PatientServiceImpl implements PatientService {
                     "Ma benh nhan '" + requestedCode + "' da ton tai");
         }
         rejectSuspectedDuplicateBhxh(request.socialInsuranceNo(), null);
+        PatientDuplicateSupport.rejectSuspectedDuplicate(
+                patientDao, request.phone(), request.fullName(), request.dateOfBirth(), null);
 
         Patient entity = patientMapper.toEntity(request);
         entity.setPatientCode(requestedCode != null ? requestedCode : nextPatientCode(today));
@@ -160,6 +170,17 @@ public class PatientServiceImpl implements PatientService {
 
         rejectSuspectedDuplicateBhxh(request.socialInsuranceNo(), id);
 
+        // Chỉ kiểm khi sửa đúng một trong ba trường tạo nên "nghi trùng người". Sửa địa chỉ của một hồ sơ
+        // đã lỡ trùng từ trước (dữ liệu cũ) không bị chặn oan.
+        if (changed(request.phone(), patient.getPhone()) || changed(request.fullName(), patient.getFullName())
+                || changed(request.dateOfBirth(), patient.getDateOfBirth())) {
+            PatientDuplicateSupport.rejectSuspectedDuplicate(patientDao,
+                    request.phone() != null ? request.phone() : patient.getPhone(),
+                    request.fullName() != null ? request.fullName() : patient.getFullName(),
+                    request.dateOfBirth() != null ? request.dateOfBirth() : patient.getDateOfBirth(),
+                    id);
+        }
+
         patientMapper.updateEntityFromRequest(request, patient);
         patient.setUpdatedBy(currentUsername());
 
@@ -173,7 +194,7 @@ public class PatientServiceImpl implements PatientService {
     public ExportDocumentResponse exportCsv(String q, String patientCode, String fullName, String sort) {
         SortSpec sortSpec = parseSort(sort, SORTABLE_FIELDS, "fullName", true);
         PatientDao.SearchCriteria criteria = new PatientDao.SearchCriteria(
-                blankToNull(q), blankToNull(patientCode), blankToNull(fullName),
+                blankToNull(q), blankToNull(patientCode), blankToNull(fullName), null,
                 1, MAX_EXPORT_ROWS, sortSpec.field(), sortSpec.ascending());
         PatientDao.SearchResult result = patientDao.search(criteria);
 

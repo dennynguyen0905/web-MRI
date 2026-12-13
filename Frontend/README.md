@@ -133,8 +133,11 @@ Các nút **"Tải danh sách"** và **"In danh sách"** trên thanh công cụ 
 | **Xử lý lệch dữ liệu** (`ResolveConflictDialog`, route `/conflicts`) | `GET /identity-conflicts`, `POST /identity-conflicts/{id}/resolution`, `GET /patients/{id}` | `KEEP_RIS` không đổi gì; `TAKE_HIS`/`MANUAL_EDIT` **đổi hồ sơ `patient`** và ghi `audit_log` kèm `before_value`/`after_value` (backend áp, không phải Frontend) |
 
 Mã lỗi backend được dịch sang câu người dùng đọc được trong `features/studies/components/AddStudyModal.tsx`
-(`messageFor`): `409 PATIENT_DUPLICATE_CODE`, `409 PATIENT_SUSPECTED_DUPLICATE`, `400 VALIDATION_ERROR`,
-`403`. Không có quyền thì **không gọi API** — nút bị khóa từ trước.
+(`messageFor`): `409 PATIENT_DUPLICATE_CODE`, `409 PATIENT_SUSPECTED_DUPLICATE`,
+`409 PATIENT_SUSPECTED_DUPLICATE_PHONE`, `400 VALIDATION_ERROR`, `403`. Trùng số điện thoại có hai mức:
+chỉ trùng số → **cảnh báo mềm** (khi rời ô Điện thoại, `GET /patients?phone=`, có nút "Dùng hồ sơ này");
+trùng cả số, họ tên và ngày sinh → backend chặn 409. Quy tắc chuẩn hóa chép ở `shared/lib/patientDuplicate.ts`
+(nguồn thật: `rule.PatientDuplicateRule`). Không có quyền thì **không gọi API** — nút bị khóa từ trước.
 
 ## Thông báo và thoát khi đang sửa (quy ước chung cho mọi thao tác lớn)
 

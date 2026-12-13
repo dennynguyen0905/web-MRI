@@ -49,11 +49,12 @@ public class PatientController {
             @RequestParam(required = false) String q,
             @RequestParam(name = "patient_code", required = false) String patientCode,
             @RequestParam(name = "full_name", required = false) String fullName,
+            @RequestParam(required = false) String phone,
             @RequestParam(required = false) Integer page,
             @RequestParam(name = "page_size", required = false) Integer pageSize,
             @RequestParam(required = false) String sort
     ) {
-        return patientService.search(q, patientCode, fullName, page, pageSize, sort);
+        return patientService.search(q, patientCode, fullName, phone, page, pageSize, sort);
     }
 
     @GetMapping(path = "/export", produces = "text/csv;charset=UTF-8")

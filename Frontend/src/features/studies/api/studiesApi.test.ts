@@ -403,6 +403,71 @@ describe('mock: POST /patients tự cấp mã theo thứ tự trong ngày', () =
 })
 
 /**
+ * Trùng số điện thoại (khớp `PatientDuplicateSupport` + `GET /patients?phone=` của backend): chỉ trùng số
+ * thì cho qua và chỉ cảnh báo mềm ở UI; trùng cả số, họ tên và ngày sinh thì 409
+ * `PATIENT_SUSPECTED_DUPLICATE_PHONE`. Backend có bộ test tương ứng ở `PatientControllerTest`.
+ */
+describe('mock: trùng số điện thoại khớp backend', () => {
+  let client: Client
+
+  const person = (over: Record<string, unknown> = {}) => ({
+    full_name: 'Nguyễn Văn Trùng', date_of_birth: '1980-01-01', dob_precision: 'DAY', gender: 'M',
+    phone: '0912 345 678', ...over,
+  })
+
+  beforeEach(async () => {
+    resetMockState()
+    client = createMockClient()
+    await loginAs(client, 'ktv')
+  })
+
+  it('GET /patients?phone= khớp nguyên số qua các định dạng, số không hợp lệ thì trả rỗng', async () => {
+    const created = await client.request<{ id: number }>({ method: 'POST', path: '/patients', body: person() })
+    await client.request({ method: 'POST', path: '/patients', body: person({ full_name: 'Người Khác', phone: '0912345679' }) })
+
+    const hit = await client.request<{ total: number; items: { id: number }[] }>({
+      method: 'GET', path: '/patients', query: { phone: '+84912345678' },
+    })
+    expect(hit.items.map(p => p.id)).toEqual([created.id])
+
+    const invalid = await client.request<{ total: number }>({ method: 'GET', path: '/patients', query: { phone: '123' } })
+    expect(invalid.total).toBe(0)
+  })
+
+  it('chỉ trùng số điện thoại (khác họ tên hoặc ngày sinh) vẫn tạo được', async () => {
+    await client.request({ method: 'POST', path: '/patients', body: person() })
+    await client.request({ method: 'POST', path: '/patients', body: person({ full_name: 'Nguyễn Văn Con', date_of_birth: '2010-03-03' }) })
+    await client.request({ method: 'POST', path: '/patients', body: person({ date_of_birth: '1999-09-09' }) })
+  })
+
+  it('trùng cả số điện thoại, họ tên (không dấu, khác hoa thường) và ngày sinh thì 409', async () => {
+    await client.request({ method: 'POST', path: '/patients', body: person() })
+    await expectApiError(
+      client.request({ method: 'POST', path: '/patients', body: person({ full_name: 'NGUYEN VAN TRUNG', phone: '+84912345678' }) }),
+      409, 'PATIENT_SUSPECTED_DUPLICATE_PHONE')
+  })
+
+  it('PATCH: đổi số thành bộ ba trùng người khác thì 409; sửa địa chỉ hồ sơ đã trùng từ trước thì không', async () => {
+    await client.request({ method: 'POST', path: '/patients', body: person() })
+    const other = await client.request<{ id: number }>({
+      method: 'POST', path: '/patients', body: person({ phone: '0988888888' }),
+    })
+    await expectApiError(
+      client.request({ method: 'PATCH', path: `/patients/${other.id}`, body: { phone: '0912345678' } }),
+      409, 'PATIENT_SUSPECTED_DUPLICATE_PHONE')
+
+    // Hồ sơ trùng từ trước (dữ liệu cũ): chỉ sửa địa chỉ, không đụng ba trường → không bị chặn oan.
+    const dup = await client.request<{ id: number }>({
+      method: 'POST', path: '/patients', body: person({ phone: '0977777777', date_of_birth: '1980-01-01', full_name: 'Bản Sao' }),
+    })
+    const ok = await client.request<{ address: string }>({
+      method: 'PATCH', path: `/patients/${dup.id}`, body: { address: 'Địa chỉ giả mới' },
+    })
+    expect(ok.address).toBe('Địa chỉ giả mới')
+  })
+})
+
+/**
  * Mock buồng / giường khớp backend (`doc/17-quan-ly-buong-giuong.md`): cùng mã lỗi, cùng thứ tự kiểm
  * với `BedAssignmentServiceImpl` — khi mock lệch backend thì giao diện chạy được ở mock nhưng hỏng khi
  * nối thật. Backend có bộ test tương ứng ở `BedControllerTest` và `ImagingOrderBedLocationTest`.
