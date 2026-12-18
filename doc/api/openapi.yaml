@@ -41,6 +41,7 @@ info:
     |---|---|---|---|---|---|
     | `POST /auth/login`, `GET /auth/me`, `POST /auth/logout` | ✔ | ✔ | ✔ | ✔ | ✔ |
     | `GET /patients`, `GET /imaging-orders`, `GET /studies` và chi tiết | ✔ | ✔ (chỉ bệnh nhân mình chỉ định ❓) | ✔ | ✔ | ✔ |
+    | `GET /patients/{id}/timeline` (lịch sử khám theo bệnh nhân, IN-27; `clinical` bị ẩn với CLINICIAN khác người chỉ định, D34) | ✔ | ✔ | ✔ | ✔ | ✔ |
     | `GET /patients/export`, `GET /studies/export`, `POST /patients/export-events` ❓ | ✔ | ✔ (chỉ bệnh nhân mình chỉ định ❓) | ✔ | ✔ | ✔ |
     | `POST/PATCH /patients`, `POST/PATCH /imaging-orders`, `POST …/studies` (ADMIN không nhập liệu nghiệp vụ, 2026-12-11) | — | ✔ | ✔ | — | — |
     | `PATCH /studies/{id}` (`study_instance_uid` chỉ TECHNICIAN) | — | ✔ (trừ `study_instance_uid`) | ✔ | — | — |
@@ -143,7 +144,11 @@ paths:
       operationId: listPatients
       summary: Tìm bệnh nhân
       description: |
-        Tìm theo mã, họ tên hoặc BHXH. Ghi `audit_log` (`READ`) vì trả dữ liệu bệnh nhân.
+        Tìm theo mã, họ tên, BHXH hoặc số điện thoại. Ghi `audit_log` (`READ`) vì trả dữ liệu bệnh nhân.
+
+        `phone` dùng cho **cảnh báo mềm** khi tiếp nhận nhập số điện thoại: trả mọi hồ sơ đang dùng số đó.
+        Khớp NGUYÊN số sau khi chuẩn hóa (bỏ khoảng trắng, dấu chấm, gạch, ngoặc; `+84…`/`84…`/`0…` coi như
+        nhau). Gửi `phone` không phải số hợp lệ (dưới 9 chữ số) thì trả danh sách rỗng, không bỏ bộ lọc.
       x-allowed-roles: [ADMIN, CLINICIAN, TECHNICIAN, RADIOLOGIST, APPROVER]
       x-audit: READ
       parameters:
@@ -158,6 +163,11 @@ paths:
             type: string
         - name: full_name
           in: query
+          schema:
+            type: string
+        - name: phone
+          in: query
+          description: Số điện thoại, khớp nguyên số sau khi chuẩn hóa (xem mô tả endpoint)
           schema:
             type: string
         - $ref: '#/components/parameters/Page'
@@ -181,6 +191,11 @@ paths:
       description: |
         Chặn trùng `patient_code` (IN-01). Không nhận `age`. Có đối chiếu với bệnh nhân đã có theo
         `04-his-ris-reconciliation.md` mục 1.1 (trường hợp C, D, E).
+
+        Trùng số điện thoại: chỉ trùng số thì **vẫn tạo được** (người thân dùng chung số; UI cảnh báo mềm
+        qua `GET /patients?phone=`). Trùng cả số điện thoại, họ tên (không phân biệt dấu/hoa thường) và
+        ngày sinh với bệnh nhân khác thì `409 PATIENT_SUSPECTED_DUPLICATE_PHONE`. Cùng quy tắc áp cho
+        `PATCH /patients/{id}` (khi đổi một trong ba trường) và `POST /identity-conflicts/{id}/resolution`.
       x-allowed-roles: [CLINICIAN, TECHNICIAN]
       x-audit: CREATE
       requestBody:
@@ -203,7 +218,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
-          description: Trùng `patient_code`, hoặc nghi trùng người (BHXH khớp bệnh nhân khác)
+          description: Trùng `patient_code` (`PATIENT_DUPLICATE_CODE`), hoặc nghi trùng người — BHXH khớp bệnh nhân khác (`PATIENT_SUSPECTED_DUPLICATE`) hoặc trùng cả số điện thoại, họ tên và ngày sinh (`PATIENT_SUSPECTED_DUPLICATE_PHONE`)
           content:
             application/json:
               schema:
@@ -338,6 +353,36 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /patients/{patientId}/timeline:
+    parameters:
+      - $ref: '#/components/parameters/PatientId'
+    get:
+      tags: [patients]
+      operationId: getPatientTimeline
+      summary: Lịch sử khám theo bệnh nhân (IN-27)
+      description: |
+        Gộp mọi lần khám (mỗi `imaging_order` là một lần khám) của một bệnh nhân, **mới nhất trước**: thông tin
+        chỉ định, các ca chụp kèm trạng thái, phiên bản báo cáo mới nhất của từng ca, và dữ liệu lâm sàng hiện hành.
+        Chỉ đọc, không ghi gì. Ghi `audit_log` (`READ`, `entity_type = PATIENT`) kèm `patient_id`.
+
+        Quy tắc D34 giữ nguyên như `GET /imaging-orders/{id}/clinical-snapshot`: `CLINICIAN` xem chỉ định **không do
+        mình chỉ định** vẫn thấy phần đầu chỉ định, ca chụp và báo cáo, nhưng `clinical = null` và
+        `clinical_restricted = true` (không trả `403`). Các vai trò khác luôn thấy `clinical` nếu chỉ định có snapshot.
+      x-allowed-roles: [ADMIN, CLINICIAN, TECHNICIAN, RADIOLOGIST, APPROVER]
+      x-audit: READ
+      responses:
+        '200':
+          description: Lịch sử khám của bệnh nhân
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientTimeline'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /imaging-orders:
     get:
       tags: [imaging-orders]
@@ -2722,6 +2767,76 @@ components:
         note:
           type: string
           nullable: true
+    PatientTimeline:
+      type: object
+      required: [patient, encounters]
+      properties:
+        patient:
+          $ref: '#/components/schemas/Patient'
+        encounters:
+          type: array
+          description: Mỗi phần tử là một chỉ định (lần khám), mới nhất trước theo `ordered_at`
+          items:
+            $ref: '#/components/schemas/PatientTimelineEncounter'
+    PatientTimelineEncounter:
+      type: object
+      required: [order_id, order_code, ordered_at, patient_class, studies, clinical_restricted]
+      properties:
+        order_id: { type: integer, format: int64 }
+        order_code: { type: string }
+        visit_code: { type: string, nullable: true }
+        ordered_at: { type: string, format: date-time }
+        patient_class: { type: string, enum: [INPATIENT, OUTPATIENT] }
+        ordering_department_name: { type: string }
+        ordering_doctor_name: { type: string, nullable: true }
+        clinical_diagnosis: { type: string, nullable: true }
+        room: { type: string, nullable: true }
+        bed: { type: string, nullable: true }
+        studies:
+          type: array
+          items:
+            $ref: '#/components/schemas/PatientTimelineStudy'
+        clinical:
+          type: object
+          nullable: true
+          description: Dữ liệu lâm sàng hiện hành; `null` nếu chỉ định chưa có snapshot hoặc `clinical_restricted = true`
+          properties:
+            version_no: { type: integer }
+            source: { type: string, enum: [SEED, HIS, MANUAL] }
+            updated_at: { type: string, format: date-time, nullable: true }
+            updated_by: { type: string, nullable: true }
+            payload:
+              type: object
+              additionalProperties: true
+        clinical_restricted:
+          type: boolean
+          description: '`true` khi `CLINICIAN` xem chỉ định của bác sĩ khác (D34): `clinical` bị ẩn, đây không phải lỗi'
+    PatientTimelineStudy:
+      type: object
+      required: [study_id, accession_number, modality, service_name, status]
+      properties:
+        study_id: { type: integer, format: int64 }
+        accession_number: { type: string }
+        modality: { type: string }
+        service_name: { type: string }
+        status:
+          $ref: '#/components/schemas/StudyStatus'
+        scheduled_at: { type: string, format: date-time, nullable: true }
+        completed_at: { type: string, format: date-time, nullable: true }
+        report:
+          type: object
+          nullable: true
+          description: Phiên bản báo cáo có `version` cao nhất của ca; `null` nếu chưa có báo cáo
+          properties:
+            version: { type: integer }
+            status: { $ref: '#/components/schemas/ReportStatus' }
+            technique: { type: string, nullable: true }
+            findings: { type: string, nullable: true }
+            diagnosis: { type: string, nullable: true }
+            conclusion: { type: string, nullable: true }
+            recommendation: { type: string, nullable: true }
+            created_at: { type: string, format: date-time }
+            approved_at: { type: string, format: date-time, nullable: true }
     ClinicalSnapshot:
       type: object
       properties:

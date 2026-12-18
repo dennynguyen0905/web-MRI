@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ClinicalModal } from '@/features/clinical/components/ClinicalModal'
+import { PatientTimelineModal } from '@/features/history/components/PatientTimelineModal'
 import { saveBlob } from '@/features/printing/api/printApi'
 import { PrintModal } from '@/features/printing/components/PrintModal'
 import { printHtml } from '@/features/printing/lib/printSheet'
@@ -110,10 +111,9 @@ export function WorklistPage() {
     return () => window.clearInterval(id)
   }, [systemConfig.autoRefreshSeconds])
 
-  const { visible: optionalCols, toggle: toggleOptional } = useOptionalColumns()
-  const [columnFilterMode, setColumnFilterMode] = useState(false)
+  const { visible: optionalCols } = useOptionalColumns()
   const [modal, setModal] = useState<
-    null | 'ADD' | 'ADD_FOR_PATIENT' | 'UPDATE' | 'HIS' | 'CLINICAL' | 'REPORT' | 'PRINT' | 'UPLOAD' | 'INGEST'
+    null | 'ADD' | 'ADD_FOR_PATIENT' | 'UPDATE' | 'HIS' | 'CLINICAL' | 'HISTORY' | 'REPORT' | 'PRINT' | 'UPLOAD' | 'INGEST'
   >(null)
   const [pendingTransition, setPendingTransition] = useState<Transition | null>(null)
   const [busyExport, setBusyExport] = useState(false)
@@ -238,11 +238,6 @@ export function WorklistPage() {
   const patchTopbar = (next: Partial<TopBarState>) => { setTopbar(s => ({ ...s, ...next })); setPage(1) }
   const patchFilters = (next: Partial<SidebarFilters>) => { setFilters(s => ({ ...s, ...next })); setPage(1) }
 
-  const onColumnFilter = (key: keyof ColumnFilters, value: string) => {
-    setColumnFilters(f => ({ ...f, [key]: value }))
-    setPage(1)
-  }
-
   const onSort = (field: string) => {
     setSort(current => {
       const [f, dir] = current.split(',')
@@ -275,7 +270,10 @@ export function WorklistPage() {
     setPage(1)
   }
 
-  const openGated = (want: 'report.print' | 'clinical.view' | 'study.markReceived', target: typeof modal) => {
+  const openGated = (
+    want: 'report.print' | 'clinical.view' | 'patient.history' | 'study.markReceived',
+    target: typeof modal,
+  ) => {
     if (!can(user, want)) {
       reportForbidden(`Không đủ quyền. ${deniedReason(want)}.`)
       return
@@ -507,11 +505,6 @@ export function WorklistPage() {
                 }
               }}
               visibleOptional={optionalCols}
-              onToggleOptional={toggleOptional}
-              columnFilterMode={columnFilterMode}
-              onToggleColumnFilterMode={() => setColumnFilterMode(v => !v)}
-              columnFilters={columnFilters}
-              onColumnFilter={onColumnFilter}
               sort={sort}
               onSort={onSort}
             />
@@ -544,6 +537,7 @@ export function WorklistPage() {
             onUpdateFromHis={() => setModal('HIS')}
             onAddOrder={() => setModal('ADD_FOR_PATIENT')}
             onClinical={() => openGated('clinical.view', 'CLINICAL')}
+            onHistory={() => openGated('patient.history', 'HISTORY')}
             onIngestImage={() => openGated('study.markReceived', 'INGEST')}
             onViewImage={() => void openStudyViewer(selected.study.id, toast)}
             onReport={() => setModal('REPORT')}
@@ -600,6 +594,13 @@ export function WorklistPage() {
       />
       <UpdateFromHisModal open={modal === 'HIS'} onClose={() => setModal(null)} row={selected} user={user} />
       <ClinicalModal open={modal === 'CLINICAL'} onClose={() => setModal(null)} row={selected} />
+      <PatientTimelineModal
+        open={modal === 'HISTORY'}
+        onClose={() => setModal(null)}
+        patientId={selected?.patient.id ?? null}
+        // Đánh dấu lần khám của ca đang chọn trên timeline.
+        currentOrderId={selected?.order.id ?? null}
+      />
       <ReportModal
         open={modal === 'REPORT'}
         onClose={() => setModal(null)}

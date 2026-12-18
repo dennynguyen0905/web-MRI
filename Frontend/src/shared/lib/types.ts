@@ -191,6 +191,66 @@ export interface WorklistRow {
   reportSummary: ReportSummary | null
 }
 
+/* ------------------------------------ Lịch sử khám theo bệnh nhân (IN-27, timeline) */
+
+/** Phiên bản báo cáo mới nhất của một ca trong timeline. */
+export interface TimelineReport {
+  version: number
+  status: ReportStatus
+  technique: string | null
+  findings: string | null
+  diagnosis: string | null
+  conclusion: string | null
+  recommendation: string | null
+  createdAt: string
+  approvedAt: string | null
+}
+
+export interface TimelineStudy {
+  studyId: number
+  accessionNumber: string
+  modality: Modality
+  serviceName: string
+  status: StudyStatus
+  scheduledAt: string | null
+  completedAt: string | null
+  report: TimelineReport | null
+}
+
+export type ClinicalSource = 'SEED' | 'HIS' | 'MANUAL'
+
+/** Dữ liệu lâm sàng hiện hành của một lần khám; `payload` còn nguyên JSON, phần hiển thị tự đọc (`parsePayload`). */
+export interface TimelineClinical {
+  versionNo: number
+  source: ClinicalSource
+  updatedAt: string | null
+  updatedBy: string | null
+  payload: Record<string, unknown>
+}
+
+/** Một lần khám = một chỉ định (`imaging_order`) cùng các ca chụp của nó. */
+export interface TimelineEncounter {
+  orderId: number
+  orderCode: string
+  visitCode: string | null
+  orderedAt: string
+  patientClass: PatientClass
+  orderingDepartmentName: string
+  orderingDoctorName: string | null
+  clinicalDiagnosis: string | null
+  room: string | null
+  bed: string | null
+  studies: TimelineStudy[]
+  clinical: TimelineClinical | null
+  /** D34: CLINICIAN không được xem phần lâm sàng của chỉ định không phải của mình. */
+  clinicalRestricted: boolean
+}
+
+export interface PatientTimeline {
+  patient: Patient
+  encounters: TimelineEncounter[]
+}
+
 export interface PageMeta {
   page: number
   pageSize: number

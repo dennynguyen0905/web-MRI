@@ -9,12 +9,13 @@ import type {
   AdminBedOverviewDto, AdminDepartmentDto, AdminDeviceDto, AdminRoomOverviewDto, AdminServiceItemDto,
   AdminUserDto, AuditActionDto, AuditEntityTypeDto, AuditLogDto, BedAssignmentDto, BedDto, ClinicalSnapshotDto,
   ClinicalSnapshotUpdateDto, ClinicalSnapshotVersionDto, ClinicalSnapshotVersionSummaryDto,
-  IdentityConflictDto, LoginResponseDto, PageDto, ReportDto, ReportWriteDto, RoomDto, StatusCountsDto,
-  StatusHistoryEntryDto, StudyDto, StudyImageUploadResultDto, TransitionRequestDto, TransitionResultDto,
-  WorklistRowDto,
+  IdentityConflictDto, LoginResponseDto, PageDto, PatientTimelineDto, PatientTimelineEncounterDto, ReportDto,
+  ReportWriteDto, RoomDto, StatusCountsDto, StatusHistoryEntryDto, StudyDto, StudyImageUploadResultDto,
+  TransitionRequestDto, TransitionResultDto, WorklistRowDto,
 } from '../dto'
 import { MAGIC_BYTES, hasDicmMagic, readFileHead } from '@/shared/lib/dicom'
 import { isArchive } from '@/shared/lib/dicomFiles'
+import { isSamePerson, normalizePhone, samePhone } from '@/shared/lib/patientDuplicate'
 import { bedBelongsToRoom, floorOf, isValidBedCode, isValidRoomCode } from '@/shared/lib/roomBed'
 import { TRANSITIONS } from '@/shared/lib/stateMachine'
 import { getSystemConfig, resolveUrlForActiveHost } from '@/shared/lib/systemConfig'
@@ -313,6 +314,79 @@ function getClinicalVersion(orderId: number, versionNo: number): ClinicalSnapsho
       `Chỉ định id=${orderId} không có phiên bản lâm sàng số ${versionNo}.`)
   }
   return { ...versionSummary(v, snap.version_no), order_id: orderId, payload: cloneJson(v.payload) }
+}
+
+/* ------------------------------------ Lịch sử khám theo bệnh nhân (IN-27, GET /patients/{id}/timeline) */
+
+/**
+ * Khớp hợp đồng `PatientTimeline` trong openapi: mỗi chỉ định của bệnh nhân là một lần khám (mới nhất trước),
+ * kèm ca chụp, phiên bản báo cáo mới nhất của từng ca và lâm sàng hiện hành. D34 giống `enforceMockClinicianScope`
+ * nhưng **không** ném 403: CLINICIAN xem chỉ định của bác sĩ khác thì `clinical = null`, `clinical_restricted = true`.
+ */
+function patientTimeline(patientId: number): PatientTimelineDto {
+  if (!patients.some(p => p.id === patientId)) {
+    throw new ApiError(404, 'PATIENT_NOT_FOUND', `Không tìm thấy bệnh nhân id=${patientId}.`)
+  }
+  const me = users.find(u => u.id === currentUserId)
+  const isClinician = hasRole('CLINICIAN')
+
+  const encounters = orders
+    .filter(o => o.patient_id === patientId)
+    .sort((a, b) => b.ordered_at.localeCompare(a.ordered_at) || b.id - a.id)
+    .map((o): PatientTimelineEncounterDto => {
+      const restricted = isClinician && me?.full_name !== o.ordering_doctor_name
+      const snap = clinicalSnapshots.get(o.id)
+      return {
+        order_id: o.id,
+        order_code: o.order_code,
+        visit_code: o.visit_code ?? null,
+        ordered_at: o.ordered_at,
+        patient_class: o.patient_class,
+        ordering_department_name: departments.find(d => d.id === o.ordering_department_id)?.name ?? '',
+        ordering_doctor_name: o.ordering_doctor_name,
+        clinical_diagnosis: o.clinical_diagnosis ?? null,
+        room: o.room ?? null,
+        bed: o.bed ?? null,
+        studies: studies
+          .filter(s => s.order_id === o.id)
+          .sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at) || a.id - b.id)
+          .map(s => {
+            const item = serviceItems.find(x => x.id === s.service_item_id)
+            const r = currentReportOf(s.id)
+            return {
+              study_id: s.id,
+              accession_number: s.accession_number,
+              modality: item?.modality ?? 'CR',
+              service_name: item?.name ?? '',
+              status: s.status,
+              scheduled_at: s.scheduled_at,
+              completed_at: s.completed_at ?? null,
+              report: r ? {
+                version: r.version,
+                status: r.status,
+                technique: r.technique ?? null,
+                findings: r.findings ?? null,
+                diagnosis: r.diagnosis ?? null,
+                conclusion: r.conclusion ?? null,
+                recommendation: r.recommendation ?? null,
+                created_at: r.created_at,
+                approved_at: r.approved_at ?? null,
+              } : null,
+            }
+          }),
+        clinical: restricted || !snap ? null : {
+          version_no: snap.version_no,
+          source: snap.source,
+          updated_at: snap.updated_at,
+          updated_by: snap.updated_by,
+          payload: cloneJson(snap.payload),
+        },
+        clinical_restricted: restricted,
+      }
+    })
+
+  recordAudit({ action: 'READ', entityType: 'PATIENT', entityId: patientId, patientId })
+  return { patient: patientDto(patientId), encounters }
 }
 
 const refill = <T extends object>(target: T[], source: readonly T[]) => {
@@ -906,6 +980,25 @@ function visitCodeForNewOrder(patientId: number, requested: string | null, now =
   return sameDay[0]?.visit_code ?? nextVisitCode(now)
 }
 
+/**
+ * Khớp `PatientDuplicateSupport` của backend: 409 khi đã có bệnh nhân KHÁC cùng số điện thoại, họ tên
+ * và ngày sinh. Chỉ trùng số điện thoại thì cho qua (cảnh báo mềm nằm ở UI, qua `GET /patients?phone=`).
+ */
+function rejectSuspectedDuplicatePhone(
+  phone: string | null, fullName: string | null, dateOfBirth: string | null, excludePatientId: number | null,
+) {
+  if (!normalizePhone(phone) || !fullName || !dateOfBirth) return
+  const existing = patients.find(p =>
+    p.id !== excludePatientId
+    && samePhone(p.phone, phone)
+    && isSamePerson(fullName, dateOfBirth, p.full_name, p.date_of_birth))
+  if (existing) {
+    throw new ApiError(
+      409, 'PATIENT_SUSPECTED_DUPLICATE_PHONE',
+      `Số điện thoại, họ tên và ngày sinh trùng với bệnh nhân khác (mã ${existing.patient_code}) — nghi trùng người.`)
+  }
+}
+
 function createPatient(body: Record<string, unknown>) {
   requireWriteOrderRole()
   requireFields(body, ['full_name', 'dob_precision', 'gender'])
@@ -923,6 +1016,7 @@ function createPatient(body: Record<string, unknown>) {
       409, 'PATIENT_SUSPECTED_DUPLICATE',
       `Mã BHXH "${bhxh}" đã gắn với một bệnh nhân khác — cần đối chiếu trước khi tạo.`)
   }
+  rejectSuspectedDuplicatePhone(str(body.phone), str(body.full_name), str(body.date_of_birth), null)
 
   const created = {
     id: patientSeq++,
@@ -964,6 +1058,16 @@ function updatePatient(patientId: number, body: Record<string, unknown>) {
     throw new ApiError(
       409, 'PATIENT_SUSPECTED_DUPLICATE',
       `Mã BHXH "${bhxh}" đã gắn với một bệnh nhân khác — cần đối chiếu.`)
+  }
+  // Chỉ kiểm khi thật sự đổi một trong ba trường — sửa địa chỉ của hồ sơ đã lỡ trùng từ trước không bị chặn.
+  const newPhone = str(body.phone)
+  const newName = str(body.full_name)
+  const newDob = str(body.date_of_birth)
+  if ((newPhone != null && newPhone !== patient.phone)
+    || (newName != null && newName !== patient.full_name)
+    || (newDob != null && newDob !== patient.date_of_birth)) {
+    rejectSuspectedDuplicatePhone(
+      newPhone ?? patient.phone ?? null, newName ?? patient.full_name, newDob ?? patient.date_of_birth ?? null, patientId)
   }
 
   const before = {
@@ -1396,9 +1500,13 @@ function listPatients(query: Record<string, QueryValue>) {
   const code = text(query.patient_code)
   const name = text(query.full_name)
   const bhxh = text(query.social_insurance_no)
+  const phoneRaw = text(query.phone)
+  const phone = normalizePhone(phoneRaw)
 
   const matched = patients
     .filter(p => {
+      // `phone` khớp NGUYÊN số sau khi chuẩn hóa (như backend); gửi số không hợp lệ thì không khớp hồ sơ nào.
+      if (phoneRaw && (!phone || !samePhone(p.phone, phone))) return false
       // `q` tim CHUNG: khop ma HOAC ho ten HOAC BHXH — giong `PatientDaoImpl` cua backend
       // (cb.or tren patientCode / fullName / socialInsuranceNo).
       if (q) {
@@ -1673,6 +1781,7 @@ function applyConflictValue(conflict: IdentityConflictDto, newValue: string) {
       'Số BHXH đã gắn với bệnh nhân khác — nghi trùng người.')
   }
 
+  const snapshot = { ...patient }
   switch (field) {
     case 'patient_code': patient.patient_code = newValue; break
     case 'full_name': patient.full_name = newValue; break
@@ -1689,6 +1798,16 @@ function applyConflictValue(conflict: IdentityConflictDto, newValue: string) {
       break
     }
     case 'date_of_birth': applyConflictDob(patient, newValue); break
+  }
+  // Đổi số điện thoại, họ tên hoặc ngày sinh có thể biến hồ sơ này thành bản sao của hồ sơ khác: kiểm
+  // SAU khi áp giá trị, và hoàn lại nếu bị chặn (backend rollback transaction).
+  if (field === 'phone' || field === 'full_name' || field === 'date_of_birth') {
+    try {
+      rejectSuspectedDuplicatePhone(patient.phone ?? null, patient.full_name, patient.date_of_birth ?? null, patient.id)
+    } catch (err) {
+      Object.assign(patient, snapshot)
+      throw err
+    }
   }
 }
 
@@ -2337,6 +2456,10 @@ export function createMockClient(): HttpClient {
         throw new ApiError(404, 'PATIENT_NOT_FOUND', `Không tìm thấy bệnh nhân id=${id}.`)
       }
       return patientDto(id)
+    }
+
+    if ((m = matchPath('/patients/:id/timeline', path)) && method === 'GET') {
+      return patientTimeline(Number(m.id))
     }
 
     if ((m = matchPath('/patients/:id', path)) && method === 'PATCH') {

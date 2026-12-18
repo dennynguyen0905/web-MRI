@@ -335,6 +335,27 @@ class IdentityConflictControllerTest extends AbstractIntegrationTest {
     }
 
     /**
+     * Ap so dien thoai tu HIS lam ho so nay thanh ban sao cua ho so khac (cung ho ten va ngay sinh) thi
+     * bi chan 409 - cung quy tac voi tao/sua benh nhan, khong de duong xu ly lech lot qua.
+     */
+    @Test
+    void resolve_takeHis_tra_409_khi_so_dien_thoai_moi_lam_trung_nguoi_khac() throws Exception {
+        java.time.LocalDate dob = java.time.LocalDate.of(1980, 1, 1);
+        Patient current = patientDao.findById(patientId).orElseThrow();
+        current.setDateOfBirth(dob);
+        patientDao.save(current);
+        Patient other = savePatient("TEST0003", "NGUYEN VAN GIA A");
+        other.setDateOfBirth(dob);
+        other.setPhone("0912345678");
+        patientDao.save(other);
+        IdentityConflict conflict = saveConflict(patientId, "phone", null, "+84 912 345 678", ConflictResolution.PENDING);
+
+        postResolution(conflict.getId(), Map.of("resolution", "TAKE_HIS"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PATIENT_SUSPECTED_DUPLICATE_PHONE"));
+    }
+
+    /**
      * Test lop nay @Transactional nen UPDATE khong tu flush truoc rollback -> rang buoc DB (NOT NULL,
      * UNIQUE, do dai) khi sua patient KHONG duoc kiem neu khong flush tay. Flush + doc lai bang JDBC
      * (cung connection cua transaction test) de chac chan cau UPDATE that su hop le voi MySQL.

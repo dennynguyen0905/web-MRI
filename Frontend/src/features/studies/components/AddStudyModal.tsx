@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAllRooms, useBeds, useReferenceData, useRooms } from '@/features/worklist/hooks/useWorklist'
 import { ApiError } from '@/shared/api/http'
 import { can, deniedReason } from '@/shared/lib/auth'
 import { dash, formatAge, formatDob, genderLabel, todayInput } from '@/shared/lib/format'
+import { normalizePhone } from '@/shared/lib/patientDuplicate'
 import { bedOptions, findRoom, roomOptions } from '@/shared/lib/roomBed'
 import type { AppUser, DobPrecision, Gender, Patient, PatientClass } from '@/shared/lib/types'
 import { Button, Input, Modal, Radio, Select, cx } from '@/shared/ui/controls'
@@ -10,6 +11,7 @@ import { Edit, Lock, Plus, Search, User, Warning } from '@/shared/ui/Icon'
 import { useConfirmClose } from '@/shared/ui/ConfirmDialog'
 import { useToast } from '@/shared/ui/Toast'
 import { createImagingOrder, createPatient, searchPatients, updatePatient } from '../api/studiesApi'
+import { isScheduledInPast, toDateTimeLocalValue } from '../lib/scheduling'
 
 /**
  * "THÊM CA CHỤP" (IN-01/02/03) — gửi dữ liệu thật:
@@ -71,6 +73,15 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  // Cảnh báo MỀM trùng số điện thoại: hồ sơ khác đang dùng số này (tra cứu khi rời ô Điện thoại). Không
+  // chặn gì — trùng cả họ tên và ngày sinh thì backend mới chặn 409 `PATIENT_SUSPECTED_DUPLICATE_PHONE`.
+  const [phoneMatches, setPhoneMatches] = useState<Patient[]>([])
+  // Số (đã chuẩn hóa) vừa tra cứu — để không gọi lại khi rời ô mà số không đổi — và số thứ tự lần tra
+  // cứu mới nhất — để bỏ kết quả trả về muộn của lần tra cứu cũ.
+  const lastLookedUpPhone = useRef<string | null>(null)
+  const phoneLookupSeq = useRef(0)
+  // Mốc sớm nhất được hẹn = phút hiện tại lúc mở form (cũng là giá trị mặc định của ô thời gian).
+  const minScheduledAt = pristine.scheduledAt
 
   useEffect(() => {
     if (!open) return
@@ -85,6 +96,9 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
     setFieldErrors({})
     setBusy(false)
     setSavingPatient(false)
+    setPhoneMatches([])
+    lastLookedUpPhone.current = null
+    phoneLookupSeq.current += 1
   }, [open, patient, user])
 
   // Khoa chỉ định mặc định = khoa của người đăng nhập, nhưng danh mục khoa nạp bất đồng bộ nên
@@ -171,7 +185,31 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
     }
   }
 
+  /**
+   * Tra cứu hồ sơ khác đang dùng số điện thoại này để cảnh báo mềm. Lỗi tra cứu bị bỏ qua có chủ ý: cảnh
+   * báo chỉ để hỗ trợ, không được cản việc lưu — backend vẫn tự kiểm lại và chặn 409 khi trùng người.
+   */
+  const lookupPhone = async (rawPhone: string, force = false) => {
+    const normalized = normalizePhone(rawPhone)
+    if (!normalized) {
+      phoneLookupSeq.current += 1
+      lastLookedUpPhone.current = null
+      setPhoneMatches([])
+      return
+    }
+    if (!force && normalized === lastLookedUpPhone.current) return
+    lastLookedUpPhone.current = normalized
+    const seq = ++phoneLookupSeq.current
+    try {
+      const page = await searchPatients({ phone: normalized })
+      if (seq === phoneLookupSeq.current) setPhoneMatches(page.items.filter(p => p.id !== known?.id))
+    } catch {
+      if (seq === phoneLookupSeq.current) setPhoneMatches([])
+    }
+  }
+
   const pick = (p: Patient) => {
+    setPhoneMatches([])
     setKnown(p)
     setForm(f => ({ ...f, ...patientFields(p) }))
     setMode('LOCKED')
@@ -205,6 +243,9 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
       const msg = err instanceof ApiError ? messageFor(err) : 'Không gọi được máy chủ, thử lại.'
       setError(msg)
       toast.error('Không lưu được thông tin bệnh nhân', [msg])
+      if (err instanceof ApiError && err.code === 'PATIENT_SUSPECTED_DUPLICATE_PHONE') {
+        void lookupPhone(form.phone, true)
+      }
     } finally {
       setSavingPatient(false)
     }
@@ -223,6 +264,12 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
     }
     if (mode === 'EDIT') {
       toast.warning('Đang sửa thông tin bệnh nhân', ['Lưu hoặc hủy phần sửa hồ sơ trước khi tạo chỉ định.'])
+      return
+    }
+    // Lịch hẹn không được ở quá khứ. Ô nhập đã có `min`, nhưng gõ tay vẫn nhập được giá trị cũ nên kiểm lại ở đây.
+    if (isScheduledInPast(form.scheduledAt, minScheduledAt)) {
+      setFieldErrors({ scheduled_at: 'không được ở quá khứ' })
+      toast.error('Thời gian chụp dự kiến không hợp lệ', ['Đây là lịch hẹn nên không được chọn thời điểm đã qua.'])
       return
     }
 
@@ -282,6 +329,8 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
           err.details.filter(d => d.field).map(d => [d.field!, d.issue ?? 'không hợp lệ']),
         ))
         toast.error('Chưa hoàn thành được chỉ định', [msg])
+        // Chặn vì trùng người: hiện luôn hồ sơ cũ để bấm "Dùng hồ sơ này", khỏi phải tự tìm lại.
+        if (err.code === 'PATIENT_SUSPECTED_DUPLICATE_PHONE') void lookupPhone(form.phone, true)
         // Giường vừa bị người khác xếp (hoặc buồng vừa đầy): lấy lại danh sách để ô chọn hiện đúng.
         if (BED_ERROR_CODES.has(err.code)) {
           rooms.reload()
@@ -437,10 +486,56 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
                 inputMode="tel"
                 placeholder="Ví dụ: 0912345678"
                 value={form.phone}
-                onChange={e => set('phone', e.target.value)}
+                onChange={e => {
+                  set('phone', e.target.value)
+                  // Đang gõ lại thì cảnh báo cũ không còn đúng: xóa và hủy lần tra cứu đang chạy.
+                  setPhoneMatches([])
+                  lastLookedUpPhone.current = null
+                  phoneLookupSeq.current += 1
+                }}
+                onBlur={() => void lookupPhone(form.phone)}
               />
             </Field>
           </Row>
+
+          {phoneMatches.length > 0 && (
+            <div
+              role="alert"
+              className="mb-2.5 rounded-md border border-[#f6e0b5] bg-[#fdf9ef] px-2.5 py-2 text-[11.5px] text-[#92400e]"
+            >
+              <div className="flex items-start gap-1.5">
+                <Warning size={13} className="mt-px shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium">
+                    Số điện thoại này đang gắn với {phoneMatches.length} hồ sơ khác
+                  </div>
+                  <ul className="mt-1 space-y-1">
+                    {phoneMatches.map(p => (
+                      <li key={p.id} className="flex items-center justify-between gap-2">
+                        <span className="min-w-0 truncate">
+                          {p.fullName} · {p.patientCode} · {formatDob(p.dateOfBirth, p.dobPrecision)}
+                        </span>
+                        {mode === 'NEW' && (
+                          <Button className="shrink-0 px-2" onClick={() => pick(p)}>Dùng hồ sơ này</Button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="mt-1.5 text-[11px] opacity-80">
+                    Nếu là người khác (ví dụ người thân dùng chung số) thì cứ tiếp tục. Trùng cả họ tên và
+                    ngày sinh thì hệ thống sẽ không cho {mode === 'NEW' ? 'tạo mới' : 'lưu'}.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="focus-ring shrink-0 rounded px-1.5 py-0.5 text-[11px] underline"
+                  onClick={() => setPhoneMatches([])}
+                >
+                  Đây là người khác
+                </button>
+              </div>
+            </div>
+          )}
 
           <Row>
             <Field label="Giới tính">
@@ -605,8 +700,13 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
             options={serviceItems.map(s => ({ value: String(s.id), label: `${s.name} (${s.modality})` }))}
           />
         </Field>
-        <Field label="Thời gian chụp dự kiến *">
-          <Input type="datetime-local" value={form.scheduledAt} onChange={e => set('scheduledAt', e.target.value)} />
+        <Field label="Thời gian chụp dự kiến *" error={fieldErrors.scheduled_at}>
+          <Input
+            type="datetime-local"
+            value={form.scheduledAt}
+            min={minScheduledAt}
+            onChange={e => set('scheduledAt', e.target.value)}
+          />
         </Field>
       </Row>
 
@@ -871,8 +971,6 @@ function blankPatientFields(): PatientFields {
 }
 
 function emptyForm(user?: AppUser): FormState {
-  const now = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
   return {
     ...blankPatientFields(),
     searchCode: '',
@@ -885,7 +983,7 @@ function emptyForm(user?: AppUser): FormState {
     clinicalDiagnosis: '',
     serviceItemId: '',
     deviceId: '',
-    scheduledAt: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`,
+    scheduledAt: toDateTimeLocalValue(new Date()),
   }
 }
 
@@ -937,6 +1035,9 @@ export function messageFor(err: ApiError): string {
       return 'Mã bệnh nhân đã tồn tại. Chọn mã khác, hoặc bấm "Tìm bệnh nhân đã có" rồi chọn đúng hồ sơ cũ.'
     case 'PATIENT_SUSPECTED_DUPLICATE':
       return 'Mã BHXH này đã gắn với một bệnh nhân khác — cần đối chiếu trước khi tạo mới.'
+    case 'PATIENT_SUSPECTED_DUPLICATE_PHONE':
+      return 'Đã có bệnh nhân cùng số điện thoại, họ tên và ngày sinh — nhiều khả năng là cùng một người. '
+        + 'Bấm "Tìm bệnh nhân đã có" để dùng hồ sơ cũ, hoặc kiểm tra lại thông tin vừa nhập.'
     case 'VALIDATION_ERROR':
       return `Dữ liệu chưa hợp lệ. ${err.details.map(d => `${d.field}: ${d.issue}`).join('; ')}`
     default:

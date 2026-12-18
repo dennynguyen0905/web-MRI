@@ -17,7 +17,7 @@ public interface PatientService {
      * null thì dùng giá trị mặc định. sort phải theo dạng "field,asc|desc" và field phải nằm trong
      * danh sách cho phép, nếu không thì ném ApiException (VALIDATION_ERROR, 400).
      */
-    PatientPageResponse search(String q, String patientCode, String fullName,
+    PatientPageResponse search(String q, String patientCode, String fullName, String phone,
                                 Integer page, Integer pageSize, String sort);
 
     /** Chi tiết một bệnh nhân, kèm tuổi. Không tìm thấy: ApiException (PATIENT_NOT_FOUND, 404). */
@@ -27,7 +27,9 @@ public interface PatientService {
      * Tạo bệnh nhân mới.
      *
      * Trùng patient_code: ApiException (PATIENT_DUPLICATE_CODE, 409). Số BHXH đã gắn với bệnh nhân khác:
-     * ApiException (PATIENT_SUSPECTED_DUPLICATE, 409) — dấu hiệu nghi trùng người.
+     * ApiException (PATIENT_SUSPECTED_DUPLICATE, 409) — dấu hiệu nghi trùng người. Trùng cả số điện thoại,
+     * họ tên và ngày sinh với bệnh nhân khác: 409 PATIENT_SUSPECTED_DUPLICATE_PHONE (chỉ trùng số điện
+     * thoại thì cho tạo, xem {@code rule.PatientDuplicateRule}).
      */
     PatientResponse create(PatientCreateRequest request);
 
@@ -35,7 +37,8 @@ public interface PatientService {
      * Sửa thông tin bệnh nhân; trường null trong request được bỏ qua.
      *
      * Không tìm thấy: 404 PATIENT_NOT_FOUND. Đổi số BHXH sang giá trị đã gắn bệnh nhân khác:
-     * 409 PATIENT_SUSPECTED_DUPLICATE (cùng quy tắc với create). CLINICIAN sửa các trường định danh
+     * 409 PATIENT_SUSPECTED_DUPLICATE (cùng quy tắc với create); đổi số điện thoại, họ tên hoặc ngày sinh
+     * thành bộ ba trùng bệnh nhân khác: 409 PATIENT_SUSPECTED_DUPLICATE_PHONE. CLINICIAN sửa các trường định danh
      * (họ tên, ngày sinh, giới tính, số BHXH): 403.
      */
     PatientResponse update(Long id, PatientUpdateRequest request);

@@ -2,8 +2,8 @@ import { type ReactNode, useState } from 'react'
 import { dash, formatAge, formatDob, formatTimeShort, genderLabel } from '@/shared/lib/format'
 import type { WorklistRow } from '@/shared/lib/types'
 import { StatusChip } from '@/shared/ui/StatusChip'
-import { Checkbox, EmptyState, Input, Popover, Tag, cx, usePopover } from '@/shared/ui/controls'
-import { Pin, Settings, Sort } from '@/shared/ui/Icon'
+import { EmptyState, cx } from '@/shared/ui/controls'
+import { Sort } from '@/shared/ui/Icon'
 
 export type ColumnKey =
   | 'index' | 'status' | 'patientCode' | 'patientInfo' | 'fullName' | 'dob' | 'age' | 'gender'
@@ -62,10 +62,7 @@ export const COLUMNS: Record<ColumnKey, Column> = {
     key: 'patientInfo', label: 'Thông tin bệnh nhân', width: '196px', sortField: 'full_name', filterKey: 'fullName',
     render: r => (
       <div className="leading-tight">
-        <div className="flex items-center gap-1.5">
-          <span className="font-semibold text-ink">{r.patient.fullName}</span>
-          {r.order.patientClass === 'INPATIENT' && <Tag>Nội trú</Tag>}
-        </div>
+        <div className="font-semibold text-ink">{r.patient.fullName}</div>
         <div className="mt-0.5 text-[10.5px] tabular-nums text-ink-4">
           {r.patient.patientCode} · {genderLabel(r.patient.gender).charAt(0)} ·{' '}
           {formatDob(r.patient.dateOfBirth, r.patient.dobPrecision)}
@@ -75,12 +72,7 @@ export const COLUMNS: Record<ColumnKey, Column> = {
   },
   fullName: {
     key: 'fullName', label: 'Họ tên', width: '168px', sortField: 'full_name', filterKey: 'fullName',
-    render: r => (
-      <div className="flex items-center gap-1.5">
-        <span className="font-semibold text-ink">{r.patient.fullName}</span>
-        {r.order.patientClass === 'INPATIENT' && <Tag>Nội trú</Tag>}
-      </div>
-    ),
+    render: r => <span className="font-semibold text-ink">{r.patient.fullName}</span>,
   },
   dob: {
     key: 'dob', label: 'Ngày sinh', width: '88px',
@@ -167,22 +159,14 @@ interface Props {
   onSelect: (row: WorklistRow) => void
   onOpen?: (row: WorklistRow) => void
   visibleOptional: Set<ColumnKey>
-  onToggleOptional: (key: ColumnKey) => void
-  columnFilterMode: boolean
-  onToggleColumnFilterMode: () => void
-  columnFilters: ColumnFilters
-  onColumnFilter: (key: keyof ColumnFilters, value: string) => void
   sort: string
   onSort: (field: string) => void
 }
 
 export function WorklistTable({
   rows, loading, columns, selectedId, onSelect, onOpen,
-  visibleOptional, onToggleOptional,
-  columnFilterMode, onToggleColumnFilterMode,
-  columnFilters, onColumnFilter, sort, onSort,
+  visibleOptional, sort, onSort,
 }: Props) {
-  const colMenu = usePopover()
   const cols = columns
     .filter(k => !OPTIONAL_COLUMNS.some(o => o.key === k) || visibleOptional.has(k))
     .map(k => COLUMNS[k])
@@ -191,36 +175,11 @@ export function WorklistTable({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      {/* Popover nằm ngoài vùng cuộn của bảng để không bị cắt. */}
-      <div className="absolute left-2 top-7 z-40">
-        <ColumnMenu open={colMenu.open} onClose={colMenu.close} visible={visibleOptional} onToggle={onToggleOptional} />
-      </div>
-
       <div className="min-h-0 flex-1 overflow-auto">
         <table className="w-full min-w-[920px] border-collapse text-[12px] desktop:text-[13px]">
           <thead className="sticky top-0 z-20">
             <tr className="bg-[#e7eefb]">
-              <th className="w-[46px] border-b border-brand-100 px-1.5 py-0 text-left">
-                <div className="relative flex h-[30px] items-center gap-0.5 desktop:h-[34px]">
-                  <button
-                    onClick={colMenu.toggle}
-                    title="Cột hiển thị"
-                    className="focus-ring rounded p-0.5 text-brand-700 transition-colors hover:bg-brand-100"
-                  >
-                    <Settings size={12} />
-                  </button>
-                  <button
-                    onClick={onToggleColumnFilterMode}
-                    title="Lọc theo cột"
-                    className={cx(
-                      'focus-ring rounded p-0.5 transition-colors hover:bg-brand-100',
-                      columnFilterMode ? 'bg-brand-200 text-brand-800' : 'text-brand-700',
-                    )}
-                  >
-                    <Pin size={12} />
-                  </button>
-                </div>
-              </th>
+              <th className="w-[46px] border-b border-brand-100 px-1.5 py-0" />
 
               {cols.map(c => (
                 <th
@@ -254,24 +213,6 @@ export function WorklistTable({
                 </th>
               ))}
             </tr>
-
-            {columnFilterMode && (
-              <tr className="bg-white">
-                <td className="border-b border-line px-1.5 py-1" />
-                {cols.map(c => (
-                  <td key={c.key} className="border-b border-line px-1.5 py-1">
-                    {c.filterKey ? (
-                      <Input
-                        placeholder={c.label}
-                        value={columnFilters[c.filterKey]}
-                        onChange={e => onColumnFilter(c.filterKey!, e.target.value)}
-                        className="h-6"
-                      />
-                    ) : null}
-                  </td>
-                ))}
-              </tr>
-            )}
           </thead>
 
           <tbody>
@@ -317,32 +258,6 @@ export function WorklistTable({
         )}
       </div>
     </div>
-  )
-}
-
-/* --------------------------------------------------- Popover Cột hiển thị */
-
-function ColumnMenu({ open, onClose, visible, onToggle }: {
-  open: boolean
-  onClose: () => void
-  visible: Set<ColumnKey>
-  onToggle: (k: ColumnKey) => void
-}) {
-  return (
-    <Popover open={open} onClose={onClose} align="left" className="w-[176px] p-2.5">
-      <div className="mb-1.5 section-label">Cột hiển thị</div>
-      <div className="space-y-1.5">
-        {OPTIONAL_COLUMNS.map(c => (
-          <div key={c.key}>
-            <Checkbox
-              checked={visible.has(c.key)}
-              onChange={() => onToggle(c.key)}
-              label={<span className="text-ink-2">{c.label}</span>}
-            />
-          </div>
-        ))}
-      </div>
-    </Popover>
   )
 }
 

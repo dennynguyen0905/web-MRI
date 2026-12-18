@@ -46,7 +46,11 @@ const patientBody = (input: PatientCreateInput | PatientUpdateInput) => ({
   address: input.address,
 })
 
-/** `POST /patients` — trả `409 PATIENT_DUPLICATE_CODE` khi trùng mã, `409 PATIENT_SUSPECTED_DUPLICATE` khi trùng BHXH khác người. */
+/**
+ * `POST /patients` — trả `409 PATIENT_DUPLICATE_CODE` khi trùng mã, `409 PATIENT_SUSPECTED_DUPLICATE` khi
+ * trùng BHXH khác người, `409 PATIENT_SUSPECTED_DUPLICATE_PHONE` khi trùng cả số điện thoại, họ tên và
+ * ngày sinh (chỉ trùng số điện thoại thì vẫn tạo được — xem {@link searchPatients} với `phone`).
+ */
 export async function createPatient(input: PatientCreateInput): Promise<Patient> {
   const dto = await api.request<PatientDto>({ method: 'POST', path: '/patients', body: patientBody(input) })
   return toPatient(dto)
@@ -72,7 +76,7 @@ export async function fetchPatient(patientId: number, signal?: AbortSignal): Pro
 }
 
 export async function searchPatients(
-  query: { q?: string; patientCode?: string; fullName?: string; socialInsuranceNo?: string },
+  query: { q?: string; patientCode?: string; fullName?: string; socialInsuranceNo?: string; phone?: string },
   signal?: AbortSignal,
 ): Promise<Page<Patient>> {
   const dto = await api.request<PageDto<PatientDto>>({
@@ -83,6 +87,8 @@ export async function searchPatients(
       patient_code: query.patientCode,
       full_name: query.fullName,
       social_insurance_no: query.socialInsuranceNo,
+      // Khớp nguyên số (backend chuẩn hóa +84 / 0 / dấu ngăn cách) — dùng cho cảnh báo mềm trùng số điện thoại.
+      phone: query.phone,
       page: 1,
       page_size: 20,
     },

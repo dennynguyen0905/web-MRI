@@ -20,6 +20,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +51,20 @@ public class StudyDaoImpl extends AbstractHibernateDao<Study, Long> implements S
         query.select(root)
                 .where(cb.equal(root.get("orderId"), orderId))
                 .orderBy(cb.asc(root.get("scheduledAt")));
+        return entityManager.createQuery(query).getResultList();
+    }
+
+    @Override
+    public List<Study> findByOrderIds(Collection<Long> orderIds) {
+        if (orderIds == null || orderIds.isEmpty()) {
+            return List.of();
+        }
+        CriteriaBuilder cb = criteriaBuilder();
+        CriteriaQuery<Study> query = cb.createQuery(Study.class);
+        Root<Study> root = query.from(Study.class);
+        query.select(root)
+                .where(root.get("orderId").in(orderIds))
+                .orderBy(cb.asc(root.get("id")));
         return entityManager.createQuery(query).getResultList();
     }
 

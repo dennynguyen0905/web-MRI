@@ -17,6 +17,8 @@ export function messageForConflictError(err: ApiError): string {
       return 'Mã bệnh nhân này đã thuộc một hồ sơ khác — không áp được.'
     case 'PATIENT_SUSPECTED_DUPLICATE':
       return 'Số BHXH này đã gắn với bệnh nhân khác — nghi trùng người, cần đối chiếu trước.'
+    case 'PATIENT_SUSPECTED_DUPLICATE_PHONE':
+      return 'Áp giá trị này thì hồ sơ trùng số điện thoại, họ tên và ngày sinh với một bệnh nhân khác — nghi trùng người, cần đối chiếu trước.'
     case 'VALIDATION_ERROR':
       return `Dữ liệu chưa hợp lệ. ${err.details.map(d => `${d.field}: ${d.issue}`).join('; ') || err.message}`
     default:

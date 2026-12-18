@@ -255,6 +255,64 @@ export interface ClinicalSnapshotVersionDto extends ClinicalSnapshotVersionSumma
   payload: Record<string, unknown>
 }
 
+/* ------------------------------------------- Lịch sử khám theo bệnh nhân (IN-27) */
+
+/** Phiên bản báo cáo mới nhất của một ca trong timeline (không có id/người tạo — chỉ để đọc). */
+export interface PatientTimelineReportDto {
+  version: number
+  status: ReportStatus
+  technique?: string | null
+  findings?: string | null
+  diagnosis?: string | null
+  conclusion?: string | null
+  recommendation?: string | null
+  created_at: string
+  approved_at?: string | null
+}
+
+export interface PatientTimelineStudyDto {
+  study_id: number
+  accession_number: string
+  modality: Modality
+  service_name: string
+  status: StudyStatus
+  scheduled_at?: string | null
+  completed_at?: string | null
+  report?: PatientTimelineReportDto | null
+}
+
+/** Dữ liệu lâm sàng hiện hành của một chỉ định; `payload` cùng cấu trúc `ClinicalSnapshotDto.payload`. */
+export interface PatientTimelineClinicalDto {
+  version_no: number
+  source: 'SEED' | 'HIS' | 'MANUAL'
+  updated_at?: string | null
+  updated_by?: string | null
+  payload: Record<string, unknown>
+}
+
+export interface PatientTimelineEncounterDto {
+  order_id: number
+  order_code: string
+  visit_code?: string | null
+  ordered_at: string
+  patient_class: PatientClass
+  ordering_department_name?: string | null
+  ordering_doctor_name?: string | null
+  clinical_diagnosis?: string | null
+  room?: string | null
+  bed?: string | null
+  studies: PatientTimelineStudyDto[]
+  clinical?: PatientTimelineClinicalDto | null
+  /** `true` khi CLINICIAN xem chỉ định của bác sĩ khác (D34): `clinical` bị ẩn, đây không phải lỗi. */
+  clinical_restricted?: boolean
+}
+
+/** `GET /patients/{id}/timeline`: mọi lần khám của bệnh nhân, mới nhất trước. */
+export interface PatientTimelineDto {
+  patient: PatientDto
+  encounters: PatientTimelineEncounterDto[]
+}
+
 /** Tham số của `GET /studies` (openapi: operationId `listStudies`). */
 export interface WorklistQueryDto {
   tab?: 'PENDING' | 'DONE'

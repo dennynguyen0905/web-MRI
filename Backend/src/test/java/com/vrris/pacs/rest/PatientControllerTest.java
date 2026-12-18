@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -328,6 +329,120 @@ class PatientControllerTest extends AbstractIntegrationTest {
                         + "AND patient_id = ? AND actor_username = 'bs.cdha'",
                 Integer.class, p1Id);
         assertThat(auditCount).isEqualTo(1);
+    }
+
+    /* ------------------------------------------------------------------ Trung so dien thoai */
+
+    @Test
+    void list_loc_theo_phone_tra_ho_so_dung_so_du_khac_dinh_dang() throws Exception {
+        savePerson("TEST0201", "Nguyen Van Gia M", LocalDate.of(1980, 1, 1), "0912 345 678");
+        savePerson("TEST0202", "Nguyen Thi Gia N", LocalDate.of(1985, 2, 2), "0912345679");
+
+        mockMvc.perform(get("/patients").param("phone", "+84912345678")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].patient_code").value("TEST0201"));
+    }
+
+    @Test
+    void list_phone_khong_hop_le_tra_rong_chu_khong_bo_loc() throws Exception {
+        mockMvc.perform(get("/patients").param("phone", "123")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0))
+                .andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    @Test
+    void create_cho_qua_khi_chi_trung_so_dien_thoai_khac_nguoi() throws Exception {
+        savePerson("TEST0201", "Nguyen Van Gia M", LocalDate.of(1980, 1, 1), "0912345678");
+
+        // Cha con dung chung mot so: khac ho ten va ngay sinh -> chi canh bao mem o frontend, khong chan.
+        mockMvc.perform(post("/patients")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody("Nguyen Van Gia Con", "2010-03-03", "0912345678")))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void create_tra_409_khi_trung_so_dien_thoai_ho_ten_va_ngay_sinh() throws Exception {
+        savePerson("TEST0201", "Nguyễn Văn Giả M", LocalDate.of(1980, 1, 1), "0912 345 678");
+
+        // Khac dinh dang so (+84), khong dau, khac hoa thuong van la cung mot nguoi.
+        mockMvc.perform(post("/patients")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody("NGUYEN VAN GIA M", "1980-01-01", "+84912345678")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PATIENT_SUSPECTED_DUPLICATE_PHONE"));
+    }
+
+    @Test
+    void create_cho_qua_khi_trung_so_va_ten_nhung_khac_ngay_sinh() throws Exception {
+        savePerson("TEST0201", "Nguyen Van Gia M", LocalDate.of(1980, 1, 1), "0912345678");
+
+        mockMvc.perform(post("/patients")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody("Nguyen Van Gia M", "1999-09-09", "0912345678")))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void update_tra_409_khi_doi_so_dien_thoai_thanh_bo_ba_trung_nguoi_khac() throws Exception {
+        savePerson("TEST0201", "Nguyen Van Gia M", LocalDate.of(1980, 1, 1), "0912345678");
+        Long otherId = savePerson("TEST0202", "Nguyen Van Gia M", LocalDate.of(1980, 1, 1), "0988888888").getId();
+
+        mockMvc.perform(patch("/patients/" + otherId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phone\":\"0912345678\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PATIENT_SUSPECTED_DUPLICATE_PHONE"));
+    }
+
+    @Test
+    void update_khong_chan_oan_khi_sua_dia_chi_cua_ho_so_da_trung_tu_truoc() throws Exception {
+        // Hai ho so da trung bo ba tu truoc (du lieu cu): sua dia chi khong dung toi ba truong nen khong bi chan.
+        savePerson("TEST0201", "Nguyen Van Gia M", LocalDate.of(1980, 1, 1), "0912345678");
+        Long dupId = savePerson("TEST0202", "Nguyen Van Gia M", LocalDate.of(1980, 1, 1), "0912345678").getId();
+
+        mockMvc.perform(patch("/patients/" + dupId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"address\":\"Dia chi gia moi\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.address").value("Dia chi gia moi"));
+    }
+
+    @Test
+    void update_cho_qua_khi_gui_lai_dung_so_dien_thoai_cua_chinh_minh() throws Exception {
+        Long id = savePerson("TEST0201", "Nguyen Van Gia M", LocalDate.of(1980, 1, 1), "0912345678").getId();
+
+        mockMvc.perform(patch("/patients/" + id)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phone\":\"0912 345 678\"}"))
+                .andExpect(status().isOk());
+    }
+
+    private String createBody(String fullName, String dateOfBirth, String phone) throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("full_name", fullName);
+        body.put("date_of_birth", dateOfBirth);
+        body.put("dob_precision", "DAY");
+        body.put("gender", "M");
+        body.put("phone", phone);
+        return objectMapper.writeValueAsString(body);
+    }
+
+    private Patient savePerson(String code, String fullName, LocalDate dateOfBirth, String phone) {
+        Patient p = save(code, fullName, null);
+        p.setDateOfBirth(dateOfBirth);
+        p.setPhone(phone);
+        return patientDao.save(p);
     }
 
     private Patient save(String code, String fullName, String socialInsuranceNo) {
