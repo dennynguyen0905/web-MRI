@@ -7,6 +7,7 @@ import com.vrris.pacs.enums.WorklistTimeField;
 import com.vrris.pacs.model.Study;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -18,6 +19,13 @@ public interface StudyDao extends BaseDao<Study, Long> {
 
     /** Danh sách ca chụp của một chỉ định. */
     List<Study> findByOrderId(Long orderId);
+
+    /**
+     * Ca chụp của nhiều chỉ định trong MỘT truy vấn, theo id tăng dần; danh sách rỗng thì không truy vấn.
+     *
+     * Tầng service tự nhóm theo {@code orderId}.
+     */
+    List<Study> findByOrderIds(Collection<Long> orderIds);
 
     /** Dùng khi cần suy số accession_number tiếp theo trong ngày. */
     long countByAccessionNumberStartingWith(String prefix);

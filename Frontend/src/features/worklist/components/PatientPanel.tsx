@@ -4,8 +4,8 @@ import { holderBlockReason } from '@/shared/lib/transitionHolder'
 import type { AppUser, Report, WorklistRow } from '@/shared/lib/types'
 import { Button } from '@/shared/ui/controls'
 import {
-  Check, ChevronRight, Edit, Eye, FileText, Folder, Lock, Printer, Refresh, Stethoscope, Sync, Trash, Upload, User,
-  Warning,
+  Check, ChevronRight, Clock, Edit, Eye, FileText, Folder, Lock, Printer, Refresh, Stethoscope, Sync, Trash, Upload,
+  User, Warning,
 } from '@/shared/ui/Icon'
 
 interface Props {
@@ -17,6 +17,8 @@ interface Props {
   onUpdateFromHis: () => void
   onAddOrder: () => void
   onClinical: () => void
+  /** Mở "Lịch sử khám" (timeline các lần khám của bệnh nhân, IN-27). */
+  onHistory: () => void
   onIngestImage: () => void
   onViewImage: () => void
   onReport: () => void
@@ -49,7 +51,8 @@ interface Props {
  * theo trạng thái hiện hành của ca chụp và phân quyền RBAC.
  */
 export function PatientPanel({
-  row, user, report, onClose, onUpdate, onUpdateFromHis, onAddOrder, onClinical, onIngestImage, onViewImage, onReport,
+  row, user, report, onClose, onUpdate, onUpdateFromHis, onAddOrder, onClinical, onHistory, onIngestImage, onViewImage,
+  onReport,
   onPrint, onUploadImages, onMarkReceived, onCancelStudy, onStartReading, onAbandonReading, onFinishReading,
   onStartApproving, onApproveStudy, onReturnForRevision, onReopenStudy,
 }: Props) {
@@ -131,6 +134,7 @@ export function PatientPanel({
         <Gated user={user} need="order.sync" icon={<Sync size={12} />} onClick={onUpdateFromHis}>Cập nhật từ HIS</Gated>
         <Gated user={user} need="patient.create" icon={<FileText size={12} />} onClick={onAddOrder}>Thêm chỉ định</Gated>
         <Gated user={user} need="clinical.view" icon={<Stethoscope size={12} />} onClick={onClinical}>Lâm sàng</Gated>
+        <Gated user={user} need="patient.history" icon={<Clock size={12} />} onClick={onHistory}>Lịch sử khám</Gated>
 
         {/*
           Nút tải ảnh đứng ngay trước "Đánh dấu đã có ảnh"/"Xem ảnh chụp" vì đó là thứ tự thao tác

@@ -17,6 +17,7 @@ const ROLES: RoleCode[] = ['ADMIN', 'CLINICIAN', 'TECHNICIAN', 'RADIOLOGIST', 'A
 const MATRIX: Record<Permission, [boolean, boolean, boolean, boolean, boolean]> = {
   'patient.create': [false, true, true, false, false],
   'patient.update': [false, true, true, false, false],
+  'patient.history': [true, true, true, true, true],
   'order.sync': [false, true, true, false, false],
   'clinical.view': [true, true, true, true, true],
   'clinical.edit': [false, true, false, false, false],
@@ -56,7 +57,7 @@ describe('ma trận quyền khớp doc/06b mục 1', () => {
   it('không có permission nào thiếu trong bảng đối chiếu', () => {
     // Nếu ai thêm permission mới vào auth.ts thì phải thêm cả vào bảng trên và vào tài liệu.
     const declared = Object.keys(MATRIX).length
-    expect(declared).toBe(19)
+    expect(declared).toBe(20)
   })
 })
 

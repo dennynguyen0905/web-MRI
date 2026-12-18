@@ -65,6 +65,17 @@ public class ImagingOrderDaoImpl extends AbstractHibernateDao<ImagingOrder, Long
     }
 
     @Override
+    public List<ImagingOrder> findByPatientIdNewestFirst(Long patientId) {
+        CriteriaBuilder cb = criteriaBuilder();
+        CriteriaQuery<ImagingOrder> query = cb.createQuery(ImagingOrder.class);
+        Root<ImagingOrder> root = query.from(ImagingOrder.class);
+        query.select(root)
+                .where(cb.equal(root.get("patientId"), patientId))
+                .orderBy(orderWithIdTieBreaker(cb, root.get("orderedAt"), root.get("id"), false));
+        return entityManager.createQuery(query).getResultList();
+    }
+
+    @Override
     public SearchResult search(SearchCriteria criteria) {
         CriteriaBuilder cb = criteriaBuilder();
 

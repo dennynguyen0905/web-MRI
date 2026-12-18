@@ -1,0 +1,164 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { useAuth } from '@/features/auth/hooks/useAuth'
+import { openStudyViewer } from '@/features/studies/api/viewerApi'
+import type { ApiError } from '@/shared/api/http'
+import { dash, formatAge, formatDob, genderLabel } from '@/shared/lib/format'
+import type { Patient, PatientTimeline } from '@/shared/lib/types'
+import { Button, EmptyState, Modal } from '@/shared/ui/controls'
+import { Clock, FileText, Refresh, Warning } from '@/shared/ui/Icon'
+import { useToast } from '@/shared/ui/Toast'
+import { usePatientTimeline } from '../hooks/usePatientTimeline'
+import { groupByMonth, timelineStats } from '../lib/timeline'
+import { EncounterCard } from './EncounterCard'
+
+/**
+ * Màn "Lịch sử khám" của một bệnh nhân (IN-27): timeline dọc, mỗi lần khám (chỉ định) là một thẻ gồm thông tin
+ * chỉ định, ca chụp kèm kết luận báo cáo và thông tin lâm sàng. Chỉ đọc. Nguồn: `GET /patients/{id}/timeline`.
+ *
+ * Quyền mở modal (`patient.history`) do nơi gọi kiểm trước; nút "Xem ảnh" tự kiểm `study.viewImage`.
+ * Dữ liệu lâm sàng của chỉ định không phải của mình (CLINICIAN, D34) được backend giấu, modal chỉ báo "không có quyền".
+ */
+export function PatientTimelineModal({ open, onClose, patientId, currentOrderId = null }: {
+  open: boolean
+  onClose: () => void
+  patientId: number | null
+  /** Chỉ định đang xem ở worklist → đánh dấu "ĐANG XEM" và cuộn tới. */
+  currentOrderId?: number | null
+}) {
+  const timeline = usePatientTimeline(patientId, open)
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Lịch sử khám"
+      icon={<Clock size={14} className="text-brand-600" />}
+      width={980}
+      bodyClass="bg-app p-3 desktop:p-4"
+      footer={(
+        <>
+          <Button variant="ghost" icon={<Refresh size={12} />} onClick={timeline.reload} disabled={timeline.loading}>
+            Tải lại
+          </Button>
+          <Button variant="outline" onClick={onClose}>Đóng</Button>
+        </>
+      )}
+    >
+      <TimelineBody
+        loading={timeline.loading}
+        error={timeline.error}
+        data={timeline.data}
+        currentOrderId={currentOrderId}
+        onRetry={timeline.reload}
+      />
+    </Modal>
+  )
+}
+
+function TimelineBody({ loading, error, data, currentOrderId, onRetry }: {
+  loading: boolean
+  error: ApiError | null
+  data: PatientTimeline | null
+  currentOrderId: number | null
+  onRetry: () => void
+}) {
+  const { user } = useAuth()
+  const toast = useToast()
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  // Đưa focus vào hộp thoại ngay khi mở để Esc/Tab hoạt động từ đầu (Modal chung không tự focus).
+  useEffect(() => { rootRef.current?.focus() }, [])
+
+  const groups = useMemo(() => groupByMonth(data?.encounters ?? []), [data])
+  const stats = useMemo(() => timelineStats(data?.encounters ?? []), [data])
+
+  return (
+    <div ref={rootRef} tabIndex={-1} className="outline-none" aria-busy={loading}>
+      {loading && !data && (
+        <div role="status" className="card p-6 text-center text-[12px] text-ink-4">Đang tải lịch sử khám…</div>
+      )}
+
+      {error && (
+        <div role="alert" className="card flex flex-col items-center gap-2 p-6 text-center">
+          <Warning size={18} className="text-[#c81e1e]" />
+          <div className="text-[12.5px] font-semibold text-ink-2">
+            {error.status === 404 ? 'Không tìm thấy bệnh nhân' : 'Không tải được lịch sử khám'}
+          </div>
+          <div className="max-w-[420px] text-[11.5px] text-ink-4">{error.message}</div>
+          <Button variant="outline" icon={<Refresh size={12} />} onClick={onRetry}>Thử lại</Button>
+        </div>
+      )}
+
+      {data && (
+        <>
+          <PatientHeader patient={data.patient} encounters={stats.encounters} studies={stats.studies} />
+
+          {data.encounters.length === 0 ? (
+            <div className="card flex">
+              <EmptyState
+                title="Bệnh nhân chưa có lần khám nào"
+                hint="Khi có chỉ định chụp đầu tiên, lần khám sẽ hiện ở đây."
+                icon={<FileText size={16} />}
+              />
+            </div>
+          ) : (
+            <div>
+              {groups.map(g => (
+                <section key={g.key} aria-label={g.label} className="mb-4 last:mb-0">
+                  <h2 className="mb-2 text-[11.5px] font-bold uppercase tracking-wide text-ink-3">{g.label}</h2>
+                  <ol className="ml-1.5 space-y-3 border-l-2 border-brand-100 pl-4">
+                    {g.encounters.map(e => (
+                      <li key={e.orderId} className="relative">
+                        <span
+                          aria-hidden="true"
+                          className="absolute -left-[23px] top-4 h-3 w-3 rounded-full border-2 border-white bg-brand-500 ring-1 ring-brand-200"
+                        />
+                        <EncounterCard
+                          encounter={e}
+                          current={e.orderId === currentOrderId}
+                          user={user}
+                          onViewImage={studyId => void openStudyViewer(studyId, toast)}
+                        />
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+function PatientHeader({ patient, encounters, studies }: { patient: Patient; encounters: number; studies: number }) {
+  const items: [string, string][] = [
+    ['Mã bệnh nhân', patient.patientCode],
+    ['Năm sinh', formatDob(patient.dateOfBirth, patient.dobPrecision)],
+    ['Tuổi', formatAge(patient)],
+    ['Giới tính', genderLabel(patient.gender)],
+    ['Mã BHXH', dash(patient.socialInsuranceNo)],
+    ['Điện thoại', dash(patient.phone)],
+    ['Địa chỉ', dash(patient.address)],
+  ]
+  return (
+    <section className="card mb-4 p-3.5" aria-label="Thông tin bệnh nhân">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <h2 className="text-[14px] font-bold text-ink">{patient.fullName}</h2>
+        <span className="flex-1" />
+        <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-semibold text-brand-700">
+          {encounters} lần khám · {studies} ca chụp
+        </span>
+      </div>
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-[11.5px] md:grid-cols-2">
+        {items.map(([k, v]) => (
+          <div key={k} className="flex gap-2">
+            <dt className="w-[100px] shrink-0 text-ink-4">{k}</dt>
+            <dd className="min-w-0 flex-1 break-words text-ink-2">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}

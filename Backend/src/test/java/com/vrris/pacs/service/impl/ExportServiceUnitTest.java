@@ -100,7 +100,8 @@ class ExportServiceUnitTest {
         studyProxyFactory.addAspect(aspect);
         StudyExportService proxiedStudyExportService = studyProxyFactory.getProxy();
 
-        patientController = new PatientController(proxiedPatientService);
+        patientController = new PatientController(proxiedPatientService,
+                mock(com.vrris.pacs.service.PatientTimelineService.class));
         studyController = new StudyController(mock(StudyService.class), mock(StudyTransitionService.class),
                 proxiedStudyExportService);
 

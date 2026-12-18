@@ -26,6 +26,13 @@ public interface ImagingOrderDao extends BaseDao<ImagingOrder, Long> {
      */
     Optional<String> findLatestVisitCodeOfPatientOn(Long patientId, LocalDate date);
 
+    /**
+     * Mọi chỉ định của một bệnh nhân, MỚI NHẤT TRƯỚC theo {@code orderedAt} (hòa thì id giảm dần).
+     *
+     * Không phân trang: dùng cho dòng thời gian hồ sơ bệnh nhân, nơi cần đủ lịch sử.
+     */
+    List<ImagingOrder> findByPatientIdNewestFirst(Long patientId);
+
     SearchResult search(SearchCriteria criteria);
 
     /**

@@ -72,6 +72,7 @@ src/
     auth/                      api, useAuth, RequireAuth, LoginPage
     worklist/                  api, hooks, Sidebar/TopBar/WorklistTable/PatientPanel/RelatedOrders/Pagination, WorklistPage
     clinical/                  api + ClinicalModal (5 tab)
+    history/                   api, hook, lib (sắp xếp/gom tháng), EncounterCard, PatientTimelineModal — "Lịch sử khám" (IN-27)
     conflicts/                 api, hook, lib (nhãn trường + mã lỗi), ConflictTable,
                                ResolveConflictDialog, ConflictsPage — màn "Danh sách lệch dữ liệu"
     reports/                   api, useStudyReport, ReportModal
@@ -120,6 +121,22 @@ Các nút **"Tải danh sách"** và **"In danh sách"** trên thanh công cụ 
 - **Tải danh sách**: gọi `GET /studies/export` (hoặc `GET /patients/export`), trả về file CSV (`UTF-8` có BOM `\uFEFF` để mở trực tiếp bằng Excel giữ nguyên tiếng Việt, chống CSV Formula Injection). Backend tự động ghi `audit_log` với `action = 'EXPORT'` (kèm `patient_id` nếu danh sách xuất chỉ thuộc 1 bệnh nhân, `NULL` nếu nhiều bệnh nhân theo `doc/09` mục 2.2).
 - **In danh sách**: gọi `POST /patients/export-events` để ghi `audit_log` với `action = 'EXPORT'`, sau đó dựng bảng HTML danh sách ca chụp và mở hộp thoại in của trình duyệt.
 - Hoạt động ở cả hai chế độ `mock` và `live`, chỉ dùng dữ liệu giả (`R-03`), cột Tuổi tuân thủ `AgeCalculator` (`~68` khi ngày sinh chỉ biết năm/tháng, `—` khi không có ngày sinh, không bao giờ là `0`).
+
+## Lịch sử khám theo bệnh nhân (`IN-27` [CHƯA CHỐT])
+
+Nút **"Lịch sử khám"** ở panel bệnh nhân (`PatientPanel`, quyền `patient.history` — cả 5 vai trò) mở `PatientTimelineModal`:
+timeline dọc theo tháng, mỗi lần khám (= một chỉ định) là một thẻ gồm khoa, bác sĩ chỉ định, chẩn đoán lâm sàng, buồng/giường,
+các ca chụp kèm kết luận báo cáo (bấm "Xem chi tiết báo cáo" để đọc kỹ thuật/mô tả/chẩn đoán/khuyến nghị) và khối thông tin lâm sàng
+(thu gọn mặc định). Lần khám của ca đang chọn ở worklist được đánh dấu "ĐANG XEM". Chỉ đọc.
+
+- Gọi `GET /patients/{id}/timeline` (`doc/api/openapi.yaml`, operationId `getPatientTimeline`) qua `features/history/api/historyApi.ts`.
+- **D34 không phải lỗi:** CLINICIAN xem chỉ định của bác sĩ khác thì backend trả `clinical = null` + `clinical_restricted = true`,
+  thẻ hiện "Chỉ định của bác sĩ khác — không có quyền xem thông tin lâm sàng".
+- Timeline không có `study_instance_uid`, nên nút "Xem ảnh" coi ca đã có ảnh khi trạng thái khác `SCHEDULED`/`CANCELLED` (T2 chỉ xảy ra
+  khi PACS đã có ảnh); backend vẫn là nơi chốt khi gọi `viewer-link`.
+- Mock: seed có thêm 4 chỉ định cũ (id 34-37) cho BN 1, 4, 15 — **chỉ có ở mock**. Dùng `bslamsang` xem BN 4 để thấy cả lần khám của mình
+  lẫn lần của bác sĩ khác. Nếu trình duyệt đã lưu mock DB cũ (`localStorage` khóa `vr-ris.mock-db.v1`) thì xóa khóa đó để thấy dữ liệu mới.
+- Test: `features/history/**` (hàm thuần, mapper + mock D34, thẻ lần khám, modal trong jsdom).
 
 ## Thao tác ghi dữ liệu
 
@@ -254,7 +271,7 @@ mock: 401/403/404/409/422, file rác bị loại, tiến độ, không tự đ�
 ## Quyền hiển thị nút
 
 `src/shared/lib/auth.ts` là nguồn duy nhất, khớp `doc/06b-ui-permission-spec.md` mục 1.
-`src/shared/lib/auth.test.ts` **khóa bảng này lại**: ma trận 18 permission × 5 vai trò và bảng
+`src/shared/lib/auth.test.ts` **khóa bảng này lại**: ma trận 20 permission × 5 vai trò và bảng
 T2–T10 được chép tay từ tài liệu, nên sửa code mà quên sửa tài liệu (hoặc ngược lại) là test đỏ.
 
 ```bash

@@ -9,9 +9,9 @@ import type {
   AdminBedOverviewDto, AdminDepartmentDto, AdminDeviceDto, AdminRoomOverviewDto, AdminServiceItemDto,
   AdminUserDto, AuditActionDto, AuditEntityTypeDto, AuditLogDto, BedAssignmentDto, BedDto, ClinicalSnapshotDto,
   ClinicalSnapshotUpdateDto, ClinicalSnapshotVersionDto, ClinicalSnapshotVersionSummaryDto,
-  IdentityConflictDto, LoginResponseDto, PageDto, ReportDto, ReportWriteDto, RoomDto, StatusCountsDto,
-  StatusHistoryEntryDto, StudyDto, StudyImageUploadResultDto, TransitionRequestDto, TransitionResultDto,
-  WorklistRowDto,
+  IdentityConflictDto, LoginResponseDto, PageDto, PatientTimelineDto, PatientTimelineEncounterDto, ReportDto,
+  ReportWriteDto, RoomDto, StatusCountsDto, StatusHistoryEntryDto, StudyDto, StudyImageUploadResultDto,
+  TransitionRequestDto, TransitionResultDto, WorklistRowDto,
 } from '../dto'
 import { MAGIC_BYTES, hasDicmMagic, readFileHead } from '@/shared/lib/dicom'
 import { isArchive } from '@/shared/lib/dicomFiles'
@@ -314,6 +314,79 @@ function getClinicalVersion(orderId: number, versionNo: number): ClinicalSnapsho
       `Chỉ định id=${orderId} không có phiên bản lâm sàng số ${versionNo}.`)
   }
   return { ...versionSummary(v, snap.version_no), order_id: orderId, payload: cloneJson(v.payload) }
+}
+
+/* ------------------------------------ Lịch sử khám theo bệnh nhân (IN-27, GET /patients/{id}/timeline) */
+
+/**
+ * Khớp hợp đồng `PatientTimeline` trong openapi: mỗi chỉ định của bệnh nhân là một lần khám (mới nhất trước),
+ * kèm ca chụp, phiên bản báo cáo mới nhất của từng ca và lâm sàng hiện hành. D34 giống `enforceMockClinicianScope`
+ * nhưng **không** ném 403: CLINICIAN xem chỉ định của bác sĩ khác thì `clinical = null`, `clinical_restricted = true`.
+ */
+function patientTimeline(patientId: number): PatientTimelineDto {
+  if (!patients.some(p => p.id === patientId)) {
+    throw new ApiError(404, 'PATIENT_NOT_FOUND', `Không tìm thấy bệnh nhân id=${patientId}.`)
+  }
+  const me = users.find(u => u.id === currentUserId)
+  const isClinician = hasRole('CLINICIAN')
+
+  const encounters = orders
+    .filter(o => o.patient_id === patientId)
+    .sort((a, b) => b.ordered_at.localeCompare(a.ordered_at) || b.id - a.id)
+    .map((o): PatientTimelineEncounterDto => {
+      const restricted = isClinician && me?.full_name !== o.ordering_doctor_name
+      const snap = clinicalSnapshots.get(o.id)
+      return {
+        order_id: o.id,
+        order_code: o.order_code,
+        visit_code: o.visit_code ?? null,
+        ordered_at: o.ordered_at,
+        patient_class: o.patient_class,
+        ordering_department_name: departments.find(d => d.id === o.ordering_department_id)?.name ?? '',
+        ordering_doctor_name: o.ordering_doctor_name,
+        clinical_diagnosis: o.clinical_diagnosis ?? null,
+        room: o.room ?? null,
+        bed: o.bed ?? null,
+        studies: studies
+          .filter(s => s.order_id === o.id)
+          .sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at) || a.id - b.id)
+          .map(s => {
+            const item = serviceItems.find(x => x.id === s.service_item_id)
+            const r = currentReportOf(s.id)
+            return {
+              study_id: s.id,
+              accession_number: s.accession_number,
+              modality: item?.modality ?? 'CR',
+              service_name: item?.name ?? '',
+              status: s.status,
+              scheduled_at: s.scheduled_at,
+              completed_at: s.completed_at ?? null,
+              report: r ? {
+                version: r.version,
+                status: r.status,
+                technique: r.technique ?? null,
+                findings: r.findings ?? null,
+                diagnosis: r.diagnosis ?? null,
+                conclusion: r.conclusion ?? null,
+                recommendation: r.recommendation ?? null,
+                created_at: r.created_at,
+                approved_at: r.approved_at ?? null,
+              } : null,
+            }
+          }),
+        clinical: restricted || !snap ? null : {
+          version_no: snap.version_no,
+          source: snap.source,
+          updated_at: snap.updated_at,
+          updated_by: snap.updated_by,
+          payload: cloneJson(snap.payload),
+        },
+        clinical_restricted: restricted,
+      }
+    })
+
+  recordAudit({ action: 'READ', entityType: 'PATIENT', entityId: patientId, patientId })
+  return { patient: patientDto(patientId), encounters }
 }
 
 const refill = <T extends object>(target: T[], source: readonly T[]) => {
@@ -2383,6 +2456,10 @@ export function createMockClient(): HttpClient {
         throw new ApiError(404, 'PATIENT_NOT_FOUND', `Không tìm thấy bệnh nhân id=${id}.`)
       }
       return patientDto(id)
+    }
+
+    if ((m = matchPath('/patients/:id/timeline', path)) && method === 'GET') {
+      return patientTimeline(Number(m.id))
     }
 
     if ((m = matchPath('/patients/:id', path)) && method === 'PATCH') {

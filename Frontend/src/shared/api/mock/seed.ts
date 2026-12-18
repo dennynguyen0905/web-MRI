@@ -11,6 +11,8 @@
  * gắn ảnh thật trong Orthanc, ca 12 và 25 là ca `CANCELLED`.
  * Từ 2026-12-11 `PATIENTS` có thêm 50 bệnh nhân id 34-83 chép đúng `V14__seed_more_patients.sql` (sinh bởi
  * `database/tools/gen_seed_patients.py`; chỉ có bệnh nhân, chưa có chỉ định/ca chụp nên chưa hiện ở worklist).
+ * Từ 2026-12-12 mock có thêm 4 chỉ định cũ (id 34-37), 5 ca (37-41) và 5 báo cáo (20-24) cho BN 1, 4, 15 — **chỉ có ở mock**, không
+ * có trong V13/V14 — để màn "Lịch sử khám" (IN-27) có bệnh nhân ≥ 2 lần khám. BN 4 có lần khám do `bslamsang` chỉ định và lần của bác sĩ khác (D34).
  * R-03: toàn bộ là dữ liệu hư cấu — họ tên, số điện thoại, số BHXH, mã bệnh nhân không thuộc người thật nào.
  */
 import type {
@@ -189,6 +191,14 @@ export const IMAGING_ORDERS: ImagingOrderDto[] = [
   { id: 31, order_code: 'PH20261203003', patient_id: 31, visit_code: 'VV261203003', source: 'MANUAL', his_order_id: null, sync_status: 'NOT_SYNCED', ordering_department_id: 7, ordering_doctor_name: 'BS. Trần Quốc Bảo', patient_class: 'INPATIENT', room: '204', bed: '204.2', clinical_diagnosis: 'Viêm phổi', ordered_at: '2026-12-03T06:30:00Z' },
   { id: 32, order_code: 'PH20261203004', patient_id: 32, visit_code: 'VV261203004', source: 'MANUAL', his_order_id: null, sync_status: 'NOT_SYNCED', ordering_department_id: 6, ordering_doctor_name: 'BS. Phạm Văn Đức', patient_class: 'INPATIENT', room: '102', bed: '102.2', clinical_diagnosis: 'Đau hạ sườn phải kéo dài, nằm theo dõi, nghi sỏi túi mật', ordered_at: '2026-12-03T08:45:00Z' },
   { id: 33, order_code: 'PH20261204004', patient_id: 33, visit_code: 'VV261204004', source: 'MANUAL', his_order_id: null, sync_status: 'NOT_SYNCED', ordering_department_id: 8, ordering_doctor_name: 'BS. Đặng Thanh Tùng', patient_class: 'INPATIENT', room: '302', bed: '302.1', clinical_diagnosis: 'Đau thắt lưng cấp, nằm viện theo dõi, nghi thoát vị đĩa đệm', ordered_at: '2026-12-04T02:15:00Z' },
+  // ---- Lần khám CŨ của bệnh nhân đã có (chỉ có ở mock, không có trong V13) — để màn "Lịch sử khám" (IN-27) có ≥ 2 lần khám.
+  // BN 4 có 3 lần khám: 2 do `bslamsang` chỉ định (CLINICIAN thấy lâm sàng), 1 do bác sĩ khác (D34 → ẩn lâm sàng).
+  { id: 34, order_code: 'PH20260918001', patient_id: 4, visit_code: 'VV260918001', source: 'MANUAL', his_order_id: null, sync_status: 'NOT_SYNCED', ordering_department_id: 8, ordering_doctor_name: 'BS. Lâm Sàng (demo)', patient_class: 'OUTPATIENT', room: null, bed: null, clinical_diagnosis: 'Đau hạ sườn phải, nghi viêm túi mật', ordered_at: '2026-09-18T02:30:00Z' },
+  { id: 35, order_code: 'PH20260605001', patient_id: 4, visit_code: 'VV260605001', source: 'MANUAL', his_order_id: null, sync_status: 'NOT_SYNCED', ordering_department_id: 7, ordering_doctor_name: 'BS. Trần Quốc Bảo', patient_class: 'OUTPATIENT', room: null, bed: null, clinical_diagnosis: 'Đau thượng vị, khám tiêu hóa', ordered_at: '2026-06-05T01:50:00Z' },
+  // BN 1 (Cấp cứu, 10/2026) từng nằm Nội tổng hợp 8/2026 — có buồng/giường, hai ca chụp.
+  { id: 36, order_code: 'PH20260812001', patient_id: 1, visit_code: 'VV260812001', source: 'MANUAL', his_order_id: null, sync_status: 'NOT_SYNCED', ordering_department_id: 7, ordering_doctor_name: 'BS.CKII Nguyễn Thị Thu Hà', patient_class: 'INPATIENT', room: '204', bed: '204.1', clinical_diagnosis: 'Tăng huyết áp, chóng mặt, nghi thiếu máu não thoáng qua', ordered_at: '2026-08-12T01:20:00Z' },
+  // BN 15 (nằm viện 11/2026 vì viêm phổi) từng khám ngoại trú vì ho kéo dài.
+  { id: 37, order_code: 'PH20261002001', patient_id: 15, visit_code: 'VV261002001', source: 'MANUAL', his_order_id: null, sync_status: 'NOT_SYNCED', ordering_department_id: 7, ordering_doctor_name: 'BS.CKII Nguyễn Thị Thu Hà', patient_class: 'OUTPATIENT', room: null, bed: null, clinical_diagnosis: 'Ho kéo dài, khó thở nhẹ', ordered_at: '2026-10-02T02:10:00Z' },
 ]
 
 /**
@@ -233,6 +243,12 @@ export const STUDIES: StudyDto[] = [
   { id: 34, accession_number: '2026120300003', order_id: 31, service_item_id: 1, device_id: 1, status: 'UNREAD', study_instance_uid: '1.2.826.0.1.3680043.8.498.10000025', scheduled_at: '2026-12-03T07:10:00Z', started_at: '2026-12-03T07:20:00Z', completed_at: '2026-12-03T07:30:00Z', due_at: null, performed_by: userRef(3), reading_user: null, approving_user: null },
   { id: 35, accession_number: '2026120300004', order_id: 32, service_item_id: 6, device_id: 4, status: 'APPROVED', study_instance_uid: '1.2.826.0.1.3680043.8.498.10000026', scheduled_at: '2026-12-03T09:25:00Z', started_at: '2026-12-03T09:35:00Z', completed_at: '2026-12-03T09:55:00Z', due_at: null, performed_by: userRef(3), reading_user: userRef(4), approving_user: userRef(5) },
   { id: 36, accession_number: '2026120500003', order_id: 33, service_item_id: 2, device_id: 1, status: 'SCHEDULED', study_instance_uid: null, scheduled_at: '2026-12-05T08:00:00Z', started_at: null, completed_at: null, due_at: null, performed_by: null, reading_user: null, approving_user: null },
+  // Ca của các lần khám cũ (chỉ có ở mock). `study_instance_uid` giả, không trỏ tới ảnh thật trong Orthanc.
+  { id: 37, accession_number: '2026091800001', order_id: 34, service_item_id: 6, device_id: 4, status: 'APPROVED', study_instance_uid: '1.2.826.0.1.3680043.8.498.10000027', scheduled_at: '2026-09-18T03:10:00Z', started_at: '2026-09-18T03:20:00Z', completed_at: '2026-09-18T03:40:00Z', due_at: null, performed_by: userRef(3), reading_user: userRef(4), approving_user: userRef(5) },
+  { id: 38, accession_number: '2026060500001', order_id: 35, service_item_id: 6, device_id: 4, status: 'APPROVED', study_instance_uid: '1.2.826.0.1.3680043.8.498.10000028', scheduled_at: '2026-06-05T02:30:00Z', started_at: '2026-06-05T02:40:00Z', completed_at: '2026-06-05T03:00:00Z', due_at: null, performed_by: userRef(3), reading_user: userRef(6), approving_user: userRef(7) },
+  { id: 39, accession_number: '2026081200001', order_id: 36, service_item_id: 3, device_id: 2, status: 'APPROVED', study_instance_uid: '1.2.826.0.1.3680043.8.498.10000029', scheduled_at: '2026-08-12T02:00:00Z', started_at: '2026-08-12T02:10:00Z', completed_at: '2026-08-12T02:25:00Z', due_at: null, performed_by: userRef(3), reading_user: userRef(4), approving_user: userRef(5) },
+  { id: 40, accession_number: '2026081200002', order_id: 36, service_item_id: 1, device_id: 1, status: 'APPROVED', study_instance_uid: '1.2.826.0.1.3680043.8.498.10000030', scheduled_at: '2026-08-12T02:30:00Z', started_at: '2026-08-12T02:35:00Z', completed_at: '2026-08-12T02:45:00Z', due_at: null, performed_by: userRef(3), reading_user: userRef(4), approving_user: userRef(5) },
+  { id: 41, accession_number: '2026100200001', order_id: 37, service_item_id: 1, device_id: 1, status: 'APPROVED', study_instance_uid: '1.2.826.0.1.3680043.8.498.10000031', scheduled_at: '2026-10-02T03:00:00Z', started_at: '2026-10-02T03:10:00Z', completed_at: '2026-10-02T03:20:00Z', due_at: null, performed_by: userRef(3), reading_user: userRef(6), approving_user: userRef(7) },
 ]
 
 export const REPORTS: ReportDto[] = [
@@ -254,7 +270,12 @@ export const REPORTS: ReportDto[] = [
   { id: 16, study_id: 26, version: 1, status: 'FINAL', origin: 'MANUAL', technique: 'Chụp MRI sọ não 1.5T các chuỗi xung T1, T2, FLAIR, DWI.', findings: 'Một vài ổ tăng tín hiệu nhỏ trên T2 và FLAIR ở chất trắng dưới vỏ và quanh não thất hai bên, không hạn chế khuếch tán. Hệ thống não thất cân đối. Không thấy khối choán chỗ. Các mạch máu lớn còn tín hiệu dòng chảy.', diagnosis: 'Tổn thương chất trắng dạng vi mạch.', conclusion: 'Các ổ tăng tín hiệu chất trắng dưới vỏ, hướng tới tổn thương vi mạch mạn tính.', recommendation: 'Kiểm soát yếu tố nguy cơ tim mạch, theo dõi lâm sàng.', created_by: userRef(6), created_at: '2026-12-01T04:45:00Z', approved_by: null, approved_at: null },
   { id: 17, study_id: 27, version: 1, status: 'DRAFT', origin: 'AI_DRAFT', technique: 'Chụp MRI sọ não 1.5T các chuỗi xung T1, T2, FLAIR, DWI.', findings: 'Nhu mô não hai bán cầu và tiểu não không thấy tổn thương khu trú. Chuỗi khuếch tán không thấy vùng hạn chế khuếch tán. Hệ thống não thất cân đối, không giãn. Không thấy khối choán chỗ. Các xoang tĩnh mạch và mạch máu lớn còn tín hiệu dòng chảy.', diagnosis: 'Chưa phát hiện bất thường trên MRI sọ não.', conclusion: 'Chưa thấy tổn thương nhu mô não trên MRI sọ não.', recommendation: 'Theo dõi lâm sàng.', created_by: userRef(4), created_at: '2026-12-02T03:20:00Z', approved_by: null, approved_at: null },
   { id: 18, study_id: 28, version: 1, status: 'DRAFT', origin: 'MANUAL', technique: 'Chụp CT sọ não không tiêm thuốc cản quang, độ dày lát cắt 5 mm.', findings: 'Nhu mô não hai bán cầu, thân não và tiểu não không thấy vùng thay đổi tỷ trọng bất thường. Hệ thống não thất và các rãnh cuống não không giãn, đường giữa không lệch. Không thấy tụ máu trong và ngoài trục. Xương sọ không thấy đường gãy.', diagnosis: null, conclusion: null, recommendation: null, created_by: userRef(6), created_at: '2026-12-02T06:10:00Z', approved_by: null, approved_at: null },
-  { id: 19, study_id: 35, version: 1, status: 'APPROVED', origin: 'MANUAL', technique: 'Siêu âm ổ bụng tổng quát, đầu dò convex 3,5 MHz.', findings: 'Gan kích thước bình thường, cấu trúc echo đồng nhất. Túi mật căng, thành dày 2 mm, trong lòng có 2 sỏi, sỏi lớn nhất 11 mm kèm bóng cản. Đường mật trong và ngoài gan không giãn, ống mật chủ 5 mm. Tụy, lách và hai thận không thấy bất thường. Không có dịch tự do ổ bụng.', diagnosis: 'Sỏi túi mật.', conclusion: 'Sỏi túi mật, chưa có dấu hiệu viêm túi mật cấp.', recommendation: 'Khám chuyên khoa tiêu hóa - gan mật hoặc ngoại tổng hợp để tư vấn điều trị.', created_by: userRef(4), created_at: '2026-12-03T11:05:00Z', approved_by: userRef(5), approved_at: '2026-12-03T11:50:00Z' },
+  { id: 19, study_id: 35, version: 1, status: 'APPROVED', origin: 'MANUAL', technique: 'Siêu âm ổ bụng tổng quát, đầu dò convex 3,5 MHz.', findings: 'Gan kích thước bình thường, cấu trúc echo đồng nhất. Túi mật căng, thành dày 2 mm, trong lòng có 2 sỏi, sỏi lớn nhất 11 mm kèm bóng cản. Đường mật trong và ngoài gan không giãn, ống mật chủ 5 mm. Tụy, lách và hai thận không thấy bất thường. Không có dịch tự do ổ bụng.', diagnosis: 'Sỏi túi mật.', conclusion: 'Sỏi túi mật, chưa có dấu hiệu viêm túi mật cấp.', recommendation: 'Khám chuyên khoa tiêu hóa - gan mật hoặc ngoại tổng hợp để tư vấn điều trị.', created_by: userRef(4), created_at: '2026-12-03T11:05:00Z', approved_by: userRef(5), approved_at: '2026-12-03T11:50:00Z' },  // Báo cáo của các lần khám cũ (chỉ có ở mock).
+  { id: 20, study_id: 37, version: 1, status: 'APPROVED', origin: 'MANUAL', technique: 'Siêu âm ổ bụng tổng quát, đầu dò convex 3,5 MHz.', findings: 'Túi mật kích thước 85 x 38 mm, thành dày 4 mm, có hình ảnh hai lớp, trong lòng có sỏi 9 mm và bùn mật. Dấu hiệu Murphy siêu âm dương tính. Gan, tụy, lách, hai thận không thấy bất thường. Không có dịch tự do ổ bụng.', diagnosis: 'Viêm túi mật cấp do sỏi.', conclusion: 'Sỏi túi mật kèm thành túi mật dày, hình ảnh phù hợp viêm túi mật cấp.', recommendation: 'Hội chẩn ngoại tổng hợp, theo dõi sát và siêu âm kiểm tra sau điều trị.', created_by: userRef(4), created_at: '2026-09-18T04:30:00Z', approved_by: userRef(5), approved_at: '2026-09-18T05:10:00Z' },
+  { id: 21, study_id: 38, version: 1, status: 'APPROVED', origin: 'MANUAL', technique: 'Siêu âm ổ bụng tổng quát, đầu dò convex 3,5 MHz.', findings: 'Gan kích thước bình thường, cấu trúc echo đồng nhất. Túi mật căng, thành mỏng, có một sỏi nhỏ 5 mm di động. Đường mật trong và ngoài gan không giãn. Tụy, lách và hai thận không thấy bất thường.', diagnosis: 'Sỏi túi mật nhỏ, chưa biến chứng.', conclusion: 'Sỏi túi mật 5 mm, chưa có dấu hiệu viêm túi mật.', recommendation: 'Theo dõi lâm sàng, siêu âm lại sau 3 - 6 tháng hoặc khi đau tăng.', created_by: userRef(6), created_at: '2026-06-05T04:00:00Z', approved_by: userRef(7), approved_at: '2026-06-05T04:40:00Z' },
+  { id: 22, study_id: 39, version: 1, status: 'APPROVED', origin: 'MANUAL', technique: 'Chụp CT sọ não không tiêm thuốc cản quang, độ dày lát cắt 5 mm.', findings: 'Nhu mô não hai bán cầu, thân não và tiểu não không thấy vùng thay đổi tỷ trọng bất thường. Hệ thống não thất và các rãnh cuống não không giãn, đường giữa không lệch. Không thấy tụ máu trong và ngoài trục.', diagnosis: 'Chưa phát hiện bất thường trên CT sọ não.', conclusion: 'Chưa thấy tổn thương nhu mô não cấp tính và không có tụ máu nội sọ.', recommendation: 'Theo dõi lâm sàng; cân nhắc MRI sọ não có chuỗi khuếch tán nếu triệu chứng tái diễn.', created_by: userRef(4), created_at: '2026-08-12T03:30:00Z', approved_by: userRef(5), approved_at: '2026-08-12T04:10:00Z' },
+  { id: 23, study_id: 40, version: 1, status: 'APPROVED', origin: 'MANUAL', technique: 'Chụp X-quang ngực thẳng tư thế đứng, hít vào tối đa.', findings: 'Hai phế trường sáng đều, không thấy đám mờ khu trú. Bóng tim to nhẹ, chỉ số tim/lồng ngực khoảng 0,52. Cung động mạch chủ vồng. Góc sườn hoành hai bên nhọn.', diagnosis: 'Bóng tim to nhẹ, phù hợp tăng huyết áp lâu năm.', conclusion: 'Bóng tim to nhẹ; chưa thấy tổn thương nhu mô phổi và màng phổi.', recommendation: 'Siêu âm tim, theo dõi huyết áp.', created_by: userRef(4), created_at: '2026-08-12T04:05:00Z', approved_by: userRef(5), approved_at: '2026-08-12T04:30:00Z' },
+  { id: 24, study_id: 41, version: 1, status: 'APPROVED', origin: 'MANUAL', technique: 'Chụp X-quang ngực thẳng tư thế đứng, hít vào tối đa.', findings: 'Tăng đậm rốn phổi và mạng mạch hai bên, lan ra vùng quanh rốn phổi. Chưa thấy đám mờ đông đặc khu trú. Góc sườn hoành hai bên nhọn. Bóng tim không to.', diagnosis: 'Gợi ý viêm phế quản.', conclusion: 'Hình ảnh tăng đậm mạng mạch quanh rốn phổi hai bên, gợi ý viêm phế quản.', recommendation: 'Đối chiếu lâm sàng; chụp kiểm tra sau điều trị 2 - 4 tuần nếu còn triệu chứng.', created_by: userRef(6), created_at: '2026-10-02T04:20:00Z', approved_by: userRef(7), approved_at: '2026-10-02T05:00:00Z' },
 ]
 
 export const STATUS_HISTORY: StatusHistoryEntryDto[] = [
@@ -1412,6 +1433,107 @@ export const CLINICAL_SNAPSHOTS: Record<number, ClinicalPayload> = {
       { ten: 'Meloxicam 7,5 mg', so_luong: 20, don_vi: 'viên' },
       { ten: 'Eperison 50 mg', so_luong: 30, don_vi: 'viên' },
       { ten: 'Omeprazol 20 mg', so_luong: 14, don_vi: 'viên' },
+    ],
+    surgery: [],
+  },
+  // Lâm sàng của các lần khám cũ (chỉ có ở mock, cùng khuôn với các bản trên).
+  34: {
+    overview: {
+      'Lý do khám': 'Đau hạ sườn phải sau bữa ăn nhiều mỡ',
+      'Bệnh sử': 'Đau âm ỉ hạ sườn phải 2 ngày, tăng sau ăn, kèm buồn nôn, sốt nhẹ về chiều. Đã từng có sỏi túi mật nhỏ phát hiện 6/2026.',
+      'Tiền sử': 'Sỏi túi mật theo dõi ngoại trú. Không đái tháo đường.',
+      'Dị ứng': 'Chưa ghi nhận dị ứng thuốc',
+      'Huyết áp': '118/76 mmHg',
+      'Nhịp tim': '92 lần/phút',
+      'Nhiệt độ': '37,9 °C',
+      'Khám lâm sàng': 'Ấn đau hạ sườn phải, Murphy (+). Bụng mềm, không phản ứng thành bụng.',
+      'Chẩn đoán phiếu khám': 'Đau hạ sườn phải, nghi viêm túi mật',
+      'Khoa khám': 'Ngoại tổng hợp',
+      'Hướng xử trí': 'Siêu âm ổ bụng, xét nghiệm công thức máu và CRP, kháng sinh theo dõi.',
+    },
+    labs: [
+      { stt: 1, ten: 'Công thức máu: WBC 12,4 G/L; HGB 128 g/L', trang_thai: 'Tăng' },
+      { stt: 2, ten: 'CRP: 38 mg/L', trang_thai: 'Tăng' },
+      { stt: 3, ten: 'AST 31 / ALT 28 U/L', trang_thai: 'Bình thường' },
+    ],
+    functional: [],
+    drugs: [
+      { ten: 'Cefuroxim 500 mg', so_luong: 14, don_vi: 'viên' },
+      { ten: 'Drotaverin 40 mg', so_luong: 12, don_vi: 'viên' },
+    ],
+    surgery: [],
+  },
+  35: {
+    overview: {
+      'Lý do khám': 'Đau thượng vị âm ỉ 1 tuần',
+      'Bệnh sử': 'Đau thượng vị âm ỉ, hay xuất hiện lúc đói, đầy bụng, ợ hơi. Không nôn ra máu, không đi ngoài phân đen.',
+      'Tiền sử': 'Chưa ghi nhận bệnh lý dạ dày trước đây.',
+      'Dị ứng': 'Chưa ghi nhận dị ứng thuốc',
+      'Huyết áp': '112/72 mmHg',
+      'Nhịp tim': '78 lần/phút',
+      'Khám lâm sàng': 'Ấn nhẹ đau thượng vị, bụng mềm.',
+      'Chẩn đoán phiếu khám': 'Đau thượng vị, khám tiêu hóa',
+      'Khoa khám': 'Nội tổng hợp',
+      'Hướng xử trí': 'Siêu âm ổ bụng, thuốc ức chế bơm proton, hẹn nội soi nếu không đỡ.',
+    },
+    labs: [
+      { stt: 1, ten: 'Công thức máu: WBC 7,2 G/L; HGB 131 g/L', trang_thai: 'Bình thường' },
+      { stt: 2, ten: 'Test nhanh H. pylori', trang_thai: 'Chờ kết quả' },
+    ],
+    functional: [],
+    drugs: [
+      { ten: 'Esomeprazol 20 mg', so_luong: 28, don_vi: 'viên' },
+    ],
+    surgery: [],
+  },
+  36: {
+    overview: {
+      'Lý do khám': 'Chóng mặt, nhức đầu, huyết áp cao',
+      'Bệnh sử': 'Chóng mặt tăng dần 3 ngày, nhức đầu vùng chẩm, một lần tê nhẹ tay phải thoáng qua. Huyết áp tại nhà 170/100 mmHg.',
+      'Tiền sử': 'Tăng huyết áp 10 năm, dùng thuốc không đều.',
+      'Dị ứng': 'Chưa ghi nhận dị ứng thuốc',
+      'Huyết áp': '172/102 mmHg',
+      'Nhịp tim': '88 lần/phút',
+      'SpO2': '97%',
+      'Khám lâm sàng': 'Tỉnh, không liệt khu trú. Tim đều, phổi trong.',
+      'Chẩn đoán phiếu khám': 'Tăng huyết áp, chóng mặt, nghi thiếu máu não thoáng qua',
+      'Khoa khám': 'Nội tổng hợp',
+      'Hướng xử trí': 'Nhập viện theo dõi, CT sọ não, chỉnh thuốc hạ áp.',
+    },
+    labs: [
+      { stt: 1, ten: 'Cholesterol toàn phần: 6,4 mmol/L', trang_thai: 'Tăng' },
+      { stt: 2, ten: 'Glucose máu lúc đói: 5,4 mmol/L', trang_thai: 'Bình thường' },
+      { stt: 3, ten: 'Creatinin: 90 µmol/L', trang_thai: 'Bình thường' },
+    ],
+    functional: [
+      { ten_dich_vu: 'Điện tim thường quy', ket_qua: 'Nhịp xoang đều, tần số 86 chu kỳ/phút, dày thất trái' },
+    ],
+    drugs: [
+      { ten: 'Amlodipin 5 mg', so_luong: 30, don_vi: 'viên' },
+      { ten: 'Losartan 50 mg', so_luong: 30, don_vi: 'viên' },
+      { ten: 'Aspirin 81 mg', so_luong: 30, don_vi: 'viên' },
+    ],
+    surgery: [],
+  },
+  37: {
+    overview: {
+      'Lý do khám': 'Ho kéo dài 2 tuần, khó thở khi gắng sức',
+      'Bệnh sử': 'Ho khan về đêm, thỉnh thoảng khạc đờm trắng, khó thở nhẹ khi leo cầu thang. Không sốt.',
+      'Tiền sử': 'Hút thuốc lá 15 năm. Chưa ghi nhận bệnh phổi mạn tính.',
+      'Dị ứng': 'Chưa ghi nhận dị ứng thuốc',
+      'Huyết áp': '124/80 mmHg',
+      'SpO2': '96%',
+      'Khám lâm sàng': 'Ran ngáy rải rác hai phổi, không ran nổ.',
+      'Chẩn đoán phiếu khám': 'Ho kéo dài, khó thở nhẹ',
+      'Khoa khám': 'Nội tổng hợp',
+      'Hướng xử trí': 'X-quang ngực thẳng, thuốc long đờm, tái khám sau 2 tuần.',
+    },
+    labs: [
+      { stt: 1, ten: 'Công thức máu: WBC 9,6 G/L; HGB 139 g/L', trang_thai: 'Bình thường' },
+    ],
+    functional: [],
+    drugs: [
+      { ten: 'Acetylcystein 200 mg', so_luong: 20, don_vi: 'gói' },
     ],
     surgery: [],
   },

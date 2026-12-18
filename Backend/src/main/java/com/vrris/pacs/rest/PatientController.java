@@ -6,7 +6,9 @@ import com.vrris.pacs.dto.request.PatientUpdateRequest;
 import com.vrris.pacs.dto.response.ExportDocumentResponse;
 import com.vrris.pacs.dto.response.PatientPageResponse;
 import com.vrris.pacs.dto.response.PatientResponse;
+import com.vrris.pacs.dto.response.PatientTimelineResponse;
 import com.vrris.pacs.service.PatientService;
+import com.vrris.pacs.service.PatientTimelineService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -36,9 +38,11 @@ import static com.vrris.pacs.rest.RestSupport.attachment;
 public class PatientController {
 
     private final PatientService patientService;
+    private final PatientTimelineService patientTimelineService;
 
-    public PatientController(PatientService patientService) {
+    public PatientController(PatientService patientService, PatientTimelineService patientTimelineService) {
         this.patientService = patientService;
+        this.patientTimelineService = patientTimelineService;
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
@@ -86,6 +90,17 @@ public class PatientController {
     @PreAuthorize(READ_ROLES)
     public PatientResponse getPatient(@PathVariable Long patientId) {
         return patientService.getById(patientId);
+    }
+
+    @GetMapping(path = "/{patientId}/timeline", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Hồ sơ / lịch sử khám của bệnh nhân",
+            description = "Bệnh nhân kèm mọi chỉ định (mới nhất trước), ca chụp, báo cáo hiện hành và dữ liệu lâm sàng. "
+                    + "CLINICIAN không phải người chỉ định thì không thấy dữ liệu lâm sàng của chỉ định đó "
+                    + "(clinical_restricted = true), không bị 403.")
+    @ApiResponse(responseCode = "200", description = "Hồ sơ bệnh nhân")
+    @PreAuthorize(READ_ROLES)
+    public PatientTimelineResponse getPatientTimeline(@PathVariable Long patientId) {
+        return patientTimelineService.getTimeline(patientId);
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)

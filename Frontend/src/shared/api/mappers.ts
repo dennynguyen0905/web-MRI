@@ -1,13 +1,15 @@
 /** Đổi DTO snake_case của API sang kiểu miền camelCase. Một chiều: API → app. */
 import type {
-  AppUser, Bed, Department, Device, IdentityConflict, ImagingOrder, Page, Patient, Report, ReportSummary,
-  Room, ServiceItem, StatusCounts, StatusHistoryEntry, Study, StudyStatus, UserRef, WorklistRow,
+  AppUser, Bed, Department, Device, IdentityConflict, ImagingOrder, Page, Patient, PatientTimeline, Report,
+  ReportSummary, Room, ServiceItem, StatusCounts, StatusHistoryEntry, Study, StudyStatus, TimelineClinical,
+  TimelineEncounter, TimelineReport, TimelineStudy, UserRef, WorklistRow,
 } from '../lib/types'
 import { STATUS_ORDER } from '../lib/status'
 import type {
   BedDto, CurrentUserDto, DepartmentDto, DeviceDto, IdentityConflictDto, ImagingOrderDto, PageDto, PatientDto,
-  ReportDto, ReportSummaryDto, RoomDto, ServiceItemDto, StatusCountsDto, StatusHistoryEntryDto, StudyDto,
-  UserRefDto, WorklistRowDto,
+  PatientTimelineClinicalDto, PatientTimelineDto, PatientTimelineEncounterDto, PatientTimelineReportDto,
+  PatientTimelineStudyDto, ReportDto, ReportSummaryDto, RoomDto, ServiceItemDto, StatusCountsDto,
+  StatusHistoryEntryDto, StudyDto, UserRefDto, WorklistRowDto,
 } from './dto'
 
 const nz = <T>(v: T | undefined | null): T | null => (v === undefined ? null : v)
@@ -229,4 +231,59 @@ export const toIdentityConflict = (d: IdentityConflictDto): IdentityConflict => 
   resolution: d.resolution,
   resolvedBy: toUserRefOrFallback(d.resolved_by, d.resolved_by_user_id, null, 'Người xử lý'),
   resolvedAt: nz(d.resolved_at),
+})
+
+/* ------------------------------------------- Lịch sử khám theo bệnh nhân (IN-27) */
+
+const toTimelineReport = (d: PatientTimelineReportDto): TimelineReport => ({
+  version: d.version,
+  status: d.status,
+  technique: nz(d.technique),
+  findings: nz(d.findings),
+  diagnosis: nz(d.diagnosis),
+  conclusion: nz(d.conclusion),
+  recommendation: nz(d.recommendation),
+  createdAt: d.created_at,
+  approvedAt: nz(d.approved_at),
+})
+
+const toTimelineStudy = (d: PatientTimelineStudyDto): TimelineStudy => ({
+  studyId: d.study_id,
+  accessionNumber: d.accession_number,
+  modality: d.modality,
+  serviceName: d.service_name,
+  status: d.status,
+  scheduledAt: nz(d.scheduled_at),
+  completedAt: nz(d.completed_at),
+  report: d.report == null ? null : toTimelineReport(d.report),
+})
+
+const toTimelineClinical = (d: PatientTimelineClinicalDto): TimelineClinical => ({
+  versionNo: d.version_no,
+  source: d.source,
+  updatedAt: nz(d.updated_at),
+  updatedBy: nz(d.updated_by),
+  payload: d.payload ?? {},
+})
+
+const toTimelineEncounter = (d: PatientTimelineEncounterDto): TimelineEncounter => ({
+  orderId: d.order_id,
+  orderCode: d.order_code,
+  visitCode: nz(d.visit_code),
+  orderedAt: d.ordered_at,
+  patientClass: d.patient_class,
+  orderingDepartmentName: d.ordering_department_name ?? '',
+  orderingDoctorName: nz(d.ordering_doctor_name),
+  clinicalDiagnosis: nz(d.clinical_diagnosis),
+  room: nz(d.room),
+  bed: nz(d.bed),
+  studies: (d.studies ?? []).map(toTimelineStudy),
+  // Bị ẩn (D34) thì backend trả `clinical = null`; kể cả có lỡ kèm dữ liệu cũng không hiện.
+  clinical: d.clinical_restricted === true || d.clinical == null ? null : toTimelineClinical(d.clinical),
+  clinicalRestricted: d.clinical_restricted === true,
+})
+
+export const toPatientTimeline = (d: PatientTimelineDto): PatientTimeline => ({
+  patient: toPatient(d.patient),
+  encounters: (d.encounters ?? []).map(toTimelineEncounter),
 })

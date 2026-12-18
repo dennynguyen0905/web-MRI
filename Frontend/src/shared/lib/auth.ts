@@ -17,6 +17,7 @@ export const ROLE_META: Record<RoleCode, { label: string; short: string }> = {
 export type Permission =
   | 'patient.create'      // thêm bệnh nhân / ca chụp
   | 'patient.update'      // cập nhật ca chụp
+  | 'patient.history'     // xem lịch sử khám (timeline) của bệnh nhân — chỉ đọc, cả 5 vai trò (IN-27)
   | 'order.sync'          // cập nhật chỉ định từ HIS
   | 'clinical.view'       // mở modal thông tin lâm sàng
   | 'clinical.edit'       // sửa thông tin lâm sàng (bệnh án, xét nghiệm, đơn thuốc, phẫu thuật) — V15
@@ -52,6 +53,7 @@ export const ROLE_ORDER: RoleCode[] = ['ADMIN', 'CLINICIAN', 'TECHNICIAN', 'RADI
 export const PERMISSION_META: Record<Permission, { label: string; group: string; note: string }> = {
   'patient.create': { label: 'Tạo bệnh nhân / chỉ định', group: 'Chỉ định & Hồ sơ', note: 'Đăng ký ca chụp mới' },
   'patient.update': { label: 'Cập nhật bệnh nhân / chỉ định', group: 'Chỉ định & Hồ sơ', note: 'Sửa hành chính & thông tin ca (US-ADMIN-05)' },
+  'patient.history': { label: 'Xem lịch sử khám bệnh nhân', group: 'Chỉ định & Hồ sơ', note: 'Timeline các lần khám, ca chụp, báo cáo; phần lâm sàng theo D34 (CLINICIAN chỉ thấy chỉ định của mình)' },
   'order.sync': { label: 'Đồng bộ chỉ định từ HIS', group: 'Tích hợp HIS', note: 'Lấy phiếu chỉ định mới từ HIS' },
   'clinical.view': { label: 'Xem thông tin lâm sàng', group: 'Lâm sàng', note: 'Đọc bệnh sử, xét nghiệm, đơn thuốc' },
   'clinical.edit': { label: 'Sửa thông tin lâm sàng', group: 'Lâm sàng', note: 'CLINICIAN chỉ sửa chỉ định do mình chỉ định (D34); mỗi lần sửa ghi một phiên bản' },
@@ -74,19 +76,21 @@ export const PERMISSION_META: Record<Permission, { label: string; group: string;
 export const PERMISSIONS: Record<RoleCode, Permission[]> = {
   // ADMIN chỉ quản trị và xử lý ngoại lệ: không nhập dữ liệu nghiệp vụ (bệnh nhân, chỉ định, lâm sàng, ảnh, T2) — gỡ 2026-12-11.
   ADMIN: [
-    'clinical.view', 'study.reopen', 'study.cancel', 'study.release', 'conflict.resolve', 'audit.view',
+    'clinical.view', 'patient.history', 'study.reopen', 'study.cancel', 'study.release', 'conflict.resolve', 'audit.view',
     'list.print', 'report.print', 'study.viewImage', 'bed.assign', 'bed.release', 'config.system',
   ],
   CLINICIAN: [
-    'patient.create', 'patient.update', 'order.sync', 'clinical.view', 'clinical.edit', 'list.print', 'report.print',
-    'study.viewImage', 'bed.assign', 'bed.release',
+    'patient.create', 'patient.update', 'order.sync', 'clinical.view', 'clinical.edit', 'patient.history',
+    'list.print', 'report.print', 'study.viewImage', 'bed.assign', 'bed.release',
   ],
   TECHNICIAN: [
-    'patient.create', 'patient.update', 'order.sync', 'clinical.view', 'study.markReceived',
+    'patient.create', 'patient.update', 'order.sync', 'clinical.view', 'patient.history', 'study.markReceived',
     'study.cancel', 'conflict.resolve', 'list.print', 'report.print', 'study.viewImage',
   ],
-  RADIOLOGIST: ['clinical.view', 'report.write', 'list.print', 'report.print', 'study.viewImage'],
-  APPROVER: ['clinical.view', 'report.approve', 'study.reopen', 'list.print', 'report.print', 'study.viewImage'],
+  RADIOLOGIST: ['clinical.view', 'patient.history', 'report.write', 'list.print', 'report.print', 'study.viewImage'],
+  APPROVER: [
+    'clinical.view', 'patient.history', 'report.approve', 'study.reopen', 'list.print', 'report.print', 'study.viewImage',
+  ],
 }
 
 export function can(user: AppUser | null, permission: Permission): boolean {
