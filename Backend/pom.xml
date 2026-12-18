@@ -30,6 +30,26 @@
         <spotless.version>2.43.0</spotless.version>
         <checkstyle.plugin.version>3.5.0</checkstyle.plugin.version>
         <checkstyle.version>10.18.1</checkstyle.version>
+        <jacoco.version>0.8.12</jacoco.version>
+        <sonar.plugin.version>4.0.0.4121</sonar.plugin.version>
+        <!-- Duong dan bao cao JaCoCo cho SonarQube doc. Khong co dong nay thi Sonar bao do phu 0%
+             du JaCoCo da chay. -->
+        <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+        <sonar.projectKey>web-mri-backend</sonar.projectKey>
+        <sonar.projectName>VR-RIS PACS - Backend</sonar.projectName>
+        <sonar.java.source>21</sonar.java.source>
+        <!-- Nhung thu Sonar khong nen tinh vao do phu: lop khoi dong, ma MapStruct sinh, lop cau
+             hinh. Giong danh sach loai tru cua JaCoCo o duoi de hai ben ra cung mot con so. -->
+        <sonar.coverage.exclusions>
+            **/RisBackendApplication.java,
+            **/*MapperImpl.java,
+            **/config/**
+        </sonar.coverage.exclusions>
+        <!-- Nguong phu test toi thieu. `mvn verify` do neu tut xuong duoi nguong nay.
+             Dat qua cao se khien nguoi ta viet test rong cho du so, nen chi nang khi da co test
+             that de nang. -->
+        <jacoco.line.min>0.00</jacoco.line.min>
+        <jacoco.branch.min>0.00</jacoco.branch.min>
     </properties>
 
     <dependencies>
@@ -278,6 +298,97 @@
                         </configuration>
                     </execution>
                 </executions>
+            </plugin>
+
+            <!--
+                JaCoCo - do do phu cua test (IN-24).
+
+                `prepare-agent` gan agent vao JVM cua surefire, `report` sinh bao cao sau khi test
+                chay xong, `check` lam build do khi tut duoi nguong o <properties>.
+
+                LUU Y QUAN TRONG VE CON SO: phan lon do phu den tu test integration dung
+                Testcontainers MySQL, nen **phai co Docker** moi do dung. Chay `mvn verify` tren may
+                khong co Docker thi 22 file test khong chay va con so bao cao se thap hon thuc te
+                rat nhieu - dung lay con so do di bao cao.
+
+                Bao cao HTML: target/site/jacoco/index.html
+                Bao cao XML (cho CI/SonarQube):  target/site/jacoco/jacoco.xml
+            -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <configuration>
+                    <excludes>
+                        <!-- Lop khoi dong Spring Boot: chi co main(), khong co nhanh nao de kiem. -->
+                        <exclude>com/vrris/pacs/RisBackendApplication.class</exclude>
+                        <!-- MapStruct sinh ra luc build (*MapperImpl): do phu cua no la do phu cua
+                             chinh may sinh ma, khong noi gi ve chat luong test cua nhom. -->
+                        <exclude>**/*MapperImpl.class</exclude>
+                        <!-- Lop cau hinh chi tao bean, khong chua logic nghiep vu. -->
+                        <exclude>com/vrris/pacs/config/**</exclude>
+                    </excludes>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>jacoco-prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>jacoco-report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>jacoco-check</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <rule>
+                                    <element>BUNDLE</element>
+                                    <limits>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>${jacoco.line.min}</minimum>
+                                        </limit>
+                                        <limit>
+                                            <counter>BRANCH</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>${jacoco.branch.min}</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!--
+                SonarQube - phan tich chat luong ma nguon.
+
+                CAN MOT MAY CHU SONARQUBE DANG CHAY. Chay:
+                    cd Backend
+                    mvn clean verify sonar:sonar \
+                        -Dsonar.host.url=http://localhost:9000 \
+                        -Dsonar.token=$SONAR_TOKEN
+
+                Phai chay SAU `verify` trong cung mot lenh, vi Sonar doc
+                target/site/jacoco/jacoco.xml do JaCoCo vua sinh ra.
+                KHONG ghi token vao file nay - truyen qua bien moi truong hoac Secret cua CI.
+            -->
+            <plugin>
+                <groupId>org.sonarsource.scanner.maven</groupId>
+                <artifactId>sonar-maven-plugin</artifactId>
+                <version>${sonar.plugin.version}</version>
             </plugin>
         </plugins>
     </build>

@@ -42,8 +42,18 @@ jobs:
       - name: Lint (ESLint)
         run: npx eslint .
 
-      - name: Test (Vitest)
-        run: npm run test
+      # JaCoCo la cong cu cua Java nen khong dung duoc o day; do phu Frontend do provider v8 cua
+      # Vitest sinh, ra dang lcov cho SonarQube doc.
+      - name: Test + do phu (Vitest)
+        run: npm run test:coverage
+
+      - name: Luu bao cao do phu Frontend
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage
+          path: Frontend/coverage/
+          retention-days: 7
 
       - name: Type-check + build (tsc -b && vite build)
         run: npm run build

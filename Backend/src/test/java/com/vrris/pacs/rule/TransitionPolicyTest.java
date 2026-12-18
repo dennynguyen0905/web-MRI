@@ -124,6 +124,13 @@ class TransitionPolicyTest {
             assertViolation(TransitionPolicy.check(TransitionCode.T3, actor(OTHER_READER, UserRole.RADIOLOGIST),
                     study(UID, READER, null), null, null), TransitionPolicy.Kind.CONFLICT, "STUDY_LOCKED_BY_ANOTHER");
         }
+
+        @Test
+        void nguoi_dang_giu_khoa_mo_lai_ca_cua_chinh_minh() {
+            // reading_user_id trung voi nguoi goi -> khong phai xung dot khoa mem.
+            assertAllowed(TransitionPolicy.check(TransitionCode.T3, actor(READER, UserRole.RADIOLOGIST),
+                    study(UID, READER, null), null, null));
+        }
     }
 
     @Nested
@@ -227,6 +234,23 @@ class TransitionPolicyTest {
                             study(UID, READER, APPROVER), null, null),
                     TransitionPolicy.Kind.UNPROCESSABLE, "REPORT_INCOMPLETE");
         }
+
+        @Test
+        void T7_nguoi_vua_ADMIN_vua_APPROVER_van_duyet_duoc() {
+            // Chan ADMIN duyet chi ap cho ADMIN khong kiem APPROVER (TransitionPolicy muc T7).
+            assertAllowed(TransitionPolicy.check(TransitionCode.T7,
+                    actor(ADMIN, UserRole.ADMIN, UserRole.APPROVER),
+                    study(UID, READER, ADMIN), report("k", "c", READER), null));
+        }
+
+        @Test
+        void T7_nguoi_giu_duyet_nhung_chinh_la_nguoi_doc_tra_403() {
+            // Da qua buoc NOT_APPROVING_HOLDER (approving_user_id = chinh minh) nhung van bi chan
+            // vi nguoi duyet trung nguoi doc.
+            assertViolation(TransitionPolicy.check(TransitionCode.T7, actor(APPROVER, UserRole.APPROVER),
+                            study(UID, APPROVER, APPROVER), report("k", "c", APPROVER), null),
+                    TransitionPolicy.Kind.FORBIDDEN, "APPROVER_CANNOT_BE_READER");
+        }
     }
 
     @Nested
@@ -275,6 +299,25 @@ class TransitionPolicyTest {
             assertViolation(TransitionPolicy.check(TransitionCode.T10, actor(TECH, UserRole.TECHNICIAN),
                             study(UID, null, null), null, null),
                     TransitionPolicy.Kind.UNPROCESSABLE, "CANNOT_CANCEL_STUDY_WITH_IMAGE");
+        }
+
+        @Test
+        void T10_ADMIN_cung_huy_duoc_ca_chua_co_anh() {
+            assertAllowed(TransitionPolicy.check(TransitionCode.T10, actor(ADMIN, UserRole.ADMIN),
+                    study(null, null, null), null, "Trung lich chi dinh"));
+        }
+    }
+
+    @Nested
+    class VaiTroRong {
+
+        @Test
+        void roles_null_coi_nhu_khong_co_vai_tro_nao() {
+            TransitionPolicy.Actor noRole = new TransitionPolicy.Actor(7L, null);
+
+            assertThat(noRole.roles()).isEmpty();
+            assertViolation(TransitionPolicy.check(TransitionCode.T2, noRole,
+                    study(UID, null, null), null, null), TransitionPolicy.Kind.FORBIDDEN, "FORBIDDEN");
         }
     }
 }

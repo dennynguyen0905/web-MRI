@@ -23,6 +23,18 @@ class AccessionNumberGeneratorTest {
     }
 
     @Test
+    void sequenceKey_rieng_cho_accession_number() {
+        assertThat(AccessionNumberGenerator.sequenceKey(LocalDate.of(2026, 10, 31)))
+                .isEqualTo("ACC:20261031");
+    }
+
+    @Test
+    void datePrefix_khong_nhan_null() {
+        assertThatThrownBy(() -> AccessionNumberGenerator.datePrefix(null))
+                .isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
     void format_nem_loi_khi_sequence_ngoai_khoang() {
         assertThatThrownBy(() -> AccessionNumberGenerator.format(LocalDate.now(), 0))
                 .isInstanceOf(IllegalArgumentException.class);

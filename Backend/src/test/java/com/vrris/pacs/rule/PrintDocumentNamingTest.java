@@ -45,4 +45,14 @@ class PrintDocumentNamingTest {
         assertThat(PrintDocumentNaming.sanitize("  ")).isEqualTo("khong-ro");
         assertThat(PrintDocumentNaming.sanitize(null)).isEqualTo("khong-ro");
     }
+
+    @Test
+    void ma_chi_gom_ky_tu_dieu_khien_cung_tra_khong_ro() {
+        // Ky tu dieu khien khong phai khoang trang theo String.isBlank nen qua duoc cua kiem dau,
+        // nhung trim() xoa sach -> ten file khong duoc rong.
+        assertThat(PrintDocumentNaming.sanitize("\u0001")).isEqualTo("khong-ro");
+        assertThat(PrintDocumentNaming.fileName("\u0001", "\u0000", PrintSection.OVERVIEW,
+                LocalDate.of(2026, 11, 6)))
+                .isEqualTo("phieu_khong-ro_khong-ro_tong-quan-kham_20261106.pdf");
+    }
 }

@@ -95,4 +95,28 @@ class RoomBedNamingRuleTest {
         assertThat(RoomBedNamingRule.bedBelongsToRoom("1103.2", "103")).isFalse();
         assertThat(RoomBedNamingRule.bedBelongsToRoom("103.2", "P103")).isFalse();
     }
+
+    @Test
+    void isValidBedCode_tu_choi_null() {
+        assertThat(RoomBedNamingRule.isValidBedCode(null)).isFalse();
+    }
+
+    @Test
+    void floorOf_tu_choi_ma_buong_sai_quy_tac() {
+        assertThatThrownBy(() -> RoomBedNamingRule.floorOf("P101"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("P101");
+        assertThatThrownBy(() -> RoomBedNamingRule.floorOf("100"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> RoomBedNamingRule.floorOf(null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void roomCodeOfBed_null_va_bedNoOf_ma_sai_deu_tra_rong() {
+        assertThat(RoomBedNamingRule.roomCodeOfBed(null)).isEmpty();
+        assertThat(RoomBedNamingRule.bedNoOf("abc")).isEmpty();
+        assertThat(RoomBedNamingRule.bedNoOf("103.0")).isEmpty();
+        assertThat(RoomBedNamingRule.bedNoOf("103")).isEmpty();
+    }
 }

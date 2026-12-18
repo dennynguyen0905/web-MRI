@@ -30,6 +30,19 @@ jobs:
           cache: maven
 
       # mvn verify chay ArchUnit + Testcontainers MySQL (can Docker - runner ubuntu-latest da co san).
-      - name: mvn verify (ArchUnit + Testcontainers)
+      # `verify` nay chay luon JaCoCo: prepare-agent -> report -> check (xem Backend/pom.xml).
+      # Runner ubuntu-latest co san Docker nen test Testcontainers chay duoc, tuc con so do phu o
+      # day moi la con so that.
+      - name: mvn verify (ArchUnit + Testcontainers + JaCoCo)
         working-directory: Backend
         run: mvn --batch-mode --no-transfer-progress clean verify
+
+      - name: Luu bao cao do phu JaCoCo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report
+          path: |
+            Backend/target/site/jacoco/
+            Backend/target/surefire-reports/
+          retention-days: 7
