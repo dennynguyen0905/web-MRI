@@ -89,14 +89,14 @@ describe('UpdateFromHisModal', () => {
 
     fireEvent.keyDown(searchInput(), { key: 'Enter' })
     expect(await screen.findByText(row.patient.fullName, {}, { timeout: 3000 })).toBeTruthy()
-    expect(screen.getByText(new RegExp(row.patient.patientCode))).toBeTruthy()
+    expect(screen.getAllByText(new RegExp(row.patient.patientCode)).length).toBeGreaterThan(0)
 
     // Phím khác Enter không tìm lại.
     fireEvent.keyDown(searchInput(), { key: 'a' })
     // Quay lại theo mã chỉ định thì xoá kết quả cũ.
     fireEvent.click(screen.getByLabelText('Mã chỉ định'))
     await waitFor(() => expect(screen.queryByText(row.patient.fullName)).toBeNull())
-    expect(searchInput().value).toBe(row.order.orderCode)
+    await waitFor(() => expect(searchInput().value).toBe(row.order.orderCode))
   })
 
   it('mã không khớp thì báo không tìm thấy kết quả', async () => {

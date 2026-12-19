@@ -9,6 +9,7 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   test: {
     environment: 'jsdom',
+    setupFiles: ['./src/test/setup.ts'],
     /*
      * Độ phủ test của Frontend. JaCoCo là công cụ của Java nên chỉ dùng được cho `Backend/`;
      * bên này dùng provider `v8` của Vitest.
