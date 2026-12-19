@@ -77,6 +77,8 @@ describe('AdminUsersSection', () => {
     fireEvent.click(within(rowOf('ktv')).getByRole('button', { name: 'Khóa' }))
     expect(await screen.findByText('Đã khóa tài khoản ktv', {}, T)).toBeTruthy()
     await waitFor(() => expect(within(rowOf('ktv')).getByText('Đã khóa')).toBeTruthy(), T)
+    // Chỉ khóa tài khoản thì không được làm mất email (trước đây mock xóa email vì nhận khóa `undefined`).
+    expect(screen.getByText('ktv · ktv@vr-ris.local')).toBeTruthy()
 
     const [, , statusSel] = screen.getAllByRole('combobox') as HTMLSelectElement[]
     fireEvent.change(statusSel, { target: { value: 'LOCKED' } })

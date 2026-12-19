@@ -65,10 +65,28 @@ describe('ReportModal: nhập, chốt và duyệt báo cáo', () => {
   beforeEach(() => { resetMockState(); changed.mockReset(); closed.mockReset() })
   afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
+  it('BS CĐHA trên ca UNREAD: "Lưu báo cáo chính thức" chốt đọc luôn (T3 → lưu → T5)', async () => {
+    setup(5, 'bscdha')
+    expect(await screen.findByText('Báo cáo kết quả', {}, T)).toBeTruthy()
+    await waitFor(() => expect(screen.getByText('Chờ thực hiện → Chưa đọc')).toBeTruthy(), T)
+    // Chưa nhập đủ thì khóa vì thiếu nội dung, không phải vì khóa mềm.
+    expect(button('Lưu báo cáo chính thức').disabled).toBe(true)
+    expect(button('Lưu báo cáo chính thức').title).toMatch(/Cần nhập Kỹ thuật và Kết luận/)
+
+    fireEvent.change(technique(), { target: { value: 'MRI sọ não T1, T2, FLAIR' } })
+    fireEvent.change(conclusion(), { target: { value: 'Chưa thấy bất thường.' } })
+    expect(button('Lưu báo cáo chính thức').disabled).toBe(false)
+    fireEvent.click(button('Lưu báo cáo chính thức'))
+
+    expect(await screen.findByText('Lưu báo cáo chính thức: thành công', {}, T)).toBeTruthy()
+    expect(studyOf(5).status).toBe('READ')
+    expect(reportOf(5).status).toBe('FINAL')
+  })
+
   it('BS CĐHA trên ca UNREAD: "Lưu nháp" tự mở ca (T3) rồi lưu nội dung', async () => {
     setup(5, 'bscdha')
     expect(await screen.findByText('Báo cáo kết quả', {}, T)).toBeTruthy()
-    await waitFor(() => expect(screen.getByText('Chưa có chuyển trạng thái nào được ghi.')).toBeTruthy(), T)
+    await waitFor(() => expect(screen.getByText('Chờ thực hiện → Chưa đọc')).toBeTruthy(), T)
     expect(technique().disabled).toBe(false)
     expect(button('Mở ca để đọc').disabled).toBe(false)
 

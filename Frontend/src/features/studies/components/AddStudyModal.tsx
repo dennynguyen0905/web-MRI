@@ -10,7 +10,9 @@ import { Button, Input, Modal, Radio, Select, cx } from '@/shared/ui/controls'
 import { Edit, Lock, Plus, Search, User, Warning } from '@/shared/ui/Icon'
 import { useConfirmClose } from '@/shared/ui/ConfirmDialog'
 import { useToast } from '@/shared/ui/Toast'
-import { createImagingOrder, createPatient, searchPatients, updatePatient } from '../api/studiesApi'
+import {
+  type PatientUpdateInput, createImagingOrder, createPatient, searchPatients, updatePatient,
+} from '../api/studiesApi'
 import { isScheduledInPast, toDateTimeLocalValue } from '../lib/scheduling'
 
 /**
@@ -224,18 +226,32 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
       toast.error('Chưa lưu được hồ sơ bệnh nhân', ['Họ tên không được để trống.'])
       return
     }
+    // Chỉ gửi trường thực sự đổi: backend coi mọi trường khác null trong PATCH là "muốn sửa", và
+    // ngoài ADMIN/TECHNICIAN thì gửi trường định danh (họ tên, ngày sinh, giới tính, BHXH) là 403 —
+    // kể cả khi giá trị y nguyên. Gửi cả form thì BS lâm sàng chỉ sửa địa chỉ cũng bị từ chối (D24).
+    const before = patientFields(known)
+    const changes: PatientUpdateInput = {}
+    if (form.fullName.trim() !== before.fullName) changes.fullName = form.fullName.trim()
+    if (form.dateOfBirth !== before.dateOfBirth || form.dobPrecision !== before.dobPrecision) {
+      changes.dateOfBirth = form.dateOfBirth || null
+      changes.dobPrecision = form.dobPrecision
+    }
+    if (form.gender !== before.gender) changes.gender = form.gender
+    if (form.socialInsuranceNo.trim() !== before.socialInsuranceNo) {
+      changes.socialInsuranceNo = form.socialInsuranceNo.trim() || null
+    }
+    if (form.phone.trim() !== before.phone) changes.phone = form.phone.trim() || null
+    if (form.address.trim() !== before.address) changes.address = form.address.trim() || null
+    if (Object.keys(changes).length === 0) {
+      setMode('LOCKED')
+      toast.info('Không có thay đổi nào để lưu')
+      return
+    }
+
     setSavingPatient(true)
     setError(null)
     try {
-      const updated = await updatePatient(known.id, {
-        fullName: form.fullName.trim(),
-        dateOfBirth: form.dateOfBirth || null,
-        dobPrecision: form.dobPrecision,
-        gender: form.gender,
-        socialInsuranceNo: form.socialInsuranceNo.trim() || null,
-        phone: form.phone.trim() || null,
-        address: form.address.trim() || null,
-      })
+      const updated = await updatePatient(known.id, changes)
       setKnown(updated)
       setForm(f => ({ ...f, ...patientFields(updated) }))
       setMode('LOCKED')

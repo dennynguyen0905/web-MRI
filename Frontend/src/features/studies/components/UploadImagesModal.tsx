@@ -80,6 +80,12 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
 }) {
   const toast = useToast()
   const [entries, setEntries] = useState<Entry[]>([])
+  // Bản sao danh sách hiện tại để `addFiles` (useCallback deps rỗng) biết file nào đã có mà không phải
+  // dựa vào hàm cập nhật của setEntries — hàm đó có thể chạy trễ khi React còn cập nhật khác đang chờ.
+  const entriesRef = useRef<Entry[]>([])
+  useEffect(() => {
+    entriesRef.current = entries
+  }, [entries])
   const [dragOver, setDragOver] = useState(false)
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -194,30 +200,39 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
     setResult(null)
 
     // Bỏ file đã có trong danh sách (kéo–thả hai lần, hoặc thư mục lồng nhau).
+    // Tính danh sách mới NGOÀI hàm cập nhật của setEntries: khi React còn cập nhật khác đang chờ
+    // (ví dụ setDragOver(false) ngay trước khi thả file), hàm cập nhật chạy trễ, `fresh` còn rỗng lúc
+    // vòng đọc header bên dưới chạy và file kẹt mãi ở "Đang đọc header…".
+    const seen = new Set(entriesRef.current.map(e => e.key))
     const fresh: File[] = []
-    setEntries(current => {
-      const seen = new Set(current.map(e => e.key))
-      const added: Entry[] = []
-      for (const file of incoming) {
-        const key = keyOf(file)
-        if (seen.has(key)) continue
-        seen.add(key)
-        fresh.push(file)
-        const reason = rejectReason(file)
-        added.push({
-          key,
-          file,
-          state: reason ? 'REJECTED' : 'READING',
-          header: { ...EMPTY_HEADER },
-          reason,
-          archive: isArchive(file.name),
-          nifti: null,
-          converted: null,
-          convertProgress: 0,
-        })
-      }
-      return added.length === 0 ? current : [...current, ...added]
-    })
+    const added: Entry[] = []
+    for (const file of incoming) {
+      const key = keyOf(file)
+      if (seen.has(key)) continue
+      seen.add(key)
+      fresh.push(file)
+      const reason = rejectReason(file)
+      added.push({
+        key,
+        file,
+        state: reason ? 'REJECTED' : 'READING',
+        header: { ...EMPTY_HEADER },
+        reason,
+        archive: isArchive(file.name),
+        nifti: null,
+        converted: null,
+        convertProgress: 0,
+      })
+    }
+    if (added.length > 0) {
+      // Ghi ngay vào bản sao để lần addFiles kế tiếp (trước khi render lại) không thêm trùng.
+      entriesRef.current = [...entriesRef.current, ...added]
+      setEntries(current => {
+        const have = new Set(current.map(e => e.key))
+        const extra = added.filter(e => !have.has(e.key))
+        return extra.length === 0 ? current : [...current, ...extra]
+      })
+    }
 
     // Đọc header từng file (chỉ ~256 KB đầu file, không đọc pixel data).
     for (const file of fresh) {

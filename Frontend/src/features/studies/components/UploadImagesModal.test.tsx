@@ -301,14 +301,7 @@ describe('UploadImagesModal', () => {
     expect(await screen.findByText('DICOM hợp lệ', {}, { timeout: 3000 })).toBeTruthy()
   })
 
-  /*
-   * LỖI ĐÃ BIẾT (báo cáo, chưa sửa): `addFiles` gom danh sách `fresh` bên trong hàm cập nhật của
-   * `setEntries`. Hàm đó chỉ chạy ngay khi React tính trước được state (không còn cập nhật nào đang
-   * chờ); khi có (thả file ngay sau `dragOver` như trình duyệt thật, hoặc chọn file sau khi đã có
-   * kết quả/lỗi), `fresh` rỗng lúc vòng đọc header chạy và file kẹt mãi ở "Đang đọc header…".
-   * Bật lại test này khi đã sửa.
-   */
-  it.skip('thả file ngay sau dragOver (như trình duyệt thật) vẫn đọc được header', async () => {
+  it('thả file ngay sau dragOver (như trình duyệt thật) vẫn đọc được header', async () => {
     const row = await loadRow(7)
     await renderModal('ktv', row)
     const zone = screen.getByText('Kéo file DICOM hoặc NIfTI vào đây, hoặc chọn từ máy').parentElement!

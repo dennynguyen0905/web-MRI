@@ -222,13 +222,7 @@ describe('AddStudyModal', () => {
     expect(orders.items.filter(o => o.visit_code === 'VV261029001').length).toBeGreaterThanOrEqual(2)
   })
 
-  /*
-   * LỖI ĐÃ BIẾT (báo cáo, chưa sửa): `savePatientEdits` luôn gửi đủ trường định danh (họ tên, giới
-   * tính, độ chính xác ngày sinh…) kể cả khi không đổi, nên BS lâm sàng — vẫn thấy nút "Sửa thông tin
-   * bệnh nhân" bật — sửa riêng địa chỉ/điện thoại cũng luôn bị 403 (D24). `UpdateStudyModal` đã tránh
-   * lỗi này bằng `buildUpdatePayloads` (chỉ gửi trường đã đổi). Bật lại test khi đã sửa.
-   */
-  it.skip('BS lâm sàng sửa riêng địa chỉ của hồ sơ đã biết thì lưu được', async () => {
+  it('BS lâm sàng sửa riêng địa chỉ của hồ sơ đã biết thì lưu được', async () => {
     const patient = await loadPatient(1)
     await renderModal('bslamsang', { patient })
     fireEvent.click(screen.getByRole('button', { name: /Sửa thông tin bệnh nhân/ }))
@@ -257,8 +251,44 @@ describe('AddStudyModal', () => {
     await renderModal('bslamsang', { patient })
     fireEvent.click(screen.getByRole('button', { name: /Sửa thông tin bệnh nhân/ }))
     failRequest(r => r.method === 'PATCH', new TypeError('Failed to fetch'))
+    change('Địa chỉ', 'Địa chỉ mới')
     fireEvent.click(screen.getByRole('button', { name: 'Lưu thông tin bệnh nhân' }))
     expect((await screen.findAllByText('Không gọi được máy chủ, thử lại.', {}, { timeout: 3000 })).length).toBeGreaterThan(0)
+  })
+
+  it('KTV sửa trường định danh: chỉ gửi đúng các trường đã đổi và lưu vào hồ sơ', async () => {
+    const patient = await loadPatient(2)
+    await renderModal('ktv', { patient })
+    fireEvent.click(screen.getByRole('button', { name: /Sửa thông tin bệnh nhân/ }))
+    const spy = vi.spyOn(api, 'request')
+    change('Họ tên *', 'Tên Đã Sửa')
+    change('Ngày sinh', '1991-02-03')
+    change('Giới tính', patient.gender === 'F' ? 'M' : 'F')
+    change('Mã BHXH', 'BHXH-SUA-01')
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thông tin bệnh nhân' }))
+    expect(await screen.findByText('Đã lưu thông tin bệnh nhân', {}, { timeout: 3000 })).toBeTruthy()
+
+    const patch = spy.mock.calls.map(([r]) => r).find(r => r.method === 'PATCH')!
+    const body = JSON.parse(JSON.stringify(patch.body)) as Record<string, unknown>
+    expect(Object.keys(body).sort()).toEqual(
+      ['date_of_birth', 'dob_precision', 'full_name', 'gender', 'social_insurance_no'])
+    const saved = mockDbForTests.patients.find(p => p.id === 2)!
+    expect(saved.full_name).toBe('Tên Đã Sửa')
+    expect(saved.date_of_birth).toBe('1991-02-03')
+    expect(saved.social_insurance_no).toBe('BHXH-SUA-01')
+    // Trường không đổi thì giữ nguyên, không bị xóa.
+    expect(saved.phone).toBe(patient.phone)
+    expect(saved.address).toBe(patient.address)
+  })
+
+  it('bấm lưu hồ sơ mà không đổi gì thì không gửi PATCH, chỉ báo không có thay đổi', async () => {
+    const patient = await loadPatient(2)
+    await renderModal('bslamsang', { patient })
+    fireEvent.click(screen.getByRole('button', { name: /Sửa thông tin bệnh nhân/ }))
+    const patch = vi.spyOn(api, 'request')
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thông tin bệnh nhân' }))
+    expect(await screen.findByText('Không có thay đổi nào để lưu', {}, { timeout: 3000 })).toBeTruthy()
+    expect(patch.mock.calls.some(([r]) => r.method === 'PATCH')).toBe(false)
   })
 
   it('tạo hồ sơ trùng cả số điện thoại, họ tên, ngày sinh: backend chặn 409 và hiện hồ sơ cũ để dùng lại', async () => {
