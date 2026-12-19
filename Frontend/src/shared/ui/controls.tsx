@@ -163,18 +163,34 @@ export function Checkbox({ checked, onChange, label, disabled, className }: Chec
 
 /* -------------------------------------------------------------------- Radio */
 
-export function Radio({ checked, onChange, label }: { checked: boolean; onChange: () => void; label: ReactNode }) {
+/**
+ * Nút radio. Có `label` thì tự bọc trong `<label>`; không có `label` thì chỉ trả về ô radio để nơi gọi
+ * tự đặt `<label htmlFor={id}>` quanh cả một dòng lựa chọn — tránh lồng `<label>` trong `<label>`.
+ */
+export function Radio({ checked, onChange, label, id, disabled }: {
+  checked: boolean
+  onChange: () => void
+  label?: ReactNode
+  id?: string
+  disabled?: boolean
+}) {
+  const control = (
+    <span className="relative flex h-3.5 w-3.5 shrink-0">
+      <input
+        id={id}
+        type="radio"
+        checked={checked}
+        disabled={disabled}
+        onChange={onChange}
+        className="peer h-3.5 w-3.5 cursor-pointer appearance-none rounded-full border border-[#cbd5e1] bg-white checked:border-brand-600 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-100 disabled:cursor-not-allowed"
+      />
+      <span className="pointer-events-none absolute left-1/2 top-1/2 hidden h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand-600 peer-checked:block" />
+    </span>
+  )
+  if (label === undefined || label === '') return control
   return (
     <label className="inline-flex cursor-pointer items-center gap-2 select-none">
-      <span className="relative flex h-3.5 w-3.5 shrink-0">
-        <input
-          type="radio"
-          checked={checked}
-          onChange={onChange}
-          className="peer h-3.5 w-3.5 cursor-pointer appearance-none rounded-full border border-[#cbd5e1] bg-white checked:border-brand-600 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-100"
-        />
-        <span className="pointer-events-none absolute left-1/2 top-1/2 hidden h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand-600 peer-checked:block" />
-      </span>
+      {control}
       <span className="text-[12px] leading-none">{label}</span>
     </label>
   )
@@ -330,13 +346,12 @@ export function Modal({ open, onClose, title, icon, width = 520, children, foote
 
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(16,24,40,.45)] p-4 desktop:p-6" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(16,24,40,.45)] p-4 desktop:p-6" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        onMouseDown={e => e.stopPropagation()}
         style={{ width, maxWidth: '100%' }}
         className="flex max-h-full flex-col overflow-hidden rounded-lg bg-white shadow-[0_20px_60px_rgba(16,24,40,.3)]"
       >

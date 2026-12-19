@@ -435,9 +435,15 @@ describe('mock: trùng số điện thoại khớp backend', () => {
   })
 
   it('chỉ trùng số điện thoại (khác họ tên hoặc ngày sinh) vẫn tạo được', async () => {
-    await client.request({ method: 'POST', path: '/patients', body: person() })
-    await client.request({ method: 'POST', path: '/patients', body: person({ full_name: 'Nguyễn Văn Con', date_of_birth: '2010-03-03' }) })
-    await client.request({ method: 'POST', path: '/patients', body: person({ date_of_birth: '1999-09-09' }) })
+    const post = (body: ReturnType<typeof person>) =>
+      client.request<{ patient_code: string }>({ method: 'POST', path: '/patients', body })
+    const created = [
+      await post(person()),
+      await post(person({ full_name: 'Nguyễn Văn Con', date_of_birth: '2010-03-03' })),
+      await post(person({ date_of_birth: '1999-09-09' })),
+    ]
+    // Cả ba đều được tạo thành hồ sơ riêng, mỗi hồ sơ một mã.
+    expect(new Set(created.map(c => c.patient_code)).size).toBe(3)
   })
 
   it('trùng cả số điện thoại, họ tên (không dấu, khác hoa thường) và ngày sinh thì 409', async () => {

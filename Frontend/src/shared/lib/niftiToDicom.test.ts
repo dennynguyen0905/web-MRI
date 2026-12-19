@@ -321,6 +321,21 @@ describe('convertNiftiToDicom', () => {
     expect(tolerance).toBeLessThan(1e-4)
   })
 
+  it('thể tích toàn NaN/Infinity không làm hỏng rescale: slope 1, intercept 0, điểm ảnh 0', async () => {
+    const volume = buildNifti({
+      size: [3, 1, 1], datatype: 16, values: [Number.NaN, Infinity, -Infinity],
+    })
+    const result = await convertNiftiToDicom({
+      volume, identity: IDENTITY, sourceFileName: 'a.nii',
+    })
+    const ds = await readDataset(result.files[0])
+    expect(ds['0028,1053']).toBe('1')
+    expect(ds['0028,1052']).toBe('0')
+    const pixels = await readPixels(result.files[0], false)
+    // NaN thành 0; ±Infinity bị kẹp về hai đầu thang 16-bit không dấu.
+    expect(Array.from(pixels)).toEqual([0, 65535, 0])
+  })
+
   it('ảnh đánh dấu DERIVED/SECONDARY và ghi rõ nguồn gốc chuyển đổi', async () => {
     const volume = buildNifti({ size: [2, 2, 1] })
     const result = await convertNiftiToDicom({
