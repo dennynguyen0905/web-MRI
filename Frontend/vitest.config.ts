@@ -29,6 +29,8 @@ export default defineConfig({
         'src/**/*.test.{ts,tsx}',
         // Mock server chỉ phục vụ dev/test, không phải mã chạy thật khi deploy.
         'src/shared/api/mock/**',
+        // Hàm dựng giao diện dùng chung cho test, không phải mã ứng dụng.
+        'src/test/**',
       ],
     },
   },
