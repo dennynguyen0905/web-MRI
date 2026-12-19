@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useAllRooms, useBeds, useReferenceData, useRooms } from '@/features/worklist/hooks/useWorklist'
 import { ApiError } from '@/shared/api/http'
 import { can, deniedReason } from '@/shared/lib/auth'
@@ -82,6 +82,7 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
   const phoneLookupSeq = useRef(0)
   // Mốc sớm nhất được hẹn = phút hiện tại lúc mở form (cũng là giá trị mặc định của ô thời gian).
   const minScheduledAt = pristine.scheduledAt
+  const pickIdPrefix = useId()
 
   useEffect(() => {
     if (!open) return
@@ -446,14 +447,14 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
             {searchResults?.map(p => (
               <label
                 key={p.id}
-                onClick={() => pick(p)}
+                htmlFor={`${pickIdPrefix}-${p.id}`}
                 className={cx(
                   'flex cursor-pointer items-start gap-2.5 rounded-md border px-2.5 py-2 transition-colors',
                   known?.id === p.id ? 'border-brand-200 bg-brand-50' : 'border-line bg-white hover:bg-line-soft',
                 )}
               >
                 <span className="pt-0.5">
-                  <Radio checked={known?.id === p.id} onChange={() => pick(p)} label="" />
+                  <Radio id={`${pickIdPrefix}-${p.id}`} checked={known?.id === p.id} onChange={() => pick(p)} />
                 </span>
                 <span className="leading-snug">
                   <span className="block text-[12px] font-medium text-ink">{p.fullName}</span>

@@ -61,14 +61,14 @@ export function ConfirmDialog({
     <div
       data-confirm-dialog
       className="fixed inset-0 z-[55] flex items-center justify-center bg-[rgba(16,24,40,.35)] p-4"
-      onMouseDown={onCancel}
+      role="presentation"
+      onMouseDown={e => { if (e.target === e.currentTarget) onCancel() }}
     >
       <div
         ref={panelRef}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        onMouseDown={e => e.stopPropagation()}
         className="w-[min(400px,100%)] rounded-lg bg-white p-4 shadow-[0_20px_60px_rgba(16,24,40,.35)]"
       >
         <div className="flex items-start gap-2.5">

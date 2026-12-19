@@ -86,7 +86,9 @@ const tagKey = (group: number, element: number) =>
 function readText(view: DataView, offset: number, length: number): string {
   let out = ''
   for (let i = 0; i < length; i++) out += String.fromCharCode(view.getUint8(offset + i))
-  return out.replace(/[\0\s]+$/, '').trim()
+  let end = out.length
+  while (end > 0 && (out[end - 1] === '\0' || out[end - 1].trim() === '')) end--
+  return out.slice(0, end).trim()
 }
 
 /** `DICM` ở byte 128 — dấu hiệu của file DICOM Part 10. */
