@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useCurrentUser } from '@/features/auth/hooks/useAuth'
 import { registerOhifWindow } from '@/features/studies/lib/ohifWindowRegistry'
@@ -29,7 +29,16 @@ const closed = vi.fn()
 function Harness({ studyId }: { studyId: number }) {
   const user = useCurrentUser()
   const [row, setRow] = useState<WorklistRow | null>(null)
-  const load = useCallback(() => { void fetchStudy(studyId).then(setRow) }, [studyId])
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+  const load = useCallback(() => {
+    void fetchStudy(studyId)
+      .then(nextRow => { if (mounted.current) setRow(nextRow) })
+      .catch(error => { if (mounted.current) throw error })
+  }, [studyId])
   useEffect(load, [load])
   return (
     <ReportModal
