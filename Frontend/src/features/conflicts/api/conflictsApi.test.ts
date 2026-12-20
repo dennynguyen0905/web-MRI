@@ -4,7 +4,10 @@ import { toIdentityConflict } from '@/shared/api/mappers'
 import { createMockClient, mockDbForTests, resetMockState } from '@/shared/api/mock/mockClient'
 import { DEMO_PASSWORD } from '@/shared/api/mock/seed'
 import type { IdentityConflictDto, PageDto } from '@/shared/api/dto'
-import { toConflictQuery, DEFAULT_CONFLICT_FILTERS } from './conflictsApi'
+import { api as sharedApi } from '@/shared/api/client'
+import {
+  toConflictQuery, DEFAULT_CONFLICT_FILTERS, fetchConflict, fetchConflicts, resolveConflict,
+} from './conflictsApi'
 
 /* ------------------------------------------------------------------------------------------
  * Màn "Danh sách lệch dữ liệu" (`conflict.resolve`).
@@ -250,5 +253,26 @@ describe('mock: GET /patients/{id} cho dòng lệch chỉ có patient_id', () =>
     // Bệnh nhân 2 chỉ có năm sinh (dob_precision YEAR) nên tuổi là xấp xỉ.
     expect(patient.age_approximate).toBe(true)
     await expectApiError(client.request({ method: 'GET', path: '/patients/9999' }), 404, 'PATIENT_NOT_FOUND')
+  })
+})
+
+describe('tầng api qua client dùng chung: fetchConflicts / fetchConflict / resolveConflict', () => {
+  beforeEach(async () => {
+    resetMockState()
+    await sharedApi.request({ method: 'POST', path: '/auth/login', body: { username: 'ktv', password: DEMO_PASSWORD } })
+  })
+
+  it('đọc danh sách và một dòng ở dạng kiểu miền, xử lý xong trả kết quả mới', async () => {
+    const page = await fetchConflicts({ ...DEFAULT_CONFLICT_FILTERS, fieldName: ' gender ' })
+    expect(page.total).toBe(1)
+    expect(page.items[0]).toMatchObject({ id: 3, patientId: 7, orderId: 8, fieldName: 'gender', risValue: 'M', hisValue: 'F' })
+
+    const one = await fetchConflict(2)
+    expect(one).toMatchObject({ id: 2, fieldName: 'full_name', resolution: 'PENDING', resolvedBy: null })
+
+    const done = await resolveConflict(2, { resolution: 'KEEP_RIS', manual_value: null, note: 'đã rà' })
+    expect(done.resolution).toBe('KEEP_RIS')
+    expect(done.resolvedBy?.fullName).toBe('KTV. Kỹ Thuật (demo)')
+    expect(mockDbForTests.conflicts.find(c => c.id === 2)?.resolution).toBe('KEEP_RIS')
   })
 })

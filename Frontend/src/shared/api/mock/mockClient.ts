@@ -2268,8 +2268,22 @@ function updateAdminBed(id: number, body: Record<string, unknown>): AdminBedOver
 
 /* ------------------------------------------------------------------- Client */
 
+/**
+ * Body JSON đi qua mạng thật bị `JSON.stringify` bỏ các khóa mang giá trị `undefined`. Mock nhận thẳng
+ * object nên phải làm y như vậy — nếu không, các nhánh `'x' in body` sẽ coi khóa `undefined` là "gửi
+ * null" và xóa mất dữ liệu (ví dụ khóa tài khoản làm mất email, sửa địa chỉ làm mất ngày sinh).
+ * Chỉ áp cho object/mảng thuần; FormData, Blob, File… giữ nguyên.
+ */
+function asSentOverWire(body: unknown): unknown {
+  if (body === null || typeof body !== 'object') return body
+  const proto = Object.getPrototypeOf(body)
+  if (!Array.isArray(body) && proto !== Object.prototype && proto !== null) return body
+  return JSON.parse(JSON.stringify(body))
+}
+
 export function createMockClient(): HttpClient {
-  async function handle(req: HttpRequest): Promise<unknown> {
+  async function handle(rawReq: HttpRequest): Promise<unknown> {
+    const req: HttpRequest = { ...rawReq, body: asSentOverWire(rawReq.body) }
     await delay()
     const { method, path } = req
     const query = req.query ?? {}

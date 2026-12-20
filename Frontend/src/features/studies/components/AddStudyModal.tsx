@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useAllRooms, useBeds, useReferenceData, useRooms } from '@/features/worklist/hooks/useWorklist'
 import { ApiError } from '@/shared/api/http'
 import { can, deniedReason } from '@/shared/lib/auth'
@@ -10,7 +10,9 @@ import { Button, Input, Modal, Radio, Select, cx } from '@/shared/ui/controls'
 import { Edit, Lock, Plus, Search, User, Warning } from '@/shared/ui/Icon'
 import { useConfirmClose } from '@/shared/ui/ConfirmDialog'
 import { useToast } from '@/shared/ui/Toast'
-import { createImagingOrder, createPatient, searchPatients, updatePatient } from '../api/studiesApi'
+import {
+  type PatientUpdateInput, createImagingOrder, createPatient, searchPatients, updatePatient,
+} from '../api/studiesApi'
 import { isScheduledInPast, toDateTimeLocalValue } from '../lib/scheduling'
 
 /**
@@ -82,6 +84,7 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
   const phoneLookupSeq = useRef(0)
   // Mốc sớm nhất được hẹn = phút hiện tại lúc mở form (cũng là giá trị mặc định của ô thời gian).
   const minScheduledAt = pristine.scheduledAt
+  const pickIdPrefix = useId()
 
   useEffect(() => {
     if (!open) return
@@ -223,18 +226,32 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
       toast.error('Chưa lưu được hồ sơ bệnh nhân', ['Họ tên không được để trống.'])
       return
     }
+    // Chỉ gửi trường thực sự đổi: backend coi mọi trường khác null trong PATCH là "muốn sửa", và
+    // ngoài ADMIN/TECHNICIAN thì gửi trường định danh (họ tên, ngày sinh, giới tính, BHXH) là 403 —
+    // kể cả khi giá trị y nguyên. Gửi cả form thì BS lâm sàng chỉ sửa địa chỉ cũng bị từ chối (D24).
+    const before = patientFields(known)
+    const changes: PatientUpdateInput = {}
+    if (form.fullName.trim() !== before.fullName) changes.fullName = form.fullName.trim()
+    if (form.dateOfBirth !== before.dateOfBirth || form.dobPrecision !== before.dobPrecision) {
+      changes.dateOfBirth = form.dateOfBirth || null
+      changes.dobPrecision = form.dobPrecision
+    }
+    if (form.gender !== before.gender) changes.gender = form.gender
+    if (form.socialInsuranceNo.trim() !== before.socialInsuranceNo) {
+      changes.socialInsuranceNo = form.socialInsuranceNo.trim() || null
+    }
+    if (form.phone.trim() !== before.phone) changes.phone = form.phone.trim() || null
+    if (form.address.trim() !== before.address) changes.address = form.address.trim() || null
+    if (Object.keys(changes).length === 0) {
+      setMode('LOCKED')
+      toast.info('Không có thay đổi nào để lưu')
+      return
+    }
+
     setSavingPatient(true)
     setError(null)
     try {
-      const updated = await updatePatient(known.id, {
-        fullName: form.fullName.trim(),
-        dateOfBirth: form.dateOfBirth || null,
-        dobPrecision: form.dobPrecision,
-        gender: form.gender,
-        socialInsuranceNo: form.socialInsuranceNo.trim() || null,
-        phone: form.phone.trim() || null,
-        address: form.address.trim() || null,
-      })
+      const updated = await updatePatient(known.id, changes)
       setKnown(updated)
       setForm(f => ({ ...f, ...patientFields(updated) }))
       setMode('LOCKED')
@@ -446,14 +463,14 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
             {searchResults?.map(p => (
               <label
                 key={p.id}
-                onClick={() => pick(p)}
+                htmlFor={`${pickIdPrefix}-${p.id}`}
                 className={cx(
                   'flex cursor-pointer items-start gap-2.5 rounded-md border px-2.5 py-2 transition-colors',
                   known?.id === p.id ? 'border-brand-200 bg-brand-50' : 'border-line bg-white hover:bg-line-soft',
                 )}
               >
                 <span className="pt-0.5">
-                  <Radio checked={known?.id === p.id} onChange={() => pick(p)} label="" />
+                  <Radio id={`${pickIdPrefix}-${p.id}`} checked={known?.id === p.id} onChange={() => pick(p)} />
                 </span>
                 <span className="leading-snug">
                   <span className="block text-[12px] font-medium text-ink">{p.fullName}</span>
