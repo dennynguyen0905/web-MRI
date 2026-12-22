@@ -76,13 +76,12 @@ class ClinicalWardTreeTest extends BaseE2ETest {
         openDoneTab();
         int total = settledCount();
 
+        // So ca ghi canh khoa (GET /wards, cung bo loc voi bang) phai bang tong cua bang sau khi tich khoa.
+        String badge = page.locator("[data-ward=\"CC\"] [title$=\"ca chụp của khoa Cấp cứu\"]").first().innerText().trim();
         wardCheckbox(page, "CC").check();
         int capCuu = settledCount();
         Assertions.assertTrue(capCuu > 0 && capCuu < total, "lọc khoa Cấp cứu phải hẹp hơn tổng và không rỗng");
-        Locator rows = Worklist.mainTable(page).locator("tbody tr");
-        for (int i = 0; i < rows.count(); i++) {
-            assertThat(rows.nth(i)).containsText("Cấp cứu");
-        }
+        Assertions.assertEquals(Integer.parseInt(badge), capCuu, "số ca cạnh khoa phải khớp tổng của bảng khi tích khoa");
 
         page.getByLabel("Mở khoa Nội tổng hợp").click();
         roomCheckbox(page, "204").check();

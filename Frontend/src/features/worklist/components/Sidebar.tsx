@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { formatThousands } from '@/shared/lib/format'
 import type {
-  Department, Device, Modality, PatientClass, Room, ServiceItem, StatusCounts, StudyStatus,
+  Department, Device, Modality, PatientClass, ServiceItem, StatusCounts, StudyStatus, Ward,
 } from '@/shared/lib/types'
 import { Checkbox, Select } from '@/shared/ui/controls'
 import { ChevronDown, ChevronLeft, ChevronRight, Folder, Lock, Settings } from '@/shared/ui/Icon'
@@ -57,8 +57,8 @@ interface Props {
   onChange: (next: Partial<SidebarFilters>) => void
   departments: Department[]
   devices: Device[]
-  /** Toàn bộ buồng (mọi khoa) — dựng nhánh Buồng → Giường cho khoa lâm sàng. */
-  rooms?: Room[]
+  /** Khoa lâm sàng (`GET /wards`) — dựng nhánh Buồng → Giường kèm số ca ở từng nút. */
+  wards?: Ward[]
   serviceItems: ServiceItem[]
   counts: StatusCounts | null
   visibleCount: number
@@ -69,7 +69,7 @@ interface Props {
  * Bộ lọc "Trạng thái ca chụp" đã được chuyển lên thanh công cụ phía trên bảng worklist
  * cạnh hai tab "Chờ" và "Đã thực hiện".
  */
-export function Sidebar({ filters, onChange, departments, devices, rooms = [], serviceItems, counts, visibleCount }: Props) {
+export function Sidebar({ filters, onChange, departments, devices, wards = [], serviceItems, counts, visibleCount }: Props) {
   const [panelCollapsed, setPanelCollapsed] = useState(readSidebarCollapsed)
 
   const toggleCollapsed = () => {
@@ -104,7 +104,7 @@ export function Sidebar({ filters, onChange, departments, devices, rooms = [], s
         onChange={onChange}
         departments={departments}
         devices={devices}
-        rooms={rooms}
+        wards={wards}
         total={counts?.total ?? 0}
         visibleCount={visibleCount}
         onCollapse={toggleCollapsed}
@@ -149,12 +149,12 @@ export function Sidebar({ filters, onChange, departments, devices, rooms = [], s
 
 /* ------------------------------------------------------------- Cây máy chụp */
 
-function DeviceTree({ filters, onChange, departments, devices, rooms, total, visibleCount, onCollapse }: {
+function DeviceTree({ filters, onChange, departments, devices, wards, total, visibleCount, onCollapse }: {
   filters: SidebarFilters
   onChange: (next: Partial<SidebarFilters>) => void
   departments: Department[]
   devices: Device[]
-  rooms: Room[]
+  wards: Ward[]
   total: number
   visibleCount: number
   onCollapse?: () => void
@@ -215,20 +215,13 @@ function DeviceTree({ filters, onChange, departments, devices, rooms, total, vis
           const groups = departments.filter(d => d.parentId === khoa.id)
           const open = !collapsedNodes.has(khoa.id)
           const direct = devices.filter(d => d.departmentId === khoa.id)
-          // Khoa lâm sàng (Cấp cứu, Nội, Ngoại…): không có nhóm máy, không có máy — mở ra Buồng → Giường.
-          if (groups.length === 0 && direct.length === 0) {
-            const ward: WardSelection = {
+          // Khoa lâm sàng (Cấp cứu, Nội, Ngoại…) do backend xác định (`GET /wards`): mở ra Buồng → Giường.
+          const ward = wards.find(w => w.departmentId === khoa.id)
+          if (ward) {
+            const selection: WardSelection = {
               wardDepartmentIds: filters.wardDepartmentIds, rooms: filters.rooms, beds: filters.beds,
             }
-            return (
-              <WardNode
-                key={khoa.id}
-                ward={khoa}
-                rooms={rooms.filter(r => r.departmentId === khoa.id)}
-                selection={ward}
-                onChange={next => onChange(next)}
-              />
-            )
+            return <WardNode key={khoa.id} ward={ward} selection={selection} onChange={next => onChange(next)} />
           }
           return (
             <div key={khoa.id}>

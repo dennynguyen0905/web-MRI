@@ -188,7 +188,33 @@ Vì V1–V7 đã vào `main` (checksum Flyway), dữ liệu cũ **không sửa t
 
 ---
 
-## 8. Câu hỏi còn mở
+## 8. Cây khoa lâm sàng trên worklist (2026-12-22)
+
+Thanh bên trái worklist trước đây chỉ mở được Khoa Chẩn đoán hình ảnh (Nhóm máy → Máy chụp); Cấp cứu, Nội tổng hợp,
+Ngoại tổng hợp bấm vào không hiện gì. Nay mỗi **khoa lâm sàng** mở ra **Buồng → Giường** dựng từ danh mục ở mục 3.
+
+- **Khoa lâm sàng** = khoa gốc loại `KHOA` đang dùng, không có máy chụp nào trong nhánh (backend tự xác định, không
+  cấu hình cứng tên khoa).
+- **`GET /wards`** trả cây kèm số buồng, số giường đang dùng, số giường đang có người, cờ hết chỗ, và **số ca chụp ở
+  từng nút** theo cùng bộ lọc với bảng worklist (tab, trạng thái, máy, thời gian, tìm kiếm). Chỉ số đếm, không có
+  dữ liệu định danh bệnh nhân. Quyền: như `GET /studies` (`doc/06`).
+- **Tích khoa / buồng / giường** thì `GET /studies` (và `status-counts`) nhận `ordering_department_id` / `room` / `bed`.
+  Ba danh sách gộp **OR** thành một điều kiện vị trí, kết hợp **AND** với bộ lọc khác. Tích cấp trên bao trùm cấp dưới.
+- **Một ca thuộc một nút** khi:
+
+  | Nút | Theo phiếu chỉ định (vị trí **lúc** chỉ định) | **HOẶC** theo `bed_assignment` còn mở (vị trí **bây giờ**) |
+  |---|---|---|
+  | Khoa | khoa chỉ định = khoa | bệnh nhân đang nằm một buồng của khoa |
+  | Buồng | `imaging_order.room` = mã buồng | bệnh nhân đang nằm một giường của buồng |
+  | Giường | `imaging_order.bed` = mã giường | bệnh nhân đang nằm giường đó |
+
+  Cần cả hai vế: phiếu ghi nơi nằm lúc chỉ định, còn bệnh nhân có thể đã chuyển giường sau đó (mục 4). Cùng một quy
+  tắc cho bộ lọc (`StudyDaoImpl.locationPredicate`) và cho số đếm (`rule.WardTreeRule`), nên bấm vào nút nào bảng ra
+  đúng số ca ghi cạnh nút đó (có test khóa điều này ở backend và ở mock Frontend).
+- Trả giường (`POST /beds/{id}/release`) thì bệnh nhân không còn được tính là "đang nằm" ở đó; ca vẫn còn ở nút theo
+  vị trí ghi trên phiếu.
+
+## 9. Câu hỏi còn mở
 
 | # | Câu hỏi | Gợi ý hiện tại |
 |---|---|---|

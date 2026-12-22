@@ -1,5 +1,3 @@
-import type { Room } from '@/shared/lib/types'
-
 /*
  * Lựa chọn trên cây khoa lâm sàng (Cấp cứu, Nội tổng hợp, Ngoại tổng hợp…) ở thanh bên trái worklist.
  *
@@ -21,12 +19,14 @@ export function bedBelongsToRoom(bedCode: string, roomCode: string): boolean {
   return bedCode.startsWith(`${roomCode}.`)
 }
 
-/** Tích / bỏ tích cả khoa. Tích thì bỏ các buồng, giường riêng lẻ của khoa đó (đã được bao trùm). */
-export function toggleWard(sel: WardSelection, departmentId: number, roomsOfWard: Room[]): WardSelection {
+/**
+ * Tích / bỏ tích cả khoa. Tích thì bỏ các buồng, giường riêng lẻ của khoa đó (đã được bao trùm).
+ * `roomCodes`: mã các buồng của khoa.
+ */
+export function toggleWard(sel: WardSelection, departmentId: number, roomCodes: string[]): WardSelection {
   if (sel.wardDepartmentIds.includes(departmentId)) {
     return { ...sel, wardDepartmentIds: sel.wardDepartmentIds.filter(id => id !== departmentId) }
   }
-  const roomCodes = roomsOfWard.map(r => r.code)
   return {
     wardDepartmentIds: [...sel.wardDepartmentIds, departmentId],
     rooms: sel.rooms.filter(code => !roomCodes.includes(code)),
@@ -53,15 +53,14 @@ export function toggleBed(sel: WardSelection, bedCode: string): WardSelection {
     : { ...sel, beds: [...sel.beds, bedCode] }
 }
 
-/** Buồng đã được chọn trọn — trực tiếp hoặc vì cả khoa của nó đã được chọn. */
-export function isRoomCovered(sel: WardSelection, room: Room): boolean {
-  return sel.rooms.includes(room.code) || sel.wardDepartmentIds.includes(room.departmentId)
+/** Buồng `roomCode` của khoa `departmentId` đã được chọn trọn — trực tiếp hoặc vì cả khoa đã được chọn. */
+export function isRoomCovered(sel: WardSelection, departmentId: number, roomCode: string): boolean {
+  return sel.rooms.includes(roomCode) || sel.wardDepartmentIds.includes(departmentId)
 }
 
 /** Số mục đang chọn ở một khoa (tính cả khoa, buồng, giường) — hiện cạnh tên khoa. */
-export function selectedCountInWard(sel: WardSelection, departmentId: number, roomsOfWard: Room[]): number {
+export function selectedCountInWard(sel: WardSelection, departmentId: number, roomCodes: string[]): number {
   if (sel.wardDepartmentIds.includes(departmentId)) return 1
-  const roomCodes = roomsOfWard.map(r => r.code)
   const rooms = sel.rooms.filter(code => roomCodes.includes(code)).length
   const beds = sel.beds.filter(bed => roomCodes.some(room => bedBelongsToRoom(bed, room))).length
   return rooms + beds

@@ -1,7 +1,7 @@
 import { useAsync } from '@/shared/hooks/useAsync'
-import type { Bed, Department, Device, Page, Room, ServiceItem, StatusCounts, WorklistRow } from '@/shared/lib/types'
+import type { Bed, Department, Device, Page, Room, ServiceItem, StatusCounts, Ward, WorklistRow } from '@/shared/lib/types'
 import {
-  fetchBeds, fetchDepartments, fetchDevices, fetchRooms, fetchServiceItems, fetchStatusCounts, fetchWorklist,
+  fetchBeds, fetchDepartments, fetchDevices, fetchRooms, fetchServiceItems, fetchStatusCounts, fetchWards, fetchWorklist,
   type WorklistFilters,
 } from '../api/worklistApi'
 
@@ -18,6 +18,15 @@ export function useWorklist(filters: WorklistFilters, reloadKey: number) {
     signal => fetchWorklist(filters, signal),
     [JSON.stringify(filters), reloadKey],
   )
+}
+
+/**
+ * Cây khoa lâm sàng (`GET /wards`) theo cùng bộ lọc với worklist — số ca ở từng nút đổi theo tab, trạng
+ * thái, máy, thời gian, tìm kiếm. Vị trí đang chọn không làm đổi cây (đã bỏ trong `fetchWards`).
+ */
+export function useWards(filters: WorklistFilters, reloadKey: number) {
+  const key = JSON.stringify({ ...filters, wardDepartmentIds: [], rooms: [], beds: [], page: 1, pageSize: 0, sort: '' })
+  return useAsync<Ward[]>(signal => fetchWards(filters, signal), [key, reloadKey])
 }
 
 export function useStatusCounts(reloadKey: number) {

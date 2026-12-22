@@ -729,8 +729,10 @@ paths:
         - name: ordering_department_id
           in: query
           description: >-
-            Cây khoa lâm sàng (Cấp cứu, Nội, Ngoại…): khoa chỉ định của phiếu. Gộp bằng OR với `room`
-            và `bed` thành một điều kiện vị trí; kết hợp với các bộ lọc khác bằng AND.
+            Cây khoa lâm sàng (Cấp cứu, Nội, Ngoại…): ca do khoa này chỉ định, HOẶC của bệnh nhân đang nằm
+            một buồng của khoa (lượt xếp giường còn mở). Gộp bằng OR với `room` và `bed` thành một điều kiện
+            vị trí; kết hợp với các bộ lọc khác bằng AND. Số ca ở mỗi nút của `GET /wards` tính đúng theo
+            điều kiện này.
           style: form
           explode: true
           schema:
@@ -740,7 +742,9 @@ paths:
               format: int64
         - name: room
           in: query
-          description: Mã buồng ghi trên phiếu (ví dụ `103`, `doc/17`). Gộp OR với `ordering_department_id`, `bed`.
+          description: >-
+            Mã buồng (ví dụ `103`, `doc/17`): phiếu ghi buồng này HOẶC bệnh nhân đang nằm một giường của buồng
+            này. Gộp OR với `ordering_department_id`, `bed`.
           style: form
           explode: true
           schema:
@@ -749,7 +753,9 @@ paths:
               type: string
         - name: bed
           in: query
-          description: Mã giường ghi trên phiếu (ví dụ `103.2`). Gộp OR với `ordering_department_id`, `room`.
+          description: >-
+            Mã giường (ví dụ `103.2`): phiếu ghi giường này HOẶC bệnh nhân đang nằm giường này. Gộp OR với
+            `ordering_department_id`, `room`.
           style: form
           explode: true
           schema:
@@ -893,8 +899,10 @@ paths:
         - name: ordering_department_id
           in: query
           description: >-
-            Cây khoa lâm sàng (Cấp cứu, Nội, Ngoại…): khoa chỉ định của phiếu. Gộp bằng OR với `room`
-            và `bed` thành một điều kiện vị trí; kết hợp với các bộ lọc khác bằng AND.
+            Cây khoa lâm sàng (Cấp cứu, Nội, Ngoại…): ca do khoa này chỉ định, HOẶC của bệnh nhân đang nằm
+            một buồng của khoa (lượt xếp giường còn mở). Gộp bằng OR với `room` và `bed` thành một điều kiện
+            vị trí; kết hợp với các bộ lọc khác bằng AND. Số ca ở mỗi nút của `GET /wards` tính đúng theo
+            điều kiện này.
           style: form
           explode: true
           schema:
@@ -904,7 +912,9 @@ paths:
               format: int64
         - name: room
           in: query
-          description: Mã buồng ghi trên phiếu (ví dụ `103`, `doc/17`). Gộp OR với `ordering_department_id`, `bed`.
+          description: >-
+            Mã buồng (ví dụ `103`, `doc/17`): phiếu ghi buồng này HOẶC bệnh nhân đang nằm một giường của buồng
+            này. Gộp OR với `ordering_department_id`, `bed`.
           style: form
           explode: true
           schema:
@@ -913,7 +923,9 @@ paths:
               type: string
         - name: bed
           in: query
-          description: Mã giường ghi trên phiếu (ví dụ `103.2`). Gộp OR với `ordering_department_id`, `room`.
+          description: >-
+            Mã giường (ví dụ `103.2`): phiếu ghi giường này HOẶC bệnh nhân đang nằm giường này. Gộp OR với
+            `ordering_department_id`, `room`.
           style: form
           explode: true
           schema:
@@ -951,6 +963,96 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StatusCounts'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /wards:
+    get:
+      tags: [studies]
+      operationId: listWards
+      summary: Cây khoa lâm sàng (Khoa → Buồng → Giường) kèm số giường có người và số ca ở từng nút
+      description: |
+        Thanh bên trái worklist: Khoa Chẩn đoán hình ảnh mở ra Nhóm máy → Máy chụp; các **khoa lâm sàng**
+        (khoa gốc loại `KHOA` đang dùng, không có máy chụp nào trong nhánh — Cấp cứu, Nội tổng hợp, Ngoại tổng hợp…)
+        mở ra Buồng → Giường (`doc/17`).
+
+        Nhận cùng bộ lọc với `GET /studies` (trừ vị trí và phân trang) để `study_count` ở mỗi nút khớp với bảng đang
+        xem: bấm vào nút nào (gửi `ordering_department_id` / `room` / `bed`) thì `GET /studies` ra đúng số ca đó.
+        Một ca được tính vào nút khi phiếu ghi khoa / buồng / giường đó, hoặc bệnh nhân đang nằm ở đó (lượt xếp
+        giường còn mở). Phản hồi chỉ có số đếm, không có dữ liệu định danh bệnh nhân.
+      x-allowed-roles: [ADMIN, CLINICIAN, TECHNICIAN, RADIOLOGIST, APPROVER]
+      x-audit: READ
+      parameters:
+        - name: tab
+          in: query
+          schema:
+            type: string
+            enum: [PENDING, DONE]
+        - name: status
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/StudyStatus'
+        - $ref: '#/components/parameters/TimeField'
+        - $ref: '#/components/parameters/DateFrom'
+        - $ref: '#/components/parameters/DateTo'
+        - name: department_id
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: integer
+              format: int64
+        - name: device_id
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: integer
+              format: int64
+        - name: modality
+          in: query
+          schema:
+            $ref: '#/components/schemas/Modality'
+        - name: patient_class
+          in: query
+          schema:
+            $ref: '#/components/schemas/PatientClass'
+        - name: patient_code
+          in: query
+          schema:
+            type: string
+        - name: full_name
+          in: query
+          schema:
+            type: string
+        - name: visit_code
+          in: query
+          schema:
+            type: string
+        - name: order_code
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Các khoa lâm sàng theo thứ tự hiển thị
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Ward'
+        '400':
+          description: Giá trị enum sai (`tab`, `status`, `modality`…)
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2619,6 +2721,46 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/WorklistRow'
+    Ward:
+      type: object
+      description: Một khoa lâm sàng trong cây bên trái worklist (`GET /wards`)
+      required: [department_id, code, name, room_count, bed_count, occupied_bed_count, study_count, rooms]
+      properties:
+        department_id: { type: integer, format: int64, description: Giá trị gửi lại trong `ordering_department_id` }
+        code: { type: string, example: CC }
+        name: { type: string, example: Cấp cứu }
+        room_count: { type: integer }
+        bed_count: { type: integer, description: Số giường đang dùng }
+        occupied_bed_count: { type: integer, description: Số giường đang có bệnh nhân }
+        study_count: { type: integer, format: int64 }
+        rooms:
+          type: array
+          items:
+            $ref: '#/components/schemas/WardRoom'
+    WardRoom:
+      type: object
+      required: [id, code, floor_no, is_full, bed_count, occupied_bed_count, study_count, beds]
+      properties:
+        id: { type: integer, format: int64 }
+        code: { type: string, example: '103', description: Giá trị gửi lại trong `room` }
+        floor_no: { type: integer }
+        is_full: { type: boolean, description: Mọi giường đang dùng đều có người }
+        bed_count: { type: integer }
+        occupied_bed_count: { type: integer }
+        study_count: { type: integer, format: int64 }
+        beds:
+          type: array
+          items:
+            $ref: '#/components/schemas/WardBed'
+    WardBed:
+      type: object
+      required: [id, code, bed_no, is_occupied, study_count]
+      properties:
+        id: { type: integer, format: int64 }
+        code: { type: string, example: '103.2', description: Giá trị gửi lại trong `bed` }
+        bed_no: { type: integer }
+        is_occupied: { type: boolean }
+        study_count: { type: integer, format: int64 }
     StatusCounts:
       type: object
       description: Số ca theo trạng thái, tính từ DB tại thời điểm gọi

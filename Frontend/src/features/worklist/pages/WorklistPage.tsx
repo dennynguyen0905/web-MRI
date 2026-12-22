@@ -36,7 +36,7 @@ import {
 } from '../components/WorklistTable'
 import { downloadStudiesCsv, logListExportEvent } from '../api/exportApi'
 import { fetchStudy, fetchWorklist, type WorklistFilters } from '../api/worklistApi'
-import { useAllRooms, useReferenceData, useStatusCounts, useWorklist } from '../hooks/useWorklist'
+import { useReferenceData, useStatusCounts, useWards, useWorklist } from '../hooks/useWorklist'
 import { buildWorklistPrintHtml } from '../lib/listPrintSheet'
 
 const PENDING_COLUMNS: ColumnKey[] = [
@@ -123,7 +123,6 @@ export function WorklistPage() {
   const [actionError, setActionError] = useState<string | null>(null)
 
   const reference = useReferenceData()
-  const allRooms = useAllRooms(true)
   const counts = useStatusCounts(refreshKey)
 
   /* ------------------------- Tab mặc định theo vai trò (đăng nhập lần đầu) */
@@ -171,6 +170,8 @@ export function WorklistPage() {
   }), [tab, topbar, filters, columnFilters, page, pageSize, sort])
 
   const worklist = useWorklist(worklistFilters, refreshKey)
+  // Cây khoa lâm sàng: số ca ở từng nút theo cùng bộ lọc với bảng (trừ vị trí đang chọn).
+  const wards = useWards(worklistFilters, refreshKey)
 
   const rows = worklist.data?.items ?? []
   const total = worklist.data?.total ?? 0
@@ -413,7 +414,7 @@ export function WorklistPage() {
           onChange={patchFilters}
           departments={reference.data?.departments ?? []}
           devices={reference.data?.devices ?? []}
-          rooms={allRooms.data ?? []}
+          wards={wards.data ?? []}
           serviceItems={reference.data?.serviceItems ?? []}
           counts={counts.data}
           visibleCount={total}

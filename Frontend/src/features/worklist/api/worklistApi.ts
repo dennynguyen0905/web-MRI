@@ -1,14 +1,14 @@
 import { api } from '@/shared/api/client'
 import type {
-  BedDto, DepartmentDto, DeviceDto, PageDto, RoomDto, ServiceItemDto, StatusCountsDto, WorklistQueryDto,
+  BedDto, DepartmentDto, DeviceDto, PageDto, RoomDto, ServiceItemDto, StatusCountsDto, WardDto, WorklistQueryDto,
   WorklistRowDto,
 } from '@/shared/api/dto'
 import {
-  toBed, toDepartment, toDevice, toPage, toRoom, toServiceItem, toStatusCounts, toWorklistRow,
+  toBed, toDepartment, toDevice, toPage, toRoom, toServiceItem, toStatusCounts, toWard, toWorklistRow,
 } from '@/shared/api/mappers'
 import type {
   Bed, Department, Device, Modality, Page, PatientClass, Room, ServiceItem, StatusCounts, StudyStatus,
-  TimeField, WorklistRow, WorklistTab,
+  TimeField, Ward, WorklistRow, WorklistTab,
 } from '@/shared/lib/types'
 
 /** Bộ lọc worklist ở dạng kiểu miền; đổi sang query snake_case ngay dưới đây. */
@@ -78,6 +78,21 @@ export async function fetchWorklist(filters: WorklistFilters, signal?: AbortSign
 export async function fetchStatusCounts(signal?: AbortSignal): Promise<StatusCounts> {
   const dto = await api.request<StatusCountsDto>({ method: 'GET', path: '/studies/status-counts', signal })
   return toStatusCounts(dto)
+}
+
+/**
+ * `GET /wards` — cây khoa lâm sàng (Khoa → Buồng → Giường) kèm số ca ở từng nút. Gửi cùng bộ lọc với
+ * worklist trừ vị trí (vị trí là chiều nhóm của cây) và phân trang, sắp xếp.
+ */
+export async function fetchWards(filters: WorklistFilters, signal?: AbortSignal): Promise<Ward[]> {
+  const query: WorklistQueryDto = {
+    ...toWorklistQuery({ ...filters, wardDepartmentIds: [], rooms: [], beds: [] }),
+    page: undefined,
+    page_size: undefined,
+    sort: undefined,
+  }
+  const dto = await api.request<WardDto[]>({ method: 'GET', path: '/wards', query: { ...query }, signal })
+  return dto.map(toWard)
 }
 
 /** `GET /studies/{id}` — một hàng worklist đã ghép sẵn. */

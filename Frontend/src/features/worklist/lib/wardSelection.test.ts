@@ -1,16 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import type { Room } from '@/shared/lib/types'
 import {
   EMPTY_WARD_SELECTION, bedBelongsToRoom, isRoomCovered, selectedCountInWard, toggleBed, toggleRoom, toggleWard,
 } from './wardSelection'
 
-const room = (id: number, code: string, departmentId: number): Room =>
-  ({ id, code, floorNo: Number(code[0]), departmentId, isFull: false })
-
 const CC = 6
 const NOI = 7
-const roomsCC = [room(1, '101', CC), room(2, '102', CC)]
-const room201 = room(4, '201', NOI)
+const roomsCC = ['101', '102']
 
 describe('wardSelection', () => {
   it('mã giường thuộc buồng theo dạng <buồng>.<số>, không nhầm buồng có mã là tiền tố', () => {
@@ -41,9 +36,10 @@ describe('wardSelection', () => {
   })
 
   it('buồng được coi là đã chọn khi chọn trực tiếp hoặc khi cả khoa đã chọn', () => {
-    expect(isRoomCovered(EMPTY_WARD_SELECTION, room201)).toBe(false)
-    expect(isRoomCovered({ ...EMPTY_WARD_SELECTION, rooms: ['201'] }, room201)).toBe(true)
-    expect(isRoomCovered({ ...EMPTY_WARD_SELECTION, wardDepartmentIds: [NOI] }, room201)).toBe(true)
+    expect(isRoomCovered(EMPTY_WARD_SELECTION, NOI, '201')).toBe(false)
+    expect(isRoomCovered({ ...EMPTY_WARD_SELECTION, rooms: ['201'] }, NOI, '201')).toBe(true)
+    expect(isRoomCovered({ ...EMPTY_WARD_SELECTION, wardDepartmentIds: [NOI] }, NOI, '201')).toBe(true)
+    expect(isRoomCovered({ ...EMPTY_WARD_SELECTION, wardDepartmentIds: [CC] }, NOI, '201')).toBe(false)
   })
 
   it('đếm số mục đang chọn trong một khoa', () => {

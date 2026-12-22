@@ -3,9 +3,12 @@ package com.vrris.pacs.hibernateDao;
 import com.vrris.pacs.dao.StudyDao;
 import com.vrris.pacs.enums.StudyStatus;
 import com.vrris.pacs.enums.WorklistTimeField;
+import com.vrris.pacs.model.Bed;
+import com.vrris.pacs.model.BedAssignment;
 import com.vrris.pacs.model.Device;
 import com.vrris.pacs.model.ImagingOrder;
 import com.vrris.pacs.model.Patient;
+import com.vrris.pacs.model.Room;
 import com.vrris.pacs.model.ServiceItem;
 import com.vrris.pacs.model.Study;
 import jakarta.persistence.EntityManager;
@@ -180,7 +183,7 @@ public class StudyDaoImpl extends AbstractHibernateDao<Study, Long> implements S
         if (filter.departmentIds() != null && !filter.departmentIds().isEmpty()) {
             predicates.add(departmentPredicate(cb, query, studyRoot, orderRoot, filter.departmentIds()));
         }
-        Predicate location = locationPredicate(cb, orderRoot, filter);
+        Predicate location = locationPredicate(cb, query, orderRoot, filter);
         if (location != null) {
             predicates.add(location);
         }
@@ -230,21 +233,65 @@ public class StudyDaoImpl extends AbstractHibernateDao<Study, Long> implements S
     }
 
     /**
-     * Điều kiện vị trí của cây khoa lâm sàng: khoa chỉ định HOẶC buồng HOẶC giường ghi trên phiếu nằm trong
-     * danh sách đã chọn. Trả null khi không chọn gì.
+     * Điều kiện vị trí của cây khoa lâm sàng, gộp OR — trả null khi không chọn gì:
+     * <ul>
+     *   <li>khoa chỉ định / buồng / giường GHI TRÊN PHIẾU nằm trong danh sách đã chọn (vị trí lúc chỉ định);</li>
+     *   <li>HOẶC bệnh nhân ĐANG NẰM (lượt xếp giường còn mở) ở giường, buồng hoặc một buồng của khoa đã chọn —
+     *       bệnh nhân có thể đã chuyển giường sau khi chỉ định ({@code doc/17}).</li>
+     * </ul>
+     * Khớp đúng cách {@code rule.WardTreeRule} đếm số ca ở từng nút của cây.
      */
-    private Predicate locationPredicate(CriteriaBuilder cb, Root<ImagingOrder> orderRoot, FilterCriteria filter) {
+    private Predicate locationPredicate(CriteriaBuilder cb, CriteriaQuery<?> query, Root<ImagingOrder> orderRoot,
+                                        FilterCriteria filter) {
+        boolean byWard = filter.orderingDepartmentIds() != null && !filter.orderingDepartmentIds().isEmpty();
+        boolean byRoom = filter.rooms() != null && !filter.rooms().isEmpty();
+        boolean byBed = filter.beds() != null && !filter.beds().isEmpty();
+        if (!byWard && !byRoom && !byBed) {
+            return null;
+        }
+
         List<Predicate> any = new ArrayList<>();
-        if (filter.orderingDepartmentIds() != null && !filter.orderingDepartmentIds().isEmpty()) {
+        List<Predicate> current = new ArrayList<>();
+        Subquery<Long> lying = query.subquery(Long.class);
+        Root<BedAssignment> assignment = lying.from(BedAssignment.class);
+        Root<Bed> bed = lying.from(Bed.class);
+        Root<Room> room = lying.from(Room.class);
+        if (byWard) {
             any.add(orderRoot.get("orderingDepartmentId").in(filter.orderingDepartmentIds()));
+            current.add(room.get("departmentId").in(filter.orderingDepartmentIds()));
         }
-        if (filter.rooms() != null && !filter.rooms().isEmpty()) {
+        if (byRoom) {
             any.add(orderRoot.get("room").in(filter.rooms()));
+            current.add(room.get("code").in(filter.rooms()));
         }
-        if (filter.beds() != null && !filter.beds().isEmpty()) {
+        if (byBed) {
             any.add(orderRoot.get("bed").in(filter.beds()));
+            current.add(bed.get("code").in(filter.beds()));
         }
-        return any.isEmpty() ? null : cb.or(any.toArray(new Predicate[0]));
+        lying.select(assignment.get("id")).where(
+                cb.equal(assignment.get("patientId"), orderRoot.get("patientId")),
+                cb.isNull(assignment.get("releasedAt")),
+                cb.equal(assignment.get("bedId"), bed.get("id")),
+                cb.equal(bed.get("roomId"), room.get("id")),
+                cb.or(current.toArray(new Predicate[0])));
+        any.add(cb.exists(lying));
+        return cb.or(any.toArray(new Predicate[0]));
+    }
+
+    /** Vị trí của mọi ca khớp điều kiện (không phân trang) — nguồn để đếm số ca ở từng nút cây khoa. */
+    @Override
+    public List<StudyLocationRow> findLocations(SearchCriteria criteria) {
+        CriteriaBuilder cb = criteriaBuilder();
+        CriteriaQuery<StudyLocationRow> query = cb.createQuery(StudyLocationRow.class);
+        Root<Study> studyRoot = query.from(Study.class);
+        Root<ImagingOrder> orderRoot = query.from(ImagingOrder.class);
+        Root<Patient> patientRoot = query.from(Patient.class);
+        Root<ServiceItem> serviceItemRoot = query.from(ServiceItem.class);
+        query.select(cb.construct(StudyLocationRow.class,
+                        orderRoot.get("patientId"), orderRoot.get("orderingDepartmentId"),
+                        orderRoot.get("room"), orderRoot.get("bed")))
+                .where(predicates(cb, query, studyRoot, orderRoot, patientRoot, serviceItemRoot, criteria));
+        return entityManager.createQuery(query).getResultList();
     }
 
     private jakarta.persistence.criteria.Order[] order(CriteriaBuilder cb, Root<Study> studyRoot,

@@ -47,6 +47,15 @@ class TransitionPolicyTest {
         });
     }
 
+    /** Người không có vai trò nào thì mọi bước đều bị chặn — luật mặc định từ chối (doc/06 mục 1). */
+    @Test
+    void khong_co_vai_tro_nao_thi_moi_buoc_deu_bi_chan() {
+        for (TransitionCode code : TransitionCode.values()) {
+            assertViolation(TransitionPolicy.check(code, actor(99L), study(UID, 99L, 99L),
+                    report("k", "c", 50L), "ly do"), TransitionPolicy.Kind.FORBIDDEN, "FORBIDDEN");
+        }
+    }
+
     @Nested
     class VaiTro {
 

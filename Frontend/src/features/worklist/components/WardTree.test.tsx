@@ -1,77 +1,90 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api } from '@/shared/api/client'
-import { resetMockState } from '@/shared/api/mock/mockClient'
-import type { Department, Room } from '@/shared/lib/types'
-import { renderWithProviders } from '@/test/renderWithProviders'
+import { afterEach, describe, expect, it } from 'vitest'
+import type { Ward } from '@/shared/lib/types'
 import { EMPTY_WARD_SELECTION, type WardSelection } from '../lib/wardSelection'
 import { WardNode } from './WardTree'
 
-/* Nhánh khoa lâm sàng: khoa → buồng → giường; giường tải từ mock server khi mở buồng. */
+/* Nhánh khoa lâm sàng: khoa → buồng → giường, dữ liệu (kể cả số ca) từ `GET /wards`. */
 
-const NOI: Department = { id: 7, code: 'NOI', name: 'Nội tổng hợp', parentId: null, type: 'KHOA', sortOrder: 3 } as Department
-const rooms: Room[] = [
-  { id: 4, code: '201', floorNo: 2, departmentId: 7, isFull: false },
-  { id: 7, code: '204', floorNo: 2, departmentId: 7, isFull: true },
-]
+const NOI: Ward = {
+  departmentId: 7, code: 'NOI', name: 'Nội tổng hợp', roomCount: 2, bedCount: 3, occupiedBedCount: 2, studyCount: 5,
+  rooms: [
+    {
+      id: 4, code: '201', floorNo: 2, isFull: false, bedCount: 1, occupiedBedCount: 0, studyCount: 0,
+      beds: [{ id: 41, code: '201.1', bedNo: 1, isOccupied: false, studyCount: 0 }],
+    },
+    {
+      id: 7, code: '204', floorNo: 2, isFull: true, bedCount: 2, occupiedBedCount: 2, studyCount: 3,
+      beds: [
+        { id: 71, code: '204.1', bedNo: 1, isOccupied: true, studyCount: 1 },
+        { id: 72, code: '204.2', bedNo: 2, isOccupied: true, studyCount: 2 },
+      ],
+    },
+  ],
+}
 
-function Harness({ initial = EMPTY_WARD_SELECTION, wardRooms = rooms }: { initial?: WardSelection; wardRooms?: Room[] }) {
+function Harness({ initial = EMPTY_WARD_SELECTION, ward = NOI }: { initial?: WardSelection; ward?: Ward }) {
   const [sel, setSel] = useState<WardSelection>(initial)
   return (
     <>
       <div data-testid="sel">{JSON.stringify(sel)}</div>
-      <WardNode ward={NOI} rooms={wardRooms} selection={sel} onChange={setSel} />
+      <WardNode ward={ward} selection={sel} onChange={setSel} />
     </>
   )
 }
 
 const sel = () => JSON.parse(screen.getByTestId('sel').textContent!) as WardSelection
 const box = (scope: string) => document.querySelector<HTMLInputElement>(`${scope} input[type=checkbox]`)!
+const scoped = (scope: string) => within(document.querySelector<HTMLElement>(scope)!)
 
 describe('WardNode (cây khoa lâm sàng)', () => {
-  beforeEach(() => resetMockState())
-  afterEach(() => { cleanup(); vi.restoreAllMocks() })
+  afterEach(() => cleanup())
 
-  it('mặc định thu gọn; mở khoa thấy tóm tắt buồng và cờ còn chỗ / hết chỗ', async () => {
-    renderWithProviders(<Harness />, { username: 'bscdha' })
-    expect(await screen.findByText('Nội tổng hợp')).toBeTruthy()
+  it('mặc định thu gọn, có số ca của khoa; mở ra thấy tóm tắt giường có người và buồng hết chỗ', () => {
+    render(<Harness />)
+    expect(screen.getByText('Nội tổng hợp')).toBeTruthy()
+    expect(screen.getByTitle('5 ca chụp của khoa Nội tổng hợp')).toBeTruthy()
     expect(screen.queryByText('Buồng 201')).toBeNull()
 
     fireEvent.click(screen.getByLabelText('Mở khoa Nội tổng hợp'))
-    expect(screen.getByText('2 buồng · 1 hết chỗ')).toBeTruthy()
-    expect(within(document.querySelector('[data-room="201"]')!).getByText('Còn chỗ')).toBeTruthy()
-    expect(within(document.querySelector('[data-room="204"]')!).getByText('Hết chỗ')).toBeTruthy()
+    expect(screen.getByText(/2 buồng · 2\/3 giường có người · 1 buồng hết chỗ/)).toBeTruthy()
+    expect(scoped('[data-room="201"]').getByText('Còn chỗ')).toBeTruthy()
+    expect(scoped('[data-room="204"]').getByText('Hết chỗ')).toBeTruthy()
+    expect(scoped('[data-room="204"]').getByText('T2 · 2/2')).toBeTruthy()
+    expect(screen.getByTitle('3 ca chụp ở buồng 204')).toBeTruthy()
+    expect(screen.getByTitle('Buồng 204 · Tầng 2 · 2/2 giường có người')).toBeTruthy()
 
     fireEvent.click(screen.getByLabelText('Thu gọn khoa Nội tổng hợp'))
     expect(screen.queryByText('Buồng 201')).toBeNull()
   })
 
-  it('khoa chưa có buồng thì báo rõ; đủ buồng còn chỗ thì ghi "đều còn chỗ"', async () => {
-    const view = renderWithProviders(<Harness wardRooms={[]} />, { username: 'bscdha' })
-    fireEvent.click(await screen.findByLabelText('Mở khoa Nội tổng hợp'))
+  it('khoa chưa có buồng, buồng chưa có giường đều báo rõ; không buồng nào hết chỗ thì không ghi', () => {
+    const { unmount } = render(<Harness ward={{ ...NOI, rooms: [], roomCount: 0, bedCount: 0, occupiedBedCount: 0 }} />)
+    fireEvent.click(screen.getByLabelText('Mở khoa Nội tổng hợp'))
     expect(screen.getByText('Khoa chưa khai báo buồng.')).toBeTruthy()
-    view.unmount()
+    unmount()
 
-    renderWithProviders(<Harness wardRooms={[rooms[0]]} />, { username: 'bscdha' })
-    fireEvent.click(await screen.findByLabelText('Mở khoa Nội tổng hợp'))
-    expect(screen.getByText('1 buồng · đều còn chỗ')).toBeTruthy()
+    render(<Harness ward={{ ...NOI, rooms: [{ ...NOI.rooms[0], beds: [], bedCount: 0 }] }} />)
+    fireEvent.click(screen.getByLabelText('Mở khoa Nội tổng hợp'))
+    expect(screen.queryByText(/hết chỗ/)).toBeNull()
+    fireEvent.click(screen.getByLabelText('Mở buồng 201'))
+    expect(screen.getByText('Buồng chưa có giường.')).toBeTruthy()
   })
 
-  it('mở buồng thì tải giường (mã, có bệnh nhân hay trống); tích giường, buồng, khoa đúng thứ bậc', async () => {
-    renderWithProviders(<Harness initial={{ ...EMPTY_WARD_SELECTION, beds: ['204.2'] }} />, { username: 'bscdha' })
-    fireEvent.click(await screen.findByLabelText('Mở khoa Nội tổng hợp'))
-    // Có 1 giường đang chọn trong khoa: hiện số đếm cạnh tên khoa.
-    expect(within(document.querySelector('[data-ward="NOI"]')!).getByText('1')).toBeTruthy()
-
+  it('mở buồng thấy giường (có người / trống, số ca); tích giường, buồng, khoa đúng thứ bậc', () => {
+    render(<Harness initial={{ ...EMPTY_WARD_SELECTION, beds: ['204.2'] }} />)
+    // Có 1 giường đang chọn trong khoa: hiện cạnh tên khoa.
+    expect(scoped('[data-ward="NOI"]').getByText('1 chọn')).toBeTruthy()
+    fireEvent.click(screen.getByLabelText('Mở khoa Nội tổng hợp'))
     fireEvent.click(screen.getByLabelText('Mở buồng 204'))
-    expect(await screen.findByText('Giường 204.1', {}, { timeout: 3000 })).toBeTruthy()
-    expect(screen.getAllByText(/Đang có bệnh nhân|Giường trống/).length).toBeGreaterThan(0)
+    expect(screen.getByText('Giường 204.1')).toBeTruthy()
+    expect(screen.getAllByTitle('Đang có bệnh nhân')).toHaveLength(2)
+    expect(screen.getByTitle('2 ca chụp ở giường 204.2')).toBeTruthy()
     expect(box('[data-bed="204.2"]').checked).toBe(true)
 
-    // Tích giường khác.
-    fireEvent.click(box('[data-bed="204.3"]'))
-    expect(sel().beds).toEqual(['204.2', '204.3'])
+    fireEvent.click(box('[data-bed="204.1"]'))
+    expect(sel().beds).toEqual(['204.2', '204.1'])
 
     // Tích cả buồng: bỏ giường lẻ, mọi giường hiện đã tích và bị khóa.
     fireEvent.click(box('[data-room="204"]'))
@@ -79,32 +92,16 @@ describe('WardNode (cây khoa lâm sàng)', () => {
     expect(box('[data-bed="204.1"]').checked).toBe(true)
     expect(box('[data-bed="204.1"]').disabled).toBe(true)
 
-    // Tích cả khoa: bỏ buồng lẻ, buồng bị khóa ở trạng thái đã tích.
+    // Tích cả khoa: bỏ buồng lẻ, buồng bị khóa ở trạng thái đã tích, ẩn số "chọn".
     fireEvent.click(box('[data-ward="NOI"]'))
     expect(sel()).toEqual({ wardDepartmentIds: [7], rooms: [], beds: [] })
     expect(box('[data-room="201"]').checked).toBe(true)
     expect(box('[data-room="201"]').disabled).toBe(true)
+    expect(scoped('[data-ward="NOI"]').queryByText(/chọn$/)).toBeNull()
 
-    // Bỏ tích khoa.
     fireEvent.click(box('[data-ward="NOI"]'))
     expect(sel()).toEqual(EMPTY_WARD_SELECTION)
-
     fireEvent.click(screen.getByLabelText('Thu gọn buồng 204'))
     expect(screen.queryByText('Giường 204.1')).toBeNull()
-  })
-
-  it('buồng không có giường hoặc tải giường lỗi thì báo trong cây', async () => {
-    const request = api.request.bind(api)
-    vi.spyOn(api, 'request').mockImplementation(req => {
-      if (req.path === '/rooms/4/beds') return Promise.resolve([] as never)
-      if (req.path === '/rooms/7/beds') return Promise.reject(new Error('mất kết nối'))
-      return request(req)
-    })
-    renderWithProviders(<Harness />, { username: 'bscdha' })
-    fireEvent.click(await screen.findByLabelText('Mở khoa Nội tổng hợp'))
-    fireEvent.click(screen.getByLabelText('Mở buồng 201'))
-    expect(await screen.findByText('Buồng chưa có giường.')).toBeTruthy()
-    fireEvent.click(screen.getByLabelText('Mở buồng 204'))
-    await waitFor(() => expect(screen.getByText('Không tải được danh sách giường.')).toBeTruthy())
   })
 })

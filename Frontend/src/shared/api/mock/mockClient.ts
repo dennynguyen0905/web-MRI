@@ -8,6 +8,7 @@ import { ApiError, type HttpClient, type HttpRequest, type HttpUploadRequest, ty
 import type {
   AdminBedOverviewDto, AdminDepartmentDto, AdminDeviceDto, AdminRoomOverviewDto, AdminServiceItemDto,
   AdminUserDto, AuditActionDto, AuditEntityTypeDto, AuditLogDto, BedAssignmentDto, BedDto, ClinicalSnapshotDto,
+  WardBedDto, WardDto, WardRoomDto,
   ClinicalSnapshotUpdateDto, ClinicalSnapshotVersionDto, ClinicalSnapshotVersionSummaryDto,
   IdentityConflictDto, LoginResponseDto, PageDto, PatientTimelineDto, PatientTimelineEncounterDto, ReportDto,
   ReportWriteDto, RoomDto, StatusCountsDto, StatusHistoryEntryDto, StudyDto, StudyImageUploadResultDto,
@@ -622,19 +623,51 @@ function matchPath(pattern: string, path: string): Record<string, string> | null
   return params
 }
 
-function listStudies(query: Record<string, QueryValue>): PageDto<WorklistRowDto> {
+/** Lượt xếp giường còn mở của bệnh nhân (nơi đang nằm), kèm khoa của buồng — null nếu không nằm giường nào. */
+function currentLocationOf(patientId: number): { bedCode: string; roomCode: string; departmentId: number | null } | null {
+  const open = bedAssignments.find(a => a.patient_id === patientId && a.released_at == null)
+  if (!open) return null
+  const room = rooms.find(r => r.code === open.room_code)
+  return { bedCode: open.bed_code, roomCode: open.room_code, departmentId: room?.department_id ?? null }
+}
+
+/**
+ * Điều kiện vị trí — khớp `StudyDaoImpl.locationPredicate`: khoa chỉ định / buồng / giường ghi trên phiếu,
+ * HOẶC bệnh nhân đang nằm ở giường, buồng hoặc một buồng của khoa đã chọn. Gộp OR.
+ */
+function matchesLocation(r: WorklistRowDto, wardDeptIds: number[], roomCodes: string[], bedCodes: string[]): boolean {
+  if (wardDeptIds.includes(r.order.ordering_department_id)) return true
+  if (r.order.room != null && roomCodes.includes(r.order.room)) return true
+  if (r.order.bed != null && bedCodes.includes(r.order.bed)) return true
+  const now = currentLocationOf(r.patient.id)
+  if (!now) return false
+  return (now.departmentId != null && wardDeptIds.includes(now.departmentId))
+    || roomCodes.includes(now.roomCode)
+    || bedCodes.includes(now.bedCode)
+}
+
+/**
+ * Các dòng worklist khớp bộ lọc — một nhánh code cho `GET /studies`, `GET /studies/status-counts` và
+ * `GET /wards`, khớp backend (`WorklistFilterSupport` + `StudyDaoImpl`).
+ * `ignoreTabStatus`: bỏ tab/trạng thái (ô đếm theo trạng thái); `ignoreLocation`: bỏ điều kiện vị trí
+ * (cây khoa đếm theo từng nút).
+ */
+function filterWorklistRows(
+  query: Record<string, QueryValue>,
+  { ignoreTabStatus = false, ignoreLocation = false }: { ignoreTabStatus?: boolean; ignoreLocation?: boolean } = {},
+): WorklistRowDto[] {
   // Không truyền `tab` nghĩa là lấy cả hai tab (dùng cho bảng "ca khác của cùng bệnh nhân").
-  const tab = query.tab as string | undefined
+  const tab = ignoreTabStatus ? undefined : (query.tab as string | undefined)
   const timeField = (query.time_field as string) ?? 'SCHEDULED'
-  const statuses = asArray(query.status) as StudyStatus[]
+  const statuses = ignoreTabStatus ? [] : (asArray(query.status) as StudyStatus[])
   const deptIds = asNumbers(query.department_id)
   const deviceIds = asNumbers(query.device_id)
   const branch = deptIds.length ? departmentBranch(deptIds) : null
   // Điều kiện "vị trí" của cây khoa lâm sàng — khớp backend `StudyDaoImpl.locationPredicate`: khoa chỉ
   // định, buồng, giường ghi trên phiếu gộp bằng OR; giá trị rỗng/toàn khoảng trắng bị bỏ qua.
-  const wardDeptIds = asNumbers(query.ordering_department_id)
-  const roomCodes = asArray(query.room).map(s => s.trim()).filter(Boolean)
-  const bedCodes = asArray(query.bed).map(s => s.trim()).filter(Boolean)
+  const wardDeptIds = ignoreLocation ? [] : asNumbers(query.ordering_department_id)
+  const roomCodes = ignoreLocation ? [] : asArray(query.room).map(s => s.trim()).filter(Boolean)
+  const bedCodes = ignoreLocation ? [] : asArray(query.bed).map(s => s.trim()).filter(Boolean)
   const hasLocation = wardDeptIds.length > 0 || roomCodes.length > 0 || bedCodes.length > 0
 
   const dateFrom = query.date_from ? new Date(`${query.date_from}T00:00:00`) : null
@@ -656,10 +689,7 @@ function listStudies(query: Record<string, QueryValue>): PageDto<WorklistRowDto>
     if (statuses.length && !statuses.includes(r.study.status)) return false
     if (branch && (r.device == null || !branch.has(r.device.department_id)) && !branch.has(r.order.ordering_department_id)) return false
     if (deviceIds.length && (r.study.device_id == null || !deviceIds.includes(r.study.device_id))) return false
-    if (hasLocation
-      && !wardDeptIds.includes(r.order.ordering_department_id)
-      && !(r.order.room != null && roomCodes.includes(r.order.room))
-      && !(r.order.bed != null && bedCodes.includes(r.order.bed))) return false
+    if (hasLocation && !matchesLocation(r, wardDeptIds, roomCodes, bedCodes)) return false
     if (query.modality && r.service_item.modality !== query.modality) return false
     if (query.patient_class && r.order.patient_class !== query.patient_class) return false
     if (patientCode && !r.patient.patient_code.toLowerCase().includes(patientCode)) return false
@@ -676,6 +706,63 @@ function listStudies(query: Record<string, QueryValue>): PageDto<WorklistRowDto>
     }
     return true
   })
+  return rows
+}
+
+/**
+ * `GET /wards` — cây khoa lâm sàng, khớp backend `WardServiceImpl` + `rule.WardTreeRule`: khoa gốc loại KHOA
+ * không có máy chụp trong nhánh; số ca ở mỗi nút tính trên các ca khớp bộ lọc worklist (bỏ điều kiện vị trí)
+ * theo đúng điều kiện của bộ lọc vị trí.
+ */
+function wardTree(query: Record<string, QueryValue>): WardDto[] {
+  const rows = filterWorklistRows(query, { ignoreLocation: true })
+  const activeDepts = departments.filter(d => d.is_active !== false)
+  const withDevices = new Set(devices.map(d => d.department_id))
+  const subtree = (id: number): number[] =>
+    [id, ...activeDepts.filter(d => d.parent_id === id).flatMap(d => subtree(d.id))]
+  const wards = activeDepts
+    .filter(d => d.parent_id == null && d.type === 'KHOA' && !subtree(d.id).some(id => withDevices.has(id)))
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id)
+  const lying = new Map(rows.map(r => [r.patient.id, currentLocationOf(r.patient.id)] as const))
+
+  return wards.map(ward => {
+    const wardRooms = rooms.filter(r => r.department_id === ward.id && r.is_active)
+    const roomDtos: WardRoomDto[] = wardRooms.map(room => {
+      const roomBeds = beds.filter(b => b.room_id === room.id && b.is_active)
+      const bedDtos: WardBedDto[] = roomBeds.map(bed => ({
+        id: bed.id,
+        code: bed.code,
+        bed_no: bed.bed_no,
+        is_occupied: bed.is_occupied,
+        study_count: rows.filter(r => r.order.bed === bed.code || lying.get(r.patient.id)?.bedCode === bed.code).length,
+      }))
+      return {
+        id: room.id,
+        code: room.code,
+        floor_no: room.floor_no,
+        is_full: room.is_full,
+        bed_count: bedDtos.length,
+        occupied_bed_count: bedDtos.filter(b => b.is_occupied).length,
+        study_count: rows.filter(r => r.order.room === room.code || lying.get(r.patient.id)?.roomCode === room.code).length,
+        beds: bedDtos,
+      }
+    })
+    return {
+      department_id: ward.id,
+      code: ward.code,
+      name: ward.name,
+      room_count: roomDtos.length,
+      bed_count: roomDtos.reduce((n, r) => n + r.bed_count, 0),
+      occupied_bed_count: roomDtos.reduce((n, r) => n + r.occupied_bed_count, 0),
+      study_count: rows.filter(r => r.order.ordering_department_id === ward.id
+        || lying.get(r.patient.id)?.departmentId === ward.id).length,
+      rooms: roomDtos,
+    }
+  })
+}
+
+function listStudies(query: Record<string, QueryValue>): PageDto<WorklistRowDto> {
+  let rows = filterWorklistRows(query)
 
   const sort = (query.sort as string) ?? ''
   if (sort) {
@@ -2517,10 +2604,16 @@ export function createMockClient(): HttpClient {
     if (method === 'GET' && path === '/studies') return listStudies(query)
 
     if (method === 'GET' && path === '/studies/status-counts') {
+      // Cùng bộ lọc với worklist, bỏ tab/trạng thái — khớp backend `StudyServiceImpl.getStatusCounts`.
+      const rows = filterWorklistRows(query, { ignoreTabStatus: true })
       const by: Record<string, number> = {}
-      for (const s of studies) by[s.status] = (by[s.status] ?? 0) + 1
-      const res: StatusCountsDto = { total: studies.length, by_status: by }
+      for (const r of rows) by[r.study.status] = (by[r.study.status] ?? 0) + 1
+      const res: StatusCountsDto = { total: rows.length, by_status: by }
       return res
+    }
+
+    if (method === 'GET' && path === '/wards') {
+      return wardTree(query)
     }
 
     if ((m = matchPath('/studies/:id/status-history', path)) && method === 'GET') {

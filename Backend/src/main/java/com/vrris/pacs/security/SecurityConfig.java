@@ -37,7 +37,10 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 .cors(Customizer.withDefaults())
-                .csrf(csrf -> csrf.disable())
+                // API không trạng thái: xác thực bằng JWT trong header Authorization, không dùng cookie
+                // phiên (sessionCreationPolicy STATELESS bên dưới). Trình duyệt không tự gắn header này vào
+                // request giả mạo từ trang khác, nên CSRF không khai thác được — tắt là an toàn (S4502).
+                .csrf(csrf -> csrf.disable()) // NOSONAR — lý do ở chú thích ngay trên
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()

@@ -87,7 +87,17 @@ public interface StudyDao extends BaseDao<Study, Long> {
                           String sortField, boolean ascending) {
     }
 
+    /** Vị trí của một ca chụp, lấy từ phiếu chỉ định — dùng để đếm số ca ở từng nút cây khoa lâm sàng. */
+    record StudyLocationRow(Long patientId, Long orderingDepartmentId, String room, String bed) {
+    }
+
     record SearchResult(List<Study> items, long total) {
     }
 
+
+    /**
+     * Vị trí (bệnh nhân, khoa chỉ định, buồng, giường ghi trên phiếu) của MỌI ca khớp điều kiện, một dòng
+     * một ca, không phân trang và bỏ qua sắp xếp. statuses theo cùng quy ước với search().
+     */
+    List<StudyLocationRow> findLocations(SearchCriteria criteria);
 }
