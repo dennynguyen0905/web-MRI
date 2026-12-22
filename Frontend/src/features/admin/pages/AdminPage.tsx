@@ -75,7 +75,7 @@ export function AdminPage() {
       fetchStatusCounts(controller.signal),
       fetchWorklist({
         tab: '', timeField: 'SCHEDULED', dateFrom: '', dateTo: '', statuses: [],
-        departmentIds: [], deviceIds: [], modality: '', patientClass: '',
+        departmentIds: [], deviceIds: [], wardDepartmentIds: [], rooms: [], beds: [], modality: '', patientClass: '',
         patientCode: '', fullName: '', visitCode: '', orderCode: '', page: 1, pageSize: 200, sort: '',
       }, controller.signal),
       fetchAdminUsers({}, controller.signal),

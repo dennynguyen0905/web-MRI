@@ -630,6 +630,12 @@ function listStudies(query: Record<string, QueryValue>): PageDto<WorklistRowDto>
   const deptIds = asNumbers(query.department_id)
   const deviceIds = asNumbers(query.device_id)
   const branch = deptIds.length ? departmentBranch(deptIds) : null
+  // Điều kiện "vị trí" của cây khoa lâm sàng — khớp backend `StudyDaoImpl.locationPredicate`: khoa chỉ
+  // định, buồng, giường ghi trên phiếu gộp bằng OR; giá trị rỗng/toàn khoảng trắng bị bỏ qua.
+  const wardDeptIds = asNumbers(query.ordering_department_id)
+  const roomCodes = asArray(query.room).map(s => s.trim()).filter(Boolean)
+  const bedCodes = asArray(query.bed).map(s => s.trim()).filter(Boolean)
+  const hasLocation = wardDeptIds.length > 0 || roomCodes.length > 0 || bedCodes.length > 0
 
   const dateFrom = query.date_from ? new Date(`${query.date_from}T00:00:00`) : null
   const dateTo = query.date_to ? new Date(`${query.date_to}T23:59:59`) : null
@@ -650,6 +656,10 @@ function listStudies(query: Record<string, QueryValue>): PageDto<WorklistRowDto>
     if (statuses.length && !statuses.includes(r.study.status)) return false
     if (branch && (r.device == null || !branch.has(r.device.department_id)) && !branch.has(r.order.ordering_department_id)) return false
     if (deviceIds.length && (r.study.device_id == null || !deviceIds.includes(r.study.device_id))) return false
+    if (hasLocation
+      && !wardDeptIds.includes(r.order.ordering_department_id)
+      && !(r.order.room != null && roomCodes.includes(r.order.room))
+      && !(r.order.bed != null && bedCodes.includes(r.order.bed))) return false
     if (query.modality && r.service_item.modality !== query.modality) return false
     if (query.patient_class && r.order.patient_class !== query.patient_class) return false
     if (patientCode && !r.patient.patient_code.toLowerCase().includes(patientCode)) return false

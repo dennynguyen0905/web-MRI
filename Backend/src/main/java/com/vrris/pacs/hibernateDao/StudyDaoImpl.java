@@ -180,6 +180,10 @@ public class StudyDaoImpl extends AbstractHibernateDao<Study, Long> implements S
         if (filter.departmentIds() != null && !filter.departmentIds().isEmpty()) {
             predicates.add(departmentPredicate(cb, query, studyRoot, orderRoot, filter.departmentIds()));
         }
+        Predicate location = locationPredicate(cb, orderRoot, filter);
+        if (location != null) {
+            predicates.add(location);
+        }
         if (filter.dateFrom() != null || filter.dateTo() != null) {
             Path<LocalDateTime> timePath = timeFieldPath(studyRoot, orderRoot, filter.timeField());
             if (filter.dateFrom() != null) {
@@ -223,6 +227,24 @@ public class StudyDaoImpl extends AbstractHibernateDao<Study, Long> implements S
                 .where(cb.equal(deviceRoot.get("id"), studyRoot.get("deviceId")),
                         deviceRoot.get("departmentId").in(departmentIds));
         return cb.or(cb.exists(deviceDept), orderRoot.get("orderingDepartmentId").in(departmentIds));
+    }
+
+    /**
+     * Điều kiện vị trí của cây khoa lâm sàng: khoa chỉ định HOẶC buồng HOẶC giường ghi trên phiếu nằm trong
+     * danh sách đã chọn. Trả null khi không chọn gì.
+     */
+    private Predicate locationPredicate(CriteriaBuilder cb, Root<ImagingOrder> orderRoot, FilterCriteria filter) {
+        List<Predicate> any = new ArrayList<>();
+        if (filter.orderingDepartmentIds() != null && !filter.orderingDepartmentIds().isEmpty()) {
+            any.add(orderRoot.get("orderingDepartmentId").in(filter.orderingDepartmentIds()));
+        }
+        if (filter.rooms() != null && !filter.rooms().isEmpty()) {
+            any.add(orderRoot.get("room").in(filter.rooms()));
+        }
+        if (filter.beds() != null && !filter.beds().isEmpty()) {
+            any.add(orderRoot.get("bed").in(filter.beds()));
+        }
+        return any.isEmpty() ? null : cb.or(any.toArray(new Predicate[0]));
     }
 
     private jakarta.persistence.criteria.Order[] order(CriteriaBuilder cb, Root<Study> studyRoot,

@@ -45,6 +45,32 @@ describe('WorklistPage: danh sách, bộ lọc, xuất/in', () => {
     resetSystemConfig()
   })
 
+  it('cây khoa lâm sàng: tích khoa Cấp cứu rồi buồng 204 thì bảng chỉ còn ca của khoa / buồng đó', async () => {
+    renderPage('bscdha')
+    const summary = await screen.findByText(/^Hiển thị .* trên \d+ ca chụp$/, {}, T)
+    const totalOf = () => Number(/trên (\d+) ca chụp/.exec(screen.getByText(/^Hiển thị .* ca chụp$/).textContent!)![1])
+    expect(summary).toBeTruthy()
+    await waitFor(() => expect(totalOf()).toBeGreaterThan(0), T)
+    const before = totalOf()
+
+    const wardBox = (code: string) => document.querySelector<HTMLInputElement>(`[data-ward="${code}"] input[type=checkbox]`)!
+    await waitFor(() => expect(wardBox('CC')).toBeTruthy(), T)
+    fireEvent.click(wardBox('CC'))
+    await waitFor(() => expect(totalOf()).toBeLessThan(before), T)
+    const capCuu = totalOf()
+    // Mọi dòng còn lại đều do khoa Cấp cứu chỉ định.
+    const table = screen.getAllByRole('table')[0]
+    expect(within(table).getAllByText('Cấp cứu').length).toBe(capCuu)
+    expect(within(table).queryByText('Nội tổng hợp')).toBeNull()
+    expect(within(table).queryByText('Ngoại tổng hợp')).toBeNull()
+
+    // Thêm buồng 204 (khoa Nội): gộp OR nên số ca tăng thêm, không bị rỗng.
+    fireEvent.click(await screen.findByLabelText('Mở khoa Nội tổng hợp', {}, T))
+    await waitFor(() => expect(document.querySelector('[data-room="204"] input')).toBeTruthy(), T)
+    fireEvent.click(document.querySelector<HTMLInputElement>('[data-room="204"] input')!)
+    await waitFor(() => expect(totalOf()).toBeGreaterThan(capCuu), T)
+  })
+
   it('KTV mở trang: tab "Chờ" đang chọn, chỉ có ca SCHEDULED, số đếm khớp', async () => {
     renderPage('ktv')
     await waitFor(() => expect(tab(/^Chờ \(8\)$/).getAttribute('aria-selected')).toBe('true'), T)

@@ -10,7 +10,7 @@ import {
 } from './worklistApi'
 
 const BASE: WorklistFilters = {
-  tab: '', timeField: 'SCHEDULED', dateFrom: '', dateTo: '', statuses: [], departmentIds: [], deviceIds: [],
+  tab: '', timeField: 'SCHEDULED', dateFrom: '', dateTo: '', statuses: [], departmentIds: [], deviceIds: [], wardDepartmentIds: [], rooms: [], beds: [],
   modality: '', patientClass: '', patientCode: '', fullName: '', visitCode: '', orderCode: '', page: 1, pageSize: 20, sort: '',
 }
 
@@ -38,9 +38,41 @@ describe('toWorklistQuery', () => {
       visit_code: 'LS', order_code: 'PH', sort: 'status,asc',
     })
   })
+
+  it('cây khoa lâm sàng: gửi ordering_department_id, room, bed khi có chọn; bỏ khi rỗng', () => {
+    const empty = toWorklistQuery(BASE)
+    expect('ordering_department_id' in empty && empty.ordering_department_id).toBeFalsy()
+    expect(empty.room).toBeUndefined()
+    expect(empty.bed).toBeUndefined()
+    expect(toWorklistQuery({ ...BASE, wardDepartmentIds: [6], rooms: ['201'], beds: ['302.1'] })).toMatchObject({
+      ordering_department_id: [6], room: ['201'], bed: ['302.1'],
+    })
+  })
 })
 
 describe('worklistApi + exportApi (qua mock server)', () => {
+  it('lọc theo khoa chỉ định / buồng / giường gộp OR, như backend', async () => {
+    const WIDE = { ...BASE, pageSize: 200 }
+    const all = (await fetchWorklist(WIDE)).items
+    const byWard = await fetchWorklist({ ...WIDE, wardDepartmentIds: [6] })
+    expect(byWard.total).toBeGreaterThan(0)
+    expect(byWard.items.every(r => r.order.orderingDepartmentId === 6)).toBe(true)
+
+    const byRoom = await fetchWorklist({ ...WIDE, rooms: ['204'] })
+    expect(byRoom.total).toBeGreaterThan(0)
+    expect(byRoom.items.every(r => r.order.room === '204')).toBe(true)
+
+    const byBed = await fetchWorklist({ ...WIDE, beds: [' 302.1 ', ''] })
+    expect(byBed.items.length).toBe(all.filter(r => r.order.bed === '302.1').length)
+
+    // Khoa Cấp cứu + buồng 204 (khoa Nội): hợp của hai tập, không bị rỗng.
+    const union = await fetchWorklist({ ...WIDE, wardDepartmentIds: [6], rooms: ['204'] })
+    expect(union.total).toBe(byWard.total + byRoom.total)
+
+    // Chỉ toàn giá trị rỗng: không lọc vị trí.
+    expect((await fetchWorklist({ ...WIDE, rooms: ['  '], beds: [''] })).total).toBe(all.length)
+  })
+
   beforeEach(async () => {
     resetMockState()
     await login('bslamsang', DEMO_PASSWORD)

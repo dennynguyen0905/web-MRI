@@ -36,7 +36,7 @@ import {
 } from '../components/WorklistTable'
 import { downloadStudiesCsv, logListExportEvent } from '../api/exportApi'
 import { fetchStudy, fetchWorklist, type WorklistFilters } from '../api/worklistApi'
-import { useReferenceData, useStatusCounts, useWorklist } from '../hooks/useWorklist'
+import { useAllRooms, useReferenceData, useStatusCounts, useWorklist } from '../hooks/useWorklist'
 import { buildWorklistPrintHtml } from '../lib/listPrintSheet'
 
 const PENDING_COLUMNS: ColumnKey[] = [
@@ -71,6 +71,9 @@ const EXPORT_ALL_FILTERS: WorklistFilters = {
   statuses: [],
   departmentIds: [],
   deviceIds: [],
+  wardDepartmentIds: [],
+  rooms: [],
+  beds: [],
   modality: '',
   patientClass: '',
   patientCode: '',
@@ -120,6 +123,7 @@ export function WorklistPage() {
   const [actionError, setActionError] = useState<string | null>(null)
 
   const reference = useReferenceData()
+  const allRooms = useAllRooms(true)
   const counts = useStatusCounts(refreshKey)
 
   /* ------------------------- Tab mặc định theo vai trò (đăng nhập lần đầu) */
@@ -152,6 +156,9 @@ export function WorklistPage() {
     statuses: tab === 'DONE' ? filters.statuses : [],
     departmentIds: [],
     deviceIds: filters.deviceIds,
+    wardDepartmentIds: filters.wardDepartmentIds,
+    rooms: filters.rooms,
+    beds: filters.beds,
     modality: filters.modality,
     patientClass: filters.patientClass,
     patientCode: columnFilters.patientCode || topbar.patientCode,
@@ -206,6 +213,9 @@ export function WorklistPage() {
         tab: '',
         statuses: [],
         deviceIds: [],
+        wardDepartmentIds: [],
+        rooms: [],
+        beds: [],
         modality: '',
         patientClass: '',
         dateFrom: '',
@@ -403,6 +413,7 @@ export function WorklistPage() {
           onChange={patchFilters}
           departments={reference.data?.departments ?? []}
           devices={reference.data?.devices ?? []}
+          rooms={allRooms.data ?? []}
           serviceItems={reference.data?.serviceItems ?? []}
           counts={counts.data}
           visibleCount={total}

@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { formatThousands } from '@/shared/lib/format'
 import type {
-  Department, Device, Modality, PatientClass, ServiceItem, StatusCounts, StudyStatus,
+  Department, Device, Modality, PatientClass, Room, ServiceItem, StatusCounts, StudyStatus,
 } from '@/shared/lib/types'
 import { Checkbox, Select } from '@/shared/ui/controls'
 import { ChevronDown, ChevronLeft, ChevronRight, Folder, Lock, Settings } from '@/shared/ui/Icon'
+import type { WardSelection } from '../lib/wardSelection'
+import { WardNode } from './WardTree'
 
 const MODALITIES: Modality[] = ['CT', 'MR', 'CR', 'DX', 'US']
 
@@ -25,6 +27,10 @@ export interface SidebarFilters {
   patientClass: PatientClass | ''
   serviceItemId: string
   bodyPart: string
+  /** Cây khoa lâm sàng: khoa chỉ định / mã buồng / mã giường đã tích (xem `lib/wardSelection.ts`). */
+  wardDepartmentIds: number[]
+  rooms: string[]
+  beds: string[]
 }
 
 /**
@@ -41,6 +47,9 @@ export const DEFAULT_SIDEBAR_FILTERS: SidebarFilters = {
   patientClass: '',
   serviceItemId: '',
   bodyPart: '',
+  wardDepartmentIds: [],
+  rooms: [],
+  beds: [],
 }
 
 interface Props {
@@ -48,6 +57,8 @@ interface Props {
   onChange: (next: Partial<SidebarFilters>) => void
   departments: Department[]
   devices: Device[]
+  /** Toàn bộ buồng (mọi khoa) — dựng nhánh Buồng → Giường cho khoa lâm sàng. */
+  rooms?: Room[]
   serviceItems: ServiceItem[]
   counts: StatusCounts | null
   visibleCount: number
@@ -58,7 +69,7 @@ interface Props {
  * Bộ lọc "Trạng thái ca chụp" đã được chuyển lên thanh công cụ phía trên bảng worklist
  * cạnh hai tab "Chờ" và "Đã thực hiện".
  */
-export function Sidebar({ filters, onChange, departments, devices, serviceItems, counts, visibleCount }: Props) {
+export function Sidebar({ filters, onChange, departments, devices, rooms = [], serviceItems, counts, visibleCount }: Props) {
   const [panelCollapsed, setPanelCollapsed] = useState(readSidebarCollapsed)
 
   const toggleCollapsed = () => {
@@ -93,6 +104,7 @@ export function Sidebar({ filters, onChange, departments, devices, serviceItems,
         onChange={onChange}
         departments={departments}
         devices={devices}
+        rooms={rooms}
         total={counts?.total ?? 0}
         visibleCount={visibleCount}
         onCollapse={toggleCollapsed}
@@ -137,11 +149,12 @@ export function Sidebar({ filters, onChange, departments, devices, serviceItems,
 
 /* ------------------------------------------------------------- Cây máy chụp */
 
-function DeviceTree({ filters, onChange, departments, devices, total, visibleCount, onCollapse }: {
+function DeviceTree({ filters, onChange, departments, devices, rooms, total, visibleCount, onCollapse }: {
   filters: SidebarFilters
   onChange: (next: Partial<SidebarFilters>) => void
   departments: Department[]
   devices: Device[]
+  rooms: Room[]
   total: number
   visibleCount: number
   onCollapse?: () => void
@@ -197,11 +210,26 @@ function DeviceTree({ filters, onChange, departments, devices, total, visibleCou
         />
       </div>
 
-      <div className="max-h-[260px] space-y-px overflow-y-auto pr-0.5 desktop:max-h-[340px]">
+      <div className="max-h-[45vh] space-y-px overflow-y-auto pr-0.5 desktop:max-h-[55vh]">
         {roots.map(khoa => {
           const groups = departments.filter(d => d.parentId === khoa.id)
           const open = !collapsedNodes.has(khoa.id)
           const direct = devices.filter(d => d.departmentId === khoa.id)
+          // Khoa lâm sàng (Cấp cứu, Nội, Ngoại…): không có nhóm máy, không có máy — mở ra Buồng → Giường.
+          if (groups.length === 0 && direct.length === 0) {
+            const ward: WardSelection = {
+              wardDepartmentIds: filters.wardDepartmentIds, rooms: filters.rooms, beds: filters.beds,
+            }
+            return (
+              <WardNode
+                key={khoa.id}
+                ward={khoa}
+                rooms={rooms.filter(r => r.departmentId === khoa.id)}
+                selection={ward}
+                onChange={next => onChange(next)}
+              />
+            )
+          }
           return (
             <div key={khoa.id}>
               <button

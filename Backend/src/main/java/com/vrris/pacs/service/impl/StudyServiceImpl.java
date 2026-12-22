@@ -426,7 +426,22 @@ public class StudyServiceImpl implements StudyService {
                         ? DEFAULT_TIME_FIELD
                         : parseEnumOrNull(filter.timeField(), WorklistTimeField.class, "time_field"),
                 filter.dateFrom() == null ? null : filter.dateFrom().atStartOfDay(),
-                filter.dateTo() == null ? null : filter.dateTo().atTime(23, 59, 59));
+                filter.dateTo() == null ? null : filter.dateTo().atTime(23, 59, 59),
+                filter.orderingDepartmentId(),
+                blankItemsRemoved(filter.room()),
+                blankItemsRemoved(filter.bed()));
+    }
+
+    /** Bỏ phần tử rỗng hoặc toàn khoảng trắng, cắt khoảng trắng hai đầu; danh sách rỗng thành null. */
+    private static List<String> blankItemsRemoved(List<String> values) {
+        if (values == null) {
+            return null;
+        }
+        List<String> cleaned = values.stream()
+                .filter(v -> v != null && !v.isBlank())
+                .map(String::trim)
+                .toList();
+        return cleaned.isEmpty() ? null : cleaned;
     }
 
     /** Kiểm dịch vụ và máy chụp có tồn tại; không có thì trả 422. */

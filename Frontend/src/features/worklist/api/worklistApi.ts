@@ -21,6 +21,13 @@ export interface WorklistFilters {
   statuses: StudyStatus[]
   departmentIds: number[]
   deviceIds: number[]
+  /**
+   * Cây khoa lâm sàng (Cấp cứu, Nội, Ngoại…): khoa chỉ định, mã buồng (`103`), mã giường (`103.2`) đã
+   * tích. Backend gộp ba danh sách bằng OR — ca khớp khi phiếu thuộc bất kỳ khoa/buồng/giường nào.
+   */
+  wardDepartmentIds: number[]
+  rooms: string[]
+  beds: string[]
   modality: Modality | ''
   patientClass: PatientClass | ''
   patientCode: string
@@ -41,6 +48,9 @@ export function toWorklistQuery(f: WorklistFilters): WorklistQueryDto {
     status: f.statuses.length ? f.statuses : undefined,
     department_id: f.departmentIds.length ? f.departmentIds : undefined,
     device_id: f.deviceIds.length ? f.deviceIds : undefined,
+    ordering_department_id: f.wardDepartmentIds.length ? f.wardDepartmentIds : undefined,
+    room: f.rooms.length ? f.rooms : undefined,
+    bed: f.beds.length ? f.beds : undefined,
     modality: f.modality || undefined,
     patient_class: f.patientClass || undefined,
     patient_code: f.patientCode.trim() || undefined,

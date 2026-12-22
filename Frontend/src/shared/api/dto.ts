@@ -322,6 +322,10 @@ export interface WorklistQueryDto {
   status?: StudyStatus[]
   department_id?: number[]
   device_id?: number[]
+  /** Cây khoa lâm sàng: khoa chỉ định, buồng, giường — backend gộp OR thành một điều kiện vị trí. */
+  ordering_department_id?: number[]
+  room?: string[]
+  bed?: string[]
   modality?: Modality
   patient_class?: PatientClass
   patient_code?: string

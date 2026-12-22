@@ -726,6 +726,36 @@ paths:
             items:
               type: integer
               format: int64
+        - name: ordering_department_id
+          in: query
+          description: >-
+            Cây khoa lâm sàng (Cấp cứu, Nội, Ngoại…): khoa chỉ định của phiếu. Gộp bằng OR với `room`
+            và `bed` thành một điều kiện vị trí; kết hợp với các bộ lọc khác bằng AND.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: integer
+              format: int64
+        - name: room
+          in: query
+          description: Mã buồng ghi trên phiếu (ví dụ `103`, `doc/17`). Gộp OR với `ordering_department_id`, `bed`.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+        - name: bed
+          in: query
+          description: Mã giường ghi trên phiếu (ví dụ `103.2`). Gộp OR với `ordering_department_id`, `room`.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
         - name: modality
           in: query
           schema:
@@ -860,6 +890,36 @@ paths:
             items:
               type: integer
               format: int64
+        - name: ordering_department_id
+          in: query
+          description: >-
+            Cây khoa lâm sàng (Cấp cứu, Nội, Ngoại…): khoa chỉ định của phiếu. Gộp bằng OR với `room`
+            và `bed` thành một điều kiện vị trí; kết hợp với các bộ lọc khác bằng AND.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: integer
+              format: int64
+        - name: room
+          in: query
+          description: Mã buồng ghi trên phiếu (ví dụ `103`, `doc/17`). Gộp OR với `ordering_department_id`, `bed`.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+        - name: bed
+          in: query
+          description: Mã giường ghi trên phiếu (ví dụ `103.2`). Gộp OR với `ordering_department_id`, `room`.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
         - name: modality
           in: query
           schema:
