@@ -21,3 +21,7 @@ todo/
 Frontend/.env
 start_web.bat
 start_tailscale.bat
+
+# Bộ nhớ đệm của SonarQube scanner (mvn sonar:sonar / sonar-scanner), không phải mã nguồn.
+.sonar/
+.scannerwork/
