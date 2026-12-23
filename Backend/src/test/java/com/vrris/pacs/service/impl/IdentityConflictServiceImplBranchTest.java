@@ -233,6 +233,16 @@ class IdentityConflictServiceImplBranchTest {
         assertThat(patient.getGender()).isEqualTo(Gender.F);
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"O", "u"})
+    void gioi_tinh_khac_nam_nu_tu_HIS_tra_422_khong_ghi_vao_ho_so(String value) {
+        Gender before = patient.getGender();
+        pending("gender", value);
+
+        assertApi(() -> service.resolve(50L, takeHis()), HttpStatus.UNPROCESSABLE_ENTITY, "IDENTITY_CONFLICT_VALUE_INVALID");
+        assertThat(patient.getGender()).isEqualTo(before);
+    }
+
     @Test
     void gioi_tinh_sai_tra_422() {
         pending("gender", "X");

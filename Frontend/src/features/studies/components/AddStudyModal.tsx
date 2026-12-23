@@ -145,8 +145,13 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
     if (mode === 'NEW') {
       // Mã bệnh nhân KHÔNG còn nằm trong danh sách bắt buộc: backend tự cấp theo thứ tự trong ngày.
       if (!form.fullName.trim()) out.push('Họ tên')
+      if (form.gender !== 'M' && form.gender !== 'F') out.push('Giới tính')
+      if (!form.socialInsuranceNo.trim()) out.push('Mã BHXH')
     } else if (!known) {
       out.push('Bệnh nhân (chưa chọn hồ sơ nào)')
+    } else if (!known.socialInsuranceNo?.trim()) {
+      // Hồ sơ cũ (tạo trước khi BHXH bắt buộc) chưa có mã: phải bổ sung qua "Sửa thông tin bệnh nhân".
+      out.push('Mã BHXH (hồ sơ chưa có — bổ sung qua "Sửa thông tin bệnh nhân")')
     }
     if (!form.departmentId) out.push('Khoa chỉ định')
     if (!form.orderingDoctorName.trim()) out.push('Bác sĩ chỉ định')
@@ -222,8 +227,18 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
   /** Lưu riêng phần hồ sơ bệnh nhân (`PATCH /patients/{id}`), không đụng tới chỉ định. */
   const savePatientEdits = async () => {
     if (!known) return
-    if (!form.fullName.trim()) {
-      toast.error('Chưa lưu được hồ sơ bệnh nhân', ['Họ tên không được để trống.'])
+    const blank = [
+      !form.fullName.trim() && 'Họ tên không được để trống.',
+      form.gender !== 'M' && form.gender !== 'F' && 'Giới tính chỉ chọn Nam hoặc Nữ.',
+      !form.socialInsuranceNo.trim() && 'Mã BHXH không được để trống.',
+    ].filter((m): m is string => Boolean(m))
+    if (blank.length > 0) {
+      setFieldErrors({
+        ...(!form.fullName.trim() ? { full_name: 'bắt buộc' } : {}),
+        ...(form.gender !== 'M' && form.gender !== 'F' ? { gender: 'bắt buộc' } : {}),
+        ...(!form.socialInsuranceNo.trim() ? { social_insurance_no: 'bắt buộc' } : {}),
+      })
+      toast.error('Chưa lưu được hồ sơ bệnh nhân', blank)
       return
     }
     // Chỉ gửi trường thực sự đổi: backend coi mọi trường khác null trong PATCH là "muốn sửa", và
@@ -236,7 +251,7 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
       changes.dateOfBirth = form.dateOfBirth || null
       changes.dobPrecision = form.dobPrecision
     }
-    if (form.gender !== before.gender) changes.gender = form.gender
+    if (form.gender !== before.gender && form.gender !== '') changes.gender = form.gender
     if (form.socialInsuranceNo.trim() !== before.socialInsuranceNo) {
       changes.socialInsuranceNo = form.socialInsuranceNo.trim() || null
     }
@@ -302,8 +317,8 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
           fullName: form.fullName.trim(),
           dateOfBirth: form.dateOfBirth || null,
           dobPrecision: form.dobPrecision,
-          gender: form.gender,
-          socialInsuranceNo: form.socialInsuranceNo.trim() || null,
+          gender: form.gender as Gender,
+          socialInsuranceNo: form.socialInsuranceNo.trim(),
           phone: form.phone.trim() || null,
           address: form.address.trim() || null,
         })
@@ -555,22 +570,18 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
           )}
 
           <Row>
-            <Field label="Giới tính">
+            <Field label="Giới tính *" error={fieldErrors.gender}>
               <Select
+                placeholder="Chọn giới tính"
                 value={form.gender}
-                onChange={e => set('gender', e.target.value as Gender)}
-                options={[
-                  { value: 'M', label: 'Nam' },
-                  { value: 'F', label: 'Nữ' },
-                  { value: 'O', label: 'Khác' },
-                  { value: 'U', label: 'Không rõ' },
-                ]}
+                onChange={e => set('gender', e.target.value as Gender | '')}
+                options={GENDER_OPTIONS}
               />
             </Field>
             <Field label="Mã bệnh nhân" error={fieldErrors.patient_code}>
               <PatientCodeBox code={mode === 'EDIT' ? form.patientCode : null} />
             </Field>
-            <Field label="Mã BHXH">
+            <Field label="Mã BHXH *" error={fieldErrors.social_insurance_no}>
               <Input value={form.socialInsuranceNo} onChange={e => set('socialInsuranceNo', e.target.value)} />
             </Field>
           </Row>
@@ -709,7 +720,7 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
       <div className="mb-2 mt-3 section-label">Ca chụp</div>
 
       <Row>
-        <Field label="Dịch vụ chụp *" span={2}>
+        <Field label="Dịch vụ chụp *" span={2} error={fieldErrors.service_item_id}>
           <Select
             placeholder={reference.loading ? 'Đang tải danh mục…' : 'Chọn dịch vụ'}
             value={form.serviceItemId}
@@ -934,7 +945,8 @@ interface FormState {
   fullName: string
   dateOfBirth: string
   dobPrecision: DobPrecision
-  gender: Gender
+  /** '' = chưa chọn. Chỉ nhận Nam (M) / Nữ (F) khi tạo, sửa hồ sơ. */
+  gender: Gender | ''
   socialInsuranceNo: string
   phone: string
   address: string
@@ -956,9 +968,22 @@ type PatientFields = Pick<
   'patientCode' | 'fullName' | 'dateOfBirth' | 'dobPrecision' | 'gender' | 'socialInsuranceNo' | 'phone' | 'address'
 >
 
+/** Giới tính khi tạo / sửa hồ sơ: chỉ Nam hoặc Nữ (quyết định của nhóm, 2026-12-23). */
+const GENDER_OPTIONS = [
+  { value: 'M', label: 'Nam' },
+  { value: 'F', label: 'Nữ' },
+]
+
 /** Tên trường trong thông báo "còn thiếu" → khóa `fieldErrors` để tô đỏ đúng ô. */
 const FIELD_KEY: Record<string, string> = {
   'Họ tên': 'full_name',
+  'Giới tính': 'gender',
+  'Mã BHXH': 'social_insurance_no',
+  'Mã BHXH (hồ sơ chưa có — bổ sung qua "Sửa thông tin bệnh nhân")': 'social_insurance_no',
+  'Khoa chỉ định': 'department_id',
+  'Dịch vụ chụp': 'service_item_id',
+  'Thời gian chụp dự kiến': 'scheduled_at',
+  'Giường (đã chọn buồng nhưng chưa chọn giường)': 'bed',
 }
 
 function patientFields(p: Patient): PatientFields {
@@ -980,7 +1005,7 @@ function blankPatientFields(): PatientFields {
     fullName: '',
     dateOfBirth: '',
     dobPrecision: 'DAY',
-    gender: 'U',
+    gender: '',
     socialInsuranceNo: '',
     phone: '',
     address: '',

@@ -1,14 +1,14 @@
 import { api } from '@/shared/api/client'
 import type {
-  BedDto, DepartmentDto, DeviceDto, PageDto, RoomDto, ServiceItemDto, StatusCountsDto, WardDto, WorklistQueryDto,
+  BedDto, DepartmentDto, DeviceDto, PageDto, RoomDto, ServiceItemDto, StatusCountsDto, WorklistQueryDto,
   WorklistRowDto,
 } from '@/shared/api/dto'
 import {
-  toBed, toDepartment, toDevice, toPage, toRoom, toServiceItem, toStatusCounts, toWard, toWorklistRow,
+  toBed, toDepartment, toDevice, toPage, toRoom, toServiceItem, toStatusCounts, toWorklistRow,
 } from '@/shared/api/mappers'
 import type {
   Bed, Department, Device, Modality, Page, PatientClass, Room, ServiceItem, StatusCounts, StudyStatus,
-  TimeField, Ward, WorklistRow, WorklistTab,
+  TimeField, WorklistRow, WorklistTab,
 } from '@/shared/lib/types'
 
 /** Bộ lọc worklist ở dạng kiểu miền; đổi sang query snake_case ngay dưới đây. */
@@ -21,13 +21,6 @@ export interface WorklistFilters {
   statuses: StudyStatus[]
   departmentIds: number[]
   deviceIds: number[]
-  /**
-   * Cây khoa lâm sàng (Cấp cứu, Nội, Ngoại…): khoa chỉ định, mã buồng (`103`), mã giường (`103.2`) đã
-   * tích. Backend gộp ba danh sách bằng OR — ca khớp khi phiếu thuộc bất kỳ khoa/buồng/giường nào.
-   */
-  wardDepartmentIds: number[]
-  rooms: string[]
-  beds: string[]
   modality: Modality | ''
   patientClass: PatientClass | ''
   patientCode: string
@@ -48,9 +41,6 @@ export function toWorklistQuery(f: WorklistFilters): WorklistQueryDto {
     status: f.statuses.length ? f.statuses : undefined,
     department_id: f.departmentIds.length ? f.departmentIds : undefined,
     device_id: f.deviceIds.length ? f.deviceIds : undefined,
-    ordering_department_id: f.wardDepartmentIds.length ? f.wardDepartmentIds : undefined,
-    room: f.rooms.length ? f.rooms : undefined,
-    bed: f.beds.length ? f.beds : undefined,
     modality: f.modality || undefined,
     patient_class: f.patientClass || undefined,
     patient_code: f.patientCode.trim() || undefined,
@@ -80,19 +70,23 @@ export async function fetchStatusCounts(signal?: AbortSignal): Promise<StatusCou
   return toStatusCounts(dto)
 }
 
+/** Số dòng mỗi trang khi gom toàn bộ danh sách — bằng giới hạn của backend (`ServiceSupport.MAX_PAGE_SIZE`). */
+const ALL_ROWS_PAGE_SIZE = 200
+/** Trần số dòng một lần in / tải — bằng `ServiceSupport.MAX_EXPORT_ROWS` của backend. */
+export const MAX_LIST_ROWS = 5000
+
 /**
- * `GET /wards` — cây khoa lâm sàng (Khoa → Buồng → Giường) kèm số ca ở từng nút. Gửi cùng bộ lọc với
- * worklist trừ vị trí (vị trí là chiều nhóm của cây) và phân trang, sắp xếp.
+ * Mọi dòng worklist khớp bộ lọc (bỏ phân trang của bảng): gọi lần lượt từng trang 200 dòng vì backend cắt
+ * `page_size` về 200. Dừng ở `MAX_LIST_ROWS` dòng để một lần tải không kéo cả cơ sở dữ liệu.
  */
-export async function fetchWards(filters: WorklistFilters, signal?: AbortSignal): Promise<Ward[]> {
-  const query: WorklistQueryDto = {
-    ...toWorklistQuery({ ...filters, wardDepartmentIds: [], rooms: [], beds: [] }),
-    page: undefined,
-    page_size: undefined,
-    sort: undefined,
+export async function fetchAllWorklistRows(filters: WorklistFilters, signal?: AbortSignal): Promise<WorklistRow[]> {
+  const rows: WorklistRow[] = []
+  for (let page = 1; rows.length < MAX_LIST_ROWS; page++) {
+    const res = await fetchWorklist({ ...filters, page, pageSize: ALL_ROWS_PAGE_SIZE }, signal)
+    rows.push(...res.items)
+    if (res.items.length === 0 || rows.length >= res.total) break
   }
-  const dto = await api.request<WardDto[]>({ method: 'GET', path: '/wards', query: { ...query }, signal })
-  return dto.map(toWard)
+  return rows.slice(0, MAX_LIST_ROWS)
 }
 
 /** `GET /studies/{id}` — một hàng worklist đã ghép sẵn. */

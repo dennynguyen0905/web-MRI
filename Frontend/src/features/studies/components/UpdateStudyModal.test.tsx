@@ -94,14 +94,14 @@ describe('UpdateStudyModal', () => {
   })
 
   it('KTV đổi họ tên và giới tính: bảng so sánh liệt kê đúng, lưu gọi PATCH /patients rồi đóng', async () => {
-    const row = await loadRow(STUDY_OUTPATIENT)
+    const row = await loadRow(STUDY_OUTPATIENT)   // bệnh nhân 5: Nam
     const { onClose, onSaved } = await renderModal('ktv', row)
     fireEvent.change(field('Họ tên'), { target: { value: 'Tên Đã Sửa' } })
-    fireEvent.change(field('Giới tính'), { target: { value: 'O' } })
+    fireEvent.change(field('Giới tính'), { target: { value: 'F' } })
     expect(screen.getByText('2 trường đã đổi')).toBeTruthy()
     expect(screen.getByText('Những thay đổi sẽ lưu (2)')).toBeTruthy()
     expect(screen.getByText('Tên Đã Sửa')).toBeTruthy()
-    expect(screen.getAllByText('Khác').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Nữ').length).toBeGreaterThan(0)
 
     fireEvent.click(saveButton())
     expect(await screen.findByText('Đã cập nhật thông tin', {}, { timeout: 3000 })).toBeTruthy()
@@ -110,7 +110,44 @@ describe('UpdateStudyModal', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
     const patient = mockDbForTests.patients.find(p => p.id === row.patient.id)!
     expect(patient.full_name).toBe('Tên Đã Sửa')
-    expect(patient.gender).toBe('O')
+    expect(patient.gender).toBe('F')
+  })
+
+  it('ô Giới tính chỉ có Nam / Nữ (2026-12-23); hồ sơ cũ mang "Khác" vẫn hiện đúng nhãn ở cột hiện tại', async () => {
+    mockDbForTests.patients.find(p => p.id === 5)!.gender = 'O'
+    const row = await loadRow(STUDY_OUTPATIENT)
+    await renderModal('ktv', row)
+    const select = field('Giới tính') as HTMLSelectElement
+    const offered = Array.from(select.options).filter(o => o.value !== '').map(o => [o.value, o.text])
+    expect(offered).toEqual([['M', 'Nam'], ['F', 'Nữ']])
+    // Cột "Thông tin hiện tại" vẫn đọc được giá trị cũ.
+    const tr = select.closest('tr')!
+    expect(tr.textContent).toContain('Khác')
+  })
+
+  it('xóa trắng Mã BHXH thì chặn lưu, báo lý do, không gọi PATCH /patients', async () => {
+    const row = await loadRow(STUDY_INPATIENT)   // bệnh nhân 3 đã có Mã BHXH
+    const before = mockDbForTests.patients.find(p => p.id === row.patient.id)!.social_insurance_no
+    expect(before).toBeTruthy()
+    const { onSaved, onClose } = await renderModal('ktv', row)
+    const spy = vi.spyOn(api, 'request')
+    fireEvent.change(field('Mã BHXH'), { target: { value: '   ' } })
+    expect(saveButton().disabled).toBe(false)
+    fireEvent.click(saveButton())
+    expect((await screen.findAllByText('Mã BHXH không được để trống.', {}, { timeout: 3000 })).length).toBeGreaterThan(0)
+    expect(spy.mock.calls.some(([req]) => req.method === 'PATCH' && req.path.startsWith('/patients/'))).toBe(false)
+    expect(onSaved).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(mockDbForTests.patients.find(p => p.id === row.patient.id)!.social_insurance_no).toBe(before)
+  })
+
+  it('xóa trắng họ tên thì chặn lưu, báo lý do', async () => {
+    const row = await loadRow(STUDY_OUTPATIENT)
+    const { onSaved } = await renderModal('ktv', row)
+    fireEvent.change(field('Họ tên'), { target: { value: '' } })
+    fireEvent.click(saveButton())
+    expect((await screen.findAllByText('Họ tên không được để trống.', {}, { timeout: 3000 })).length).toBeGreaterThan(0)
+    expect(onSaved).not.toHaveBeenCalled()
   })
 
   it('KTV đặt StudyInstanceUID và đổi máy chụp: lưu qua PATCH /studies, trường bệnh nhân không đổi', async () => {

@@ -5,6 +5,7 @@ import { ApiError } from '@/shared/api/http'
 import { resetMockState } from '@/shared/api/mock/mockClient'
 import { resetSystemConfig, updateSystemConfig } from '@/shared/lib/systemConfig'
 import { renderWithProviders, type SeedUsername } from '@/test/renderWithProviders'
+import { blobBytes, readStoredZip } from '@/test/zipReader'
 import { WorklistPage } from './WorklistPage'
 
 const T = { timeout: 3000 }
@@ -43,32 +44,6 @@ describe('WorklistPage: danh sách, bộ lọc, xuất/in', () => {
     Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', winDesc)
     document.querySelectorAll('iframe').forEach(f => f.remove())
     resetSystemConfig()
-  })
-
-  it('cây khoa lâm sàng: tích khoa Cấp cứu rồi buồng 204 thì bảng chỉ còn ca của khoa / buồng đó', async () => {
-    renderPage('bscdha')
-    const summary = await screen.findByText(/^Hiển thị .* trên \d+ ca chụp$/, {}, T)
-    const totalOf = () => Number(/trên (\d+) ca chụp/.exec(screen.getByText(/^Hiển thị .* ca chụp$/).textContent!)![1])
-    expect(summary).toBeTruthy()
-    await waitFor(() => expect(totalOf()).toBeGreaterThan(0), T)
-    const before = totalOf()
-
-    const wardBox = (code: string) => document.querySelector<HTMLInputElement>(`[data-ward="${code}"] input[type=checkbox]`)!
-    await waitFor(() => expect(wardBox('CC')).toBeTruthy(), T)
-    fireEvent.click(wardBox('CC'))
-    await waitFor(() => expect(totalOf()).toBeLessThan(before), T)
-    const capCuu = totalOf()
-    // Mọi dòng còn lại đều do khoa Cấp cứu chỉ định.
-    const table = screen.getAllByRole('table')[0]
-    expect(within(table).getAllByText('Cấp cứu').length).toBe(capCuu)
-    expect(within(table).queryByText('Nội tổng hợp')).toBeNull()
-    expect(within(table).queryByText('Ngoại tổng hợp')).toBeNull()
-
-    // Thêm buồng 204 (khoa Nội): gộp OR nên số ca tăng thêm, không bị rỗng.
-    fireEvent.click(await screen.findByLabelText('Mở khoa Nội tổng hợp', {}, T))
-    await waitFor(() => expect(document.querySelector('[data-room="204"] input')).toBeTruthy(), T)
-    fireEvent.click(document.querySelector<HTMLInputElement>('[data-room="204"] input')!)
-    await waitFor(() => expect(totalOf()).toBeGreaterThan(capCuu), T)
   })
 
   it('KTV mở trang: tab "Chờ" đang chọn, chỉ có ca SCHEDULED, số đếm khớp', async () => {
@@ -225,39 +200,53 @@ describe('WorklistPage: danh sách, bộ lọc, xuất/in', () => {
       && (c[0].query as Record<string, unknown>).time_field === 'ORDERED')).toBe(true), T)
   })
 
-  it('"Tải danh sách" tải CSV theo bộ lọc hiện tại và báo thành công', async () => {
-    const create = vi.fn(() => 'blob:csv')
-    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() }))
+  it('"Tải danh sách" tải file Word (.docx) gồm mọi ca khớp bộ lọc, ghi audit EXPORT, báo thành công', async () => {
+    const blobs: Blob[] = []
+    vi.stubGlobal('URL', Object.assign(URL, {
+      createObjectURL: vi.fn((b: Blob) => { blobs.push(b); return 'blob:docx' }), revokeObjectURL: vi.fn(),
+    }))
     const downloads: string[] = []
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
       downloads.push(this.download)
     })
-    const blobSpy = vi.spyOn(api, 'requestBlob')
+    const reqSpy = vi.spyOn(api, 'request')
     renderPage('ktv')
     await waitRows(t => t.length === 8)
     fireEvent.click(screen.getByRole('button', { name: 'Tải danh sách' }))
     expect(await screen.findByText('Đã tải danh sách ca chụp', {}, T)).toBeTruthy()
-    expect(downloads).toHaveLength(1)
-    expect(downloads[0]).toMatch(/^danh-sach-ca-chup_.*\.csv$/)
-    expect(blobSpy.mock.calls[0][0]).toMatchObject({ path: '/studies/export', query: { tab: 'PENDING', page: 1, page_size: 5000 } })
+    expect(screen.getByText('• 8 ca chụp')).toBeTruthy()
+    expect(downloads).toEqual([expect.stringMatching(/^danh-sach-ca-chup_cho_\d{8}-\d{4}\.docx$/)])
+    expect(blobs[0].type).toBe('application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+    const bytes = await blobBytes(blobs[0])
+    const xml = readStoredZip(bytes)['word/document.xml']
+    expect(xml).toContain('Tab Chờ thực hiện · Tổng số dòng: 8')
+    expect(xml.match(/<w:tr>/g)).toHaveLength(9) // tiêu đề + 8 ca
+    // Lấy dữ liệu theo đúng bộ lọc đang xem (tab Chờ), trang 200 dòng; ghi audit EXPORT.
+    expect(reqSpy.mock.calls.some(([r]) => r.path === '/studies'
+      && (r.query as Record<string, unknown>).page_size === 200 && (r.query as Record<string, unknown>).tab === 'PENDING')).toBe(true)
+    const audit = reqSpy.mock.calls.find(([r]) => r.path === '/patients/export-events')!
+    expect(audit[0].body).toEqual({ target: 'STUDIES', mode: 'EXPORT', row_count: 8, patient_id: null })
   })
 
   it('tải danh sách lỗi thì hiện banner lỗi + toast, bấm "Ẩn" thì banner biến mất', async () => {
-    vi.spyOn(api, 'requestBlob').mockRejectedValue(new ApiError(500, 'EXPORT_FAILED', 'Máy chủ không xuất được CSV.'))
     renderPage('ktv')
     await waitRows(t => t.length === 8)
+    const request = api.request.bind(api)
+    vi.spyOn(api, 'request').mockImplementation(req => req.path === '/patients/export-events'
+      ? Promise.reject(new ApiError(500, 'EXPORT_FAILED', 'Máy chủ không ghi nhận được lần tải.'))
+      : request(req))
     fireEvent.click(screen.getByRole('button', { name: 'Tải danh sách' }))
     expect(await screen.findByText('Không tải được danh sách', {}, T)).toBeTruthy()
-    const banner = screen.getAllByText('Máy chủ không xuất được CSV.').find(e => e.tagName === 'SPAN')!
+    const banner = screen.getAllByText('Máy chủ không ghi nhận được lần tải.').find(e => e.tagName === 'SPAN')!
     expect(banner).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Ẩn' }))
-    await waitFor(() => expect(screen.queryAllByText('Máy chủ không xuất được CSV.').filter(e => e.tagName === 'SPAN')).toHaveLength(0))
+    await waitFor(() => expect(screen.queryAllByText('Máy chủ không ghi nhận được lần tải.').filter(e => e.tagName === 'SPAN')).toHaveLength(0))
   })
 
   it('tải danh sách lỗi không phải Error thì dùng câu báo chung', async () => {
-    vi.spyOn(api, 'requestBlob').mockRejectedValue('hỏng')
     renderPage('ktv')
     await waitRows(t => t.length === 8)
+    vi.spyOn(api, 'request').mockRejectedValue('hỏng')
     fireEvent.click(screen.getByRole('button', { name: 'Tải danh sách' }))
     expect((await screen.findAllByText('Không tải được danh sách.', {}, T)).length).toBeGreaterThanOrEqual(1)
   })
@@ -303,9 +292,14 @@ describe('WorklistPage: danh sách, bộ lọc, xuất/in', () => {
   })
 
   it('ADMIN: in / tải toàn bộ danh sách từ menu cấu hình (cả hai tab)', async () => {
-    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() }))
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-    const blobSpy = vi.spyOn(api, 'requestBlob')
+    const blobs: Blob[] = []
+    vi.stubGlobal('URL', Object.assign(URL, {
+      createObjectURL: vi.fn((b: Blob) => { blobs.push(b); return 'blob:x' }), revokeObjectURL: vi.fn(),
+    }))
+    const downloads: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      downloads.push(this.download)
+    })
     renderPage('admin')
     await waitRows(t => t.length === 8)
     fireEvent.click(screen.getByTitle('Cấu hình hệ thống & Quản trị'))
@@ -318,9 +312,11 @@ describe('WorklistPage: danh sách, bộ lọc, xuất/in', () => {
     fireEvent.click(screen.getByTitle('Cấu hình hệ thống & Quản trị'))
     fireEvent.click(screen.getByRole('button', { name: 'Tải toàn bộ danh sách' }))
     expect(await screen.findByText('Đã tải danh sách ca chụp', {}, T)).toBeTruthy()
-    const q = blobSpy.mock.calls[0][0].query as Record<string, unknown>
-    expect(q.tab).toBeUndefined()
-    expect(q.page_size).toBe(5000)
+    expect(downloads[0]).toMatch(/^danh-sach-ca-chup_toan-bo_.*\.docx$/)
+    const xml = readStoredZip(await blobBytes(blobs[0]))['word/document.xml']
+    expect(xml).toContain('Toàn bộ danh sách')
+    // Cả hai tab: nhiều hơn 8 ca của tab Chờ.
+    expect((xml.match(/<w:tr>/g) ?? []).length - 1).toBeGreaterThan(30)
   })
 
   it('API danh sách lỗi thì hiện banner lỗi màu đỏ với thông báo máy chủ', async () => {

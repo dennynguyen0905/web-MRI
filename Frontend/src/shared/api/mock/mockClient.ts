@@ -8,7 +8,6 @@ import { ApiError, type HttpClient, type HttpRequest, type HttpUploadRequest, ty
 import type {
   AdminBedOverviewDto, AdminDepartmentDto, AdminDeviceDto, AdminRoomOverviewDto, AdminServiceItemDto,
   AdminUserDto, AuditActionDto, AuditEntityTypeDto, AuditLogDto, BedAssignmentDto, BedDto, ClinicalSnapshotDto,
-  WardBedDto, WardDto, WardRoomDto,
   ClinicalSnapshotUpdateDto, ClinicalSnapshotVersionDto, ClinicalSnapshotVersionSummaryDto,
   IdentityConflictDto, LoginResponseDto, PageDto, PatientTimelineDto, PatientTimelineEncounterDto, ReportDto,
   ReportWriteDto, RoomDto, StatusCountsDto, StatusHistoryEntryDto, StudyDto, StudyImageUploadResultDto,
@@ -623,38 +622,14 @@ function matchPath(pattern: string, path: string): Record<string, string> | null
   return params
 }
 
-/** Lượt xếp giường còn mở của bệnh nhân (nơi đang nằm), kèm khoa của buồng — null nếu không nằm giường nào. */
-function currentLocationOf(patientId: number): { bedCode: string; roomCode: string; departmentId: number | null } | null {
-  const open = bedAssignments.find(a => a.patient_id === patientId && a.released_at == null)
-  if (!open) return null
-  const room = rooms.find(r => r.code === open.room_code)
-  return { bedCode: open.bed_code, roomCode: open.room_code, departmentId: room?.department_id ?? null }
-}
-
 /**
- * Điều kiện vị trí — khớp `StudyDaoImpl.locationPredicate`: khoa chỉ định / buồng / giường ghi trên phiếu,
- * HOẶC bệnh nhân đang nằm ở giường, buồng hoặc một buồng của khoa đã chọn. Gộp OR.
- */
-function matchesLocation(r: WorklistRowDto, wardDeptIds: number[], roomCodes: string[], bedCodes: string[]): boolean {
-  if (wardDeptIds.includes(r.order.ordering_department_id)) return true
-  if (r.order.room != null && roomCodes.includes(r.order.room)) return true
-  if (r.order.bed != null && bedCodes.includes(r.order.bed)) return true
-  const now = currentLocationOf(r.patient.id)
-  if (!now) return false
-  return (now.departmentId != null && wardDeptIds.includes(now.departmentId))
-    || roomCodes.includes(now.roomCode)
-    || bedCodes.includes(now.bedCode)
-}
-
-/**
- * Các dòng worklist khớp bộ lọc — một nhánh code cho `GET /studies`, `GET /studies/status-counts` và
- * `GET /wards`, khớp backend (`WorklistFilterSupport` + `StudyDaoImpl`).
- * `ignoreTabStatus`: bỏ tab/trạng thái (ô đếm theo trạng thái); `ignoreLocation`: bỏ điều kiện vị trí
- * (cây khoa đếm theo từng nút).
+ * Các dòng worklist khớp bộ lọc — một nhánh code cho `GET /studies` và `GET /studies/status-counts`,
+ * khớp backend (`WorklistFilterSupport` + `StudyDaoImpl`). `ignoreTabStatus`: bỏ tab/trạng thái (ô đếm
+ * theo trạng thái).
  */
 function filterWorklistRows(
   query: Record<string, QueryValue>,
-  { ignoreTabStatus = false, ignoreLocation = false }: { ignoreTabStatus?: boolean; ignoreLocation?: boolean } = {},
+  { ignoreTabStatus = false }: { ignoreTabStatus?: boolean } = {},
 ): WorklistRowDto[] {
   // Không truyền `tab` nghĩa là lấy cả hai tab (dùng cho bảng "ca khác của cùng bệnh nhân").
   const tab = ignoreTabStatus ? undefined : (query.tab as string | undefined)
@@ -663,12 +638,6 @@ function filterWorklistRows(
   const deptIds = asNumbers(query.department_id)
   const deviceIds = asNumbers(query.device_id)
   const branch = deptIds.length ? departmentBranch(deptIds) : null
-  // Điều kiện "vị trí" của cây khoa lâm sàng — khớp backend `StudyDaoImpl.locationPredicate`: khoa chỉ
-  // định, buồng, giường ghi trên phiếu gộp bằng OR; giá trị rỗng/toàn khoảng trắng bị bỏ qua.
-  const wardDeptIds = ignoreLocation ? [] : asNumbers(query.ordering_department_id)
-  const roomCodes = ignoreLocation ? [] : asArray(query.room).map(s => s.trim()).filter(Boolean)
-  const bedCodes = ignoreLocation ? [] : asArray(query.bed).map(s => s.trim()).filter(Boolean)
-  const hasLocation = wardDeptIds.length > 0 || roomCodes.length > 0 || bedCodes.length > 0
 
   const dateFrom = query.date_from ? new Date(`${query.date_from}T00:00:00`) : null
   const dateTo = query.date_to ? new Date(`${query.date_to}T23:59:59`) : null
@@ -689,7 +658,6 @@ function filterWorklistRows(
     if (statuses.length && !statuses.includes(r.study.status)) return false
     if (branch && (r.device == null || !branch.has(r.device.department_id)) && !branch.has(r.order.ordering_department_id)) return false
     if (deviceIds.length && (r.study.device_id == null || !deviceIds.includes(r.study.device_id))) return false
-    if (hasLocation && !matchesLocation(r, wardDeptIds, roomCodes, bedCodes)) return false
     if (query.modality && r.service_item.modality !== query.modality) return false
     if (query.patient_class && r.order.patient_class !== query.patient_class) return false
     if (patientCode && !r.patient.patient_code.toLowerCase().includes(patientCode)) return false
@@ -707,58 +675,6 @@ function filterWorklistRows(
     return true
   })
   return rows
-}
-
-/**
- * `GET /wards` — cây khoa lâm sàng, khớp backend `WardServiceImpl` + `rule.WardTreeRule`: khoa gốc loại KHOA
- * không có máy chụp trong nhánh; số ca ở mỗi nút tính trên các ca khớp bộ lọc worklist (bỏ điều kiện vị trí)
- * theo đúng điều kiện của bộ lọc vị trí.
- */
-function wardTree(query: Record<string, QueryValue>): WardDto[] {
-  const rows = filterWorklistRows(query, { ignoreLocation: true })
-  const activeDepts = departments.filter(d => d.is_active !== false)
-  const withDevices = new Set(devices.map(d => d.department_id))
-  const subtree = (id: number): number[] =>
-    [id, ...activeDepts.filter(d => d.parent_id === id).flatMap(d => subtree(d.id))]
-  const wards = activeDepts
-    .filter(d => d.parent_id == null && d.type === 'KHOA' && !subtree(d.id).some(id => withDevices.has(id)))
-    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id)
-  const lying = new Map(rows.map(r => [r.patient.id, currentLocationOf(r.patient.id)] as const))
-
-  return wards.map(ward => {
-    const wardRooms = rooms.filter(r => r.department_id === ward.id && r.is_active)
-    const roomDtos: WardRoomDto[] = wardRooms.map(room => {
-      const roomBeds = beds.filter(b => b.room_id === room.id && b.is_active)
-      const bedDtos: WardBedDto[] = roomBeds.map(bed => ({
-        id: bed.id,
-        code: bed.code,
-        bed_no: bed.bed_no,
-        is_occupied: bed.is_occupied,
-        study_count: rows.filter(r => r.order.bed === bed.code || lying.get(r.patient.id)?.bedCode === bed.code).length,
-      }))
-      return {
-        id: room.id,
-        code: room.code,
-        floor_no: room.floor_no,
-        is_full: room.is_full,
-        bed_count: bedDtos.length,
-        occupied_bed_count: bedDtos.filter(b => b.is_occupied).length,
-        study_count: rows.filter(r => r.order.room === room.code || lying.get(r.patient.id)?.roomCode === room.code).length,
-        beds: bedDtos,
-      }
-    })
-    return {
-      department_id: ward.id,
-      code: ward.code,
-      name: ward.name,
-      room_count: roomDtos.length,
-      bed_count: roomDtos.reduce((n, r) => n + r.bed_count, 0),
-      occupied_bed_count: roomDtos.reduce((n, r) => n + r.occupied_bed_count, 0),
-      study_count: rows.filter(r => r.order.ordering_department_id === ward.id
-        || lying.get(r.patient.id)?.departmentId === ward.id).length,
-      rooms: roomDtos,
-    }
-  })
 }
 
 function listStudies(query: Record<string, QueryValue>): PageDto<WorklistRowDto> {
@@ -1096,9 +1012,20 @@ function rejectSuspectedDuplicatePhone(
   }
 }
 
+/** Khớp `rule.PatientIdentityRule`: hồ sơ chỉ ghi giới tính Nam (M) hoặc Nữ (F). */
+function requireAcceptedGender(gender: unknown) {
+  if (gender !== 'M' && gender !== 'F') {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Giới tính chỉ nhận Nam (M) hoặc Nữ (F).')
+  }
+}
+
 function createPatient(body: Record<string, unknown>) {
   requireWriteOrderRole()
-  requireFields(body, ['full_name', 'dob_precision', 'gender'])
+  requireFields(body, ['full_name', 'dob_precision', 'gender', 'social_insurance_no'])
+  if (!str(body.social_insurance_no)) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Request không hợp lệ.', [{ field: 'social_insurance_no', issue: 'bắt buộc' }])
+  }
+  requireAcceptedGender(body.gender)
   // `patient_code` là TÙY CHỌN: không gửi thì mock cấp mã theo thứ tự trong ngày, giống backend.
   const code = str(body.patient_code) ?? nextPatientCode()
 
@@ -1150,6 +1077,10 @@ function updatePatient(patientId: number, body: Record<string, unknown>) {
   if (!hasRole('TECHNICIAN') && identityFields.some(f => body[f] != null)) {
     throw new ApiError(403, 'FORBIDDEN', 'CLINICIAN không được sửa các trường định danh bệnh nhân (D24).')
   }
+  if (body.gender != null) requireAcceptedGender(body.gender)
+  if (body.social_insurance_no != null && !str(body.social_insurance_no)) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Mã BHXH là trường bắt buộc, không được để trống.')
+  }
   const bhxh = str(body.social_insurance_no)
   if (bhxh && patients.some(p => p.id !== patientId && p.social_insurance_no === bhxh)) {
     throw new ApiError(
@@ -1183,7 +1114,7 @@ function updatePatient(patientId: number, body: Record<string, unknown>) {
     patient.dob_precision = str(body.dob_precision) as 'DAY' | 'MONTH' | 'YEAR'
   }
   if ('gender' in body && str(body.gender)) patient.gender = str(body.gender) as 'M' | 'F' | 'O' | 'U'
-  if ('social_insurance_no' in body) patient.social_insurance_no = str(body.social_insurance_no)
+  if (body.social_insurance_no != null) patient.social_insurance_no = str(body.social_insurance_no) // null = giữ nguyên, như backend
   if ('phone' in body) patient.phone = str(body.phone)
   if ('address' in body) patient.address = str(body.address)
 
@@ -1887,9 +1818,10 @@ function applyConflictValue(conflict: IdentityConflictDto, newValue: string) {
     case 'address': patient.address = newValue; break
     case 'gender': {
       const upper = newValue.toUpperCase()
-      if (!['M', 'F', 'O', 'U'].includes(upper)) {
+      // Khớp backend: chỉ ghi Nam / Nữ vào hồ sơ (rule.PatientIdentityRule), kể cả giá trị lấy từ HIS.
+      if (!['M', 'F'].includes(upper)) {
         throw new ApiError(422, 'IDENTITY_CONFLICT_VALUE_INVALID',
-          `Giá trị giới tính '${newValue}' không hợp lệ (M/F/O/U).`)
+          `Giá trị giới tính '${newValue}' không hợp lệ (chỉ nhận M hoặc F).`)
       }
       patient.gender = upper as typeof patient.gender
       break
@@ -2610,10 +2542,6 @@ export function createMockClient(): HttpClient {
       for (const r of rows) by[r.study.status] = (by[r.study.status] ?? 0) + 1
       const res: StatusCountsDto = { total: rows.length, by_status: by }
       return res
-    }
-
-    if (method === 'GET' && path === '/wards') {
-      return wardTree(query)
     }
 
     if ((m = matchPath('/studies/:id/status-history', path)) && method === 'GET') {

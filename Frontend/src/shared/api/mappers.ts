@@ -2,14 +2,14 @@
 import type {
   AppUser, Bed, Department, Device, IdentityConflict, ImagingOrder, Page, Patient, PatientTimeline, Report,
   ReportSummary, Room, ServiceItem, StatusCounts, StatusHistoryEntry, Study, StudyStatus, TimelineClinical,
-  TimelineEncounter, TimelineReport, TimelineStudy, UserRef, Ward, WorklistRow,
+  TimelineEncounter, TimelineReport, TimelineStudy, UserRef, WorklistRow,
 } from '../lib/types'
 import { STATUS_ORDER } from '../lib/status'
 import type {
   BedDto, CurrentUserDto, DepartmentDto, DeviceDto, IdentityConflictDto, ImagingOrderDto, PageDto, PatientDto,
   PatientTimelineClinicalDto, PatientTimelineDto, PatientTimelineEncounterDto, PatientTimelineReportDto,
   PatientTimelineStudyDto, ReportDto, ReportSummaryDto, RoomDto, ServiceItemDto, StatusCountsDto,
-  StatusHistoryEntryDto, StudyDto, UserRefDto, WardDto, WorklistRowDto,
+  StatusHistoryEntryDto, StudyDto, UserRefDto, WorklistRowDto,
 } from './dto'
 
 const nz = <T>(v: T | undefined | null): T | null => (v === undefined ? null : v)
@@ -69,28 +69,6 @@ export const toBed = (d: BedDto): Bed => ({
   code: d.code,
   bedNo: d.bed_no,
   isOccupied: d.is_occupied,
-})
-
-export const toWard = (d: WardDto): Ward => ({
-  departmentId: d.department_id,
-  code: d.code,
-  name: d.name,
-  roomCount: d.room_count,
-  bedCount: d.bed_count,
-  occupiedBedCount: d.occupied_bed_count,
-  studyCount: d.study_count,
-  rooms: d.rooms.map(r => ({
-    id: r.id,
-    code: r.code,
-    floorNo: r.floor_no,
-    isFull: r.is_full,
-    bedCount: r.bed_count,
-    occupiedBedCount: r.occupied_bed_count,
-    studyCount: r.study_count,
-    beds: r.beds.map(b => ({
-      id: b.id, code: b.code, bedNo: b.bed_no, isOccupied: b.is_occupied, studyCount: b.study_count,
-    })),
-  })),
 })
 
 export const toDevice = (d: DeviceDto): Device => ({

@@ -84,22 +84,41 @@ describe('ConflictsPage: xử lý lệch dữ liệu HIS ↔ RIS', () => {
     expect(mockDbForTests.patients.find(p => p.id === 2)?.date_of_birth).toBe(before)
   })
 
-  it('MANUAL_EDIT giới tính: chưa chọn giá trị thì khóa nút, chọn "Khác" thì lưu vào hồ sơ', async () => {
+  it('MANUAL_EDIT giới tính: chỉ có Nam / Nữ; chưa chọn giá trị thì khóa nút, chọn "Nữ" thì lưu vào hồ sơ', async () => {
     setup()
     const row = await rowOf('Giới tính')
     fireEvent.click(within(row).getByRole('button', { name: 'Xử lý' }))
     await screen.findByText('Lệch dữ liệu #3 — Giới tính', {}, T)
     fireEvent.click(within(screen.getByRole('dialog')).getByText('Nhập tay'))
     const select = screen.getByDisplayValue('Nữ') as HTMLSelectElement
+    // Quyết định của nhóm (2026-12-23): hồ sơ chỉ ghi Nam hoặc Nữ — không còn "Khác" / "Không rõ".
+    const offered = Array.from(select.options).filter(o => o.value !== '').map(o => [o.value, o.text])
+    expect(offered).toEqual([['M', 'Nam'], ['F', 'Nữ']])
+    expect(within(select).queryByText('Khác')).toBeNull()
+    expect(within(select).queryByText('Không rõ')).toBeNull()
+
     fireEvent.change(select, { target: { value: '' } })
     expect(confirmButton().disabled).toBe(true)
     expect(confirmButton().title).toBe('Nhập giá trị muốn lưu')
-    fireEvent.change(select, { target: { value: 'O' } })
+    fireEvent.change(select, { target: { value: 'F' } })
     expect(confirmButton().disabled).toBe(false)
     fireEvent.click(confirmButton())
     expect(await screen.findByText('Đã xử lý lệch dữ liệu #3', {}, T)).toBeTruthy()
-    expect(mockDbForTests.patients.find(p => p.id === 7)?.gender).toBe('O')
+    expect(mockDbForTests.patients.find(p => p.id === 7)?.gender).toBe('F')
     expect(mockDbForTests.conflicts.find(c => c.id === 3)?.resolution).toBe('MANUAL_EDIT')
+  })
+
+  it('TAKE_HIS giới tính khi HIS gửi "O" (Khác): backend từ chối 422, lỗi hiện trong hộp thoại, hồ sơ giữ nguyên', async () => {
+    mockDbForTests.conflicts.find(c => c.id === 3)!.his_value = 'O'
+    setup()
+    const row = await rowOf('Giới tính')
+    fireEvent.click(within(row).getByRole('button', { name: 'Xử lý' }))
+    await screen.findByText('Lệch dữ liệu #3 — Giới tính', {}, T)
+    fireEvent.click(within(screen.getByRole('dialog')).getByText('Lấy dữ liệu HIS'))
+    fireEvent.click(confirmButton())
+    expect(await screen.findByText(/Giá trị không hợp lệ\./, {}, T)).toBeTruthy()
+    expect(mockDbForTests.patients.find(p => p.id === 7)?.gender).toBe('M')
+    expect(mockDbForTests.conflicts.find(c => c.id === 3)?.resolution).toBe('PENDING')
   })
 
   it('MANUAL_EDIT ngày sinh hiện gợi ý định dạng; giá trị sai thì backend từ chối và lỗi hiện trong hộp thoại', async () => {

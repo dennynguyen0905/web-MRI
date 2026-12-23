@@ -190,8 +190,12 @@ Vì V1–V7 đã vào `main` (checksum Flyway), dữ liệu cũ **không sửa t
 
 ## 8. Cây khoa lâm sàng trên worklist (2026-12-22)
 
-Thanh bên trái worklist trước đây chỉ mở được Khoa Chẩn đoán hình ảnh (Nhóm máy → Máy chụp); Cấp cứu, Nội tổng hợp,
-Ngoại tổng hợp bấm vào không hiện gì. Nay mỗi **khoa lâm sàng** mở ra **Buồng → Giường** dựng từ danh mục ở mục 3.
+> **2026-12-23 — Frontend đã gỡ** theo quyết định của nhóm: thanh bên trái worklist chỉ còn Khoa Chẩn đoán hình ảnh
+> (Nhóm máy → Máy chụp); các khoa không có máy (Cấp cứu, Nội, Ngoại…) **không hiện** để không còn mục bấm vào mà
+> không ra gì. **Backend giữ nguyên** (`GET /wards`, tham số `ordering_department_id` / `room` / `bed` của
+> `GET /studies`) để dùng lại khi nhóm làm tiếp giao diện khoa lâm sàng. Phần dưới mô tả hợp đồng backend đó.
+
+Backend dựng **Buồng → Giường** cho mỗi **khoa lâm sàng** từ danh mục ở mục 3.
 
 - **Khoa lâm sàng** = khoa gốc loại `KHOA` đang dùng, không có máy chụp nào trong nhánh (backend tự xác định, không
   cấu hình cứng tên khoa).

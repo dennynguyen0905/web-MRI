@@ -34,9 +34,10 @@ import { TopBar, type TopBarState } from '../components/TopBar'
 import {
   WorklistTable, useOptionalColumns, type ColumnFilters, type ColumnKey,
 } from '../components/WorklistTable'
-import { downloadStudiesCsv, logListExportEvent } from '../api/exportApi'
-import { fetchStudy, fetchWorklist, type WorklistFilters } from '../api/worklistApi'
-import { useReferenceData, useStatusCounts, useWards, useWorklist } from '../hooks/useWorklist'
+import { logListExportEvent } from '../api/exportApi'
+import { DOCX_MIME, buildWorklistDocx, worklistDocxFileName } from '../lib/listDocx'
+import { fetchAllWorklistRows, fetchStudy, fetchWorklist, type WorklistFilters } from '../api/worklistApi'
+import { useReferenceData, useStatusCounts, useWorklist } from '../hooks/useWorklist'
 import { buildWorklistPrintHtml } from '../lib/listPrintSheet'
 
 const PENDING_COLUMNS: ColumnKey[] = [
@@ -71,9 +72,6 @@ const EXPORT_ALL_FILTERS: WorklistFilters = {
   statuses: [],
   departmentIds: [],
   deviceIds: [],
-  wardDepartmentIds: [],
-  rooms: [],
-  beds: [],
   modality: '',
   patientClass: '',
   patientCode: '',
@@ -155,9 +153,6 @@ export function WorklistPage() {
     statuses: tab === 'DONE' ? filters.statuses : [],
     departmentIds: [],
     deviceIds: filters.deviceIds,
-    wardDepartmentIds: filters.wardDepartmentIds,
-    rooms: filters.rooms,
-    beds: filters.beds,
     modality: filters.modality,
     patientClass: filters.patientClass,
     patientCode: columnFilters.patientCode || topbar.patientCode,
@@ -170,8 +165,6 @@ export function WorklistPage() {
   }), [tab, topbar, filters, columnFilters, page, pageSize, sort])
 
   const worklist = useWorklist(worklistFilters, refreshKey)
-  // Cây khoa lâm sàng: số ca ở từng nút theo cùng bộ lọc với bảng (trừ vị trí đang chọn).
-  const wards = useWards(worklistFilters, refreshKey)
 
   const rows = worklist.data?.items ?? []
   const total = worklist.data?.total ?? 0
@@ -214,9 +207,6 @@ export function WorklistPage() {
         tab: '',
         statuses: [],
         deviceIds: [],
-        wardDepartmentIds: [],
-        rooms: [],
-        beds: [],
         modality: '',
         patientClass: '',
         dateFrom: '',
@@ -312,6 +302,10 @@ export function WorklistPage() {
     }
   }
 
+  /**
+   * "Tải danh sách": file Word (.docx) dựng ngay trong trình duyệt từ MỌI dòng khớp bộ lọc hiện tại (hoặc
+   * toàn bộ), cùng cột với bản in. Ghi audit_log action EXPORT qua `POST /patients/export-events`.
+   */
   const handleExportList = async (all = false) => {
     if (!can(user, 'list.print')) {
       reportForbidden(`Không đủ quyền. ${deniedReason('list.print')}.`)
@@ -321,10 +315,20 @@ export function WorklistPage() {
     setActionError(null)
     setBusyExport(true)
     try {
-      const targetFilters = all ? EXPORT_ALL_FILTERS : worklistFilters
-      const { blob, filename } = await downloadStudiesCsv(targetFilters)
-      saveBlob(blob, filename)
-      toast.success('Đã tải danh sách ca chụp', [filename])
+      const targetRows = await fetchAllWorklistRows(all ? EXPORT_ALL_FILTERS : worklistFilters)
+      const uniquePatientIds = Array.from(new Set(targetRows.map(r => r.patient.id)))
+      await logListExportEvent({
+        target: 'STUDIES',
+        mode: 'EXPORT',
+        rowCount: targetRows.length,
+        patientId: uniquePatientIds.length === 1 ? uniquePatientIds[0] : null,
+      })
+      const scope = all ? 'ALL' : tab
+      const now = new Date()
+      const filename = worklistDocxFileName(scope, now)
+      const bytes = buildWorklistDocx({ rows: targetRows, tab: scope, exportedBy: user.fullName, now })
+      saveBlob(new Blob([bytes], { type: DOCX_MIME }), filename)
+      toast.success('Đã tải danh sách ca chụp', [filename, `${targetRows.length} ca chụp`])
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Không tải được danh sách.'
       setActionError(msg)
@@ -343,11 +347,8 @@ export function WorklistPage() {
     setActionError(null)
     setBusyExport(true)
     try {
-      let targetRows = visibleRows
-      if (all) {
-        const fullPage = await fetchWorklist(EXPORT_ALL_FILTERS)
-        targetRows = fullPage.items
-      }
+      // "In toàn bộ" gom đủ mọi trang (backend cắt mỗi trang 200 dòng).
+      const targetRows = all ? await fetchAllWorklistRows(EXPORT_ALL_FILTERS) : visibleRows
       const uniquePatientIds = Array.from(new Set(targetRows.map(r => r.patient.id)))
       const singlePatientId = uniquePatientIds.length === 1 ? uniquePatientIds[0] : null
       await logListExportEvent({
@@ -414,7 +415,6 @@ export function WorklistPage() {
           onChange={patchFilters}
           departments={reference.data?.departments ?? []}
           devices={reference.data?.devices ?? []}
-          wards={wards.data ?? []}
           serviceItems={reference.data?.serviceItems ?? []}
           counts={counts.data}
           visibleCount={total}
@@ -494,7 +494,7 @@ export function WorklistPage() {
                 <Button
                   variant="ghost" icon={<Download size={12} />}
                   disabled={!can(user, 'list.print') || busyExport}
-                  title={can(user, 'list.print') ? undefined : deniedReason('list.print')}
+                  title={can(user, 'list.print') ? 'Tải file Word (.docx) gồm mọi ca khớp bộ lọc hiện tại' : deniedReason('list.print')}
                   onClick={() => void handleExportList(false)}
                 >
                   Tải danh sách

@@ -2093,6 +2093,7 @@ components:
       enum: [ADMIN, CLINICIAN, TECHNICIAN, RADIOLOGIST, APPROVER]
     Gender:
       type: string
+      description: Giá trị đọc ra (hồ sơ cũ có thể còn `O`/`U`); khi tạo / sửa hồ sơ chỉ nhận `M` / `F`.
       enum: [M, F, O, U]
     DobPrecision:
       type: string
@@ -2279,8 +2280,9 @@ components:
       description: >-
         Không có `age`. `patient_code` là tùy chọn: bỏ trống thì hệ thống tự cấp mã theo thứ tự
         bệnh nhân trong ngày (`rule.PatientCodeGenerator`, dạng `BN` + `YYMMDD` + 3 chữ số).
-        Chỉ gửi mã khi nhập lại hồ sơ đã có mã sẵn từ HIS.
-      required: [full_name, dob_precision, gender]
+        Chỉ gửi mã khi nhập lại hồ sơ đã có mã sẵn từ HIS. **Từ 2026-12-23:** `gender` chỉ nhận `M` hoặc `F`
+        (`O`/`U` → 400 `VALIDATION_ERROR`) và `social_insurance_no` bắt buộc, không rỗng (`rule.PatientIdentityRule`).
+      required: [full_name, dob_precision, gender, social_insurance_no]
       properties:
         patient_code:
           type: string
@@ -2296,10 +2298,13 @@ components:
         dob_precision:
           $ref: '#/components/schemas/DobPrecision'
         gender:
-          $ref: '#/components/schemas/Gender'
+          type: string
+          enum: [M, F]
+          description: Chỉ Nam (M) hoặc Nữ (F) khi tạo / sửa hồ sơ.
         social_insurance_no:
           type: string
-          nullable: true
+          minLength: 1
+          description: Mã BHXH, bắt buộc.
         phone:
           type: string
           nullable: true
@@ -2319,10 +2324,13 @@ components:
         dob_precision:
           $ref: '#/components/schemas/DobPrecision'
         gender:
-          $ref: '#/components/schemas/Gender'
+          type: string
+          enum: [M, F]
+          description: Chỉ Nam (M) hoặc Nữ (F); gửi `O`/`U` → 400.
         social_insurance_no:
           type: string
-          nullable: true
+          minLength: 1
+          description: Không được xóa trắng (chuỗi rỗng → 400); `null` / bỏ trống = giữ nguyên.
         phone:
           type: string
           nullable: true

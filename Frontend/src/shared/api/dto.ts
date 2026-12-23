@@ -322,10 +322,6 @@ export interface WorklistQueryDto {
   status?: StudyStatus[]
   department_id?: number[]
   device_id?: number[]
-  /** Cây khoa lâm sàng: khoa chỉ định, buồng, giường — backend gộp OR thành một điều kiện vị trí. */
-  ordering_department_id?: number[]
-  room?: string[]
-  bed?: string[]
   modality?: Modality
   patient_class?: PatientClass
   patient_code?: string
@@ -465,37 +461,4 @@ export interface AdminBedOverviewDto extends BedDto {
 export interface AdminRoomOverviewDto extends RoomDto {
   is_active: boolean
   beds: AdminBedOverviewDto[]
-}
-
-/** `GET /wards` — giường trong cây khoa lâm sàng. */
-export interface WardBedDto {
-  id: number
-  code: string
-  bed_no: number
-  is_occupied: boolean
-  study_count: number
-}
-
-/** `GET /wards` — buồng trong cây khoa lâm sàng. */
-export interface WardRoomDto {
-  id: number
-  code: string
-  floor_no: number
-  is_full: boolean
-  bed_count: number
-  occupied_bed_count: number
-  study_count: number
-  beds: WardBedDto[]
-}
-
-/** `GET /wards` — một khoa lâm sàng (Cấp cứu, Nội, Ngoại…) kèm buồng, giường và số ca ở từng nút. */
-export interface WardDto {
-  department_id: number
-  code: string
-  name: string
-  room_count: number
-  bed_count: number
-  occupied_bed_count: number
-  study_count: number
-  rooms: WardRoomDto[]
 }

@@ -74,40 +74,6 @@ export interface Bed {
   isOccupied: boolean
 }
 
-/** Giường trong cây khoa lâm sàng (`GET /wards`). */
-export interface WardBed {
-  id: number
-  code: string
-  bedNo: number
-  isOccupied: boolean
-  /** Số ca có phiếu ghi giường này hoặc của bệnh nhân đang nằm giường này (theo bộ lọc worklist). */
-  studyCount: number
-}
-
-/** Buồng trong cây khoa lâm sàng. */
-export interface WardRoom {
-  id: number
-  code: string
-  floorNo: number
-  isFull: boolean
-  bedCount: number
-  occupiedBedCount: number
-  studyCount: number
-  beds: WardBed[]
-}
-
-/** Khoa lâm sàng (Cấp cứu, Nội, Ngoại…) ở thanh bên trái worklist, kèm buồng, giường và số ca ở từng nút. */
-export interface Ward {
-  departmentId: number
-  code: string
-  name: string
-  roomCount: number
-  bedCount: number
-  occupiedBedCount: number
-  studyCount: number
-  rooms: WardRoom[]
-}
-
 export interface Device {
   id: number
   code: string

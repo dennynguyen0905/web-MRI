@@ -3,14 +3,14 @@ import { login } from '@/features/auth/api/authApi'
 import { api } from '@/shared/api/client'
 import { resetMockState } from '@/shared/api/mock/mockClient'
 import { DEMO_PASSWORD } from '@/shared/api/mock/seed'
-import { downloadPatientsCsv, downloadStudiesCsv, logListExportEvent } from './exportApi'
+import { downloadPatientsCsv, logListExportEvent } from './exportApi'
 import {
-  fetchBeds, fetchDepartments, fetchDevices, fetchRooms, fetchServiceItems, fetchStatusCounts, fetchStudy, fetchWorklist,
-  fetchWards, toWorklistQuery, type WorklistFilters,
+  MAX_LIST_ROWS, fetchAllWorklistRows, fetchBeds, fetchDepartments, fetchDevices, fetchRooms, fetchServiceItems,
+  fetchStatusCounts, fetchStudy, fetchWorklist, toWorklistQuery, type WorklistFilters,
 } from './worklistApi'
 
 const BASE: WorklistFilters = {
-  tab: '', timeField: 'SCHEDULED', dateFrom: '', dateTo: '', statuses: [], departmentIds: [], deviceIds: [], wardDepartmentIds: [], rooms: [], beds: [],
+  tab: '', timeField: 'SCHEDULED', dateFrom: '', dateTo: '', statuses: [], departmentIds: [], deviceIds: [],
   modality: '', patientClass: '', patientCode: '', fullName: '', visitCode: '', orderCode: '', page: 1, pageSize: 20, sort: '',
 }
 
@@ -39,68 +39,18 @@ describe('toWorklistQuery', () => {
     })
   })
 
-  it('cây khoa lâm sàng: gửi ordering_department_id, room, bed khi có chọn; bỏ khi rỗng', () => {
-    const empty = toWorklistQuery(BASE)
-    expect('ordering_department_id' in empty && empty.ordering_department_id).toBeFalsy()
-    expect(empty.room).toBeUndefined()
-    expect(empty.bed).toBeUndefined()
-    expect(toWorklistQuery({ ...BASE, wardDepartmentIds: [6], rooms: ['201'], beds: ['302.1'] })).toMatchObject({
-      ordering_department_id: [6], room: ['201'], bed: ['302.1'],
-    })
-  })
 })
 
 describe('worklistApi + exportApi (qua mock server)', () => {
-  it('lọc theo khoa chỉ định / buồng / giường gộp OR; số ca ở mỗi nút của /wards khớp đúng bộ lọc', async () => {
-    const WIDE = { ...BASE, pageSize: 200 }
-    const all = (await fetchWorklist(WIDE)).total
-    const wards = await fetchWards(WIDE)
-    expect(wards.map(w => w.code)).toEqual(['CC', 'NOI', 'NGOAI'])
-    expect(wards.every(w => w.rooms.length > 0 && w.rooms.every(r => r.beds.length === r.bedCount))).toBe(true)
-    expect(wards.reduce((n, w) => n + w.occupiedBedCount, 0)).toBeGreaterThan(0)
-
-    // Bấm vào nút nào thì bảng ra đúng số ca ghi cạnh nút đó.
-    for (const ward of wards) {
-      expect((await fetchWorklist({ ...WIDE, wardDepartmentIds: [ward.departmentId] })).total).toBe(ward.studyCount)
-      for (const room of ward.rooms) {
-        expect((await fetchWorklist({ ...WIDE, rooms: [room.code] })).total).toBe(room.studyCount)
-        for (const bed of room.beds) {
-          expect((await fetchWorklist({ ...WIDE, beds: [bed.code] })).total).toBe(bed.studyCount)
-        }
-      }
-    }
-
-    // Gộp OR: khoa Cấp cứu + buồng 204 ra ít nhất bằng từng phần, không bị rỗng.
-    const cc = wards[0].studyCount
-    const r204 = wards[1].rooms.find(r => r.code === '204')!.studyCount
-    const union = (await fetchWorklist({ ...WIDE, wardDepartmentIds: [6], rooms: ['204'] })).total
-    expect(union).toBeGreaterThanOrEqual(Math.max(cc, r204))
-    expect(union).toBeLessThanOrEqual(cc + r204)
-
-    // Chỉ toàn giá trị rỗng: không lọc vị trí; mã có khoảng trắng hai đầu vẫn khớp.
-    expect((await fetchWorklist({ ...WIDE, rooms: ['  '], beds: [''] })).total).toBe(all)
-    expect((await fetchWorklist({ ...WIDE, beds: [' 302.1 '] })).total)
-      .toBe(wards[2].rooms.find(r => r.code === '302')!.beds.find(b => b.code === '302.1')!.studyCount)
-  }, 30_000) // ~55 lời gọi nối tiếp, mock trễ 120 ms mỗi lời gọi.
-
-  it('/wards theo bộ lọc worklist (tab, trạng thái) và bỏ qua vị trí đang chọn', async () => {
-    const pending = await fetchWards({ ...BASE, tab: 'PENDING' })
-    const done = await fetchWards({ ...BASE, tab: 'DONE' })
-    const both = await fetchWards(BASE)
-    both.forEach((w, i) => expect(pending[i].studyCount + done[i].studyCount).toBe(w.studyCount))
-    // Vị trí đang chọn không làm đổi cây.
-    const withLocation = await fetchWards({ ...BASE, wardDepartmentIds: [6], rooms: ['204'], beds: ['302.1'] })
-    expect(withLocation.map(w => w.studyCount)).toEqual(both.map(w => w.studyCount))
-  })
-
   it('ô đếm trạng thái của mock áp cùng bộ lọc với worklist, bỏ tab/trạng thái', async () => {
     const all = await api.request<{ total: number }>({ method: 'GET', path: '/studies/status-counts' })
-    const ward = await api.request<{ total: number }>({
-      method: 'GET', path: '/studies/status-counts', query: { ordering_department_id: [6], tab: 'PENDING' },
+    const mr = await api.request<{ total: number }>({
+      method: 'GET', path: '/studies/status-counts', query: { modality: 'MR', tab: 'PENDING' },
     })
-    expect(ward.total).toBe((await fetchWorklist({ ...BASE, pageSize: 200, wardDepartmentIds: [6] })).total)
-    expect(ward.total).toBeLessThan(all.total)
+    expect(mr.total).toBe((await fetchWorklist({ ...BASE, pageSize: 200, modality: 'MR' })).total)
+    expect(mr.total).toBeLessThan(all.total)
   })
+
 
 
   beforeEach(async () => {
@@ -133,13 +83,35 @@ describe('worklistApi + exportApi (qua mock server)', () => {
     expect(beds.every(b => b.roomId === noi[0].id && b.code.startsWith(`${noi[0].code}.`))).toBe(true)
   })
 
-  it('xuất CSV ca chụp luôn lấy trang 1 với tối đa 5000 dòng', async () => {
-    const spy = vi.spyOn(api, 'requestBlob')
-    const { blob, filename } = await downloadStudiesCsv({ ...BASE, tab: 'PENDING', page: 3, pageSize: 20 })
-    expect(filename).toMatch(/\.csv$/)
-    expect(spy.mock.calls[0][0].query).toMatchObject({ tab: 'PENDING', page: 1, page_size: 5000 })
-    const text = await blobText(blob)
-    expect(text).toContain('Hoàng Văn Nam')
+  it('fetchAllWorklistRows: gom mọi dòng khớp bộ lọc, mỗi lần 200 dòng (giới hạn của backend)', async () => {
+    const spy = vi.spyOn(api, 'request')
+    const { total } = await fetchWorklist({ ...BASE, tab: 'DONE' })
+    const rows = await fetchAllWorklistRows({ ...BASE, tab: 'DONE', page: 3, pageSize: 20 })
+    expect(rows).toHaveLength(total)
+    expect(rows.every(r => r.study.status !== 'SCHEDULED')).toBe(true)
+    const pageCalls = spy.mock.calls.map(([r]) => r).filter(r => r.path === '/studies' && r.query?.page_size === 200)
+    expect(pageCalls).toHaveLength(1)
+    expect(pageCalls[0].query).toMatchObject({ page: 1, tab: 'DONE' })
+  })
+
+  it('fetchAllWorklistRows: nhiều trang thì gọi lần lượt tới đủ tổng; dừng ở trần 5000 dòng', async () => {
+    const page = (n: number, total: number) => ({
+      page: n, page_size: 200, total,
+      items: Array.from({ length: Math.min(200, total - (n - 1) * 200) }, () => ({})),
+    })
+    const spy = vi.spyOn(api, 'request').mockImplementation(async req => page(Number(req.query?.page), 450) as never)
+    vi.spyOn(await import('@/shared/api/mappers'), 'toWorklistRow').mockImplementation(d => d as never)
+    expect(await fetchAllWorklistRows(BASE)).toHaveLength(450)
+    expect(spy.mock.calls.map(([r]) => r.query?.page)).toEqual([1, 2, 3])
+
+    spy.mockImplementation(async req => page(Number(req.query?.page), 1_000_000) as never)
+    expect(await fetchAllWorklistRows(BASE)).toHaveLength(MAX_LIST_ROWS)
+  })
+
+  it('fetchAllWorklistRows: trang rỗng thì dừng (tổng báo sai không làm lặp vô hạn)', async () => {
+    const spy = vi.spyOn(api, 'request').mockResolvedValue({ page: 1, page_size: 200, total: 999, items: [] } as never)
+    expect(await fetchAllWorklistRows(BASE)).toEqual([])
+    expect(spy).toHaveBeenCalledTimes(1)
   })
 
   it('xuất CSV bệnh nhân: lọc theo mã/họ tên, bỏ tham số rỗng', async () => {
