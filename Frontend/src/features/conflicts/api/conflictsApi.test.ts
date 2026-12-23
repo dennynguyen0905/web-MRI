@@ -179,11 +179,32 @@ describe('mock: POST /identity-conflicts/{id}/resolution khớp IdentityConflict
       .toBe('PENDING')
   })
 
-  it('giới tính ngoài M/F/O/U là 422', async () => {
+  it('giới tính ngoài M/F là 422 (kể cả O/U — chỉ Nam/Nữ, 2026-12-23)', async () => {
     await loginAs(client, 'ktv')
-    await expectApiError(
-      resolveReq(client, 3, { resolution: 'MANUAL_EDIT', manual_value: 'Nam' }),
-      422, 'IDENTITY_CONFLICT_VALUE_INVALID')
+    for (const value of ['Nam', 'O', 'U', 'o']) {
+      await expectApiError(
+        resolveReq(client, 3, { resolution: 'MANUAL_EDIT', manual_value: value }),
+        422, 'IDENTITY_CONFLICT_VALUE_INVALID')
+    }
+    expect(mockDbForTests.patients.find(p => p.id === 7)!.gender).toBe('M')
+    expect(mockDbForTests.conflicts.find(c => c.id === 3)!.resolution).toBe('PENDING')
+  })
+
+  it('TAKE_HIS khi bên HIS gửi giới tính O/U là 422, hồ sơ giữ nguyên', async () => {
+    await loginAs(client, 'ktv')
+    for (const his of ['O', 'U']) {
+      mockDbForTests.conflicts.find(c => c.id === 3)!.his_value = his
+      await expectApiError(resolveReq(client, 3, { resolution: 'TAKE_HIS' }), 422, 'IDENTITY_CONFLICT_VALUE_INVALID')
+    }
+    expect(mockDbForTests.patients.find(p => p.id === 7)!.gender).toBe('M')
+    // Không áp được giá trị HIS thì vẫn giữ RIS được.
+    expect((await resolveReq(client, 3, { resolution: 'KEEP_RIS' })).resolution).toBe('KEEP_RIS')
+  })
+
+  it('MANUAL_EDIT giới tính chữ thường m/f được chuẩn hóa thành M/F', async () => {
+    await loginAs(client, 'ktv')
+    await resolveReq(client, 3, { resolution: 'MANUAL_EDIT', manual_value: 'f' })
+    expect(mockDbForTests.patients.find(p => p.id === 7)!.gender).toBe('F')
   })
 
   it('xử lý lại một dòng đã xử lý là 409', async () => {

@@ -101,10 +101,8 @@ export function UpdateStudyModal({ open, onClose, row, user, onSaved }: {
     { key: 'dateOfBirth', label: 'Ngày sinh', target: 'patient', identityField: true, type: 'date' },
     {
       key: 'gender', label: 'Giới tính', target: 'patient', identityField: true, type: 'select',
-      options: [
-        { value: 'M', label: 'Nam' }, { value: 'F', label: 'Nữ' },
-        { value: 'O', label: 'Khác' }, { value: 'U', label: 'Không rõ' },
-      ],
+      // Chỉ Nam / Nữ (quyết định của nhóm, 2026-12-23); hồ sơ cũ mang giá trị khác vẫn hiện đúng nhãn.
+      options: [{ value: 'M', label: 'Nam' }, { value: 'F', label: 'Nữ' }],
       display: v => genderLabel(v as Gender),
     },
     { key: 'socialInsuranceNo', label: 'Mã BHXH', target: 'patient', identityField: true },
@@ -186,6 +184,16 @@ export function UpdateStudyModal({ open, onClose, row, user, onSaved }: {
     if (isInpatient && form.room !== initial.room && !form.bed) {
       setError('Đã đổi buồng nên phải chọn giường trong buồng mới.')
       toast.warning('Chưa lưu được', ['Đã đổi buồng nên phải chọn giường trong buồng mới.'])
+      return
+    }
+    // Trường bắt buộc của hồ sơ không được xóa trắng khi sửa (backend cũng chặn).
+    const blank = [
+      form.socialInsuranceNo !== initial.socialInsuranceNo && !form.socialInsuranceNo.trim() && 'Mã BHXH không được để trống.',
+      form.fullName !== initial.fullName && !form.fullName.trim() && 'Họ tên không được để trống.',
+    ].filter((m): m is string => Boolean(m))
+    if (blank.length > 0) {
+      setError(blank.join(' '))
+      toast.warning('Chưa lưu được', blank)
       return
     }
     setBusy(true)

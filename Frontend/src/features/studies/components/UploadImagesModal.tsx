@@ -92,7 +92,11 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<StudyImageUploadResult | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
-  const folderInput = useRef<HTMLInputElement>(null)
+  const folderInput = useRef<HTMLInputElement | null>(null)
+  const attachFolderInput = useCallback((el: HTMLInputElement | null) => {
+    folderInput.current = el
+    withDirectoryAttributes(el)
+  }, [])
   const abort = useRef<AbortController | null>(null)
 
   // Chỉ KTV/Admin được đặt `study_instance_uid` (`doc/06-rbac-matrix.md` mục 5) nên cũng chỉ hai
@@ -549,10 +553,10 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
           />
           {/*
             `webkitdirectory` là cách duy nhất hiện nay để chọn cả thư mục chuỗi ảnh; thuộc tính này
-            chưa vào chuẩn nên React không có kiểu sẵn — dùng `ref` + `useEffect` đặt tay ở dưới.
+            chưa vào chuẩn nên React không có kiểu sẵn — đặt tay qua callback ref `attachFolderInput`.
           */}
           <input
-            ref={folderInput}
+            ref={attachFolderInput}
             type="file"
             multiple
             className="hidden"
@@ -561,7 +565,6 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
               e.target.value = ''
             }}
           />
-          <DirectoryAttribute inputRef={folderInput} />
         </div>
 
         {busy && (
@@ -742,17 +745,15 @@ function Line({ label, value }: { label: string; value: string }) {
 }
 
 /**
- * Đặt `webkitdirectory`/`directory` bằng DOM: hai thuộc tính này chưa vào chuẩn HTML nên kiểu của
- * React không nhận, mà viết `{...{ webkitdirectory: '' }}` thì ESLint báo prop không hợp lệ.
+ * Callback ref cho ô chọn thư mục: đặt `webkitdirectory`/`directory` bằng DOM (chưa vào chuẩn HTML nên
+ * kiểu của React không nhận, còn `{...{ webkitdirectory: '' }}` thì ESLint báo prop không hợp lệ).
+ * Dùng callback ref thay cho `useEffect` chạy một lần: thuộc tính được gắn MỖI KHI phần tử được gắn vào
+ * DOM, kể cả khi React dựng lại thẻ `<input>` — nếu không, nút "Chọn cả thư mục" lặng lẽ thành chọn file lẻ.
  */
-function DirectoryAttribute({ inputRef }: { inputRef: React.RefObject<HTMLInputElement | null> }) {
-  useEffect(() => {
-    const el = inputRef.current
-    if (!el) return
-    el.setAttribute('webkitdirectory', '')
-    el.setAttribute('directory', '')
-  }, [inputRef])
-  return null
+function withDirectoryAttributes(el: HTMLInputElement | null): void {
+  if (!el) return
+  el.setAttribute('webkitdirectory', '')
+  el.setAttribute('directory', '')
 }
 
 /** Thông điệp lỗi theo mã backend trả về, nói đúng việc người dùng cần làm. */

@@ -622,11 +622,19 @@ function matchPath(pattern: string, path: string): Record<string, string> | null
   return params
 }
 
-function listStudies(query: Record<string, QueryValue>): PageDto<WorklistRowDto> {
+/**
+ * Các dòng worklist khớp bộ lọc — một nhánh code cho `GET /studies` và `GET /studies/status-counts`,
+ * khớp backend (`WorklistFilterSupport` + `StudyDaoImpl`). `ignoreTabStatus`: bỏ tab/trạng thái (ô đếm
+ * theo trạng thái).
+ */
+function filterWorklistRows(
+  query: Record<string, QueryValue>,
+  { ignoreTabStatus = false }: { ignoreTabStatus?: boolean } = {},
+): WorklistRowDto[] {
   // Không truyền `tab` nghĩa là lấy cả hai tab (dùng cho bảng "ca khác của cùng bệnh nhân").
-  const tab = query.tab as string | undefined
+  const tab = ignoreTabStatus ? undefined : (query.tab as string | undefined)
   const timeField = (query.time_field as string) ?? 'SCHEDULED'
-  const statuses = asArray(query.status) as StudyStatus[]
+  const statuses = ignoreTabStatus ? [] : (asArray(query.status) as StudyStatus[])
   const deptIds = asNumbers(query.department_id)
   const deviceIds = asNumbers(query.device_id)
   const branch = deptIds.length ? departmentBranch(deptIds) : null
@@ -666,6 +674,11 @@ function listStudies(query: Record<string, QueryValue>): PageDto<WorklistRowDto>
     }
     return true
   })
+  return rows
+}
+
+function listStudies(query: Record<string, QueryValue>): PageDto<WorklistRowDto> {
+  let rows = filterWorklistRows(query)
 
   const sort = (query.sort as string) ?? ''
   if (sort) {
@@ -999,9 +1012,20 @@ function rejectSuspectedDuplicatePhone(
   }
 }
 
+/** Khớp `rule.PatientIdentityRule`: hồ sơ chỉ ghi giới tính Nam (M) hoặc Nữ (F). */
+function requireAcceptedGender(gender: unknown) {
+  if (gender !== 'M' && gender !== 'F') {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Giới tính chỉ nhận Nam (M) hoặc Nữ (F).')
+  }
+}
+
 function createPatient(body: Record<string, unknown>) {
   requireWriteOrderRole()
-  requireFields(body, ['full_name', 'dob_precision', 'gender'])
+  requireFields(body, ['full_name', 'dob_precision', 'gender', 'social_insurance_no'])
+  if (!str(body.social_insurance_no)) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Request không hợp lệ.', [{ field: 'social_insurance_no', issue: 'bắt buộc' }])
+  }
+  requireAcceptedGender(body.gender)
   // `patient_code` là TÙY CHỌN: không gửi thì mock cấp mã theo thứ tự trong ngày, giống backend.
   const code = str(body.patient_code) ?? nextPatientCode()
 
@@ -1053,6 +1077,10 @@ function updatePatient(patientId: number, body: Record<string, unknown>) {
   if (!hasRole('TECHNICIAN') && identityFields.some(f => body[f] != null)) {
     throw new ApiError(403, 'FORBIDDEN', 'CLINICIAN không được sửa các trường định danh bệnh nhân (D24).')
   }
+  if (body.gender != null) requireAcceptedGender(body.gender)
+  if (body.social_insurance_no != null && !str(body.social_insurance_no)) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Mã BHXH là trường bắt buộc, không được để trống.')
+  }
   const bhxh = str(body.social_insurance_no)
   if (bhxh && patients.some(p => p.id !== patientId && p.social_insurance_no === bhxh)) {
     throw new ApiError(
@@ -1086,7 +1114,7 @@ function updatePatient(patientId: number, body: Record<string, unknown>) {
     patient.dob_precision = str(body.dob_precision) as 'DAY' | 'MONTH' | 'YEAR'
   }
   if ('gender' in body && str(body.gender)) patient.gender = str(body.gender) as 'M' | 'F' | 'O' | 'U'
-  if ('social_insurance_no' in body) patient.social_insurance_no = str(body.social_insurance_no)
+  if (body.social_insurance_no != null) patient.social_insurance_no = str(body.social_insurance_no) // null = giữ nguyên, như backend
   if ('phone' in body) patient.phone = str(body.phone)
   if ('address' in body) patient.address = str(body.address)
 
@@ -1790,9 +1818,10 @@ function applyConflictValue(conflict: IdentityConflictDto, newValue: string) {
     case 'address': patient.address = newValue; break
     case 'gender': {
       const upper = newValue.toUpperCase()
-      if (!['M', 'F', 'O', 'U'].includes(upper)) {
+      // Khớp backend: chỉ ghi Nam / Nữ vào hồ sơ (rule.PatientIdentityRule), kể cả giá trị lấy từ HIS.
+      if (!['M', 'F'].includes(upper)) {
         throw new ApiError(422, 'IDENTITY_CONFLICT_VALUE_INVALID',
-          `Giá trị giới tính '${newValue}' không hợp lệ (M/F/O/U).`)
+          `Giá trị giới tính '${newValue}' không hợp lệ (chỉ nhận M hoặc F).`)
       }
       patient.gender = upper as typeof patient.gender
       break
@@ -2507,9 +2536,11 @@ export function createMockClient(): HttpClient {
     if (method === 'GET' && path === '/studies') return listStudies(query)
 
     if (method === 'GET' && path === '/studies/status-counts') {
+      // Cùng bộ lọc với worklist, bỏ tab/trạng thái — khớp backend `StudyServiceImpl.getStatusCounts`.
+      const rows = filterWorklistRows(query, { ignoreTabStatus: true })
       const by: Record<string, number> = {}
-      for (const s of studies) by[s.status] = (by[s.status] ?? 0) + 1
-      const res: StatusCountsDto = { total: studies.length, by_status: by }
+      for (const r of rows) by[r.study.status] = (by[r.study.status] ?? 0) + 1
+      const res: StatusCountsDto = { total: rows.length, by_status: by }
       return res
     }
 

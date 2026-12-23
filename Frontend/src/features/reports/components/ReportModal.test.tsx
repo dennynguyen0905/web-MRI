@@ -269,9 +269,12 @@ describe('ReportModal: nhập, chốt và duyệt báo cáo', () => {
       data: { v: 1, type: 'AI_DRAFT_APPLY', mode: 'edit', studyInstanceUID: '1.2.826.0.1.3680043.8.498.10000004', fields },
     }))
 
-    // Bác sĩ từ chối ghi đè phần Kỹ thuật
-    send({ technique: 'Kỹ thuật do AI gợi ý', findings: 'Mô tả AI' })
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Kỹ thuật'))
+    // Bác sĩ từ chối ghi đè phần Kỹ thuật. Bộ nhận thông điệp gắn trong effect sau khi báo cáo tải xong;
+    // gửi lại tới khi nó trả lời (thông điệp gửi trước lúc đó bị bỏ qua, không gọi confirm).
+    await waitFor(() => {
+      send({ technique: 'Kỹ thuật do AI gợi ý', findings: 'Mô tả AI' })
+      expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Kỹ thuật'))
+    }, T)
     expect(technique().value).toMatch(/MRI sọ não/)
 
     // Đồng ý thì ghi vào form và đánh dấu có thay đổi chưa lưu

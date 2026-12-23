@@ -372,12 +372,15 @@ describe('mock: POST /patients tự cấp mã theo thứ tự trong ngày', () =
 
   it('không gửi patient_code vẫn tạo được, mã tăng dần trong ngày', async () => {
     await loginAs(client, 'ktv')
-    const body = { full_name: 'Nguyễn Văn Test', dob_precision: 'DAY', gender: 'M', phone: '0912345678' }
+    const body = {
+      full_name: 'Nguyễn Văn Test', dob_precision: 'DAY', gender: 'M', phone: '0912345678', social_insurance_no: 'BHXHTEST001',
+    }
     const first = await client.request<{ patient_code: string; phone: string }>({
       method: 'POST', path: '/patients', body,
     })
     const second = await client.request<{ patient_code: string }>({
-      method: 'POST', path: '/patients', body: { ...body, full_name: 'Trần Thị Test' },
+      method: 'POST', path: '/patients',
+      body: { ...body, full_name: 'Trần Thị Test', gender: 'F', social_insurance_no: 'BHXHTEST002' },
     })
 
     expect(first.patient_code).toBe(`${expectedPrefix()}001`)
@@ -387,18 +390,98 @@ describe('mock: POST /patients tự cấp mã theo thứ tự trong ngày', () =
 
   it('vẫn nhận patient_code gửi kèm (hồ sơ đã có mã từ HIS) và vẫn chặn trùng mã', async () => {
     await loginAs(client, 'ktv')
-    const body = { patient_code: 'BN9999001', full_name: 'Lê Văn Test', dob_precision: 'DAY', gender: 'M' }
+    const body = {
+      patient_code: 'BN9999001', full_name: 'Lê Văn Test', dob_precision: 'DAY', gender: 'M', social_insurance_no: 'BHXHTEST003',
+    }
     const created = await client.request<{ patient_code: string }>({ method: 'POST', path: '/patients', body })
     expect(created.patient_code).toBe('BN9999001')
+    // Khác BHXH để chắc chắn lỗi là do trùng mã bệnh nhân, không phải trùng BHXH.
     await expectApiError(
-      client.request({ method: 'POST', path: '/patients', body }), 409, 'PATIENT_DUPLICATE_CODE')
+      client.request({ method: 'POST', path: '/patients', body: { ...body, social_insurance_no: 'BHXHTEST004' } }),
+      409, 'PATIENT_DUPLICATE_CODE')
   })
 
   it('thiếu họ tên vẫn là 400 VALIDATION_ERROR', async () => {
     await loginAs(client, 'ktv')
     await expectApiError(
-      client.request({ method: 'POST', path: '/patients', body: { dob_precision: 'DAY', gender: 'M' } }),
+      client.request({
+        method: 'POST', path: '/patients', body: { dob_precision: 'DAY', gender: 'M', social_insurance_no: 'BHXHTEST005' },
+      }),
       400, 'VALIDATION_ERROR')
+  })
+})
+
+/**
+ * Luật hồ sơ bệnh nhân (quyết định của nhóm, 2026-12-23), khớp `rule.PatientIdentityRule` backend:
+ * giới tính chỉ Nam (M) / Nữ (F); Mã BHXH bắt buộc khi tạo và không được xóa trắng khi sửa.
+ */
+describe('mock: POST/PATCH /patients — giới tính chỉ M/F, Mã BHXH bắt buộc', () => {
+  let client: Client
+  const valid = (over: Record<string, unknown> = {}) => ({
+    full_name: 'Phạm Văn Luật', dob_precision: 'DAY', date_of_birth: '1985-05-05', gender: 'M',
+    social_insurance_no: 'BHXHRULE001', ...over,
+  })
+
+  beforeEach(async () => {
+    resetMockState()
+    client = createMockClient()
+    await loginAs(client, 'ktv')
+  })
+
+  it.each(['O', 'U', 'X', ''])('POST giới tính %j thì 400 VALIDATION_ERROR, không tạo hồ sơ', async gender => {
+    const before = await client.request<{ total: number }>({ method: 'GET', path: '/patients', query: {} })
+    await expectApiError(
+      client.request({ method: 'POST', path: '/patients', body: valid({ gender }) }), 400, 'VALIDATION_ERROR')
+    const after = await client.request<{ total: number }>({ method: 'GET', path: '/patients', query: {} })
+    expect(after.total).toBe(before.total)
+  })
+
+  it('POST giới tính O báo đúng thông điệp chỉ nhận Nam/Nữ', async () => {
+    await expect(client.request({ method: 'POST', path: '/patients', body: valid({ gender: 'O' }) }))
+      .rejects.toMatchObject({ status: 400, message: 'Giới tính chỉ nhận Nam (M) hoặc Nữ (F).' })
+  })
+
+  it('POST giới tính M và F đều tạo được', async () => {
+    const m = await client.request<{ gender: string }>({ method: 'POST', path: '/patients', body: valid() })
+    const f = await client.request<{ gender: string }>({
+      method: 'POST', path: '/patients', body: valid({ full_name: 'Phạm Thị Luật', gender: 'F', social_insurance_no: 'BHXHRULE002' }),
+    })
+    expect([m.gender, f.gender]).toEqual(['M', 'F'])
+  })
+
+  it.each([
+    ['thiếu hẳn', undefined],
+    ['null', null],
+    ['chuỗi rỗng', ''],
+    ['toàn khoảng trắng', '   '],
+  ])('POST Mã BHXH %s thì 400 VALIDATION_ERROR', async (_label, value) => {
+    const body: Record<string, unknown> = valid({ social_insurance_no: value })
+    if (value === undefined) delete body.social_insurance_no
+    const err = await client.request({ method: 'POST', path: '/patients', body }).catch(e => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect(err).toMatchObject({ status: 400, code: 'VALIDATION_ERROR' })
+    expect((err as ApiError).details.map(d => d.field)).toContain('social_insurance_no')
+  })
+
+  it('PATCH giới tính O/U thì 400; đổi giữa M và F thì được', async () => {
+    const p = await client.request<{ id: number }>({ method: 'POST', path: '/patients', body: valid() })
+    for (const gender of ['O', 'U']) {
+      await expectApiError(
+        client.request({ method: 'PATCH', path: `/patients/${p.id}`, body: { gender } }), 400, 'VALIDATION_ERROR')
+    }
+    const ok = await client.request<{ gender: string }>({ method: 'PATCH', path: `/patients/${p.id}`, body: { gender: 'F' } })
+    expect(ok.gender).toBe('F')
+  })
+
+  it('PATCH xóa trắng Mã BHXH thì 400 và hồ sơ giữ nguyên mã cũ', async () => {
+    const p = await client.request<{ id: number }>({ method: 'POST', path: '/patients', body: valid() })
+    for (const blank of ['', '   ']) {
+      await expectApiError(
+        client.request({ method: 'PATCH', path: `/patients/${p.id}`, body: { social_insurance_no: blank } }),
+        400, 'VALIDATION_ERROR')
+    }
+    const again = await client.request<{ social_insurance_no: string }>({ method: 'GET', path: `/patients/${p.id}` })
+    expect(again.social_insurance_no).toBe('BHXHRULE001')
   })
 })
 
@@ -409,10 +492,13 @@ describe('mock: POST /patients tự cấp mã theo thứ tự trong ngày', () =
  */
 describe('mock: trùng số điện thoại khớp backend', () => {
   let client: Client
+  let bhxhSeq = 0
 
   const person = (over: Record<string, unknown> = {}) => ({
     full_name: 'Nguyễn Văn Trùng', date_of_birth: '1980-01-01', dob_precision: 'DAY', gender: 'M',
-    phone: '0912 345 678', ...over,
+    phone: '0912 345 678',
+    // Mã BHXH bắt buộc (2026-12-23); mỗi hồ sơ một mã riêng để không vướng 409 trùng BHXH.
+    social_insurance_no: `BHXHDUP${String(++bhxhSeq).padStart(3, '0')}`, ...over,
   })
 
   beforeEach(async () => {

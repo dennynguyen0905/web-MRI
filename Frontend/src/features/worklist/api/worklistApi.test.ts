@@ -3,10 +3,10 @@ import { login } from '@/features/auth/api/authApi'
 import { api } from '@/shared/api/client'
 import { resetMockState } from '@/shared/api/mock/mockClient'
 import { DEMO_PASSWORD } from '@/shared/api/mock/seed'
-import { downloadPatientsCsv, downloadStudiesCsv, logListExportEvent } from './exportApi'
+import { downloadPatientsCsv, logListExportEvent } from './exportApi'
 import {
-  fetchBeds, fetchDepartments, fetchDevices, fetchRooms, fetchServiceItems, fetchStatusCounts, fetchStudy, fetchWorklist,
-  toWorklistQuery, type WorklistFilters,
+  MAX_LIST_ROWS, fetchAllWorklistRows, fetchBeds, fetchDepartments, fetchDevices, fetchRooms, fetchServiceItems,
+  fetchStatusCounts, fetchStudy, fetchWorklist, toWorklistQuery, type WorklistFilters,
 } from './worklistApi'
 
 const BASE: WorklistFilters = {
@@ -38,9 +38,21 @@ describe('toWorklistQuery', () => {
       visit_code: 'LS', order_code: 'PH', sort: 'status,asc',
     })
   })
+
 })
 
 describe('worklistApi + exportApi (qua mock server)', () => {
+  it('ô đếm trạng thái của mock áp cùng bộ lọc với worklist, bỏ tab/trạng thái', async () => {
+    const all = await api.request<{ total: number }>({ method: 'GET', path: '/studies/status-counts' })
+    const mr = await api.request<{ total: number }>({
+      method: 'GET', path: '/studies/status-counts', query: { modality: 'MR', tab: 'PENDING' },
+    })
+    expect(mr.total).toBe((await fetchWorklist({ ...BASE, pageSize: 200, modality: 'MR' })).total)
+    expect(mr.total).toBeLessThan(all.total)
+  })
+
+
+
   beforeEach(async () => {
     resetMockState()
     await login('bslamsang', DEMO_PASSWORD)
@@ -71,13 +83,35 @@ describe('worklistApi + exportApi (qua mock server)', () => {
     expect(beds.every(b => b.roomId === noi[0].id && b.code.startsWith(`${noi[0].code}.`))).toBe(true)
   })
 
-  it('xuất CSV ca chụp luôn lấy trang 1 với tối đa 5000 dòng', async () => {
-    const spy = vi.spyOn(api, 'requestBlob')
-    const { blob, filename } = await downloadStudiesCsv({ ...BASE, tab: 'PENDING', page: 3, pageSize: 20 })
-    expect(filename).toMatch(/\.csv$/)
-    expect(spy.mock.calls[0][0].query).toMatchObject({ tab: 'PENDING', page: 1, page_size: 5000 })
-    const text = await blobText(blob)
-    expect(text).toContain('Hoàng Văn Nam')
+  it('fetchAllWorklistRows: gom mọi dòng khớp bộ lọc, mỗi lần 200 dòng (giới hạn của backend)', async () => {
+    const spy = vi.spyOn(api, 'request')
+    const { total } = await fetchWorklist({ ...BASE, tab: 'DONE' })
+    const rows = await fetchAllWorklistRows({ ...BASE, tab: 'DONE', page: 3, pageSize: 20 })
+    expect(rows).toHaveLength(total)
+    expect(rows.every(r => r.study.status !== 'SCHEDULED')).toBe(true)
+    const pageCalls = spy.mock.calls.map(([r]) => r).filter(r => r.path === '/studies' && r.query?.page_size === 200)
+    expect(pageCalls).toHaveLength(1)
+    expect(pageCalls[0].query).toMatchObject({ page: 1, tab: 'DONE' })
+  })
+
+  it('fetchAllWorklistRows: nhiều trang thì gọi lần lượt tới đủ tổng; dừng ở trần 5000 dòng', async () => {
+    const page = (n: number, total: number) => ({
+      page: n, page_size: 200, total,
+      items: Array.from({ length: Math.min(200, total - (n - 1) * 200) }, () => ({})),
+    })
+    const spy = vi.spyOn(api, 'request').mockImplementation(async req => page(Number(req.query?.page), 450) as never)
+    vi.spyOn(await import('@/shared/api/mappers'), 'toWorklistRow').mockImplementation(d => d as never)
+    expect(await fetchAllWorklistRows(BASE)).toHaveLength(450)
+    expect(spy.mock.calls.map(([r]) => r.query?.page)).toEqual([1, 2, 3])
+
+    spy.mockImplementation(async req => page(Number(req.query?.page), 1_000_000) as never)
+    expect(await fetchAllWorklistRows(BASE)).toHaveLength(MAX_LIST_ROWS)
+  })
+
+  it('fetchAllWorklistRows: trang rỗng thì dừng (tổng báo sai không làm lặp vô hạn)', async () => {
+    const spy = vi.spyOn(api, 'request').mockResolvedValue({ page: 1, page_size: 200, total: 999, items: [] } as never)
+    expect(await fetchAllWorklistRows(BASE)).toEqual([])
+    expect(spy).toHaveBeenCalledTimes(1)
   })
 
   it('xuất CSV bệnh nhân: lọc theo mã/họ tên, bỏ tham số rỗng', async () => {

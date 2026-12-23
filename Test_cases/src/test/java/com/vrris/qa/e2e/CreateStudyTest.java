@@ -240,8 +240,22 @@ class CreateStudyTest extends BaseE2ETest {
         assertTrue(Worklist.selectRowWithStatus(page, "Chờ thực hiện"));
         Locator dlg = openAddForSelectedPatient();
         fillOrder(dlg);
+        Locator create = dlg.getByRole(AriaRole.BUTTON,
+                new Locator.GetByRoleOptions().setName("Tạo mới").setExact(true));
+
+        // Ho so cu chua co Ma BHXH (bat buoc tu 2026-12-23) thi bi chan tao ca, cho toi khi KTV bo sung.
+        create.click();
+        assertThat(toast()).containsText("Mã BHXH (hồ sơ chưa có");
+        assertThat(dlg).isVisible();
+
         dlg.getByRole(AriaRole.BUTTON,
-                new Locator.GetByRoleOptions().setName("Tạo mới").setExact(true)).click();
+                new Locator.GetByRoleOptions().setName("Sửa thông tin bệnh nhân")).click();
+        dlg.getByLabel("Mã BHXH").fill("HT4019900000004");
+        dlg.getByRole(AriaRole.BUTTON,
+                new Locator.GetByRoleOptions().setName("Lưu thông tin bệnh nhân")).click();
+        assertThat(page.getByTestId("toast").filter(
+                new Locator.FilterOptions().setHasText("Đã lưu thông tin bệnh nhân"))).isVisible();
+        create.click();
 
         assertThat(page.getByTestId("toast").filter(
                 new Locator.FilterOptions().setHasText("Đã tạo chỉ định và ca chụp"))).isVisible();
@@ -349,7 +363,7 @@ class CreateStudyTest extends BaseE2ETest {
         }
 
         @Test
-        @DisplayName("chi can ho ten + dien thoai + gioi tinh: he thong cap ma theo thu tu trong ngay")
+        @DisplayName("ho ten + gioi tinh (Nam/Nu) + ma BHXH la du: he thong cap ma theo thu tu trong ngay")
         void onlyNamePhoneGenderNeeded() {
             Worklist.login(page, Accounts.CLINICIAN.username());
             Locator dlg = openAddFromTopBar();
@@ -357,6 +371,7 @@ class CreateStudyTest extends BaseE2ETest {
             dlg.getByLabel("Họ tên *").fill("Nguyễn Văn Kiểm Thử");
             dlg.getByLabel("Điện thoại").fill("0901234567");
             dlg.getByLabel("Giới tính").selectOption(new SelectOption().setLabel("Nam"));
+            dlg.getByLabel("Mã BHXH").fill("HT4019900000003");
             fillOrder(dlg);
             dlg.getByRole(AriaRole.BUTTON,
                     new Locator.GetByRoleOptions().setName("Tạo mới").setExact(true)).click();

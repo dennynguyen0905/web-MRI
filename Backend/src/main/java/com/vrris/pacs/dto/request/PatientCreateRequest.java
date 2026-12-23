@@ -12,6 +12,8 @@ import java.time.LocalDate;
  *
  * {@code patientCode} là TÙY CHỌN: để trống thì service tự cấp mã theo thứ tự bệnh nhân trong ngày
  * ({@code rule.PatientCodeGenerator}). Chỉ gửi mã khi cần nhập lại hồ sơ đã có mã sẵn từ HIS.
+ *
+ * Giới tính chỉ nhận M/F và mã BHXH bắt buộc ({@code rule.PatientIdentityRule}).
  */
 public record PatientCreateRequest(
         String patientCode,
@@ -19,7 +21,7 @@ public record PatientCreateRequest(
         LocalDate dateOfBirth,
         @NotNull DobPrecision dobPrecision,
         @NotNull Gender gender,
-        String socialInsuranceNo,
+        @NotBlank String socialInsuranceNo,
         String phone,
         String address
 ) {

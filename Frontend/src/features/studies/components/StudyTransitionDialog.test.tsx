@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchStudy } from '@/features/worklist/api/worklistApi'
 import { api } from '@/shared/api/client'
+import { ApiError } from '@/shared/api/http'
 import { mockDbForTests, resetMockState } from '@/shared/api/mock/mockClient'
 import { DEMO_PASSWORD } from '@/shared/api/mock/seed'
 import { TRANSITIONS, type Transition } from '@/shared/lib/stateMachine'
@@ -108,22 +109,25 @@ describe('StudyTransitionDialog', () => {
   it('T10 bắt buộc lý do: nút khóa khi trống, chạm rồi bỏ trống thì báo lỗi; nhập lý do rồi hủy ca thành công', async () => {
     const t10 = byCode('T10')
     const { onDone, onClose } = await renderDialog(scheduled, t10)
-    const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
-    expect(textarea.placeholder).toMatch(/bệnh nhân đã xuất viện/)
+    // Luôn tìm lại phần tử ngay trước khi dùng: hộp thoại có thể vẽ lại muộn (máy tải nặng) và thay phần tử
+    // cũ; chỉ xét trong hộp thoại vì thông báo nổi (toast) của phần khác cũng có thể mang role alert.
+    const dlg = () => within(screen.getByRole('dialog'))
+    const textarea = () => dlg().getByRole('textbox') as HTMLTextAreaElement
+    expect(textarea().placeholder).toMatch(/bệnh nhân đã xuất viện/)
     expect(confirmButton(t10).disabled).toBe(true)
     expect(confirmButton(t10).title).toBe('Thao tác này bắt buộc nhập lý do')
-    expect(screen.queryByRole('alert')).toBeNull()
+    expect(dlg().queryByRole('alert')).toBeNull()
     expect(screen.getByText(/Lý do được ghi vào lịch sử trạng thái/)).toBeTruthy()
 
-    fireEvent.blur(textarea)
-    expect(screen.getByRole('alert').textContent).toBe('Thao tác này bắt buộc nhập lý do.')
-    expect(textarea.getAttribute('aria-invalid')).toBe('true')
+    fireEvent.blur(textarea())
+    expect((await dlg().findByRole('alert')).textContent).toBe('Thao tác này bắt buộc nhập lý do.')
+    expect(textarea().getAttribute('aria-invalid')).toBe('true')
 
-    fireEvent.change(textarea, { target: { value: '   ' } })
+    fireEvent.change(textarea(), { target: { value: '   ' } })
     expect(confirmButton(t10).disabled).toBe(true)
 
-    fireEvent.change(textarea, { target: { value: '  Bệnh nhân đổi chỉ định  ' } })
-    expect(screen.queryByRole('alert')).toBeNull()
+    fireEvent.change(textarea(), { target: { value: '  Bệnh nhân đổi chỉ định  ' } })
+    expect(dlg().queryByRole('alert')).toBeNull()
     fireEvent.click(confirmButton(t10))
     expect(await screen.findByText('Hủy ca: thành công', {}, { timeout: 3000 })).toBeTruthy()
     expect(screen.getByText(/Trạng thái mới: Đã hủy/)).toBeTruthy()
@@ -169,10 +173,19 @@ describe('StudyTransitionDialog', () => {
 
   it('đang gửi thì nút đổi chữ và bị khóa', async () => {
     await renderDialog(scheduled, byCode('T2'))
+    // Giữ lời gọi chuyển trạng thái ở trạng thái chờ tới khi test cho phép — không phụ thuộc tốc độ máy.
+    let fail!: (err: Error) => void
+    const pending = new Promise<never>((_, reject) => { fail = reject })
+    const request = api.request.bind(api)
+    vi.spyOn(api, 'request').mockImplementation(req =>
+      req.method === 'POST' && req.path.endsWith('/transitions') ? pending : request(req))
+
     fireEvent.click(confirmButton(byCode('T2')))
     const busyBtn = await screen.findByRole('button', { name: 'Đang gửi…' })
     expect((busyBtn as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Hủy bỏ' }) as HTMLButtonElement).disabled).toBe(true)
+
+    fail(new ApiError(409, 'INVALID_TRANSITION', 'Ca đã đổi trạng thái'))
     await screen.findByText(/không thực hiện được/, {}, { timeout: 3000 })
   })
 

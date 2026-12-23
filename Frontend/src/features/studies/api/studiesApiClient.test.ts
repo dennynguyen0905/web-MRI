@@ -40,21 +40,32 @@ describe('studiesApi: bệnh nhân', () => {
   it('createPatient không gửi patient_code thì backend tự cấp mã; ánh xạ đủ trường sang camelCase', async () => {
     const p = await createPatient({
       fullName: 'Trần Thị Thử', dateOfBirth: '1990-02-03', dobPrecision: 'DAY', gender: 'F',
-      socialInsuranceNo: null, phone: '0911000111', address: 'Hà Nội',
+      socialInsuranceNo: 'BHXHCLIENT01', phone: '0911000111', address: 'Hà Nội',
     })
     expect(p.id).toBeGreaterThan(0)
     expect(p.patientCode).toMatch(/^BN/)
     expect(p.fullName).toBe('Trần Thị Thử')
     expect(p.gender).toBe('F')
+    expect(p.socialInsuranceNo).toBe('BHXHCLIENT01')
     expect(p.phone).toBe('0911000111')
   })
 
   it('createPatient gửi kèm patient_code thì giữ nguyên mã đó', async () => {
     const p = await createPatient({
       patientCode: 'BNTEST0001', fullName: 'Lê Văn Mã', dateOfBirth: '1970', dobPrecision: 'YEAR', gender: 'M',
-      socialInsuranceNo: null, phone: null, address: null,
+      socialInsuranceNo: 'BHXHCLIENT02', phone: null, address: null,
     })
     expect(p.patientCode).toBe('BNTEST0001')
+  })
+
+  it('createPatient thiếu Mã BHXH hoặc giới tính ngoài Nam/Nữ thì ném ApiError 400', async () => {
+    const base = {
+      fullName: 'Đỗ Văn Thiếu', dateOfBirth: '1980-01-01', dobPrecision: 'DAY' as const, gender: 'M' as const,
+      socialInsuranceNo: 'BHXHCLIENT03', phone: null, address: null,
+    }
+    await expect(createPatient({ ...base, socialInsuranceNo: '' })).rejects.toMatchObject({ status: 400, code: 'VALIDATION_ERROR' })
+    await expect(createPatient({ ...base, gender: 'O' })).rejects.toMatchObject({ status: 400, code: 'VALIDATION_ERROR' })
+    await expect(createPatient({ ...base, gender: 'U' })).rejects.toMatchObject({ status: 400, code: 'VALIDATION_ERROR' })
   })
 
   it('updatePatient đổi số điện thoại, fetchPatient đọc lại đúng giá trị', async () => {

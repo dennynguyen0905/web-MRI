@@ -242,7 +242,7 @@ class RbacIntegrationTest extends AbstractIntegrationTest {
     void rbac03_radiologist_tao_benh_nhan_tra_403() throws Exception {
         PatientCreateRequest req = new PatientCreateRequest(
                 "BN_NEW_RAD", "Nguyen Benh Nhan", LocalDate.of(1990, 1, 1),
-                DobPrecision.DAY, Gender.M, null, null, null
+                DobPrecision.DAY, Gender.M, "BHXHRAD0001", null, null
         );
 
         mockMvc.perform(post("/patients")
@@ -292,6 +292,7 @@ class RbacIntegrationTest extends AbstractIntegrationTest {
         patient.put("full_name", "Benh Nhan Test RBAC");
         patient.put("dob_precision", "DAY");
         patient.put("gender", "M");
+        patient.put("social_insurance_no", "BHXHADMIN001");
         mockMvc.perform(post("/patients")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)

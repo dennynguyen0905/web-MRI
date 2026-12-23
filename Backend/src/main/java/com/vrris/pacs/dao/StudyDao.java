@@ -52,11 +52,25 @@ public interface StudyDao extends BaseDao<Study, Long> {
      * hoặc giờ chỉ định trên phiếu chỉ định.
      *
      * Lọc theo khoa khớp cả khoa chỉ định của phiếu VÀ khoa của máy thực hiện, nếu ca có máy.
+     *
+     * orderingDepartmentIds, rooms, beds là điều kiện "vị trí" của cây khoa lâm sàng: gộp bằng OR thành
+     * một điều kiện — khớp khi khoa chỉ định của phiếu, buồng hoặc giường ghi trên phiếu nằm trong danh
+     * sách tương ứng. Cả ba null hoặc rỗng thì không lọc vị trí.
      */
     record FilterCriteria(Set<Long> departmentIds, List<Long> deviceIds, Modality modality,
                           PatientClass patientClass, String patientCode, String fullName, String visitCode,
                           String orderCode, WorklistTimeField timeField, LocalDateTime dateFrom,
-                          LocalDateTime dateTo) {
+                          LocalDateTime dateTo, List<Long> orderingDepartmentIds, List<String> rooms,
+                          List<String> beds) {
+
+        /** Điều kiện không lọc theo vị trí. */
+        public FilterCriteria(Set<Long> departmentIds, List<Long> deviceIds, Modality modality,
+                              PatientClass patientClass, String patientCode, String fullName, String visitCode,
+                              String orderCode, WorklistTimeField timeField, LocalDateTime dateFrom,
+                              LocalDateTime dateTo) {
+            this(departmentIds, deviceIds, modality, patientClass, patientCode, fullName, visitCode, orderCode,
+                    timeField, dateFrom, dateTo, null, null, null);
+        }
     }
 
     /**
@@ -73,7 +87,17 @@ public interface StudyDao extends BaseDao<Study, Long> {
                           String sortField, boolean ascending) {
     }
 
+    /** Vị trí của một ca chụp, lấy từ phiếu chỉ định — dùng để đếm số ca ở từng nút cây khoa lâm sàng. */
+    record StudyLocationRow(Long patientId, Long orderingDepartmentId, String room, String bed) {
+    }
+
     record SearchResult(List<Study> items, long total) {
     }
 
+
+    /**
+     * Vị trí (bệnh nhân, khoa chỉ định, buồng, giường ghi trên phiếu) của MỌI ca khớp điều kiện, một dòng
+     * một ca, không phân trang và bỏ qua sắp xếp. statuses theo cùng quy ước với search().
+     */
+    List<StudyLocationRow> findLocations(SearchCriteria criteria);
 }

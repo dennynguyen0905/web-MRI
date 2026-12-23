@@ -52,8 +52,28 @@ const phoneAlert = () => waitFor(() => {
 }, { timeout: 3000 })
 
 const createButton = () => screen.getByRole('button', { name: /^(Tạo mới|Đang tạo…)$/ }) as HTMLButtonElement
-const change = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+/**
+ * Ô theo nhãn. `Field` bọc ô trong `<label>` nên khi ô bị tô đỏ, chữ lỗi ("bắt buộc"…) dính vào nhãn —
+ * khớp theo tiền tố nhãn để vẫn tìm được ô sau khi đã bấm "Tạo mới" một lần.
+ */
+const escapeRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const byLabel = (label: string) => screen.getByLabelText(new RegExp(`^${escapeRe(label)}`))
+const change = (label: string, value: string) => fireEvent.change(byLabel(label), { target: { value } })
 const pickService = () => change('Dịch vụ chụp *', '1')
+/** Chữ lỗi hiện dưới ô (nằm trong cùng `<label>` của `Field`). */
+const fieldError = (label: string) => byLabel(label).closest('label')!.lastElementChild!.textContent
+
+let bhxhSeq = 0
+/** Khai báo đủ phần bắt buộc của bệnh nhân mới (Họ tên, Giới tính, Mã BHXH — mỗi lần một mã khác nhau). */
+function fillNewPatient(fullName: string, gender: 'M' | 'F' = 'M') {
+  change('Họ tên *', fullName)
+  change('Giới tính *', gender)
+  change('Mã BHXH *', `BHXH-TEST-${String(++bhxhSeq).padStart(4, '0')}`)
+}
+
+/** Request đã gửi lên mock (qua `spy` của `api.request`) có khớp method + path không. */
+const sent = (spy: { mock: { calls: [HttpRequest, ...unknown[]][] } }, method: string, path: string) =>
+  spy.mock.calls.some(([r]) => r.method === method && r.path === path)
 
 function failRequest(match: (req: HttpRequest) => boolean, error: unknown) {
   const original = api.request.bind(api)
@@ -92,15 +112,119 @@ describe('AddStudyModal', () => {
     fireEvent.click(createButton())
     expect(await screen.findByText('Chưa hoàn thành được chỉ định')).toBeTruthy()
     expect(screen.getByText('• Các trường bắt buộc sau còn trống:')).toBeTruthy()
+    expect(screen.getByText('• Họ tên')).toBeTruthy()
+    expect(screen.getByText('• Giới tính')).toBeTruthy()
+    expect(screen.getByText('• Mã BHXH')).toBeTruthy()
     expect(screen.getByText('• Dịch vụ chụp')).toBeTruthy()
-    expect(screen.getByText('bắt buộc')).toBeTruthy()
+    for (const label of ['Họ tên *', 'Giới tính *', 'Mã BHXH *', 'Dịch vụ chụp *']) {
+      expect(fieldError(label)).toBe('bắt buộc')
+    }
     expect(onCreated).not.toHaveBeenCalled()
     expect(mockDbForTests.patients.length).toBe(before)
   })
 
+  it('ô Giới tính bắt đầu trống, chỉ có Nam / Nữ; Mã BHXH có dấu bắt buộc', async () => {
+    await renderModal('bslamsang')
+    const gender = byLabel('Giới tính *') as HTMLSelectElement
+    expect(gender.value).toBe('')
+    expect(gender.options[0].textContent).toBe('Chọn giới tính')
+    expect([...gender.options].filter(o => o.value !== '').map(o => [o.value, o.textContent])).toEqual([['M', 'Nam'], ['F', 'Nữ']])
+    expect(byLabel('Mã BHXH *')).toBeTruthy()
+  })
+
+  it('bệnh nhân mới thiếu Giới tính và Mã BHXH (chỉ khoảng trắng): không gửi API, liệt kê và tô đỏ đúng hai ô', async () => {
+    const { onCreated } = await renderModal('bslamsang')
+    change('Họ tên *', 'Bệnh Nhân Thiếu')
+    change('Mã BHXH *', '   ')
+    pickService()
+    const before = mockDbForTests.patients.length
+    const spy = vi.spyOn(api, 'request')
+    fireEvent.click(createButton())
+    expect(await screen.findByText('Chưa hoàn thành được chỉ định')).toBeTruthy()
+    expect(screen.getByText('• Giới tính')).toBeTruthy()
+    expect(screen.getByText('• Mã BHXH')).toBeTruthy()
+    expect(screen.queryByText('• Họ tên')).toBeNull()
+    expect(screen.queryByText('• Dịch vụ chụp')).toBeNull()
+    expect(fieldError('Giới tính *')).toBe('bắt buộc')
+    expect(fieldError('Mã BHXH *')).toBe('bắt buộc')
+    expect(sent(spy, 'POST', '/patients')).toBe(false)
+    expect(sent(spy, 'POST', '/imaging-orders')).toBe(false)
+    expect(mockDbForTests.patients.length).toBe(before)
+    expect(onCreated).not.toHaveBeenCalled()
+  })
+
+  it('bệnh nhân mới chỉ thiếu Mã BHXH (đã chọn giới tính): vẫn chặn, chỉ liệt kê Mã BHXH', async () => {
+    const { onCreated } = await renderModal('bslamsang')
+    change('Họ tên *', 'Bệnh Nhân Thiếu BHXH')
+    change('Giới tính *', 'F')
+    pickService()
+    const spy = vi.spyOn(api, 'request')
+    fireEvent.click(createButton())
+    expect(await screen.findByText('• Mã BHXH')).toBeTruthy()
+    expect(screen.queryByText('• Giới tính')).toBeNull()
+    expect(sent(spy, 'POST', '/patients')).toBe(false)
+    expect(onCreated).not.toHaveBeenCalled()
+  })
+
+  it('hồ sơ đã có nhưng chưa có Mã BHXH: không tạo chỉ định, nhắc bổ sung; KTV bổ sung qua "Sửa thông tin bệnh nhân" rồi tạo được', async () => {
+    const patient = await loadPatient(4)   // seed: bệnh nhân 4 chưa có Mã BHXH
+    expect(patient.socialInsuranceNo ?? '').toBe('')
+    const { onCreated } = await renderModal('ktv', { patient })
+    pickService()
+    const spy = vi.spyOn(api, 'request')
+    fireEvent.click(createButton())
+    expect(await screen.findByText('• Mã BHXH (hồ sơ chưa có — bổ sung qua "Sửa thông tin bệnh nhân")')).toBeTruthy()
+    expect(sent(spy, 'POST', '/imaging-orders')).toBe(false)
+    expect(onCreated).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: /Sửa thông tin bệnh nhân/ }))
+    change('Mã BHXH *', 'BHXH-BO-SUNG-01')
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thông tin bệnh nhân' }))
+    expect(await screen.findByText('Đã lưu thông tin bệnh nhân', {}, { timeout: 3000 })).toBeTruthy()
+    expect(mockDbForTests.patients.find(p => p.id === 4)!.social_insurance_no).toBe('BHXH-BO-SUNG-01')
+
+    fireEvent.click(createButton())
+    expect(await screen.findByText('Đã tạo chỉ định và ca chụp', {}, { timeout: 3000 })).toBeTruthy()
+    expect(onCreated).toHaveBeenCalledTimes(1)
+  })
+
+  it('lưu hồ sơ khi xóa trắng Mã BHXH thì chặn, tô đỏ ô, không gửi PATCH', async () => {
+    const patient = await loadPatient(2)
+    await renderModal('ktv', { patient })
+    fireEvent.click(screen.getByRole('button', { name: /Sửa thông tin bệnh nhân/ }))
+    const spy = vi.spyOn(api, 'request')
+    change('Mã BHXH *', '  ')
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thông tin bệnh nhân' }))
+    expect(await screen.findByText('Chưa lưu được hồ sơ bệnh nhân')).toBeTruthy()
+    expect(screen.getByText(/Mã BHXH không được để trống\./)).toBeTruthy()
+    expect(fieldError('Mã BHXH *')).toBe('bắt buộc')
+    expect(spy.mock.calls.some(([r]) => r.method === 'PATCH')).toBe(false)
+    expect(mockDbForTests.patients.find(p => p.id === 2)!.social_insurance_no).toBe(patient.socialInsuranceNo)
+  })
+
+  it('hồ sơ cũ mang giới tính "Khác": lưu sửa hồ sơ bị chặn cho tới khi chọn Nam/Nữ', async () => {
+    mockDbForTests.patients.find(p => p.id === 2)!.gender = 'O'
+    const patient = await loadPatient(2)
+    await renderModal('ktv', { patient })
+    fireEvent.click(screen.getByRole('button', { name: /Sửa thông tin bệnh nhân/ }))
+    const spy = vi.spyOn(api, 'request')
+    change('Địa chỉ', 'Địa chỉ mới')
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thông tin bệnh nhân' }))
+    expect(await screen.findByText(/Giới tính chỉ chọn Nam hoặc Nữ\./)).toBeTruthy()
+    expect(fieldError('Giới tính *')).toBe('bắt buộc')
+    expect(spy.mock.calls.some(([r]) => r.method === 'PATCH')).toBe(false)
+
+    change('Giới tính *', 'F')
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thông tin bệnh nhân' }))
+    expect(await screen.findByText('Đã lưu thông tin bệnh nhân', {}, { timeout: 3000 })).toBeTruthy()
+    const saved = mockDbForTests.patients.find(p => p.id === 2)!
+    expect(saved.gender).toBe('F')
+    expect(saved.address).toBe('Địa chỉ mới')
+  })
+
   it('lịch hẹn ở quá khứ thì báo lỗi, không tạo', async () => {
     await renderModal('bslamsang')
-    change('Họ tên *', 'Bệnh Nhân Thử')
+    fillNewPatient('Bệnh Nhân Thử')
     pickService()
     change('Thời gian chụp dự kiến *', '2020-01-01T08:00')
     fireEvent.click(createButton())
@@ -112,8 +236,8 @@ describe('AddStudyModal', () => {
     const { onCreated, onClose } = await renderModal('bslamsang')
     change('Họ tên *', '  Bệnh Nhân Mới Thử  ')
     change('Điện thoại', '0900111222')
-    change('Giới tính', 'F')
-    change('Mã BHXH', 'BHXH-THU-01')
+    change('Giới tính *', 'F')
+    change('Mã BHXH *', 'BHXH-THU-01')
     change('Ngày sinh', '1990-05-06')
     change('Độ chính xác ngày sinh', 'MONTH')
     change('Địa chỉ', 'Địa chỉ thử')
@@ -263,8 +387,8 @@ describe('AddStudyModal', () => {
     const spy = vi.spyOn(api, 'request')
     change('Họ tên *', 'Tên Đã Sửa')
     change('Ngày sinh', '1991-02-03')
-    change('Giới tính', patient.gender === 'F' ? 'M' : 'F')
-    change('Mã BHXH', 'BHXH-SUA-01')
+    change('Giới tính *', patient.gender === 'F' ? 'M' : 'F')
+    change('Mã BHXH *', 'BHXH-SUA-01')
     fireEvent.click(screen.getByRole('button', { name: 'Lưu thông tin bệnh nhân' }))
     expect(await screen.findByText('Đã lưu thông tin bệnh nhân', {}, { timeout: 3000 })).toBeTruthy()
 
@@ -293,7 +417,7 @@ describe('AddStudyModal', () => {
 
   it('tạo hồ sơ trùng cả số điện thoại, họ tên, ngày sinh: backend chặn 409 và hiện hồ sơ cũ để dùng lại', async () => {
     await renderModal('bslamsang')
-    change('Họ tên *', 'Nguyễn Văn Hùng')
+    fillNewPatient('Nguyễn Văn Hùng')
     change('Điện thoại', '0335356056')
     change('Ngày sinh', '1958-03-15')
     pickService()
@@ -325,7 +449,7 @@ describe('AddStudyModal', () => {
 
   it('nội trú: chọn buồng rồi giường trong danh mục khoa, tạo chỉ định thì giường có người', async () => {
     const { onCreated } = await renderModal('bslamsang')
-    change('Họ tên *', 'Bệnh Nhân Nội Trú')
+    fillNewPatient('Bệnh Nhân Nội Trú', 'F')
     pickService()
     change('Loại bệnh nhân', 'INPATIENT')
     const room = screen.getByTestId('room-select') as HTMLSelectElement
@@ -358,7 +482,7 @@ describe('AddStudyModal', () => {
 
   it('giường vừa bị người khác xếp (BED_OCCUPIED) thì báo theo mã và bỏ chọn giường', async () => {
     await renderModal('bslamsang')
-    change('Họ tên *', 'Bệnh Nhân Thử Giường')
+    fillNewPatient('Bệnh Nhân Thử Giường')
     pickService()
     change('Loại bệnh nhân', 'INPATIENT')
     const room = screen.getByTestId('room-select') as HTMLSelectElement
@@ -376,7 +500,7 @@ describe('AddStudyModal', () => {
 
   it('lỗi kiểm dữ liệu từ backend thì tô đỏ đúng trường theo details; lỗi mạng thì thông điệp chung', async () => {
     await renderModal('bslamsang')
-    change('Họ tên *', 'Bệnh Nhân Thử')
+    fillNewPatient('Bệnh Nhân Thử')
     pickService()
     failRequest(r => r.method === 'POST' && r.path === '/patients', new ApiError(400, 'VALIDATION_ERROR', 'invalid', [
       { field: 'full_name', issue: 'quá dài' }, { issue: 'không có field' },

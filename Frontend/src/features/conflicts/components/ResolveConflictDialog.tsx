@@ -14,11 +14,10 @@ import {
 
 type Choice = Exclude<ConflictResolution, 'PENDING'>
 
+/** Sửa tay giới tính: chỉ Nam / Nữ (quyết định của nhóm, 2026-12-23; backend cũng chỉ nhận M/F). */
 const GENDER_OPTIONS = [
   { value: 'M', label: 'Nam' },
   { value: 'F', label: 'Nữ' },
-  { value: 'O', label: 'Khác' },
-  { value: 'U', label: 'Không rõ' },
 ]
 
 /**

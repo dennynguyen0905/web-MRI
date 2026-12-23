@@ -48,8 +48,8 @@
         <!-- Nguong phu test toi thieu. `mvn verify` do neu tut xuong duoi nguong nay.
              Dat qua cao se khien nguoi ta viet test rong cho du so, nen chi nang khi da co test
              that de nang. -->
-        <jacoco.line.min>0.00</jacoco.line.min>
-        <jacoco.branch.min>0.00</jacoco.branch.min>
+        <jacoco.line.min>0.80</jacoco.line.min>
+        <jacoco.branch.min>0.80</jacoco.branch.min>
     </properties>
 
     <dependencies>

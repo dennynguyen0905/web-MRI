@@ -59,7 +59,7 @@ class UxDuplicateTest extends BaseE2ETest {
         @Test
         @DisplayName("DUP-01 [LOI CON MO]: tao duoc ho so trung nguoi ma khong canh bao")
         void duplicatePersonCreatedWithoutWarning() {
-            // Cung ho ten + ngay sinh + gioi tinh voi BN2608516, khac ma, KHONG nhap BHXH.
+            // Cung ho ten + ngay sinh + gioi tinh voi BN2608516, khac ma, BHXH khac (BHXH bat buoc tu 2026-12-23).
             // Backend chi chan trung `patient_code` va trung `social_insurance_no`
             // (`PatientServiceImpl.create` + `rejectSuspectedDuplicateBhxh`), khong co luat nao
             // cho "cung ten + cung ngay sinh". Test nay GHI NHAN hanh vi hien tai; khi backend
@@ -69,6 +69,7 @@ class UxDuplicateTest extends BaseE2ETest {
             dlg.getByLabel("Họ tên *").fill("Phạm Thị Thu Hà");
             dlg.getByLabel("Ngày sinh", new Locator.GetByLabelOptions().setExact(true)).fill("1990-11-20");
             dlg.getByLabel("Giới tính").selectOption(new SelectOption().setLabel("Nữ"));
+            dlg.getByLabel("Mã BHXH").fill("HT4019900000001");
             fillOrder(dlg);
             dlg.getByRole(AriaRole.BUTTON,
                     new Locator.GetByRoleOptions().setName("Tạo mới").setExact(true)).click();
@@ -134,6 +135,7 @@ class UxDuplicateTest extends BaseE2ETest {
             dlg.getByLabel("Họ tên *").fill("Nguoi Moi Tiep Nhan");
             dlg.getByLabel("Điện thoại").fill("0912345678");
             dlg.getByLabel("Giới tính").selectOption(new SelectOption().setLabel("Nam"));
+            dlg.getByLabel("Mã BHXH").fill("HT4019900000002");
             fillOrder(dlg);
             dlg.getByRole(AriaRole.BUTTON,
                     new Locator.GetByRoleOptions().setName("Tạo mới").setExact(true)).click();
@@ -150,6 +152,7 @@ class UxDuplicateTest extends BaseE2ETest {
             Worklist.login(page, Accounts.TECHNICIAN.username());
             Locator dlg = openAdd();
             dlg.getByLabel("Họ tên *").fill("Nguoi Khac Trung BHXH");
+            dlg.getByLabel("Giới tính").selectOption(new SelectOption().setLabel("Nam"));
             dlg.getByLabel("Mã BHXH").fill("HT4011213593422");
             fillOrder(dlg);
             dlg.getByRole(AriaRole.BUTTON,

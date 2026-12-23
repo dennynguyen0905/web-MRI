@@ -485,6 +485,85 @@ class StudyControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void list_loc_theo_vi_tri_khoa_chi_dinh_buong_giuong_gop_bang_OR() throws Exception {
+        Long khoaCapCuuId = saveDepartment("CC", null).getId();
+        Long khoaNoiId = saveDepartment("NOI", null).getId();
+        Long orderCapCuu = saveOrderAt("PH20261031101", khoaCapCuuId, null, null).getId();
+        Long orderBuong103 = saveOrderAt("PH20261031102", khoaNoiId, "103", "103.2").getId();
+        Long orderGiuong201 = saveOrderAt("PH20261031103", khoaNoiId, "201", "201.1").getId();
+        saveStudy("2026103100101", orderCapCuu, serviceItemId, null, StudyStatus.SCHEDULED, null, null);
+        saveStudy("2026103100102", orderBuong103, serviceItemId, null, StudyStatus.SCHEDULED, null, null);
+        saveStudy("2026103100103", orderGiuong201, serviceItemId, null, StudyStatus.SCHEDULED, null, null);
+
+        // Chi khoa chi dinh: ca cua khoa Cap cuu.
+        mockMvc.perform(get("/studies").param("ordering_department_id", khoaCapCuuId.toString())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].accession_number").value("2026103100101"));
+
+        // Chi buong: dung benh nhan nam buong 103.
+        mockMvc.perform(get("/studies").param("room", "103")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].accession_number").value("2026103100102"));
+
+        // Chi giuong.
+        mockMvc.perform(get("/studies").param("bed", "201.1")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].accession_number").value("2026103100103"));
+
+        // Khoa Cap cuu + buong 103 (khoa Noi): gop OR, khong bi rong.
+        mockMvc.perform(get("/studies").param("ordering_department_id", khoaCapCuuId.toString())
+                        .param("room", "103")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2));
+
+        // Ket hop voi bo loc khac bang AND: buong 103 nhung tim theo ma phieu khac thi rong.
+        mockMvc.perform(get("/studies").param("room", "103").param("order_code", "PH20261031103")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0));
+    }
+
+    @Test
+    void list_bo_qua_ma_buong_giuong_rong_hoac_toan_khoang_trang() throws Exception {
+        Long khoaNoiId = saveDepartment("NOI", null).getId();
+        Long orderBuong103 = saveOrderAt("PH20261031102", khoaNoiId, "103", "103.2").getId();
+        saveStudy("2026103100102", orderBuong103, serviceItemId, null, StudyStatus.SCHEDULED, null, null);
+
+        // Toan gia tri rong: khong loc vi tri, tra du 2 ca (ca seed + ca buong 103).
+        mockMvc.perform(get("/studies").param("room", "", "  ").param("bed", " ")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2));
+
+        // Ma co khoang trang hai dau van khop.
+        mockMvc.perform(get("/studies").param("bed", " 103.2 ", "")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1));
+    }
+
+    @Test
+    void statusCounts_ap_dung_bo_loc_vi_tri_buong_giuong() throws Exception {
+        Long khoaNoiId = saveDepartment("NOI", null).getId();
+        Long orderBuong103 = saveOrderAt("PH20261031102", khoaNoiId, "103", "103.2").getId();
+        saveStudy("2026103100102", orderBuong103, serviceItemId, null, StudyStatus.UNREAD, null, null);
+
+        mockMvc.perform(get("/studies/status-counts").param("room", "103")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.by_status.UNREAD").value(1))
+                .andExpect(jsonPath("$.by_status.SCHEDULED").value(0));
+    }
+
+    @Test
     void statusCounts_dem_dung_va_dien_0_cho_nhom_khong_co_ca() throws Exception {
         saveStudy("2026103100002", orderId, serviceItemId, deviceId, StudyStatus.UNREAD, null, null);
         saveStudy("2026103100003", orderId, serviceItemId, deviceId, StudyStatus.UNREAD, null, null);
@@ -814,6 +893,25 @@ class StudyControllerTest extends AbstractIntegrationTest {
         study.setCreatedAt(now);
         study.setUpdatedAt(now);
         return studyDao.save(study);
+    }
+
+    /** Phieu noi tru cua benh nhan seed, nam o buong/giuong da cho (null neu khong ghi). */
+    private ImagingOrder saveOrderAt(String orderCode, Long departmentId, String room, String bed) {
+        ImagingOrder order = new ImagingOrder();
+        order.setOrderCode(orderCode);
+        order.setPatientId(patientId);
+        order.setSource(OrderSource.MANUAL);
+        order.setSyncStatus(SyncStatus.NOT_SYNCED);
+        order.setOrderingDepartmentId(departmentId);
+        order.setOrderingDoctorName("BS Test");
+        order.setPatientClass(PatientClass.INPATIENT);
+        order.setRoom(room);
+        order.setBed(bed);
+        LocalDateTime now = LocalDateTime.now();
+        order.setOrderedAt(now);
+        order.setCreatedAt(now);
+        order.setUpdatedAt(now);
+        return imagingOrderDao.save(order);
     }
 
     private ImagingOrder saveOrder(String orderCode, Long patientId, Long departmentId, PatientClass patientClass, String visitCode) {
