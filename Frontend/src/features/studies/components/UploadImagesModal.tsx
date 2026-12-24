@@ -5,7 +5,8 @@ import {
   EMPTY_HEADER, MAGIC_BYTES, hasDicmMagic, readDicomHeader, readFileHead, type DicomHeader,
 } from '@/shared/lib/dicom'
 import {
-  IMAGE_UPLOAD_ACCEPT, MAX_TOTAL_BYTES, formatBytes, isArchive, isNifti, rejectReason,
+  IMAGE_UPLOAD_ACCEPT, MAX_FILES_PER_PICK, MAX_TOTAL_BYTES, formatBytes, isArchive, isIgnoredPath,
+  isNifti, rejectReason,
 } from '@/shared/lib/dicomFiles'
 import { NiftiError, readNiftiVolume, type NiftiHeader } from '@/shared/lib/nifti'
 import { convertNiftiToDicom, type ConversionResult } from '@/shared/lib/niftiToDicom'
@@ -54,6 +55,45 @@ interface Entry {
 
 const keyOf = (file: File) => `${file.name}#${file.size}#${file.lastModified}`
 
+/** Số file đọc header song song, và cũng là số file gộp thành một lần cập nhật state. */
+const HEADER_BATCH = 64
+
+/** Bảng chỉ vẽ ngần này dòng đầu; vẽ hàng nghìn `<tr>` là thứ làm trình duyệt đứng hình. */
+const VISIBLE_ROWS = 200
+
+const yieldToBrowser = () => new Promise<void>(resolve => setTimeout(resolve, 0))
+
+const makeEntry = (file: File): Entry => {
+  const reason = rejectReason(file)
+  return {
+    key: keyOf(file),
+    file,
+    state: reason ? 'REJECTED' : 'READING',
+    header: { ...EMPTY_HEADER },
+    reason,
+    archive: isArchive(file.name),
+    nifti: null,
+    converted: null,
+    convertProgress: 0,
+  }
+}
+
+/** Áp nhiều thay đổi theo `key` trong **một** lần duyệt danh sách (một lần `setEntries`). */
+const applyPatches = (current: Entry[], patches: Map<string, Partial<Entry>>): Entry[] =>
+  current.map(e => {
+    const patch = patches.get(e.key)
+    return patch ? { ...e, ...patch } : e
+  })
+
+/** Đọc magic + header một file không có phần mở rộng NIfTI/zip; không ném lỗi. */
+async function inspectDicomFile(file: File): Promise<Partial<Entry>> {
+  const head = await readFileHead(file, MAGIC_BYTES).catch(() => null)
+  if (!head || !hasDicmMagic(head)) {
+    return { state: 'REJECTED', reason: 'Không phải file DICOM — thiếu dấu hiệu "DICM" ở đầu file' }
+  }
+  return { state: 'READY', header: await readDicomHeader(file) }
+}
+
 /** File thật sự được gửi lên PACS từ một dòng: DICOM gốc, hoặc bộ DICOM đã chuyển từ NIfTI. */
 const filesOf = (entry: Entry): File[] =>
   (entry.state === 'CONVERTED' && entry.converted ? entry.converted.files : [entry.file])
@@ -80,6 +120,13 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
 }) {
   const toast = useToast()
   const [entries, setEntries] = useState<Entry[]>([])
+  /**
+   * Bản sao danh sách để `addFiles` tính "file mới" **đồng bộ**. Không được tính trong hàm cập nhật
+   * của `setEntries`: React có thể hoãn chạy hàm đó, khi ấy danh sách file cần đọc header rỗng và mọi
+   * dòng kẹt ở "Đang đọc header…" mãi mãi.
+   */
+  const entriesRef = useRef<Entry[]>([])
+  useEffect(() => { entriesRef.current = entries }, [entries])
   const [dragOver, setDragOver] = useState(false)
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -188,46 +235,67 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
     }
   }, [])
 
-  const addFiles = useCallback(async (incoming: File[]) => {
-    if (incoming.length === 0) return
-    setError(null)
+  const addFiles = useCallback(async (picked: File[]) => {
+    if (picked.length === 0) return
     setResult(null)
 
-    // Bỏ file đã có trong danh sách (kéo–thả hai lần, hoặc thư mục lồng nhau).
-    const fresh: File[] = []
+    // Bỏ file trong `node_modules`, `.git`… khi người dùng lỡ chọn cả thư mục cha của dự án.
+    const incoming = picked.filter(file => !isIgnoredPath(file))
+    if (incoming.length > MAX_FILES_PER_PICK) {
+      setError(
+        `Đã chọn ${incoming.length.toLocaleString('vi-VN')} file — vượt giới hạn `
+        + `${MAX_FILES_PER_PICK.toLocaleString('vi-VN')} file một lần. Hãy chọn đúng thư mục chứa ảnh của ca này.`,
+      )
+      return
+    }
+    setError(null)
+    if (incoming.length === 0) return
+
+    // Bỏ file đã có trong danh sách (kéo–thả hai lần, hoặc thư mục lồng nhau). Tính **đồng bộ** từ
+    // `entriesRef`, không đặt trong hàm cập nhật của `setEntries` (xem chú thích ở `entriesRef`).
+    const seen = new Set(entriesRef.current.map(e => e.key))
+    const added: Entry[] = []
+    for (const file of incoming) {
+      const key = keyOf(file)
+      if (seen.has(key)) continue
+      seen.add(key)
+      added.push(makeEntry(file))
+    }
+    if (added.length === 0) return
+    entriesRef.current = [...entriesRef.current, ...added]
     setEntries(current => {
-      const seen = new Set(current.map(e => e.key))
-      const added: Entry[] = []
-      for (const file of incoming) {
-        const key = keyOf(file)
-        if (seen.has(key)) continue
-        seen.add(key)
-        fresh.push(file)
-        const reason = rejectReason(file)
-        added.push({
-          key,
-          file,
-          state: reason ? 'REJECTED' : 'READING',
-          header: { ...EMPTY_HEADER },
-          reason,
-          archive: isArchive(file.name),
-          nifti: null,
-          converted: null,
-          convertProgress: 0,
-        })
-      }
-      return added.length === 0 ? current : [...current, ...added]
+      // Chặn trùng `key` nếu hai lần chọn chồng lên nhau trước khi React kịp vẽ.
+      const have = new Set(current.map(e => e.key))
+      const extra = added.filter(e => !have.has(e.key))
+      return extra.length === 0 ? current : [...current, ...extra]
     })
 
-    // Đọc header từng file (chỉ ~256 KB đầu file, không đọc pixel data).
-    for (const file of fresh) {
-      const key = keyOf(file)
-      if (rejectReason(file)) continue
+    const pending = added.filter(e => e.state === 'READING').map(e => e.file)
+    const archives = pending.filter(file => isArchive(file.name))
+    const niftiFiles = pending.filter(file => isNifti(file.name))
+    const plain = pending.filter(file => !isArchive(file.name) && !isNifti(file.name))
 
-      if (isArchive(file.name)) {
-        setEntries(current => current.map(e => (e.key === key ? { ...e, state: 'READY' } : e)))
-        continue
-      }
+    if (archives.length > 0) {
+      const patches = new Map<string, Partial<Entry>>(archives.map(f => [keyOf(f), { state: 'READY' }]))
+      setEntries(current => applyPatches(current, patches))
+    }
+
+    /*
+     * Đọc header (chỉ ~256 KB đầu file, không đọc pixel data) **theo lô**: mỗi lô `HEADER_BATCH` file
+     * đọc song song rồi cập nhật state đúng một lần. Cập nhật từng file một (như bản cũ) tốn
+     * O(N²) — mỗi lần là một lượt duyệt N dòng cộng một lần vẽ lại cả bảng — nên với vài nghìn file
+     * trang đứng hình ("Page Unresponsive").
+     */
+    for (let i = 0; i < plain.length; i += HEADER_BATCH) {
+      const chunk = plain.slice(i, i + HEADER_BATCH)
+      const results = await Promise.all(chunk.map(inspectDicomFile))
+      const patches = new Map<string, Partial<Entry>>(chunk.map((f, j) => [keyOf(f), results[j]]))
+      setEntries(current => applyPatches(current, patches))
+      await yieldToBrowser()
+    }
+
+    for (const file of niftiFiles) {
+      const key = keyOf(file)
 
       /*
        * NIfTI: đọc header trước (nhanh, chỉ 348 byte đầu) rồi tự chuyển sang DICOM ngay — người
@@ -235,47 +303,29 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
        * chặn bằng hộp thoại (một thể tích BraTS ra hơn 150 file, việc chuyển đổi chạy qua
        * `convertEntry` ở trên).
        */
-      if (isNifti(file.name)) {
-        try {
-          // `.nii.gz` phải giải nén mới đọc được header, nên dùng luôn hàm đọc cả thể tích;
-          // với `.nii` thì chỉ tốn một lần đọc file.
-          const volume = await readNiftiVolume(file)
-          setEntries(current => current.map(e => (e.key === key
-            ? { ...e, nifti: volume.header }
-            : e)))
-          if (row) void convertEntry(key, file, row)
-        } catch (err) {
-          const message = err instanceof NiftiError
-            ? err.message
-            : 'Không đọc được file NIfTI này.'
-          console.error(`[nifti] đọc header thất bại: ${file.name}`, err)
-          void reportClientError({
-            source: 'nifti-read-header',
-            message: `Đọc header thất bại: ${file.name}`,
-            detail: err instanceof Error ? `${err.name}: ${err.message}` : String(err),
-            studyId: row?.study.id,
-          })
-          setEntries(current => current.map(e => (e.key === key
-            ? { ...e, state: 'REJECTED', reason: message }
-            : e)))
-        }
-        continue
-      }
-
-      const head = await readFileHead(file, MAGIC_BYTES).catch(() => null)
-      if (!head || !hasDicmMagic(head)) {
+      try {
+        // `.nii.gz` phải giải nén mới đọc được header, nên dùng luôn hàm đọc cả thể tích;
+        // với `.nii` thì chỉ tốn một lần đọc file.
+        const volume = await readNiftiVolume(file)
         setEntries(current => current.map(e => (e.key === key
-          ? {
-            ...e,
-            state: 'REJECTED',
-            reason: 'Không phải file DICOM — thiếu dấu hiệu "DICM" ở đầu file',
-          }
+          ? { ...e, nifti: volume.header }
           : e)))
-        continue
+        if (row) void convertEntry(key, file, row)
+      } catch (err) {
+        const message = err instanceof NiftiError
+          ? err.message
+          : 'Không đọc được file NIfTI này.'
+        console.error(`[nifti] đọc header thất bại: ${file.name}`, err)
+        void reportClientError({
+          source: 'nifti-read-header',
+          message: `Đọc header thất bại: ${file.name}`,
+          detail: err instanceof Error ? `${err.name}: ${err.message}` : String(err),
+          studyId: row?.study.id,
+        })
+        setEntries(current => current.map(e => (e.key === key
+          ? { ...e, state: 'REJECTED', reason: message }
+          : e)))
       }
-
-      const header = await readDicomHeader(file)
-      setEntries(current => current.map(e => (e.key === key ? { ...e, state: 'READY', header } : e)))
     }
   }, [row, convertEntry])
 
@@ -424,6 +474,7 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
               {ready.length === 0
                 ? 'Chưa chọn file nào'
                 : `${uploadFiles.length} ảnh DICOM sẽ gửi · ${formatBytes(totalBytes)}`}
+              {parsing && ` · đang đọc header ${entries.filter(e => e.state === 'READING').length} file…`}
               {converting && ' · đang chuyển NIfTI sang DICOM…'}
               {rejectedEntries.length > 0 && ` · ${rejectedEntries.length} file bị loại`}
             </span>
@@ -593,7 +644,7 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
                   </tr>
                 </thead>
                 <tbody>
-                  {entries.map(e => (
+                  {entries.slice(0, VISIBLE_ROWS).map(e => (
                     <tr key={e.key} className={e.state === 'REJECTED' ? 'bg-[#fdf2f2]' : 'bg-white'}>
                       <td className="border-b border-line-soft px-2.5 py-1.5 text-ink-2">
                         <span className="block max-w-[240px] truncate" title={e.file.name}>{e.file.name}</span>
@@ -671,6 +722,14 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
                       </td>
                     </tr>
                   ))}
+                  {entries.length > VISIBLE_ROWS && (
+                    <tr>
+                      <td colSpan={6} className="bg-[#fafbfc] px-2.5 py-1.5 text-center text-[11px] text-ink-4">
+                        Đang hiện {VISIBLE_ROWS} file đầu — còn {entries.length - VISIBLE_ROWS} file nữa
+                        không hiện ở bảng nhưng vẫn được kiểm tra và tính vào tổng.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
