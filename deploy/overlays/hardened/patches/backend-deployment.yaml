@@ -1,0 +1,143 @@
+# ris-backend o production. Xem doc/19-van-hanh-production.md muc 4-5.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ris-backend
+  namespace: vr-ris
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # Khong bao gio giam so pod san sang trong luc cap nhat: pod moi phai Ready roi pod cu moi tat.
+      # Ban moi hong (migration loi, ProductionConfigGuard chan, crash) -> rollout dung, ban cu van chay.
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9091"
+        prometheus.io/path: /actuator/prometheus
+    spec:
+      # Lon hon spring.lifecycle.timeout-per-shutdown-phase (45s) + preStop (10s).
+      terminationGracePeriodSeconds: 60
+      # Backend khong goi Kubernetes API - khong gan token ServiceAccount vao pod.
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      affinity:
+        podAntiAffinity:
+          # Uu tien rai 2 replica tren 2 node khac nhau (cum 1 node van chay duoc).
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: ris-backend
+      initContainers:
+        # Flyway migrate bang user "ris" (quyen DDL) TRUOC khi backend len. Hai replica cung chay thi Flyway
+        # tu khoa bang (GET_LOCK cua MySQL) - replica sau cho replica truoc xong, khong migrate trung.
+        # Migration loi -> initContainer loi -> pod khong bao gio Ready -> rollout dung lai.
+        - name: db-migrate
+          image: vrris/ris-migrations:dev
+          imagePullPolicy: IfNotPresent
+          args: ["migrate"]
+          env:
+            # Driver MariaDB trong anh flyway: useSsl/trustServerCertificate, KHONG phai sslMode (xem
+            # deploy/docker/migrations.Dockerfile). MySQL bat require_secure_transport.
+            - name: FLYWAY_URL
+              value: "jdbc:mysql://mysql:3306/vr_ris?useSsl=true&trustServerCertificate=true"
+            - name: FLYWAY_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: mysql-config
+                  key: MYSQL_USER
+            - name: FLYWAY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: MYSQL_PASSWORD
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+      containers:
+        - name: ris-backend
+          ports:
+            - name: management
+              containerPort: 9091
+          env:
+            # Mat khau cua ris_app lay thang tu mysql-secret - mot nguon duy nhat, khong chep sang backend-secret.
+            # "env" thang "envFrom" khi trung ten.
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: MYSQL_APP_PASSWORD
+          # Probe chuyen sang cong quan tri 9091 (application-prod.yml): /api/v1/actuator khong con ton tai
+          # o cong 8080 va con bi nginx chan.
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: management
+            periodSeconds: 5
+            failureThreshold: 36 # toi da 3 phut cho JVM + Hibernate khoi dong tren node cham.
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: management
+            initialDelaySeconds: 0
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: management
+            initialDelaySeconds: 0
+            periodSeconds: 10
+            failureThreshold: 6
+          lifecycle:
+            preStop:
+              # Cho Endpoint/kube-proxy/Ingress kip bo pod khoi danh sach truoc khi Spring dung nhan request.
+              exec:
+                command: ["sh", "-c", "sleep 10"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            # Tomcat ghi file multipart (tai anh DICOM toi 2 GB/request) va thu muc lam viec vao /tmp.
+            - name: tmp
+              mountPath: /tmp
+            - name: logs
+              mountPath: /app/logs
+          resources:
+            requests:
+              cpu: 500m
+              memory: 768Mi
+            limits:
+              cpu: "2"
+              memory: 1536Mi
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 6Gi
+        - name: logs
+          emptyDir:
+            sizeLimit: 256Mi

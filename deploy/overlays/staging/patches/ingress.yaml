@@ -1,0 +1,10 @@
+# JSON patch ap cho CA HAI Ingress cua deploy/overlays/hardened/ingress.yaml (target kind: Ingress).
+- op: replace
+  path: /spec/rules/0/host
+  value: ris-staging.change-me.invalid
+- op: replace
+  path: /spec/tls/0/hosts/0
+  value: ris-staging.change-me.invalid
+- op: replace
+  path: /metadata/annotations/cert-manager.io~1cluster-issuer
+  value: letsencrypt-staging

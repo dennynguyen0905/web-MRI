@@ -1,0 +1,33 @@
+# Lop "hardened" - cau hinh production dung chung cho staging va prod. Xem doc/19-van-hanh-production.md.
+#
+# KHONG apply truc tiep thu muc nay: no co y khong co Secret that (xem patches/no-dev-secrets.yaml).
+# Dung:   deploy/scripts/deploy.sh staging|prod <image-tag>
+# hoac:   kubectl apply -k deploy/overlays/staging   (sau khi tao secrets/*.env, xem README trong do)
+#
+# Base van la deploy/k8s (cum demo Docker Desktop, doc/14) - KHONG sua base cho production. Moi khac
+# biet nam o day duoi dang patch, de "kubectl apply -k deploy/k8s" cua nhom giu nguyen hanh vi cu.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../k8s
+  - ingress.yaml
+  - networkpolicies.yaml
+  - pdb.yaml
+  - mysql-app-user.yaml
+  - mysql-backup.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/managed-by: kustomize
+    includeSelectors: false
+
+patches:
+  - path: patches/no-dev-secrets.yaml
+  - path: patches/backend-config.yaml
+  - path: patches/frontend-config.yaml
+  - path: patches/backend-deployment.yaml
+  - path: patches/frontend.yaml
+  - path: patches/mysql.yaml
+  - path: patches/orthanc.yaml
+  - path: patches/ohif.yaml

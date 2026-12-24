@@ -1,0 +1,24 @@
+# Tu dong tang/giam so pod backend theo CPU. Can metrics-server trong cum (kubectl top pods phai chay
+# duoc); khong co thi HPA chi bao "unknown" va giu nguyen so replica cua Deployment.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: ris-backend
+  namespace: vr-ris
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: ris-backend
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300

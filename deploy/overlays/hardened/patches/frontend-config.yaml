@@ -1,0 +1,9 @@
+# Production khong cho trinh duyet goi NeuroView desktop cuc bo (127.0.0.1:8899) - CSP connect-src chi
+# con 'self'. Xem deploy/docker/frontend.security-headers.inc.template.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frontend-config
+  namespace: vr-ris
+data:
+  CSP_CONNECT_EXTRA: ""

@@ -89,7 +89,7 @@ services:
   # chan, OHIF rot ve route "?url=" va bao "No URL was specified" (phat hien khi test IN-19 bang
   # tay 2026-11-09). Proxy nay them header CORS + tra OPTIONS preflight truoc khi forward.
   orthanc-cors-proxy:
-    image: nginx:1.27-alpine
+    image: nginx:1.30-alpine
     depends_on:
       - orthanc
     ports:

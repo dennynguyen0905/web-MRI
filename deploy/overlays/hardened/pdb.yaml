@@ -1,0 +1,23 @@
+# Khi node bi drain (nang cap cum, bao tri), luon giu it nhat 1 pod backend va 1 pod frontend chay.
+# MySQL/Orthanc chi 1 replica nen KHONG dat PDB (minAvailable 1 voi 1 replica se chan drain mai mai).
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ris-backend
+  namespace: vr-ris
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ris-backend
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ris-frontend
+  namespace: vr-ris
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ris-frontend

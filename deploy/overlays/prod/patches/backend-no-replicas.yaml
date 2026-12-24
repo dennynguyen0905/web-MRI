@@ -1,0 +1,4 @@
+# HPA (hpa.yaml) quan ly so replica cua ris-backend. Bo "replicas" khoi manifest de moi lan
+# "kubectl apply" khong dat lai ve 2, gianh quyen voi HPA.
+- op: remove
+  path: /spec/replicas

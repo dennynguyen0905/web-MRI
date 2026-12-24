@@ -1,11 +1,17 @@
 name: Build Docker images
 
-# Chi KIEM TRA hai Dockerfile con build duoc khong (bat loi som khi co ai sua Backend/Frontend/deploy
-# lam hong image) - KHONG day (push) image len dau ca, vi doc/14-devops-trien-khai.md mục 8.2 chon
-# "khong dung registry trong 8 tuan" (Docker Desktop k8s dung thang image local). Neu nhom doi sang
-# co registry (vi du GHCR) sau nay, them buoc "docker push" va "docker/login-action" vao day.
+# Build 3 image (ris-backend, ris-frontend, ris-migrations), quet lo hong bang Trivy, va:
+#   - pull request / nhanh khac main : chi build + quet (khong day image di dau ca).
+#   - push len main                  : day len GHCR voi tag sha-<commit> (+ "main" de tham khao).
+#   - push tag vX.Y.Z                : day tag vX.Y.Z va tao GitHub Release.
+# Deploy KHONG nam o day - xem deploy.yml (staging tu dong sau khi workflow nay xanh tren main).
+# Xem doc/19-van-hanh-production.md muc 8.1.
+#
+# Cum demo Docker Desktop (doc/14 muc 8.2) van build image local nhu cu, khong can registry.
 on:
   push:
+    branches: ["**"]
+    tags: ["v*.*.*"]
     paths:
       - "Backend/**"
       - "Frontend/**"
@@ -20,24 +26,125 @@ on:
       - "deploy/docker/**"
       - ".github/workflows/build-images.yml"
 
+permissions:
+  contents: read
+
+concurrency:
+  group: build-images-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     strategy:
+      fail-fast: false
       matrix:
         include:
           - name: ris-backend
             dockerfile: deploy/docker/backend.Dockerfile
           - name: ris-frontend
             dockerfile: deploy/docker/frontend.Dockerfile
+          - name: ris-migrations
+            dockerfile: deploy/docker/migrations.Dockerfile
+    env:
+      PUSH: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
     steps:
       - uses: actions/checkout@v4
 
+      # Ten image GHCR phai viet thuong; github.repository_owner co the co chu hoa.
+      - name: Ten image
+        id: img
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${{ matrix.name }}" >> "$GITHUB_OUTPUT"
+
+      - name: Tag image
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.img.outputs.name }}
+          tags: |
+            type=sha,prefix=sha-,format=short
+            type=ref,event=branch
+            type=semver,pattern=v{{version}}
+          labels: |
+            org.opencontainers.image.title=${{ matrix.name }}
+
+      - uses: docker/setup-buildx-action@v3
+
       # Build context PHAI la goc repo (".") - xem chu thich dau moi Dockerfile o deploy/docker/.
+      # Build lan 1: nap vao docker local de Trivy quet TRUOC khi day di.
       - name: Build ${{ matrix.name }}
         uses: docker/build-push-action@v6
         with:
           context: .
           file: ${{ matrix.dockerfile }}
+          load: true
           push: false
-          tags: vrris/${{ matrix.name }}:ci
+          tags: ${{ matrix.name }}:scan
+          build-args: |
+            VCS_REF=${{ github.sha }}
+            VERSION=${{ steps.meta.outputs.version }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+      # Chan image co lo hong CRITICAL DA CO BAN VA (ignore-unfixed) - lo hong chua co ban va khong lam do
+      # build vi nhom khong tu sua duoc. Bang day du (ca HIGH) in ra log de theo doi.
+      - name: Trivy - bao cao CRITICAL + HIGH
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ matrix.name }}:scan
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+      - name: Trivy - chan CRITICAL da co ban va
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ matrix.name }}:scan
+          format: table
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          skip-setup-trivy: true
+
+      - name: Dang nhap GHCR
+        if: env.PUSH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Build lan 2 dung lai cache cua lan 1 (gan nhu tuc thi), kem SBOM + provenance.
+      - name: Day ${{ matrix.name }} len GHCR
+        if: env.PUSH == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VCS_REF=${{ github.sha }}
+            VERSION=${{ steps.meta.outputs.version }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          provenance: true
+          sbom: true
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tao GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag \
+            --notes "Image: ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/{ris-backend,ris-frontend,ris-migrations}:$GITHUB_REF_NAME"

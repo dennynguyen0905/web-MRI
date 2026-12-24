@@ -1,0 +1,53 @@
+# MySQL o production: them script tao user ris_app (mysql-app-user.yaml), seccomp, tai nguyen lon hon.
+# Khong dong toi cau hinh ma hoa at rest/TLS cua base (deploy/k8s/10-mysql.yaml) - giu nguyen.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mysql
+  namespace: vr-ris
+spec:
+  template:
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mysql
+          env:
+            - name: MYSQL_APP_USER
+              value: ris_app
+          volumeMounts:
+            - name: app-user-init
+              mountPath: /docker-entrypoint-initdb.d/20-create-app-user.sh
+              subPath: 20-create-app-user.sh
+              readOnly: true
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+      volumes:
+        - name: app-user-init
+          configMap:
+            name: mysql-app-user
+            defaultMode: 0644
+  # [LUU Y] volumeClaimTemplates KHONG sua duoc tren StatefulSet da ton tai - chi co tac dung khi cai moi.
+  # Danh sach nay thay CA danh sach cua base, nen phai giu du hai PVC "data" va "keyring".
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 20Gi
+    - metadata:
+        name: keyring
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 16Mi

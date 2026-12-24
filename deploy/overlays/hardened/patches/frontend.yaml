@@ -1,0 +1,62 @@
+# ris-frontend o production: 2 replica, probe /healthz, Service ClusterIP (vao qua Ingress, khong
+# LoadBalancer nhu cum demo Docker Desktop).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ris-frontend
+  namespace: vr-ris
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: ris-frontend
+      containers:
+        - name: ris-frontend
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 80
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 80
+          securityContext:
+            # Anh nginx chinh thuc: tien trinh master chay root de bind cong 80 va doi sang user nginx cho
+            # worker - chi giu dung cac capability can cho viec do, bo het phan con lai.
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+              add: ["CHOWN", "SETGID", "SETUID", "NET_BIND_SERVICE", "DAC_OVERRIDE"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 192Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ris-frontend
+  namespace: vr-ris
+spec:
+  type: ClusterIP

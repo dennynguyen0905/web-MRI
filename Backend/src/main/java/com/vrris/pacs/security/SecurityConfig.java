@@ -44,6 +44,10 @@ public class SecurityConfig {
                         // Probe sống/sẵn sàng của Kubernetes không mang JWT. Chỉ mở đúng endpoint health,
                         // đã giới hạn trong cấu hình, không mở toàn bộ actuator.
                         .requestMatchers("/actuator/health/**").permitAll()
+                        // Prometheus scrape không mang JWT. An toàn vì endpoint này chỉ được expose ở profile
+                        // "prod", và ở đó actuator chạy trên cổng quản trị riêng (management.server.port) mà
+                        // nginx/Ingress không chuyển tới. Ở cổng chính và ở profile khác, đường dẫn này 404.
+                        .requestMatchers(HttpMethod.GET, "/actuator/prometheus").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .anyRequest().authenticated()

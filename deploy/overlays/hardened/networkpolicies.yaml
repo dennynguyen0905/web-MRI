@@ -1,0 +1,172 @@
+# NetworkPolicy cho namespace: mac dinh CHAN HET (ca vao lan ra), roi mo dung tung duong can thiet.
+# So do duong di hop le (doc/10-lien-ket-he-thong.md):
+#   ingress-nginx -> ris-frontend:80 -> ris-backend:8080 -> mysql:3306
+#                                                       \-> orthanc:8042
+#   monitoring    -> ris-backend:9091 (Prometheus)
+#   mysql-backup  -> mysql:3306
+#
+# [LUU Y] NetworkPolicy chi co tac dung khi CNI cua cum ho tro (Calico, Cilium, ...). Docker Desktop
+# Kubernetes va kind mac dinh KHONG thuc thi - object van tao duoc nhung khong chan gi. Xem doc/19 muc 4.2.
+# Probe cua kubelet va "kubectl port-forward" di tu node, cac CNI pho bien deu cho qua.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: vr-ris
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+---
+# Moi pod duoc phan giai DNS (CoreDNS o kube-system).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-egress
+  namespace: vr-ris
+spec:
+  podSelector: {}
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ris-frontend
+  namespace: vr-ris
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ris-frontend
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    # Chi Ingress controller. Doi ten namespace neu cum cai ingress-nginx o cho khac.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 80
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ris-backend
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ris-backend
+  namespace: vr-ris
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ris-backend
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ris-frontend
+      ports:
+        - protocol: TCP
+          port: 8080
+    # Prometheus scrape cong quan tri. Doi ten namespace cho khop cum (kube-prometheus-stack hay dung "monitoring").
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 9091
+  egress:
+    # Ca container backend lan initContainer db-migrate (cung pod) deu can MySQL.
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mysql
+      ports:
+        - protocol: TCP
+          port: 3306
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: orthanc
+      ports:
+        - protocol: TCP
+          port: 8042
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mysql
+  namespace: vr-ris
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: mysql
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ris-backend
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mysql-backup
+      ports:
+        - protocol: TCP
+          port: 3306
+  # Khong co egress nao ngoai DNS: MySQL khong can goi ra dau.
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: orthanc
+  namespace: vr-ris
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: orthanc
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ris-backend
+      ports:
+        - protocol: TCP
+          port: 8042
+    # [CHUA CHOT] Cong DICOM 4242 cho may chup: them ipBlock dai IP VLAN may chup khi chot (doc/19 muc 4.4).
+---
+# OHIF: khong ai trong cum can goi toi (chi port-forward tu node). Chi can DNS - da co o tren.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mysql-backup
+  namespace: vr-ris
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: mysql-backup
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mysql
+      ports:
+        - protocol: TCP
+          port: 3306

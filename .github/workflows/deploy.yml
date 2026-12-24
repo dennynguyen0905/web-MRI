@@ -1,0 +1,90 @@
+name: Deploy
+
+# CD: staging tu dong sau khi "Build Docker images" xanh tren main; production chi chay tay
+# (workflow_dispatch) va phai qua phe duyet cua GitHub Environment "production".
+# Ca hai goi CUNG mot script voi nguoi van hanh: deploy/scripts/deploy.sh (render, kiem, apply, cho
+# rollout, smoke test, tu rollback). Xem doc/19-van-hanh-production.md muc 8.
+#
+# TAT mac dinh: chi chay khi repo dat bien vars.DEPLOY_ENABLED = 'true' (Settings -> Variables), de repo
+# chua co cum that khong bi do moi lan merge. Can cau hinh truoc (doc/19 muc 8.2):
+#   Environment "staging" va "production" (production: bat "Required reviewers").
+#   Moi environment co:
+#     secret  KUBE_CONFIG   - kubeconfig (ServiceAccount chi co quyen trong namespace cua moi truong)
+#     secret  MYSQL_ENV     - noi dung file secrets/mysql.env
+#     secret  BACKEND_ENV   - noi dung file secrets/backend.env
+#     var     SMOKE_URL     - (tuy chon) URL cong khai, vd https://ris.benhvien.local
+on:
+  workflow_run:
+    workflows: ["Build Docker images"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Moi truong"
+        type: choice
+        options: [staging, prod]
+        default: staging
+      tag:
+        description: "Image tag bat bien (sha-abc1234 hoac v1.2.0)"
+        required: true
+
+permissions:
+  contents: read
+
+# Khong bao gio chay 2 lan deploy cung mot moi truong song song.
+concurrency:
+  group: deploy-${{ github.event.inputs.environment || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment == 'prod' && 'production' || 'staging' }}
+    env:
+      ENV_NAME: ${{ github.event.inputs.environment || 'staging' }}
+    steps:
+      - name: Chon commit + tag
+        id: ref
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_run" ]; then
+            SHA="${{ github.event.workflow_run.head_sha }}"
+            echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+            echo "tag=sha-${SHA:0:7}" >> "$GITHUB_OUTPUT"
+          else
+            echo "sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+            echo "tag=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Checkout dung commit da build image (manifest va image cung mot phien ban).
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ref.outputs.sha }}
+
+      - uses: azure/setup-kubectl@v4
+
+      - name: Kubeconfig + secret
+        env:
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+          MYSQL_ENV: ${{ secrets.MYSQL_ENV }}
+          BACKEND_ENV: ${{ secrets.BACKEND_ENV }}
+        run: |
+          umask 077
+          mkdir -p "$HOME/.kube"
+          printf '%s\n' "$KUBE_CONFIG" > "$HOME/.kube/config"
+          printf '%s\n' "$MYSQL_ENV"   > "deploy/overlays/$ENV_NAME/secrets/mysql.env"
+          printf '%s\n' "$BACKEND_ENV" > "deploy/overlays/$ENV_NAME/secrets/backend.env"
+
+      - name: deploy.sh ${{ env.ENV_NAME }} ${{ steps.ref.outputs.tag }}
+        env:
+          SMOKE_URL: ${{ vars.SMOKE_URL }}
+        run: |
+          export IMAGE_REGISTRY="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          bash deploy/scripts/deploy.sh "$ENV_NAME" "${{ steps.ref.outputs.tag }}" --yes
+
+      - name: Don secret
+        if: always()
+        run: rm -f "$HOME/.kube/config" deploy/overlays/*/secrets/*.env

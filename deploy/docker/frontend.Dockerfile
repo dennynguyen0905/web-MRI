@@ -27,7 +27,8 @@ ENV VITE_PERSIST_SESSION=true
 RUN npm run build
 
 # ---------- Stage 2: runtime (nginx phuc vu file tinh) ----------
-FROM nginx:1.27-alpine
+# nginx 1.30 (nhanh stable): 1.27-alpine da het ho tro va con 3 CVE CRITICAL theo Trivy (2026-12-25).
+FROM nginx:1.30-alpine
 COPY --from=build /build/dist /usr/share/nginx/html
 # Dung co che "template" co san cua image nginx chinh thuc (tu ban 1.19): moi file *.template trong
 # /etc/nginx/templates/ duoc entrypoint goc chay envsubst roi ghi ra /etc/nginx/conf.d/ truoc khi
@@ -35,9 +36,22 @@ COPY --from=build /build/dist /usr/share/nginx/html
 # Service "ris-backend") va cho deploy/compose/docker-compose.full.yml (hostname service "backend"),
 # chi can doi bien moi truong BACKEND_UPSTREAM, khong phai build lai anh.
 COPY deploy/docker/frontend.nginx.conf.template /etc/nginx/templates/default.conf.template
+# Header bao mat (CSP, HSTS...) - include trong tung location, xem chu thich dau file.
+COPY deploy/docker/frontend.security-headers.inc.template /etc/nginx/templates/frontend.security-headers.inc.template
 ENV BACKEND_UPSTREAM=ris-backend:8080
+# Origin them cho CSP connect-src. Mac dinh cho phep NeuroView desktop cuc bo (neuroviewApi.ts) de cum
+# demo giu nguyen tinh nang; production ghi de bang chuoi rong qua ConfigMap frontend-config.
+# PHAI co gia tri mac dinh: envsubst cua image nginx bo qua bien chua dat, de lai nguyen "${...}" trong header.
+ENV CSP_CONNECT_EXTRA="http://127.0.0.1:8899 http://localhost:8899"
+
+ARG VCS_REF=unknown
+ARG VERSION=dev
+LABEL org.opencontainers.image.title="ris-frontend" \
+      org.opencontainers.image.description="VR-RIS PACS - RIS frontend (React + nginx)" \
+      org.opencontainers.image.revision="${VCS_REF}" \
+      org.opencontainers.image.version="${VERSION}"
 
 EXPOSE 80
 
-# Khong dat HEALTHCHECK o day - k8s readiness/liveness probe la mot httpGet "/" vao chinh Service nay
-# (deploy/k8s/30-frontend-deployment.yaml); nginx tra 200 ngay khi con song nen khong can endpoint rieng.
+# Khong dat HEALTHCHECK o day - k8s readiness/liveness probe la httpGet vao chinh pod nay
+# ("/" o deploy/k8s/30-frontend.yaml, "/healthz" o deploy/overlays/hardened).

@@ -1,0 +1,160 @@
+# VR-RIS PACS — stack "live" cho subdomain demo chạy trên máy cá nhân (Cloudflare Tunnel), TỰ CẬP NHẬT theo
+# image CI đẩy lên GHCR. Xem doc/19-van-hanh-production.md mục 13.
+#
+# Luồng: merge vào main -> CI (test + Trivy) xanh -> build-images.yml đẩy ghcr.io/<owner>/ris-*:main
+#        -> service "updater" dưới đây kéo image mới (mặc định 5 phút/lần) -> thay container backend/frontend.
+# Không có đường nào từ GitHub vào máy này: máy tự kéo về (pull), nên không cần self-hosted runner hay mở cổng.
+#
+# Stack này KHÔNG có MySQL/Orthanc riêng: dùng chung MySQL (cổng 3308, database/docker-compose.yml) và Orthanc
+# (cổng 8042, docker-compose.full.yml) đang chạy trên máy, qua host.docker.internal (Docker Desktop).
+#
+# Chạy (từ gốc repo):
+#   cp deploy/compose/.env.live.example deploy/compose/.env.live     # rồi sửa giá trị (KHÔNG commit)
+#   docker compose --env-file deploy/compose/.env.live -f deploy/compose/docker-compose.live.yml up -d
+#   docker logs -f vr-ris-live-updater-1                       # xem nhat ky tu cap nhat
+#
+# [LƯU Ý] Tag "main" là tag ĐỘNG - chấp nhận được cho bản demo tự cập nhật này. Staging/production dùng tag
+# bất biến (sha-..., vX.Y.Z) qua deploy/scripts/deploy.sh (doc/19 mục 8).
+name: vr-ris-live
+
+services:
+  backend:
+    image: ${GHCR_IMAGE_PREFIX:?Đặt GHCR_IMAGE_PREFIX trong .env.live, vd ghcr.io/dennynguyen0905}/ris-backend:${IMAGE_TAG:-main}
+    restart: unless-stopped
+    labels:
+      vr-ris.auto-update: "true"
+    # Cùng mức cứng hoá như overlay production (doc/19 mục 4.5): user thường, root FS chỉ đọc, bỏ mọi capability.
+    read_only: true
+    tmpfs:
+      - /tmp:size=2g,mode=1777
+      - /app/logs:size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      SERVER_PORT: "8080"
+      SPRING_DATASOURCE_URL: "jdbc:mysql://host.docker.internal:${MYSQL_PORT:-3308}/vr_ris?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&sslMode=REQUIRED"
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-ris}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:?Đặt MYSQL_PASSWORD trong .env.live}
+      # Backend tự chạy Flyway (migration đóng gói trong jar của CHÍNH image này) mỗi lần container mới lên,
+      # nên schema luôn đi cùng phiên bản code vừa kéo về. Migration đã chạy thì Flyway bỏ qua.
+      SPRING_FLYWAY_ENABLED: "true"
+      SPRING_FLYWAY_CONNECT_RETRIES: "10"
+      # BẮT BUỘC secret riêng: site này công khai trên Internet, secret dev trong repo ai cũng ký được JWT ADMIN.
+      APP_SECURITY_JWT_SECRET: ${APP_SECURITY_JWT_SECRET:?Đặt APP_SECURITY_JWT_SECRET (>= 48 byte) trong .env.live}
+      APP_SECURITY_JWT_EXPIRATION_MINUTES: "480"
+      # Site công khai: không công bố toàn bộ API spec (Swagger UI / OpenAPI JSON).
+      SPRINGDOC_API_DOCS_ENABLED: "false"
+      SPRINGDOC_SWAGGER_UI_ENABLED: "false"
+      APP_CORS_ALLOWED_ORIGINS: ${PUBLIC_ORIGIN:-https://mri.dtree.dev}
+      APP_PACS_BASE_URL: "http://host.docker.internal:8042"
+      # Link "Xem ảnh" mở OHIF ở localhost - chỉ chạy được trên chính máy này (doc/19 mục 4.4).
+      APP_OHIF_BASE_URL: ${APP_OHIF_BASE_URL:-http://localhost:8043}
+      APP_OHIF_VIEWER_PATH: ${APP_OHIF_VIEWER_PATH:-/viewer/}
+      TZ: UTC
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      # Profile mặc định: actuator cùng cổng 8080 (nginx frontend chặn đường này từ ngoài vào). Nhóm
+      # readiness/liveness chỉ tự bật trong k8s nên dùng /actuator/health (UP khi kết nối được MySQL).
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  frontend:
+    image: ${GHCR_IMAGE_PREFIX:?}/ris-frontend:${IMAGE_TAG:-main}
+    restart: unless-stopped
+    labels:
+      vr-ris.auto-update: "true"
+    depends_on:
+      backend:
+        condition: service_healthy
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID, NET_BIND_SERVICE, DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      BACKEND_UPSTREAM: "backend:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    ports:
+      # Chỉ bind loopback: Cloudflare Tunnel (cloudflared trên máy) là đường vào duy nhất từ Internet.
+      - "127.0.0.1:${PUBLIC_PORT:-5374}:80"
+
+  # Tự cập nhật: định kỳ kéo image mới của backend/frontend; image kéo về khác image container đang chạy thì thay.
+  # - Backend mới phải healthy (--wait) rồi mới thay frontend.
+  # - Bản mới không lên được -> TỰ QUAY VỀ image đang chạy trước đó, và nhớ bản lỗi để không lặp lại vòng
+  #   cập nhật-quay về mỗi chu kỳ; chờ CI đẩy bản sửa (image khác) mới thử lại.
+  # - Kéo lỗi (mạng, GHCR, quyền) thì giữ nguyên bản đang chạy, thử lại vòng sau.
+  updater:
+    image: docker:28-cli
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./docker-compose.live.yml:/stack/docker-compose.live.yml:ro
+    environment:
+      # Cùng tên project với stack (khoá "name:" ở đầu file, hoặc COMPOSE_PROJECT_NAME nếu đặt khi chạy).
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-vr-ris-live}
+      GHCR_IMAGE_PREFIX: ${GHCR_IMAGE_PREFIX:?}
+      IMAGE_TAG: ${IMAGE_TAG:-main}
+      MYSQL_PORT: ${MYSQL_PORT:-3308}
+      MYSQL_USER: ${MYSQL_USER:-ris}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
+      APP_SECURITY_JWT_SECRET: ${APP_SECURITY_JWT_SECRET:?}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-https://mri.dtree.dev}
+      PUBLIC_PORT: ${PUBLIC_PORT:-5374}
+      APP_OHIF_BASE_URL: ${APP_OHIF_BASE_URL:-http://localhost:8043}
+      APP_OHIF_VIEWER_PATH: ${APP_OHIF_VIEWER_PATH:-/viewer/}
+      UPDATE_INTERVAL_SECONDS: ${UPDATE_INTERVAL_SECONDS:-300}
+      # Chỉ cần khi package GHCR là private: token GitHub quyền read:packages (doc/19 mục 13).
+      GHCR_USER: ${GHCR_USER:-}
+      GHCR_TOKEN: ${GHCR_TOKEN:-}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -u
+        C="docker compose -f /stack/docker-compose.live.yml"
+        B="$$GHCR_IMAGE_PREFIX/ris-backend:$$IMAGE_TAG"
+        F="$$GHCR_IMAGE_PREFIX/ris-frontend:$$IMAGE_TAG"
+        log() { echo "[updater] $$(date -u +%FT%TZ) $$*"; }
+        img() { docker image inspect -f '{{.Id}}' "$$1" 2>/dev/null; }
+        running() { id="$$($$C ps -q "$$1" 2>/dev/null)"; [ -n "$$id" ] && docker inspect -f '{{.Image}}' "$$id" 2>/dev/null; }
+        if [ -n "$$GHCR_TOKEN" ]; then
+          echo "$$GHCR_TOKEN" | docker login ghcr.io -u "$$GHCR_USER" --password-stdin >/dev/null && log "da dang nhap ghcr.io"
+        fi
+        bad=""
+        log "theo doi $$B va $$F, moi $$UPDATE_INTERVAL_SECONDS giay"
+        while true; do
+          # Kiem tra SAU mot chu ky: luc stack vua "up", backend/frontend co the chua tao xong.
+          sleep "$$UPDATE_INTERVAL_SECONDS"
+          rb="$$(running backend)"; rf="$$(running frontend)"
+          # Giu image DANG CHAY bang tag rieng "<tag>-running" truoc khi pull. Bat buoc voi containerd image
+          # store (Docker Desktop): tag "<tag>" chuyen sang image moi thi image cu mat ten cuoi cung va bi xoa,
+          # khong con gi de quay ve.
+          [ -n "$$rb" ] && docker tag "$$rb" "$$B-running"; [ -n "$$rf" ] && docker tag "$$rf" "$$F-running"
+          if ! $$C pull -q backend frontend >/dev/null 2>&1; then
+            log "khong keo duoc image (mang/GHCR/quyen) - giu ban dang chay"; continue
+          fi
+          nb="$$(img "$$B")"; nf="$$(img "$$F")"
+          [ "$$nb $$nf" = "$$bad" ] && continue   # ban da biet la loi - cho CI day ban sua
+          [ "$$nb" = "$$rb" ] && [ "$$nf" = "$$rf" ] && continue
+          log "co image moi -> cap nhat"
+          if $$C up -d --no-deps --wait backend && $$C up -d --no-deps --wait frontend; then
+            log "cap nhat xong"; bad=""
+            docker tag "$$B" "$$B-running"; docker tag "$$F" "$$F-running"
+            # Store co dien: image cu thanh <none> - xoa DUNG image do, khong prune toan may.
+            for id in $$rb $$rf; do [ "$$id" != "$$nb" ] && [ "$$id" != "$$nf" ] && docker rmi "$$id" >/dev/null 2>&1; done
+          else
+            bad="$$nb $$nf"
+            log "BAN MOI KHONG LEN DUOC -> quay ve ban truoc (log: docker logs $${COMPOSE_PROJECT_NAME}-backend-1)"
+            docker tag "$$B-running" "$$B" 2>/dev/null; docker tag "$$F-running" "$$F" 2>/dev/null
+            if $$C up -d --no-deps --wait backend && $$C up -d --no-deps --wait frontend; then
+              log "da quay ve ban truoc; bo qua ban loi cho den khi CI day ban khac"
+            else
+              log "QUAY VE CUNG LOI - can xu ly tay"
+            fi
+          fi
+        done

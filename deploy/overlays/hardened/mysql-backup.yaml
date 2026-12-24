@@ -1,0 +1,133 @@
+# Backup MySQL hang ngay: mysqldump (nhat quan, khong khoa bang) -> gzip -> ma hoa AES-256 -> PVC.
+# Khoi phuc va thu khoi phuc dinh ky: doc/19-van-hanh-production.md muc 7.
+#
+# - Ma hoa vi ban dump la du lieu benh nhan o dang ro (ma hoa at rest cua InnoDB khong ap dung cho file
+#   dump). Khoa BACKUP_ENCRYPTION_KEY nam trong mysql-secret va PHAI duoc luu them mot ban ngoai cum
+#   (ket sat mat khau cua nhom): mat cum + mat khoa = backup vo dung.
+# - Moi ban backup duoc giai ma thu ngay sau khi ghi va kiem dong "Dump completed" cuoi file - backup hong
+#   lam Job that bai (thay vi chi phat hien luc can khoi phuc).
+# - PVC nay nam CUNG cum voi MySQL: chi chong loi logic (xoa nham, migration hong), KHONG chong mat cum.
+#   Can them ban sao ngoai cum (object storage) - [CHUA CHOT], xem doc/19 muc 7.3.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-backup
+  namespace: vr-ris
+  labels:
+    app.kubernetes.io/name: mysql-backup
+    app.kubernetes.io/part-of: vr-ris-pacs
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mysql-backup
+  namespace: vr-ris
+  labels:
+    app.kubernetes.io/name: mysql-backup
+    app.kubernetes.io/part-of: vr-ris-pacs
+spec:
+  # 01:30 gio Viet Nam moi ngay (timeZone can Kubernetes >= 1.27).
+  schedule: "30 1 * * *"
+  timeZone: Asia/Ho_Chi_Minh
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: mysql-backup
+            app.kubernetes.io/part-of: vr-ris-pacs
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999 # user "mysql" cua image mysql:8.4
+            runAsGroup: 999
+            fsGroup: 999
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: backup
+              image: mysql:8.4 # cung tag voi StatefulSet mysql - mysqldump cung phien ban server.
+              command: ["bash", "-c"]
+              args:
+                - |
+                  set -euo pipefail
+                  umask 077
+                  TS="$(date -u +%Y%m%dT%H%M%SZ)"
+                  OUT="/backup/vr_ris-${TS}.sql.gz.enc"
+                  # Mat khau qua file tam (khong qua tham so dong lenh - "ps" se thay duoc).
+                  printf '[client]\nuser=%s\npassword=%s\n' "$MYSQL_USER" "$MYSQL_PASSWORD" > /tmp/client.cnf
+                  echo "[backup] bat dau ${OUT}"
+                  mysqldump --defaults-extra-file=/tmp/client.cnf -h mysql --ssl-mode=REQUIRED \
+                    --single-transaction --quick --routines --triggers --events \
+                    --no-tablespaces --set-gtid-purged=OFF --databases "$MYSQL_DATABASE" \
+                    | gzip -9 \
+                    | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:BACKUP_ENCRYPTION_KEY \
+                    > "${OUT}.part"
+                  mv "${OUT}.part" "${OUT}"
+                  sha256sum "${OUT}" > "${OUT}.sha256"
+                  # Tu kiem: giai ma + giai nen duoc va mysqldump da ghi dong ket thuc.
+                  openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_ENCRYPTION_KEY -in "${OUT}" \
+                    | gunzip | tail -n 1 | grep -q "Dump completed"
+                  echo "[backup] OK $(du -h "${OUT}" | cut -f1)"
+                  find /backup -maxdepth 1 -name 'vr_ris-*' -mtime +"${RETENTION_DAYS}" -print -delete
+                  ls -lh /backup
+              env:
+                - name: RETENTION_DAYS
+                  value: "14"
+                - name: MYSQL_DATABASE
+                  valueFrom:
+                    configMapKeyRef:
+                      name: mysql-config
+                      key: MYSQL_DATABASE
+                - name: MYSQL_USER
+                  valueFrom:
+                    configMapKeyRef:
+                      name: mysql-config
+                      key: MYSQL_USER
+                - name: MYSQL_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: mysql-secret
+                      key: MYSQL_PASSWORD
+                - name: BACKUP_ENCRYPTION_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: mysql-secret
+                      key: BACKUP_ENCRYPTION_KEY
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                - name: tmp
+                  mountPath: /tmp
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  cpu: "1"
+                  memory: 512Mi
+          volumes:
+            - name: backup
+              persistentVolumeClaim:
+                claimName: mysql-backup
+            - name: tmp
+              emptyDir:
+                sizeLimit: 64Mi

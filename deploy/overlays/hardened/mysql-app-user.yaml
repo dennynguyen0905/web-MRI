@@ -1,0 +1,33 @@
+# Tao user MySQL "ris_app" chi co quyen DML cho backend (nguyen tac quyen toi thieu, doc/19 muc 5.2).
+#   ris      (MYSQL_USER cua image)  - ALL tren vr_ris: chi initContainer db-migrate va CronJob backup dung.
+#   ris_app  (file nay)              - SELECT/INSERT/UPDATE/DELETE: ris-backend dung khi chay.
+# Backend bi chiem quyen (SQL injection, RCE) cung khong DROP/ALTER duoc bang, khong doc duoc schema khac.
+#
+# Script nam trong /docker-entrypoint-initdb.d nen CHI CHAY MOT LAN khi PVC data con rong (lan khoi tao
+# dau tien). Cum da co du lieu tu truoc: chay tay cac lenh trong doc/19 muc 5.2.
+#
+# Entrypoint "source" file .sh khong co quyen thuc thi va CHAY RIENG file co quyen thuc thi - script
+# phai dung duoc ca hai cach, nen KHONG dung ham docker_process_sql (chi ton tai khi duoc source) ma goi
+# thang client mysql qua socket (server tam trong luc khoi tao chay --skip-networking). Khong dung
+# "set -e": khi duoc source, "set -e" se dinh vao ca entrypoint. Da chay thu tren mysql:8.4 (doc/19 muc 5.2).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mysql-app-user
+  namespace: vr-ris
+  labels:
+    app.kubernetes.io/name: mysql
+    app.kubernetes.io/part-of: vr-ris-pacs
+data:
+  20-create-app-user.sh: |
+    #!/bin/bash
+    if [ -z "${MYSQL_APP_PASSWORD:-}" ]; then
+      echo >&2 "[vr-ris] THIEU MYSQL_APP_PASSWORD trong mysql-secret - khong tao user ris_app"
+      exit 1
+    fi
+    APP_USER="${MYSQL_APP_USER:-ris_app}"
+    echo "[vr-ris] Tao user ${APP_USER} (chi DML) tren ${MYSQL_DATABASE}"
+    mysql --protocol=socket -uroot -p"${MYSQL_ROOT_PASSWORD}" --database=mysql <<EOSQL
+    CREATE USER IF NOT EXISTS '${APP_USER}'@'%' IDENTIFIED BY '${MYSQL_APP_PASSWORD}' REQUIRE SSL;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON \`${MYSQL_DATABASE}\`.* TO '${APP_USER}'@'%';
+    EOSQL

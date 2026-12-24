@@ -1,0 +1,54 @@
+name: Security
+
+# Quet bao mat cho toan repo (doc/19-van-hanh-production.md muc 9):
+#   gitleaks - bi mat (mat khau, token, khoa) lot vao git, ke ca lich su. CHAN merge khi co.
+#   trivy fs - lo hong trong phu thuoc (pom.xml, package-lock.json) va cau hinh sai trong Dockerfile/k8s.
+#              Chi BAO CAO (khong chan) - image da duoc chan CRITICAL o build-images.yml.
+# Chay khi push/PR va hang tuan (lo hong moi duoc cong bo ca khi code khong doi).
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 2 * * 1" # thu Hai 09:00 gio Viet Nam
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # quet toan bo lich su, khong chi commit cuoi
+      # Dung anh CLI thay cho gitleaks-action (action can license khi repo thuoc organization).
+      - name: gitleaks
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 \
+            git /repo --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
+
+  trivy-fs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lo hong phu thuoc (CRITICAL/HIGH, co ban va)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: table
+          exit-code: "0"
+          skip-dirs: "neuroview,ai-panel,deploy/ohif-extensions/vr-ris-demo-panel/node_modules"
+      - name: Cau hinh sai (Dockerfile, Kubernetes)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: config
+          scan-ref: deploy
+          severity: CRITICAL,HIGH
+          format: table
+          exit-code: "0"
+          skip-setup-trivy: true

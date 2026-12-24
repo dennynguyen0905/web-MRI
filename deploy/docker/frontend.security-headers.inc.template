@@ -1,0 +1,24 @@
+# Header bao mat cho ris-frontend - include trong TUNG location cua frontend.nginx.conf.template.
+# Ly do phai include tung location: nginx BO toan bo add_header cua cap tren ngay khi location tu khai
+# bao add_header rieng (vd Cache-Control) - dat mot lan o cap server se mat het o location do.
+#
+# Duoi ".inc.template": entrypoint cua image nginx chay envsubst roi ghi ra
+# /etc/nginx/conf.d/frontend.security-headers.inc. Duoi ".inc" (khong phai ".conf") de nginx.conf
+# KHONG tu include file nay o cap http.
+#
+# CSP (doc/19-van-hanh-production.md muc 4.3), tung chi thi va ly do:
+#   style-src 'unsafe-inline'  - phieu in (printSheet.ts, listPrintSheet.ts) ghi <style> vao iframe an.
+#   fonts.googleapis/gstatic   - font Inter nap tu Google Fonts trong index.html.
+#   connect-src ${CSP_CONNECT_EXTRA} - NeuroView desktop cuc bo (neuroviewApi.ts, mac dinh 127.0.0.1:8899).
+#                                 Production dat rong qua ConfigMap frontend-config.
+#   frame-ancestors 'self'     - chong clickjacking (thay X-Frame-Options, giu ca hai cho trinh duyet cu).
+#   KHONG dat Cross-Origin-Opener-Policy: RIS mo OHIF bang window.open va can window.opener de nhan
+#   postMessage tu AI Panel (viewerApi.ts) - COOP same-origin se cat kenh nay.
+add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' ${CSP_CONNECT_EXTRA}; frame-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header X-Frame-Options "SAMEORIGIN" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+# Chi gui HSTS khi request goc la HTTPS (Ingress/Cloudflare dat X-Forwarded-Proto: https). Gia tri rong
+# -> nginx khong gui header, nen chay http://localhost trong cum demo khong bi trinh duyet "khoa" HTTPS.
+add_header Strict-Transport-Security $vrris_hsts always;

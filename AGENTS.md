@@ -26,6 +26,7 @@ Sau đó, chọn nhánh theo việc được giao (mục lục đầy đủ + s�
 | Mọi liên kết giữa các thành phần, khóa nối | `doc/10-lien-ket-he-thong.md` |
 | Kiến trúc backend (package, ArchUnit, lát dọc) | `doc/15-kien-truc-backend.md` |
 | Buồng / giường, mã `103` / `103.2`, cờ còn chỗ, chuyển giường | `doc/17-quan-ly-buong-giuong.md` |
+| Deploy staging/production, secret, backup, CI/CD | `doc/19-van-hanh-production.md`, `deploy/overlays/` (cụm demo: `doc/14`) |
 | API contract | `doc/api/openapi.yaml` |
 | Quy ước UI, cấu trúc Frontend | `Frontend/README.md` |
 
@@ -76,13 +77,15 @@ Chỉ ghi lệnh đã chạy thử được trong phiên làm việc gần nhấ
 |---|---|---|
 | Bật database (MySQL + Flyway) | `cd database && docker compose up -d` | [OK] (chạy thật trên MySQL 8.4.9, `database/README.md`) |
 | Xem Flyway đã chạy gì | `docker compose logs flyway` (trong `database/`) | [OK] |
-| Build + test backend (ArchUnit + Testcontainers) | `cd Backend && mvn verify` | [OK] (**372/372 test, BUILD SUCCESS**, 2026-11-21 — **phải bật Docker Desktop trước**, nếu không mọi test DAO/controller đỏ với "Could not find a valid Docker environment") |
+| Build + test backend (ArchUnit + Testcontainers) | `cd Backend && mvn verify` | [OK] (**639/639 test, BUILD SUCCESS**, 2026-12-25, Spring Boot 3.5.16 — **phải bật Docker Desktop trước**, nếu không mọi test DAO/controller đỏ với "Could not find a valid Docker environment") |
 | Chạy backend (cần database đã bật) | `cd Backend && mvn spring-boot:run` | Chưa kiểm chứng trong phiên này — theo `Backend/README.md` |
 | Chạy frontend (dev) | `cd Frontend && npm install && npm run dev` | [OK] (2026-11-06, chạy ở chế độ mock mặc định) |
 | Build frontend | `cd Frontend && npm run build` | [OK] (2026-11-06) |
 | Lint frontend | `cd Frontend && npx eslint src` | [OK] (2026-11-12, 0 lỗi) |
 | Test frontend (vitest) | `cd Frontend && npm run test` | [OK] (2026-12-08, **217/217**) |
 | Gọi backend thật thay vì mock | `cd Frontend && VITE_API_MODE=live npm run dev` | [LƯU Ý] Backend nay đã có `POST /auth/login`; lỗi audit trong transaction `readOnly` từng làm login trả 500 trên MySQL thật đã sửa (2026-11-21, kiểm bằng test Testcontainers) — **chưa chạy thử end-to-end ở chế độ `live`** |
+| Dựng + kiểm manifest staging/prod (không cần cụm) | `kubectl kustomize deploy/overlays/prod` (cần `deploy/overlays/prod/secrets/*.env`, tạo từ `.example`) | [OK] (2026-12-25, kubeconform strict 86/86 — `doc/19` mục 10) |
+| Deploy staging/prod | `IMAGE_REGISTRY=ghcr.io/<owner> deploy/scripts/deploy.sh staging <tag>` | Chưa kiểm chứng trên cụm thật — `doc/19` mục 8.3 |
 | Xuất sơ đồ Mermaid (`.mmd` → `.png`) | `npx --yes @mermaid-js/mermaid-cli -i "doc/diagrams/<ten>.mmd" -o "doc/diagrams/<ten>.png" -b white -s 2` | [OK] (chạy được trong phiên tạo `doc/08-hl7-message-spec.md` và `doc/10-lien-ket-he-thong.md`, 2026-11-05 — môi trường trước đó từng báo không chạy được, xem `doc/02-erd.md` mục 0; **3 ảnh cũ (`02-erd`, `01-ranh-gioi-he-thong`, `05-state-machine`) vẫn chưa được xuất lại dù lệnh đã chạy được — cần ai đó làm, không tự ý xuất lại ảnh người khác chưa nhờ** |
 
 ## 6. Quy ước tài liệu

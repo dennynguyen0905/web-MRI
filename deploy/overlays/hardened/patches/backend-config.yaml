@@ -1,0 +1,12 @@
+# Bat profile "prod" chong len "k8s" (Backend/src/main/resources/application-prod.yml).
+# APP_CORS_ALLOWED_ORIGINS khac nhau theo moi truong - dat o patch cua staging/prod.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+  namespace: vr-ris
+data:
+  SPRING_PROFILES_ACTIVE: "k8s,prod"
+  # Backend chay bang user chi co quyen DML (tao boi mysql-app-user.yaml). User "ris" (quyen DDL) chi
+  # dung cho initContainer db-migrate va CronJob backup.
+  SPRING_DATASOURCE_USERNAME: ris_app

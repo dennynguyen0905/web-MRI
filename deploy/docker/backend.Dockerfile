@@ -45,16 +45,35 @@ WORKDIR /app
 RUN apk add --no-cache ttf-dejavu
 
 # Chay bang user thuong, khong phai root (khong co ly do can root: chi chay 1 jar, khong bind port <1024).
-RUN addgroup -S app && adduser -S app -G app
+# UID/GID CO DINH dang so (10001): k8s "runAsNonRoot: true" (deploy/overlays/hardened) chi kiem duoc
+# khi USER la so - voi ten "app" kubelet tu choi tao container ("image has non-numeric user").
+RUN addgroup -S -g 10001 app && adduser -S -u 10001 -G app app
 COPY --from=build /build/Backend/target/ris-backend-*.jar /app/app.jar
 # /app/logs: logback-spring.xml ghi logs/client-errors.* theo duong dan tuong doi (WORKDIR /app, goc
-# root) - thieu thu muc nay thi user "app" khong tao duoc va backend crash luc khoi dong.
-RUN mkdir -p /app/logs && chown app:app /app/app.jar /app/logs
-USER app
+# root) - thieu thu muc nay thi user "app" khong tao duoc va backend crash luc khoi dong. O profile
+# "prod" log chi ra stdout, thu muc nay khong dung toi (va la emptyDir vi root filesystem chi doc).
+RUN mkdir -p /app/logs && chown 10001:10001 /app/app.jar /app/logs
+USER 10001:10001
 
-EXPOSE 8080
+# JVM theo gioi han bo nho cua container (cgroup) thay vi RAM cua ca node:
+#   MaxRAMPercentage=75  -> heap toi da 75% memory limit, chua phan con lai cho metaspace/thread/NIO.
+#   ExitOnOutOfMemoryError -> het heap thi thoat han de kubelet khoi dong lai pod, khong treo nua song.
+# Ghi de duoc qua bien moi truong JAVA_TOOL_OPTIONS trong manifest neu can.
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Djava.io.tmpdir=/tmp"
+
+# Nhan OCI: truy nguoc image dang chay ve dung commit (CI truyen --build-arg, xem build-images.yml).
+ARG VCS_REF=unknown
+ARG VERSION=dev
+LABEL org.opencontainers.image.title="ris-backend" \
+      org.opencontainers.image.description="VR-RIS PACS - RIS backend (Spring Boot)" \
+      org.opencontainers.image.revision="${VCS_REF}" \
+      org.opencontainers.image.version="${VERSION}"
+
+# 8080: API (qua nginx/Ingress). 9091: cong quan tri actuator (probe + Prometheus) - CHI profile "prod"
+# mo cong nay (application-prod.yml), khong bao gio dua ra ngoai cum.
+EXPOSE 8080 9091
 
 # Khong dat HEALTHCHECK o day: k8s dung readiness/liveness probe rieng vao
-# /api/v1/actuator/health/{readiness,liveness} (deploy/k8s/22-backend-deployment.yaml) - dat ca hai
+# /api/v1/actuator/health/{readiness,liveness} (deploy/k8s/22-backend.yaml) - dat ca hai
 # noi se trung lap va de lech nhau khi doi mot ben. Chi dung cho "docker run" don le (deploy/compose/).
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
