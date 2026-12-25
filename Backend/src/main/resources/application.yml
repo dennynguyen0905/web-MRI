@@ -63,6 +63,10 @@ app:
     username: ${APP_PACS_USERNAME:}
     password: ${APP_PACS_PASSWORD:}
     request-timeout-seconds: 600
+  neuroview:
+    # Dich vu AI NeuroView, chi de HOI TINH TRANG cho trang quan tri (GET /admin/neuroview/status).
+    # Trong Docker Compose: http://host.docker.internal:8899 (doi qua APP_NEUROVIEW_BASE_URL).
+    base-url: ${APP_NEUROVIEW_BASE_URL:http://127.0.0.1:8899}
   cors:
     # Cho phep local (Vite :5173, Docker Nginx :8090, loopback) va mang noi bo Tailscale (100.*, *.ts.net).
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost,http://localhost:*,http://127.0.0.1,http://127.0.0.1:*,http://[::1],http://[::1]:*,http://100.*,http://100.*:*,http://1ada2000,http://1ada2000:*,http://*.ts.net,http://*.ts.net:*,https://*.ts.net,https://*.ts.net:*}

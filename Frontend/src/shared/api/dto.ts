@@ -444,6 +444,15 @@ export interface AdminDeviceDto extends DeviceDto {
   is_active: boolean
 }
 
+/** `GET /admin/neuroview/status`: backend bỏ hẳn trường null khỏi JSON. */
+export interface NeuroViewStatusDto {
+  ready: boolean
+  running_job?: string | null
+  device?: string | null
+  device_name?: string | null
+  vram_gb?: number | null
+}
+
 export interface AdminServiceItemDto extends ServiceItemDto {
   is_active: boolean
 }

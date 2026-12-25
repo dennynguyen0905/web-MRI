@@ -44,7 +44,9 @@ services:
       SERVER_PORT: "8080"
       SPRING_FLYWAY_ENABLED: "true"
       SPRING_FLYWAY_CONNECT_RETRIES: "10"
-      TZ: UTC
+      # Database van luu UTC (Hibernate tu doi); mui gio cua JVM quyet dinh gio tra ra API (doc/02 muc 4.7).
+      # De UTC thi moi moc gio tren giao dien cham 7 tieng.
+      TZ: Asia/Ho_Chi_Minh
       # Link "Xem anh" (IN-19, IN-23): mac dinh mo OHIF Viewer trong compose (cong 8043, doc anh tu Orthanc).
       # Muon dung NeuroView (ban desktop, tu bat tren may): APP_OHIF_BASE_URL=http://127.0.0.1:8899 va
       # APP_OHIF_VIEWER_PATH=/mo-ca?uid=
@@ -52,12 +54,16 @@ services:
       APP_OHIF_VIEWER_PATH: "/viewer/"
       # Orthanc REST de backend day anh DICOM sang PACS (POST /studies/{id}/images). Ten service Compose, cong noi bo.
       APP_PACS_BASE_URL: "http://orthanc:8042"
+      # NeuroView chay tren may host (neuroview/run.bat); backend chi hoi tinh trang cho trang quan tri.
+      APP_NEUROVIEW_BASE_URL: "http://host.docker.internal:8899"
       APP_SECURITY_JWT_EXPIRATION_MINUTES: "480"
       APP_CORS_ALLOWED_ORIGINS: "http://localhost,http://localhost:*,http://127.0.0.1,http://127.0.0.1:*,http://[::1],http://[::1]:*,http://100.*,http://100.*:*,http://1ada2000,http://1ada2000:*,http://*.ts.net,http://*.ts.net:*,https://*.ts.net,https://*.ts.net:*"
       # Profile "default" (KHONG "k8s"): o day van co service "flyway" rieng (tu database/docker-compose.yml,
       # dong vai tro giong het trong k8s la Flyway tu backend chay) lam migration TRUOC qua
       # "depends_on: condition: service_completed_successfully" - backend giu spring.flyway.enabled=false
       # nhu dev local, KHONG dat SPRING_PROFILES_ACTIVE=k8s o day.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8091:8080" # chi de debug tu may host (vd curl .../actuator/health); frontend moi la cong chinh.
   frontend:

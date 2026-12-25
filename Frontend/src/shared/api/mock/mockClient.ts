@@ -2452,6 +2452,11 @@ export function createMockClient(): HttpClient {
       return undefined
     }
 
+    if (method === 'GET' && path === '/admin/neuroview/status') {
+      requireAdmin()
+      throw new ApiError(502, 'NEUROVIEW_UNAVAILABLE', 'Không kết nối được NeuroView: chế độ mock không có backend để hỏi hộ.')
+    }
+
     if (method === 'GET' && path === '/admin/departments') {
       requireAdmin()
       return [...departments]

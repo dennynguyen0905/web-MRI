@@ -34,7 +34,11 @@ echo   Venv AI: %VENV_DIR%
 echo ============================================================
 echo.
 
-if not exist "%ROOT%\desktop\giao_dien\index.html" (
+rem Bản giao diện dựng từ mã nguồn OHIF ở C:\ohif_build được chay_thu_web.py tự nhận.
+set "CO_GIAO_DIEN="
+if exist "C:\ohif_build\OHIF_Viewers\platform\app\dist\index.html" set "CO_GIAO_DIEN=1"
+if defined NEUROVIEW_GIAO_DIEN if exist "%NEUROVIEW_GIAO_DIEN%\index.html" set "CO_GIAO_DIEN=1"
+if not defined CO_GIAO_DIEN if not exist "%ROOT%\desktop\giao_dien\index.html" (
     if not exist "%ROOT%\..\..\..\AI\desktop\giao_dien\index.html" (
         echo [LỖI] Không tìm thấy "desktop\giao_dien\index.html".
         echo       Hãy kiểm tra lại thư mục desktop\giao_dien\ hoặc đặt biến NEUROVIEW_GIAO_DIEN.
@@ -127,6 +131,14 @@ goto :exit_ok
 :detect_local_ai_python
 set "VENV_PY="
 set "CPU_FALLBACK_PY="
+rem Môi trường và model của ai-panel\inference-server trong cùng repo: dùng lại, khỏi tải vài GB thư viện.
+set "REPO_AI=%ROOT%\..\ai-panel\inference-server"
+if not defined NEUROVIEW_MODEL if not exist "%ROOT%\model_brats_gli_dice0.9017.pt" if exist "%REPO_AI%\models\model_brats_gli_dice0.9017.pt" set "NEUROVIEW_MODEL=%REPO_AI%\models\model_brats_gli_dice0.9017.pt"
+if exist "%REPO_AI%\.venv\Scripts\python.exe" (
+    set "VENV_PY=%REPO_AI%\.venv\Scripts\python.exe"
+    echo [MÔI TRƯỜNG] Dùng lại môi trường AI của ai-panel\inference-server
+    exit /b 0
+)
 for %%P in (
     "%LOCALAPPDATA%\Programs\Python\Python313\python.exe"
     "%LOCALAPPDATA%\Programs\Python\Python312\python.exe"

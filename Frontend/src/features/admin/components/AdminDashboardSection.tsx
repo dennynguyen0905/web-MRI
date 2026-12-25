@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { fetchNeuroViewStatus, getNeuroViewBaseUrl, type NeuroViewStatusResponse } from '@/features/studies/api/neuroviewApi'
+import { fetchNeuroViewHealth, getNeuroViewBaseUrl, isNeuroViewBlockedByHttps, type NeuroViewStatusResponse } from '@/features/studies/api/neuroviewApi'
 import { isMockMode } from '@/shared/api/client'
 import { formatDateTime, formatThousands } from '@/shared/lib/format'
 import { STATUS_META, STATUS_ORDER } from '@/shared/lib/status'
@@ -59,7 +59,7 @@ export function AdminDashboardSection({
     setAiLoading(true)
     setAiError(null)
     try {
-      const res = await fetchNeuroViewStatus()
+      const res = await fetchNeuroViewHealth()
       setAiStatus(res)
     } catch (err) {
       setAiStatus(null)
@@ -302,7 +302,7 @@ export function AdminDashboardSection({
               </span>
               <div>
                 <h2 className="text-[13px] font-semibold text-ink">Sức khỏe Hệ thống & Cụm AI NeuroView</h2>
-                <div className="text-[11px] text-ink-4">Endpoint: <code className="font-mono text-ink-2">{getNeuroViewBaseUrl()}</code></div>
+                <div className="text-[11px] text-ink-4">Endpoint: <code className="font-mono text-ink-2">{isNeuroViewBlockedByHttps() ? 'qua backend RIS' : getNeuroViewBaseUrl()}</code></div>
               </div>
             </div>
             <div className="flex items-center gap-1.5">

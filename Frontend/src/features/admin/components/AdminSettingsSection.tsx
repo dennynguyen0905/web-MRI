@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { fetchNeuroViewStatus, type NeuroViewStatusResponse } from '@/features/studies/api/neuroviewApi'
+import { fetchNeuroViewHealth, isNeuroViewBlockedByHttps, type NeuroViewStatusResponse } from '@/features/studies/api/neuroviewApi'
 import { useSystemConfig, type DoubleClickAction } from '@/shared/lib/systemConfig'
 import { useToast } from '@/shared/ui/Toast'
 import { Button, Checkbox, Input, Select, Tag } from '@/shared/ui/controls'
@@ -52,7 +52,7 @@ export function AdminSettingsSection() {
     setProbeBusy(true)
     setProbeError(null)
     try {
-      const res = await fetchNeuroViewStatus()
+      const res = await fetchNeuroViewHealth()
       setProbeResult(res)
       toast.success('Kết nối NeuroView AI thành công', [
         `${res.thietBi === 'cuda' ? 'GPU CUDA' : 'CPU'}: ${res.tenThietBi ?? 'Sẵn sàng'}${res.vramGb ? ` (${res.vramGb} GB VRAM)` : ''}`,
@@ -175,6 +175,12 @@ export function AdminSettingsSection() {
               onChange={e => setNeuroviewBaseUrl(e.target.value)}
             />
           </label>
+
+          {isNeuroViewBlockedByHttps() && (
+            <p className="text-[11.5px] text-ink-4">
+              Trang đang mở bằng https nên việc kiểm tra đi qua backend RIS, tới địa chỉ đặt trên máy chủ chứ không phải địa chỉ ở ô trên.
+            </p>
+          )}
 
           <div className="flex items-center gap-2">
             <Button variant="outline" icon={<Refresh size={12} />} onClick={() => void testNeuroView()} disabled={probeBusy}>
