@@ -15,7 +15,7 @@ info:
     - Mã **trạng thái, vai trò, giới tính, `dob_precision`** dùng đúng mã trong ERD (`SCHEDULED / UNREAD / READING / READ / APPROVING / APPROVED / CANCELLED`; `ADMIN / CLINICIAN / TECHNICIAN / RADIOLOGIST / APPROVER`; `M / F / O / U`; `DAY / MONTH / YEAR`). Không dùng mã tiếng Việt (`CHO_THUC_HIEN`, …).
     - **Tuổi không phải dữ liệu nhập.** Request của `Patient` có `date_of_birth` + `dob_precision`, **không có `age`**. Response có `age` (chỉ đọc, tính từ ngày sinh) kèm cờ `age_approximate`; `age` là `null` khi chưa có ngày sinh (không bao giờ là 0 vì thiếu dữ liệu).
     - Thời gian trong JSON là ngày giờ **không kèm offset** (`2026-12-25T08:30:00`, backend dùng `LocalDateTime`), Frontend hiển thị nguyên giá trị, không quy đổi.
-      ❓ **Chưa chốt là giờ nào:** ERD 4.7 ghi lưu UTC, còn giờ người dùng nhập (`scheduled_at`, `ordered_at`) là giờ bệnh viện. Container backend chạy `TZ=UTC` nên mốc do máy chủ sinh (`completed_at`, `occurred_at`, …) lệch 7 giờ so với giờ người dùng nhập. Xem `doc/09` mục 9.
+      Đó là **giờ Việt Nam**: database lưu UTC, backend chạy `TZ=Asia/Ho_Chi_Minh` và đổi khi đọc/ghi (`doc/02` mục 4.7).
     - **Không có endpoint nào lưu hoặc trả ảnh DICOM** (R-02). RIS chỉ trả `study_instance_uid` để client mở OHIF bằng deep-link. Ảnh lấy từ PACS qua DICOMweb, không qua API này.
     - Không có `DELETE` cho dữ liệu nghiệp vụ (ERD 4.6): hủy ca bằng chuyển trạng thái `CANCELLED`.
     - Phân trang: `page` (từ 1), `page_size`; sắp xếp: `sort=<field>,<asc|desc>`.
@@ -87,6 +87,8 @@ tags:
     description: In phiếu kết quả của một bệnh nhân (Task 5 — đề xuất, chưa được nhóm chốt)
   - name: admin-catalogs
     description: Quản trị danh mục khoa, máy chụp, dịch vụ, buồng/giường (chỉ ADMIN)
+  - name: admin-neuroview
+    description: Tình trạng dịch vụ AI NeuroView (chỉ ADMIN)
   - name: admin-users
     description: Quản trị tài khoản và vai trò (chỉ ADMIN)
   - name: client-logs
@@ -2446,6 +2448,32 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /admin/neuroview/status:
+    get:
+      tags: [admin-neuroview]
+      operationId: adminGetNeuroViewStatus
+      summary: Dịch vụ AI NeuroView có đang chạy không
+      description: |
+        Backend hỏi hộ NeuroView (địa chỉ `APP_NEUROVIEW_BASE_URL`) rồi trả lại tình trạng; không gửi ảnh hay dữ liệu bệnh nhân
+        nên không ghi audit. Trường nào không có giá trị thì vắng mặt.
+      x-allowed-roles: [ADMIN]
+      responses:
+        '200':
+          description: Dịch vụ đang chạy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NeuroViewStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '502':
+          description: Không gọi được NeuroView (`NEUROVIEW_UNAVAILABLE`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /admin/users:
     get:
       tags: [admin-users]
@@ -4108,6 +4136,23 @@ components:
           type: integer
         is_active:
           type: boolean
+    NeuroViewStatus:
+      type: object
+      required: [ready]
+      properties:
+        ready:
+          type: boolean
+          description: Có đủ chương trình AI và trọng số model
+        running_job:
+          type: string
+          description: Mã lượt AI đang chạy; vắng mặt khi rảnh
+        device:
+          type: string
+          description: cuda hoặc cpu
+        device_name:
+          type: string
+        vram_gb:
+          type: number
     AdminDevice:
       type: object
       properties:

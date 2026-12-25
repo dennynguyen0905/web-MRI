@@ -321,7 +321,7 @@ erDiagram
 
 4.6. Không xóa cứng dữ liệu nghiệp vụ. patient, imaging_order, study dùng is_deleted + deleted_at khi có nhu cầu; hiện chỉ cho phép hủy bằng trạng thái.
 
-4.7. Thời gian. Lưu DATETIME theo giờ UTC, quy đổi Asia/Ho_Chi_Minh ở tầng hiển thị. Container MySQL và backend phải đặt cùng timezone trong ConfigMap.
+4.7. Thời gian. Lưu DATETIME theo giờ UTC, quy đổi Asia/Ho_Chi_Minh ở tầng hiển thị. Hibernate đổi giữa UTC trong database và múi giờ của JVM, nên **backend phải chạy `TZ=Asia/Ho_Chi_Minh`** còn MySQL giữ `TZ=UTC`; để backend ở UTC thì mọi mốc giờ trên giao diện chậm 7 tiếng.
 
 4.8. Audit log lưu actor_username dạng snapshot bên cạnh FK. Nếu sau này đổi tên hoặc xóa user, bản ghi cũ vẫn đọc được — audit mất ý nghĩa nếu phụ thuộc join.
 

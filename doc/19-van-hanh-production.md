@@ -399,4 +399,6 @@ cloudflared → 127.0.0.1:5373 (`vite preview`, phục vụ Frontend/dist) → /
 
 **Mật khẩu tài khoản.** 7 tài khoản seed đã đổi mật khẩu ngày 2026-12-26 qua `POST /admin/users/{id}/reset-password`; mật khẩu mới do người giữ máy quản lý, không ghi vào repo. Database này dùng chung với môi trường dev trên cùng máy, nên đăng nhập ở `localhost:5173`/`8090` của máy đó cũng dùng mật khẩu mới. Dựng lại database từ migration thì mật khẩu trở về `123456`: phải đổi lại trước khi mở trang.
 
+**NeuroView (thẻ "Sức khỏe hệ thống" ở `/admin`).** Chạy riêng trên máy, bật bằng `neuroview\run.bat`, chỉ lắng nghe `127.0.0.1:8899`; khởi động lại máy thì phải bật lại, không bật thì thẻ báo OFFLINE. Trang mở bằng `https` nên trình duyệt chặn gọi thẳng `http://…:8899`; giao diện hỏi `GET /admin/neuroview/status`, backend hỏi hộ qua `APP_NEUROVIEW_BASE_URL`. **Không** đưa cổng 8899 vào tunnel: dịch vụ không có đăng nhập và cho duyệt thư mục trên máy. Vì vậy nạp ảnh từ thư mục máy chủ qua NeuroView chỉ dùng được khi mở RIS ngay trên máy đó.
+
 **Còn mở:** Swagger UI và OpenAPI JSON vẫn truy cập được qua trang công khai (stack 13.1 thì tắt).

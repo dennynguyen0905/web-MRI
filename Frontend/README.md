@@ -36,6 +36,9 @@ Cả hai chế độ dùng 7 tài khoản seed của `database/migrations/V7` + 
 (riêng máy phục vụ `mri.dtree.dev` đã đổi mật khẩu, `doc/19` mục 13.4):
 `admin`, `bslamsang`, `ktv`, `bscdha`, `bscdha2`, `bsduyet`, `bsduyet2`.
 
+Ở trang đăng nhập, bấm một tài khoản demo: chế độ `mock` điền sẵn cả tên lẫn mật khẩu; chế độ `live` chỉ điền
+tên (và không hiện mật khẩu chung), vì backend thật có thể đã đổi mật khẩu.
+
 Ba route cần đăng nhập:
 
 | Route | Nội dung |

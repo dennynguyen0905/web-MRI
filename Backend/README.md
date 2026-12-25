@@ -1,6 +1,6 @@
 # Backend VR-RIS PACS
 
-Spring Boot 3.5 (Java 21, Maven). **64 endpoint trên 17 controller** (đếm ngày 2026-12-25, khớp
+Spring Boot 3.5 (Java 21, Maven). **65 endpoint trên 18 controller** (đếm ngày 2026-12-26, khớp
 `doc/api/openapi.yaml` v0.3), có JWT + phân quyền bằng `@PreAuthorize`, audit log ghi bằng AOP, DAO
 Hibernate tự viết (không dùng Spring Data JPA).
 

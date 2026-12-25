@@ -197,7 +197,8 @@ Nguồn nguyên tắc: `doc/09-bao-mat-toan-ven-du-lieu.md` mục 5.1 (ConfigMap
 | `SPRING_DATASOURCE_PASSWORD` | ris-backend | **Secret `backend-secret`** | `ris_dev_pw` | `database/docker-compose.yml` (giá trị mặc định đã có) |
 | `APP_SECURITY_JWT_SECRET` | ris-backend | **Secret `backend-secret`** | `dev-only-secret-khong-dung-cho-production-doi-truoc-khi-deploy-32b` | **Y HỆT** chuỗi đã có sẵn trong `application.yml` — để một JWT ký lúc dev local và ký lúc chạy trong k8s dùng chung một secret, không phải đổi gì khi chuyển môi trường demo |
 | `APP_OHIF_BASE_URL` | ris-backend | ConfigMap `backend-config` | `http://localhost:8043` | Mới — xem mục 4.6 (chưa có code đọc) |
-| `TZ` | ris-backend, mysql | ConfigMap `backend-config`, `mysql-config` | `UTC` | `02-erd.md` mục 4.7 |
+| `TZ` | ris-backend, mysql | ConfigMap `backend-config`, `mysql-config` | backend `Asia/Ho_Chi_Minh`, mysql `UTC` | `02-erd.md` mục 4.7 |
+| `APP_NEUROVIEW_BASE_URL` | ris-backend | Docker Compose (k8s chưa đặt: trang quản trị báo OFFLINE) | `http://host.docker.internal:8899` | `19-van-hanh-production.md` mục 13.4 |
 | `MYSQL_DATABASE` | mysql | ConfigMap `mysql-config` | `vr_ris` | `database/docker-compose.yml` |
 | `MYSQL_USER` | mysql | ConfigMap `mysql-config` | `ris` | `database/docker-compose.yml` |
 | `MYSQL_PASSWORD` | mysql | **Secret `mysql-secret`** | `ris_dev_pw` | `database/docker-compose.yml` |
