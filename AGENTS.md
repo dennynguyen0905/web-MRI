@@ -8,7 +8,7 @@ Hướng dẫn ngắn cho mọi agent/AI làm việc trong repo này. Không ch�
 
 ## 2. Bắt buộc đọc trước khi làm
 
-Thứ tự bắt buộc, không bỏ bước: **`README.md` → `doc/01-scope.md` → `doc/02-erd.md`**. Ba file này là gốc; mọi file khác tham chiếu ngược về chúng.
+Thứ tự bắt buộc, không bỏ bước: **`README.md` → `doc/01-scope.md` → `doc/02-erd.md`**. Ba file này là gốc; mọi file khác tham chiếu ngược về chúng. Phần đầu `README.md` là giới thiệu cho người ngoài; "README mục 0–11" nằm trong khối thu gọn ở cuối file đó.
 
 Sau đó, chọn nhánh theo việc được giao (mục lục đầy đủ + sơ đồ phụ thuộc: **README mục 6.0**):
 
@@ -98,7 +98,7 @@ Chỉ ghi lệnh đã chạy thử được trong phiên làm việc gần nhấ
 - Trạng thái tài liệu: [NHÁP] nháp chưa xác nhận · [OK] nhóm đã xác nhận · [CHƯA] chưa viết. Đánh **[CHƯA CHỐT]** tại chỗ chưa chốt thay vì tự giả định, gom vào mục "Câu hỏi còn mở" cuối file.
 - **Một thông tin một nguồn** (README mục 6.0): phạm vi → `01`; bảng/cột → `02`; trạng thái → `03`; quyền → `06`; DICOM tag → `07`; HL7 field → `08`; liên kết hệ thống → `10`; kiến trúc backend → `15`; buồng/giường → `17`; vận hành staging/production → `19`. File khác **tham chiếu**, không chép lại.
 - Thêm hoặc sửa một file `doc/*.md` thì cập nhật **README mục 6.0** (bảng trạng thái) và thêm một dòng ở **README mục 11** (lịch sử thay đổi).
-- Sơ đồ: nguồn `.mmd` trong `doc/diagrams/`, xuất `.png` **cùng tên**. **Luôn bọc nhãn cạnh trong dấu ngoặc kép** (`"L-01"`, không phải `L-01` trần) — dự án đã gặp lỗi hiển thị vì thiếu bước này (README mục 11, 2026-11-05).
+- Sơ đồ: nguồn `.mmd` trong `doc/diagrams/`, xuất `.png` **cùng tên**. Riêng `00-readme-*` (sơ đồ ở đầu README) có nguồn là `.svg`. **Luôn bọc nhãn cạnh trong dấu ngoặc kép** (`"L-01"`, không phải `L-01` trần) — dự án đã gặp lỗi hiển thị vì thiếu bước này (README mục 11, 2026-11-05).
 - Không dùng tên, mã bệnh nhân hay mã LSVV/`StudyInstanceUID` thật trong ví dụ — kể cả ví dụ minh họa trong tài liệu kỹ thuật.
 
 ## 7. Việc không được tự làm
