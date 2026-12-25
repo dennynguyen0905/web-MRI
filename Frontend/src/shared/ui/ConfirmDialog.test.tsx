@@ -1,5 +1,7 @@
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useCallback, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ConfirmDialog, useConfirmClose } from './ConfirmDialog'
 import { Modal } from './controls'
@@ -82,6 +84,27 @@ describe('ConfirmDialog', () => {
     const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
     document.dispatchEvent(ev)
     expect(ev.defaultPrevented).toBe(false)
+  })
+
+  // Worklist tự làm mới trong lúc đang hỏi -> `onClose` từ trang cha đổi -> Modal đăng ký nghe phím lại, đứng SAU hộp xác
+  // nhận. Trình duyệt cho React gỡ hộp xác nhận khỏi DOM giữa hai bộ nghe phím; jsdom thì không, nên dùng flushSync.
+  it('trang cha vẽ lại khi đang hỏi: Esc vẫn chỉ hủy hộp xác nhận, không gọi đóng Modal', () => {
+    function EditDialog({ onClose }: { onClose: () => void }) {
+      const [asking, setAsking] = useState(true)
+      const cancel = useCallback(() => flushSync(() => setAsking(false)), [])
+      return (
+        <>
+          <Modal open onClose={onClose} title="Sửa">x</Modal>
+          <ConfirmDialog open={asking} title="Thoát?" onConfirm={() => {}} onCancel={cancel} />
+        </>
+      )
+    }
+    const onCloseAfterRefresh = vi.fn()
+    const { rerender } = render(<EditDialog onClose={() => {}} />)
+    rerender(<EditDialog onClose={onCloseAfterRefresh} />)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(onCloseAfterRefresh).not.toHaveBeenCalled()
   })
 
   it('nằm trên Modal: Esc chỉ hủy hộp xác nhận, không đóng Modal bên dưới', () => {

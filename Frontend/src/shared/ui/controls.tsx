@@ -324,7 +324,9 @@ export function Modal({ open, onClose, title, icon, width = 520, children, foote
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
       // Đang có hộp xác nhận (ConfirmDialog) nổi lên trên: phím thuộc về nó, không phải hộp thoại này.
-      if (document.querySelector('[data-confirm-dialog]')) return
+      // `defaultPrevented`: hộp xác nhận vừa xử lý phím này và đã biến khỏi DOM trước khi tới lượt hàm này. Gặp khi trang
+      // vẽ lại lúc đang hỏi (worklist tự làm mới): Modal đăng ký nghe lại nên đứng sau, Esc làm câu hỏi bật lên lần nữa.
+      if (e.defaultPrevented || document.querySelector('[data-confirm-dialog]')) return
       if (e.key === 'Escape') { onClose(); return }
       // Bẫy focus: Tab không được đi ra ngoài hộp thoại (A11Y-01). Không có bước này, người dùng
       // bàn phím Tab ra sau lớp nền và không biết mình đang ở đâu.
