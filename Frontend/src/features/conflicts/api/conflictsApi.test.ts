@@ -4,7 +4,10 @@ import { toIdentityConflict } from '@/shared/api/mappers'
 import { createMockClient, mockDbForTests, resetMockState } from '@/shared/api/mock/mockClient'
 import { DEMO_PASSWORD } from '@/shared/api/mock/seed'
 import type { IdentityConflictDto, PageDto } from '@/shared/api/dto'
-import { toConflictQuery, DEFAULT_CONFLICT_FILTERS } from './conflictsApi'
+import { api as sharedApi } from '@/shared/api/client'
+import {
+  toConflictQuery, DEFAULT_CONFLICT_FILTERS, fetchConflict, fetchConflicts, resolveConflict,
+} from './conflictsApi'
 
 /* ------------------------------------------------------------------------------------------
  * Màn "Danh sách lệch dữ liệu" (`conflict.resolve`).
@@ -176,11 +179,32 @@ describe('mock: POST /identity-conflicts/{id}/resolution khớp IdentityConflict
       .toBe('PENDING')
   })
 
-  it('giới tính ngoài M/F/O/U là 422', async () => {
+  it('giới tính ngoài M/F là 422 (kể cả O/U — chỉ Nam/Nữ, 2026-12-23)', async () => {
     await loginAs(client, 'ktv')
-    await expectApiError(
-      resolveReq(client, 3, { resolution: 'MANUAL_EDIT', manual_value: 'Nam' }),
-      422, 'IDENTITY_CONFLICT_VALUE_INVALID')
+    for (const value of ['Nam', 'O', 'U', 'o']) {
+      await expectApiError(
+        resolveReq(client, 3, { resolution: 'MANUAL_EDIT', manual_value: value }),
+        422, 'IDENTITY_CONFLICT_VALUE_INVALID')
+    }
+    expect(mockDbForTests.patients.find(p => p.id === 7)!.gender).toBe('M')
+    expect(mockDbForTests.conflicts.find(c => c.id === 3)!.resolution).toBe('PENDING')
+  })
+
+  it('TAKE_HIS khi bên HIS gửi giới tính O/U là 422, hồ sơ giữ nguyên', async () => {
+    await loginAs(client, 'ktv')
+    for (const his of ['O', 'U']) {
+      mockDbForTests.conflicts.find(c => c.id === 3)!.his_value = his
+      await expectApiError(resolveReq(client, 3, { resolution: 'TAKE_HIS' }), 422, 'IDENTITY_CONFLICT_VALUE_INVALID')
+    }
+    expect(mockDbForTests.patients.find(p => p.id === 7)!.gender).toBe('M')
+    // Không áp được giá trị HIS thì vẫn giữ RIS được.
+    expect((await resolveReq(client, 3, { resolution: 'KEEP_RIS' })).resolution).toBe('KEEP_RIS')
+  })
+
+  it('MANUAL_EDIT giới tính chữ thường m/f được chuẩn hóa thành M/F', async () => {
+    await loginAs(client, 'ktv')
+    await resolveReq(client, 3, { resolution: 'MANUAL_EDIT', manual_value: 'f' })
+    expect(mockDbForTests.patients.find(p => p.id === 7)!.gender).toBe('F')
   })
 
   it('xử lý lại một dòng đã xử lý là 409', async () => {
@@ -250,5 +274,26 @@ describe('mock: GET /patients/{id} cho dòng lệch chỉ có patient_id', () =>
     // Bệnh nhân 2 chỉ có năm sinh (dob_precision YEAR) nên tuổi là xấp xỉ.
     expect(patient.age_approximate).toBe(true)
     await expectApiError(client.request({ method: 'GET', path: '/patients/9999' }), 404, 'PATIENT_NOT_FOUND')
+  })
+})
+
+describe('tầng api qua client dùng chung: fetchConflicts / fetchConflict / resolveConflict', () => {
+  beforeEach(async () => {
+    resetMockState()
+    await sharedApi.request({ method: 'POST', path: '/auth/login', body: { username: 'ktv', password: DEMO_PASSWORD } })
+  })
+
+  it('đọc danh sách và một dòng ở dạng kiểu miền, xử lý xong trả kết quả mới', async () => {
+    const page = await fetchConflicts({ ...DEFAULT_CONFLICT_FILTERS, fieldName: ' gender ' })
+    expect(page.total).toBe(1)
+    expect(page.items[0]).toMatchObject({ id: 3, patientId: 7, orderId: 8, fieldName: 'gender', risValue: 'M', hisValue: 'F' })
+
+    const one = await fetchConflict(2)
+    expect(one).toMatchObject({ id: 2, fieldName: 'full_name', resolution: 'PENDING', resolvedBy: null })
+
+    const done = await resolveConflict(2, { resolution: 'KEEP_RIS', manual_value: null, note: 'đã rà' })
+    expect(done.resolution).toBe('KEEP_RIS')
+    expect(done.resolvedBy?.fullName).toBe('KTV. Kỹ Thuật (demo)')
+    expect(mockDbForTests.conflicts.find(c => c.id === 2)?.resolution).toBe('KEEP_RIS')
   })
 })

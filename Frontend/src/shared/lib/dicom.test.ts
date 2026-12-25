@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { hasDicmMagic, parseDicomHeader } from './dicom'
-import { classifyByName, isArchive, isNifti, rejectReason } from './dicomFiles'
+import { EMPTY_HEADER, hasDicmMagic, parseDicomHeader, readDicomHeader } from './dicom'
+import {
+  classifyByName, formatBytes, IMAGE_UPLOAD_ACCEPT, isArchive, isNifti, MAX_FILE_BYTES, rejectReason,
+} from './dicomFiles'
 
 /* --------------------------------------------- Dựng file DICOM giả để test */
 
@@ -176,5 +178,86 @@ describe('luật nhận file ảnh MRI', () => {
     expect(rejectReason(fileOf('IM_0001.dcm', 0))).toMatch(/rỗng/)
     expect(rejectReason(fileOf('IM_0001.dcm'))).toBeNull()
     expect(rejectReason(fileOf('IM_0001'))).toBeNull()
+  })
+})
+
+describe('parseDicomHeader — dữ liệu hỏng', () => {
+  it('sequence độ dài không xác định mà thiếu SequenceDelimitationItem thì dừng đọc, giữ tag đã đọc', () => {
+    const chunks: number[] = []
+    const pushU16 = (v: number) => { chunks.push(v & 0xff, (v >> 8) & 0xff) }
+    const pushU32 = (v: number) => {
+      chunks.push(v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff)
+    }
+    const pushAscii = (t: string) => { for (const ch of t) chunks.push(ch.charCodeAt(0)) }
+
+    for (let i = 0; i < 128; i++) chunks.push(0)
+    pushAscii('DICM')
+    pushU16(0x0002); pushU16(0x0010); pushAscii('UI'); pushU16(20); pushAscii('1.2.840.10008.1.2.1\0')
+    pushU16(0x0008); pushU16(0x0060); pushAscii('CS'); pushU16(2); pushAscii('MR')
+    pushU16(0x0008); pushU16(0x1032); pushAscii('SQ'); pushU16(0); pushU32(0xffffffff)
+    // Không có (FFFE,E0DD): tag phía sau không được đọc lệch khung.
+    pushU16(0x0020); pushU16(0x000d); pushAscii('UI'); pushU16(UID_STUDY.length + 1)
+    pushAscii(`${UID_STUDY}\0`)
+
+    const h = parseDicomHeader(new Uint8Array(chunks).buffer)
+    expect(h.modality).toBe('MR')
+    expect(h.studyInstanceUid).toBeNull()
+  })
+
+  it('độ dài element vượt quá cuối buffer thì dừng, không ném lỗi', () => {
+    const full = new Uint8Array(mrFile())
+    const cut = full.slice(0, full.length - 5)
+    const h = parseDicomHeader(cut.buffer)
+    expect(h.sopInstanceUid).toBe(UID_SOP)
+    expect(h.instanceNumber).toBeNull()
+  })
+})
+
+describe('readDicomHeader', () => {
+  it('đọc header từ File', async () => {
+    const h = await readDicomHeader(new File([mrFile()], 'IM_0001.dcm'))
+    expect(h.studyInstanceUid).toBe(UID_STUDY)
+    expect(h.modality).toBe('MR')
+  })
+
+  it('đọc file lỗi thì trả header rỗng (bản sao, không phải chính EMPTY_HEADER)', async () => {
+    const broken = new File([mrFile()], 'x.dcm')
+    Object.defineProperty(broken, 'arrayBuffer', { value: () => Promise.reject(new Error('io')) })
+    const h = await readDicomHeader(broken)
+    expect(h).toEqual(EMPTY_HEADER)
+    expect(h).not.toBe(EMPTY_HEADER)
+  })
+})
+
+describe('dicomFiles — giới hạn và định dạng dung lượng', () => {
+  it('loại file lớn hơn giới hạn một file, kèm dung lượng dễ đọc', () => {
+    const huge = { name: 'big.nii', size: MAX_FILE_BYTES + 1 } as File
+    expect(rejectReason(huge)).toBe('File lớn hơn 1.0 GB — tách thành nhiều lần tải hoặc nén thành .zip theo chuỗi')
+  })
+
+  it('loại .7z / .tar / .gz đơn lẻ, nhận file đúng tên DICOM viết hoa', () => {
+    const f = (name: string) => ({ name, size: 10 }) as File
+    expect(rejectReason(f('a.7z'))).toMatch(/\.zip/)
+    expect(rejectReason(f('a.tar'))).toMatch(/\.zip/)
+    expect(rejectReason(f('a.gz'))).toMatch(/\.zip/)
+    expect(rejectReason(f('A.MGZ'))).toMatch(/FreeSurfer MGZ/)
+    expect(rejectReason(f('IM.DCM'))).toBeNull()
+  })
+
+  it('formatBytes: B, KB, MB, GB; dưới 10 có một chữ số thập phân, không vượt quá GB', () => {
+    expect(formatBytes(0)).toBe('0 B')
+    expect(formatBytes(1023)).toBe('1023 B')
+    expect(formatBytes(1024)).toBe('1.0 KB')
+    expect(formatBytes(1536)).toBe('1.5 KB')
+    expect(formatBytes(50 * 1024)).toBe('50 KB')
+    expect(formatBytes(3 * 1024 * 1024)).toBe('3.0 MB')
+    expect(formatBytes(250 * 1024 * 1024)).toBe('250 MB')
+    expect(formatBytes(2 * 1024 ** 3)).toBe('2.0 GB')
+    expect(formatBytes(5000 * 1024 ** 3)).toBe('5000 GB')
+  })
+
+  it('accept của ô chọn file gồm DICOM, NIfTI, zip và MIME', () => {
+    const parts = IMAGE_UPLOAD_ACCEPT.split(',')
+    expect(parts).toEqual(expect.arrayContaining(['.dcm', '.nii', '.nii.gz', '.zip', 'application/dicom', 'application/zip']))
   })
 })

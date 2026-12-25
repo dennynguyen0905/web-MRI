@@ -12,7 +12,7 @@ import type {
 export const CLINICAL_RESTRICTED_MESSAGE = 'Chỉ định của bác sĩ khác — không có quyền xem thông tin lâm sàng'
 
 const time = (iso: string | null | undefined): number => {
-  const t = iso ? Date.parse(iso) : NaN
+  const t = iso ? Date.parse(iso) : Number.NaN
   return Number.isNaN(t) ? 0 : t
 }
 

@@ -3,6 +3,8 @@ package com.vrris.pacs.rest;
 import com.vrris.pacs.dto.request.StudyUpdateRequest;
 import com.vrris.pacs.dto.request.TransitionRequest;
 import com.vrris.pacs.dto.request.WorklistFilterRequest;
+import com.vrris.pacs.dto.request.WorklistLocationParams;
+import com.vrris.pacs.dto.request.WorklistPageParams;
 import com.vrris.pacs.dto.response.ExportDocumentResponse;
 import com.vrris.pacs.dto.response.StatusCountsResponse;
 import com.vrris.pacs.dto.response.StatusHistoryEntry;
@@ -19,12 +21,14 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.core.io.Resource;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -75,13 +79,13 @@ public class StudyController {
             @Parameter(description = "Tìm theo họ tên bệnh nhân") @RequestParam(name = "full_name", required = false) String fullName,
             @Parameter(description = "Tìm theo mã lần khám") @RequestParam(name = "visit_code", required = false) String visitCode,
             @Parameter(description = "Tìm theo mã phiếu chỉ định") @RequestParam(name = "order_code", required = false) String orderCode,
-            @Parameter(description = "Số trang, bắt đầu từ 1") @RequestParam(required = false) Integer page,
-            @Parameter(description = "Số dòng mỗi trang") @RequestParam(name = "page_size", required = false) Integer pageSize,
-            @Parameter(description = "<field>,<asc|desc>") @RequestParam(required = false) String sort
+            @ParameterObject @ModelAttribute WorklistLocationParams location,
+            @ParameterObject @ModelAttribute WorklistPageParams paging
     ) {
         WorklistFilterRequest filter = new WorklistFilterRequest(tab, status, departmentId, deviceId, modality,
-                patientClass, timeField, dateFrom, dateTo, patientCode, fullName, visitCode, orderCode);
-        return studyService.search(filter, page, pageSize, sort);
+                patientClass, timeField, dateFrom, dateTo, patientCode, fullName, visitCode, orderCode,
+                location.orderingDepartmentId(), location.room(), location.bed());
+        return studyService.search(filter, paging.page(), paging.pageSize(), paging.sort());
     }
 
     @GetMapping(path = "/status-counts", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -99,11 +103,13 @@ public class StudyController {
             @Parameter(description = "Tìm theo mã bệnh nhân") @RequestParam(name = "patient_code", required = false) String patientCode,
             @Parameter(description = "Tìm theo họ tên bệnh nhân") @RequestParam(name = "full_name", required = false) String fullName,
             @Parameter(description = "Tìm theo mã lần khám") @RequestParam(name = "visit_code", required = false) String visitCode,
-            @Parameter(description = "Tìm theo mã phiếu chỉ định") @RequestParam(name = "order_code", required = false) String orderCode
+            @Parameter(description = "Tìm theo mã phiếu chỉ định") @RequestParam(name = "order_code", required = false) String orderCode,
+            @ParameterObject @ModelAttribute WorklistLocationParams location
     ) {
         // Endpoint này không nhận tab và trạng thái, nên truyền null.
         WorklistFilterRequest filter = new WorklistFilterRequest(null, null, departmentId, deviceId, modality,
-                patientClass, timeField, dateFrom, dateTo, patientCode, fullName, visitCode, orderCode);
+                patientClass, timeField, dateFrom, dateTo, patientCode, fullName, visitCode, orderCode,
+                location.orderingDepartmentId(), location.room(), location.bed());
         return studyService.getStatusCounts(filter);
     }
 

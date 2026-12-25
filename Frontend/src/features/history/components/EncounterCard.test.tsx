@@ -1,5 +1,6 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AppUser, TimelineEncounter, TimelineStudy } from '@/shared/lib/types'
 import { CLINICAL_RESTRICTED_MESSAGE } from '../lib/timeline'
 import { EncounterCard } from './EncounterCard'
@@ -102,5 +103,58 @@ describe('EncounterCard', () => {
 
   it('lần khám chưa có ca chụp', () => {
     expect(html(encounter({ studies: [] }))).toContain('Lần khám này chưa có ca chụp.')
+  })
+})
+
+describe('EncounterCard (tương tác)', () => {
+  afterEach(() => cleanup())
+
+  const mount = (e: TimelineEncounter, onViewImage = vi.fn()) => {
+    render(<EncounterCard encounter={e} current={false} user={user('RADIOLOGIST')} onViewImage={onViewImage} />)
+    return onViewImage
+  }
+
+  it('mở rộng thông tin lâm sàng: hiện đủ 5 phần kể cả chẩn đoán chức năng và phẫu thuật', () => {
+    mount(encounter({
+      clinical: {
+        versionNo: 1, source: 'SEED', updatedAt: null, updatedBy: null,
+        payload: {
+          overview: { 'Lý do khám': 'Đau hạ sườn' },
+          labs: [{ stt: 1, ten: 'CRP 12 mg/L', trang_thai: 'Tăng' }],
+          functional: [{ ten_dich_vu: 'Điện tim', ket_qua: 'Nhịp xoang' }],
+          drugs: [{ ten: 'Omeprazol 20 mg', so_luong: 14, don_vi: 'viên' }],
+          surgery: [{ ten: 'Cắt ruột thừa', ngay: '2024-05-02' }],
+        },
+      },
+    }))
+    expect(screen.getByText('· chưa chỉnh sửa trong RIS')).toBeTruthy()
+    const toggle = screen.getByRole('button', { name: 'Xem thông tin lâm sàng' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(toggle)
+    expect(screen.getByRole('button', { name: 'Thu gọn' }).getAttribute('aria-expanded')).toBe('true')
+    for (const t of ['Tổng quan khám', 'Xét nghiệm', 'Chẩn đoán chức năng', 'Đơn thuốc / vật tư', 'Phẫu thuật / thủ thuật']) {
+      expect(screen.getAllByText(t).length).toBeGreaterThan(0)
+    }
+    expect(screen.getByText('Nhịp xoang')).toBeTruthy()
+    expect(screen.getByText('02/05/2024')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Thu gọn' }))
+    expect(screen.queryByText('Nhịp xoang')).toBeNull()
+  })
+
+  it('snapshot rỗng thì không có nút mở rộng', () => {
+    mount(encounter({
+      clinical: { versionNo: 1, source: 'HIS', updatedAt: null, updatedBy: null, payload: { overview: {}, labs: [], drugs: [], surgery: [] } },
+    }))
+    expect(screen.getByText('Chưa có nội dung lâm sàng.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Xem thông tin lâm sàng' })).toBeNull()
+  })
+
+  it('báo cáo chưa có kết luận thì nói rõ; bấm "Xem ảnh" gọi đúng ca', () => {
+    const onViewImage = mount(encounter({
+      studies: [study({ report: { ...study().report!, conclusion: '  ', approvedAt: null, status: 'DRAFT' } })],
+    }))
+    expect(screen.getByText('Chưa có kết luận')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Xem ảnh' }))
+    expect(onViewImage).toHaveBeenCalledTimes(1)
   })
 })

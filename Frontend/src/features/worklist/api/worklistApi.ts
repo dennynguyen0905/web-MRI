@@ -70,6 +70,25 @@ export async function fetchStatusCounts(signal?: AbortSignal): Promise<StatusCou
   return toStatusCounts(dto)
 }
 
+/** Số dòng mỗi trang khi gom toàn bộ danh sách — bằng giới hạn của backend (`ServiceSupport.MAX_PAGE_SIZE`). */
+const ALL_ROWS_PAGE_SIZE = 200
+/** Trần số dòng một lần in / tải — bằng `ServiceSupport.MAX_EXPORT_ROWS` của backend. */
+export const MAX_LIST_ROWS = 5000
+
+/**
+ * Mọi dòng worklist khớp bộ lọc (bỏ phân trang của bảng): gọi lần lượt từng trang 200 dòng vì backend cắt
+ * `page_size` về 200. Dừng ở `MAX_LIST_ROWS` dòng để một lần tải không kéo cả cơ sở dữ liệu.
+ */
+export async function fetchAllWorklistRows(filters: WorklistFilters, signal?: AbortSignal): Promise<WorklistRow[]> {
+  const rows: WorklistRow[] = []
+  for (let page = 1; rows.length < MAX_LIST_ROWS; page++) {
+    const res = await fetchWorklist({ ...filters, page, pageSize: ALL_ROWS_PAGE_SIZE }, signal)
+    rows.push(...res.items)
+    if (res.items.length === 0 || rows.length >= res.total) break
+  }
+  return rows.slice(0, MAX_LIST_ROWS)
+}
+
 /** `GET /studies/{id}` — một hàng worklist đã ghép sẵn. */
 export async function fetchStudy(studyId: number, signal?: AbortSignal): Promise<WorklistRow> {
   const dto = await api.request<WorklistRowDto>({ method: 'GET', path: `/studies/${studyId}`, signal })

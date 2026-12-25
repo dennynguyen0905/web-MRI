@@ -68,13 +68,14 @@ Sonar **chỉ đọc lại** báo cáo đã có; chạy Sonar mà chưa chạy t
 `Backend/pom.xml` có hai property:
 
 ```xml
-<jacoco.line.min>0.00</jacoco.line.min>
-<jacoco.branch.min>0.00</jacoco.branch.min>
+<jacoco.line.min>0.80</jacoco.line.min>
+<jacoco.branch.min>0.80</jacoco.branch.min>
 ```
 
-`mvn verify` đỏ nếu tụt xuống dưới ngưỡng. Hiện để `0.00` vì **chưa ai đo được con số thật**
-(xem mục 4). Khi đã có số thật từ một máy có Docker, đặt ngưỡng **thấp hơn số đó một chút** để
-chặn tụt lùi, rồi nâng dần mỗi khi thêm test.
+`mvn verify` đỏ nếu tụt xuống dưới ngưỡng. Đặt **80%** theo yêu cầu của trưởng nhóm (2026-12-22), sau
+khi đo thật trên máy có Docker: `mvn clean verify` **747/747 test**, JaCoCo **93,8% dòng / 87,3% nhánh /
+93,3% lệnh**. SonarQube cùng ngày: Backend 92,0%, Frontend 98,1% (Vitest), cả repo 96,6%; Quality Gate
+cả ba dự án đều Passed. Ngưỡng vẫn thấp hơn số đang đạt một khoảng để chặn tụt lùi mà không đỏ vô cớ.
 
 Đừng đặt ngưỡng cao hơn mức đang đạt: build sẽ đỏ mỗi lần chạy, và áp lực cho đủ số thường đẻ ra
 test rỗng — test không bao giờ đỏ thì tệ hơn là không có test.
@@ -108,8 +109,8 @@ nhau nếu không hai bên ra hai con số khác nhau:
 
 ## 6. Việc còn lại
 
-- [ ] Chạy `cd Backend && mvn verify` trên máy **có Docker** để lấy con số thật, rồi điền vào đây
-      và đặt ngưỡng `jacoco.*.min`.
+- [x] Chạy `cd Backend && mvn verify` trên máy **có Docker** để lấy con số thật, rồi điền vào đây
+      và đặt ngưỡng `jacoco.*.min` (2026-12-22: 80% dòng / 80% nhánh, xem mục 3).
 - [ ] Dựng một máy chủ SonarQube cho nhóm (hoặc dùng SonarCloud) và thêm bước quét vào CI —
       hiện CI mới sinh và lưu báo cáo, **chưa đẩy lên Sonar** vì chưa có máy chủ và token.
-- [ ] [CHƯA CHỐT] Nhóm chốt ngưỡng độ phủ tối thiểu cho đồ án.
+- [x] Nhóm chốt ngưỡng độ phủ tối thiểu cho đồ án: trên 80% (trưởng nhóm, 2026-12-22).
