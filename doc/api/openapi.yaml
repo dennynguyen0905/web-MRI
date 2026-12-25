@@ -781,8 +781,34 @@ paths:
               type: string
         - name: modality
           in: query
+          description: >-
+            Lọc theo một hoặc nhiều loại máy của dịch vụ chụp (gồm cả ca chưa gán máy). Mục "X-quang" trên giao
+            diện gửi cả `CR` và `DX`.
+          style: form
+          explode: true
           schema:
-            $ref: '#/components/schemas/Modality'
+            type: array
+            items:
+              $ref: '#/components/schemas/Modality'
+        - name: service_item_id
+          in: query
+          description: Lọc theo một hoặc nhiều dịch vụ được chỉ định (ô "Chỉ định")
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: integer
+              format: int64
+        - name: body_part
+          in: query
+          description: Lọc theo một hoặc nhiều bộ phận chụp, khớp nguyên giá trị `body_part` trong danh mục dịch vụ
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
         - name: patient_class
           in: query
           schema:
@@ -951,8 +977,34 @@ paths:
               type: string
         - name: modality
           in: query
+          description: >-
+            Lọc theo một hoặc nhiều loại máy của dịch vụ chụp (gồm cả ca chưa gán máy). Mục "X-quang" trên giao
+            diện gửi cả `CR` và `DX`.
+          style: form
+          explode: true
           schema:
-            $ref: '#/components/schemas/Modality'
+            type: array
+            items:
+              $ref: '#/components/schemas/Modality'
+        - name: service_item_id
+          in: query
+          description: Lọc theo một hoặc nhiều dịch vụ được chỉ định (ô "Chỉ định")
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: integer
+              format: int64
+        - name: body_part
+          in: query
+          description: Lọc theo một hoặc nhiều bộ phận chụp, khớp nguyên giá trị `body_part` trong danh mục dịch vụ
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
         - name: patient_class
           in: query
           schema:
@@ -1037,8 +1089,34 @@ paths:
               format: int64
         - name: modality
           in: query
+          description: >-
+            Lọc theo một hoặc nhiều loại máy của dịch vụ chụp (gồm cả ca chưa gán máy). Mục "X-quang" trên giao
+            diện gửi cả `CR` và `DX`.
+          style: form
+          explode: true
           schema:
-            $ref: '#/components/schemas/Modality'
+            type: array
+            items:
+              $ref: '#/components/schemas/Modality'
+        - name: service_item_id
+          in: query
+          description: Lọc theo một hoặc nhiều dịch vụ được chỉ định (ô "Chỉ định")
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: integer
+              format: int64
+        - name: body_part
+          in: query
+          description: Lọc theo một hoặc nhiều bộ phận chụp, khớp nguyên giá trị `body_part` trong danh mục dịch vụ
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
         - name: patient_class
           in: query
           schema:

@@ -325,7 +325,9 @@ export interface WorklistQueryDto {
   status?: StudyStatus[]
   department_id?: number[]
   device_id?: number[]
-  modality?: Modality
+  modality?: Modality[]
+  service_item_id?: number[]
+  body_part?: string[]
   patient_class?: PatientClass
   patient_code?: string
   full_name?: string

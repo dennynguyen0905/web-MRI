@@ -44,7 +44,7 @@ final class WorklistFilterSupport {
         return new StudyDao.FilterCriteria(
                 expandDepartmentIds(filter.departmentId(), departmentDao),
                 filter.deviceId(),
-                parseEnumOrNull(filter.modality(), Modality.class, "modality"),
+                parseEnums(filter.modality(), Modality.class, "modality"),
                 parseEnumOrNull(filter.patientClass(), PatientClass.class, "patient_class"),
                 blankToNull(filter.patientCode()),
                 blankToNull(filter.fullName()),
@@ -57,7 +57,9 @@ final class WorklistFilterSupport {
                 filter.dateTo() == null ? null : filter.dateTo().atTime(23, 59, 59),
                 includeLocation ? filter.orderingDepartmentId() : null,
                 includeLocation ? blankItemsRemoved(filter.room()) : null,
-                includeLocation ? blankItemsRemoved(filter.bed()) : null);
+                includeLocation ? blankItemsRemoved(filter.bed()) : null,
+                filter.serviceItemId(),
+                blankItemsRemoved(filter.bodyPart()));
     }
 
     /**
@@ -67,7 +69,7 @@ final class WorklistFilterSupport {
      */
     static List<StudyStatus> resolveStatuses(WorklistFilterRequest filter) {
         WorklistTab tab = parseEnumOrNull(filter.tab(), WorklistTab.class, "tab");
-        List<StudyStatus> requested = parseStatuses(filter.status());
+        List<StudyStatus> requested = parseEnums(filter.status(), StudyStatus.class, "status");
         Set<StudyStatus> tabStatuses = null;
         if (tab == WorklistTab.PENDING) {
             tabStatuses = EnumSet.of(StudyStatus.SCHEDULED);
@@ -86,15 +88,15 @@ final class WorklistFilterSupport {
         return intersection;
     }
 
-    /** Parse danh sách trạng thái dạng chuỗi thành enum; giá trị sai thì trả 400. */
-    private static List<StudyStatus> parseStatuses(List<String> rawStatuses) {
-        if (rawStatuses == null || rawStatuses.isEmpty()) {
+    /** Parse danh sách chuỗi thành enum, bỏ phần tử rỗng; giá trị sai thì trả 400. */
+    private static <E extends Enum<E>> List<E> parseEnums(List<String> rawValues, Class<E> type, String field) {
+        if (rawValues == null || rawValues.isEmpty()) {
             return List.of();
         }
-        List<StudyStatus> parsed = new ArrayList<>();
-        for (String raw : rawStatuses) {
+        List<E> parsed = new ArrayList<>();
+        for (String raw : rawValues) {
             if (raw != null && !raw.isBlank()) {
-                parsed.add(parseEnumOrNull(raw, StudyStatus.class, "status"));
+                parsed.add(parseEnumOrNull(raw, type, field));
             }
         }
         return parsed;

@@ -57,19 +57,19 @@ public interface StudyDao extends BaseDao<Study, Long> {
      * một điều kiện — khớp khi khoa chỉ định của phiếu, buồng hoặc giường ghi trên phiếu nằm trong danh
      * sách tương ứng. Cả ba null hoặc rỗng thì không lọc vị trí.
      */
-    record FilterCriteria(Set<Long> departmentIds, List<Long> deviceIds, Modality modality,
+    record FilterCriteria(Set<Long> departmentIds, List<Long> deviceIds, List<Modality> modalities,
                           PatientClass patientClass, String patientCode, String fullName, String visitCode,
                           String orderCode, WorklistTimeField timeField, LocalDateTime dateFrom,
                           LocalDateTime dateTo, List<Long> orderingDepartmentIds, List<String> rooms,
-                          List<String> beds) {
+                          List<String> beds, List<Long> serviceItemIds, List<String> bodyParts) {
 
-        /** Điều kiện không lọc theo vị trí. */
-        public FilterCriteria(Set<Long> departmentIds, List<Long> deviceIds, Modality modality,
+        /** Điều kiện không lọc theo vị trí và dịch vụ chụp. */
+        public FilterCriteria(Set<Long> departmentIds, List<Long> deviceIds, List<Modality> modalities,
                               PatientClass patientClass, String patientCode, String fullName, String visitCode,
                               String orderCode, WorklistTimeField timeField, LocalDateTime dateFrom,
                               LocalDateTime dateTo) {
-            this(departmentIds, deviceIds, modality, patientClass, patientCode, fullName, visitCode, orderCode,
-                    timeField, dateFrom, dateTo, null, null, null);
+            this(departmentIds, deviceIds, modalities, patientClass, patientCode, fullName, visitCode, orderCode,
+                    timeField, dateFrom, dateTo, null, null, null, null, null);
         }
     }
 

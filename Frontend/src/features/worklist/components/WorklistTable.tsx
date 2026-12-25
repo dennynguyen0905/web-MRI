@@ -95,7 +95,8 @@ export const COLUMNS: Record<ColumnKey, Column> = {
   },
   service: {
     key: 'service', label: 'Chỉ định',
-    render: r => <span className="line-clamp-2 text-ink-2">{r.service.name}</span>,
+    // `min-w`: cột này không có `width` nên khi mở khung thông tin bệnh nhân từng bị bóp còn "Chụp X-…".
+    render: r => <span className="line-clamp-2 min-w-[180px] text-ink-2">{r.service.name}</span>,
   },
   orderingDoctor: {
     key: 'orderingDoctor', label: 'Bác sĩ chỉ định', width: '176px',
@@ -221,8 +222,6 @@ export function WorklistTable({
         <table className="w-full min-w-[920px] border-collapse text-[12px] desktop:text-[13px]">
           <thead className="sticky top-0 z-20">
             <tr className="bg-[#e7eefb]">
-              <th className="w-[46px] border-b border-brand-100 px-1.5 py-0" />
-
               {cols.map(c => (
                 <th
                   key={c.key}
@@ -272,14 +271,13 @@ export function WorklistTable({
                     selected ? 'bg-[#e8f0fe]' : 'hover:bg-[#f6f9ff]',
                   )}
                 >
-                  <td className="relative px-1.5 py-1.5 align-top">
-                    {selected && <span className="absolute inset-y-0 left-0 w-[3px] bg-brand-600" />}
-                  </td>
-                  {cols.map(c => (
+                  {cols.map((c, col) => (
                     <td
                       key={c.key}
-                      className={cx('px-2 py-1.5 align-top desktop:py-2', c.align === 'center' && 'text-center')}
+                      className={cx('relative px-2 py-1.5 align-top desktop:py-2', c.align === 'center' && 'text-center')}
                     >
+                      {/* Vạch đánh dấu hàng đang chọn nằm ngay trong ô đầu, không tốn một cột trống riêng. */}
+                      {selected && col === 0 && <span className="absolute inset-y-0 left-0 w-[3px] bg-brand-600" />}
                       {c.render(row, i)}
                     </td>
                   ))}

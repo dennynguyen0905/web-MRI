@@ -18,25 +18,24 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * TC-17 (loc Modality) va TC-19 (loc loai benh nhan) — {@code doc/12} muc 3.1, IN-12.
+ * TC-17 (loc loai may) va TC-19 (loc loai benh nhan) — {@code doc/12} muc 3.1, IN-12.
  *
- * <p>Hai bo loc nay nam o Sidebar duoi dang {@code <select>} khong co nhan gan kem; nhan dien bang
- * option dau tien dong vai placeholder (xem loi A11Y-02).
+ * <p>Hai bo loc nay nam o hang loc ngay tren bang worklist (StudyFilterBar), moi {@code <select>} co
+ * aria-label rieng.
  */
 @DisplayName("Bo loc worklist (TC-17 / TC-19)")
 class FiltersTest extends BaseE2ETest {
 
     private static Locator modalitySelect(Page page) {
-        return page.locator("select")
-                .filter(new Locator.FilterOptions().setHas(page.locator("option:text-is(\"Modality\")")))
-                .first();
+        return page.locator("select[aria-label=\"Loại máy\"]");
+    }
+
+    private static Locator deviceSelect(Page page) {
+        return page.locator("select[aria-label=\"Tên máy\"]");
     }
 
     private static Locator patientClassSelect(Page page) {
-        return page.locator("select")
-                .filter(new Locator.FilterOptions()
-                        .setHas(page.locator("option:text-is(\"Chọn loại bệnh nhân\")")))
-                .first();
+        return page.locator("select[aria-label=\"Loại bệnh nhân\"]");
     }
 
     private static int totalStudyCount(Page page) {
@@ -54,16 +53,21 @@ class FiltersTest extends BaseE2ETest {
     }
 
     @Nested
-    @DisplayName("TC-17: loc theo Modality")
+    @DisplayName("TC-17: loc theo loai may")
     class Tc17 {
 
         @Test
-        @DisplayName("select Modality co du 5 lua chon cua seed")
+        @DisplayName("o Loai may co du X-quang, CT, MRI, Sieu am; chon loai xong moi chon duoc ten may")
         void modalityOptions() {
             Worklist.login(page, Accounts.TECHNICIAN.username());
             Assertions.assertIterableEquals(
-                    List.of("Modality", "CT", "MR", "CR", "DX", "US"),
+                    List.of("Loại máy", "X-quang", "CT", "MRI", "Siêu âm"),
                     modalitySelect(page).locator("option").allTextContents());
+            assertThat(deviceSelect(page)).isDisabled();
+
+            modalitySelect(page).selectOption(new SelectOption().setLabel("CT"));
+            assertThat(deviceSelect(page)).isEnabled();
+            assertThat(deviceSelect(page).locator("option")).hasText(new String[] {"Tất cả máy", "Máy CT 64 dãy 01"});
         }
 
         @Test
@@ -76,7 +80,7 @@ class FiltersTest extends BaseE2ETest {
 
             // Tong so ca theo tung modality khong duoc vuot tong khi khong loc.
             int sum = 0;
-            for (String m : List.of("CT", "MR", "CR", "DX", "US")) {
+            for (String m : List.of("X-quang", "CT", "MRI", "Siêu âm")) {
                 modalitySelect(page).selectOption(new SelectOption().setLabel(m));
                 page.waitForTimeout(350);
                 int n = totalStudyCount(page);
@@ -89,7 +93,7 @@ class FiltersTest extends BaseE2ETest {
         }
 
         @Test
-        @DisplayName("bo loc quay ve \"Modality\" thi danh sach day lai")
+        @DisplayName("bo chon loai may thi danh sach day lai")
         void clearingFilterRestoresList() {
             Worklist.login(page, Accounts.TECHNICIAN.username());
             openDoneTab();
@@ -99,7 +103,7 @@ class FiltersTest extends BaseE2ETest {
             page.waitForTimeout(350);
             Assertions.assertTrue(totalStudyCount(page) <= total, "loc CT khong duoc ra nhieu hon tong");
 
-            modalitySelect(page).selectOption(new SelectOption().setLabel("Modality"));
+            modalitySelect(page).selectOption(new SelectOption().setLabel("Loại máy"));
             page.waitForTimeout(350);
             Assertions.assertEquals(total, totalStudyCount(page));
         }
@@ -114,7 +118,7 @@ class FiltersTest extends BaseE2ETest {
         void patientClassOptions() {
             Worklist.login(page, Accounts.TECHNICIAN.username());
             Assertions.assertIterableEquals(
-                    List.of("Chọn loại bệnh nhân", "Nội trú", "Ngoại trú"),
+                    List.of("Loại bệnh nhân", "Nội trú", "Ngoại trú"),
                     patientClassSelect(page).locator("option").allTextContents());
         }
 

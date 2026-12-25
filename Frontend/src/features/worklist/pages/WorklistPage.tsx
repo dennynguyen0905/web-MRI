@@ -26,10 +26,10 @@ import { StatusGlyph } from '@/shared/ui/StatusChip'
 import { useToast } from '@/shared/ui/Toast'
 import { Button, Checkbox, Select, cx } from '@/shared/ui/controls'
 import { Download, Printer, SlidersH, Warning } from '@/shared/ui/Icon'
-import { DEFAULT_SIDEBAR_FILTERS, Sidebar, type SidebarFilters } from '../components/Sidebar'
 import { Pagination } from '../components/Pagination'
 import { PatientPanel } from '../components/PatientPanel'
 import { RelatedOrders } from '../components/RelatedOrders'
+import { StudyFilterBar } from '../components/StudyFilterBar'
 import { TopBar, type TopBarState } from '../components/TopBar'
 import {
   WorklistTable, useOptionalColumns, type ColumnFilters, type ColumnKey,
@@ -39,6 +39,9 @@ import { DOCX_MIME, buildWorklistDocx, worklistDocxFileName } from '../lib/listD
 import { fetchAllWorklistRows, fetchStudy, fetchWorklist, type WorklistFilters } from '../api/worklistApi'
 import { useReferenceData, useStatusCounts, useWorklist } from '../hooks/useWorklist'
 import { buildWorklistPrintHtml } from '../lib/listPrintSheet'
+import {
+  DEFAULT_STUDY_FILTERS, activeFilterCount, imagingDepartmentName, modalitiesOf, type StudyFilters,
+} from '../lib/studyFilters'
 
 const PENDING_COLUMNS: ColumnKey[] = [
   'index', 'patientCode', 'fullName', 'dob', 'age', 'gender', 'service', 'orderingDoctor',
@@ -72,7 +75,9 @@ const EXPORT_ALL_FILTERS: WorklistFilters = {
   statuses: [],
   departmentIds: [],
   deviceIds: [],
-  modality: '',
+  modalities: [],
+  serviceItemIds: [],
+  bodyParts: [],
   patientClass: '',
   patientCode: '',
   fullName: '',
@@ -92,10 +97,10 @@ export function WorklistPage() {
 
   const [tab, setTab] = useState<WorklistTab>('PENDING')
   const [topbar, setTopbar] = useState<TopBarState>(DEFAULT_TOPBAR)
-  const [filters, setFilters] = useState<SidebarFilters>(DEFAULT_SIDEBAR_FILTERS)
+  const [filters, setFilters] = useState<StudyFilters>(DEFAULT_STUDY_FILTERS)
   const [columnFilters, setColumnFilters] = useState<ColumnFilters>(EMPTY_COLUMN_FILTERS)
   const [selectedId, setSelectedId] = useState<number | null>(null)
-  // Màn hình nhỏ (< lg): bộ lọc trái là ngăn kéo, mở bằng nút "Bộ lọc" trên thanh công cụ bảng.
+  // Màn hình nhỏ (< lg): hàng lọc ẩn, bật/tắt bằng nút "Bộ lọc" trên thanh công cụ bảng.
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState<number>(() => systemConfig.defaultPageSize)
@@ -154,8 +159,10 @@ export function WorklistPage() {
     // Tab "Chờ" chỉ có SCHEDULED nên không gửi kèm bộ lọc trạng thái của tab "Đã thực hiện".
     statuses: tab === 'DONE' ? filters.statuses : [],
     departmentIds: [],
-    deviceIds: filters.deviceIds,
-    modality: filters.modality,
+    deviceIds: filters.deviceId ? [Number(filters.deviceId)] : [],
+    modalities: modalitiesOf(filters.machineType),
+    serviceItemIds: filters.serviceItemId ? [Number(filters.serviceItemId)] : [],
+    bodyParts: filters.bodyPart ? [filters.bodyPart] : [],
     patientClass: filters.patientClass,
     patientCode: columnFilters.patientCode || topbar.patientCode,
     fullName: columnFilters.fullName || topbar.patientName,
@@ -171,19 +178,9 @@ export function WorklistPage() {
   const rows = worklist.data?.items ?? []
   const total = worklist.data?.total ?? 0
 
-  // Lọc theo chỉ định / bộ phận chụp chưa có tham số trong `GET /studies` (openapi v0.1),
-  // nên tạm lọc trên trang hiện tại và ghi rõ là lọc phía client.
-  const visibleRows = useMemo(() => rows.filter(r => {
-    if (filters.serviceItemId && String(r.service.id) !== filters.serviceItemId) return false
-    if (filters.bodyPart && r.service.bodyPart !== filters.bodyPart) return false
-    return true
-  }), [rows, filters.serviceItemId, filters.bodyPart])
-
   const rowInCurrentPage = useMemo(
-    () => visibleRows.find(r => r.study.id === selectedId)
-      ?? rows.find(r => r.study.id === selectedId)
-      ?? null,
-    [visibleRows, rows, selectedId],
+    () => rows.find(r => r.study.id === selectedId) ?? null,
+    [rows, selectedId],
   )
 
   // Khi một ca vừa nạp ảnh / đổi trạng thái rời khỏi tab hiện tại (vd SCHEDULED -> UNREAD khi đang ở tab Chờ),
@@ -217,7 +214,9 @@ export function WorklistPage() {
         tab: '',
         statuses: [],
         deviceIds: [],
-        modality: '',
+        modalities: [],
+        serviceItemIds: [],
+        bodyParts: [],
         patientClass: '',
         dateFrom: '',
         dateTo: '',
@@ -247,7 +246,7 @@ export function WorklistPage() {
   /* ---------------------------------------------------------- Thao tác */
 
   const patchTopbar = (next: Partial<TopBarState>) => { setTopbar(s => ({ ...s, ...next })); setPage(1) }
-  const patchFilters = (next: Partial<SidebarFilters>) => { setFilters(s => ({ ...s, ...next })); setPage(1) }
+  const patchFilters = (next: Partial<StudyFilters>) => { setFilters(s => ({ ...s, ...next })); setPage(1) }
 
   const onSort = (field: string) => {
     setSort(current => {
@@ -275,7 +274,7 @@ export function WorklistPage() {
 
   const resetAll = () => {
     setTopbar(DEFAULT_TOPBAR)
-    setFilters(DEFAULT_SIDEBAR_FILTERS)
+    setFilters(DEFAULT_STUDY_FILTERS)
     setColumnFilters(EMPTY_COLUMN_FILTERS)
     setSort('')
     setPage(1)
@@ -358,7 +357,7 @@ export function WorklistPage() {
     setBusyExport(true)
     try {
       // "In toàn bộ" gom đủ mọi trang (backend cắt mỗi trang 200 dòng).
-      const targetRows = all ? await fetchAllWorklistRows(EXPORT_ALL_FILTERS) : visibleRows
+      const targetRows = all ? await fetchAllWorklistRows(EXPORT_ALL_FILTERS) : rows
       const uniquePatientIds = Array.from(new Set(targetRows.map(r => r.patient.id)))
       const singlePatientId = uniquePatientIds.length === 1 ? uniquePatientIds[0] : null
       await logListExportEvent({
@@ -383,10 +382,12 @@ export function WorklistPage() {
   }
 
   const apiError = worklist.error ?? counts.error ?? reference.error
+  const filterCount = activeFilterCount(filters)
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <TopBar
+        departmentName={imagingDepartmentName(reference.data?.departments ?? [], reference.data?.devices ?? [])}
         state={topbar}
         onChange={patchTopbar}
         onReset={resetAll}
@@ -420,18 +421,6 @@ export function WorklistPage() {
       )}
 
       <div className="flex min-h-0 flex-1">
-        <Sidebar
-          filters={filters}
-          onChange={patchFilters}
-          departments={reference.data?.departments ?? []}
-          devices={reference.data?.devices ?? []}
-          serviceItems={reference.data?.serviceItems ?? []}
-          counts={counts.data}
-          visibleCount={total}
-          mobileOpen={filtersOpen}
-          onMobileClose={() => setFiltersOpen(false)}
-        />
-
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-app p-2 desktop:p-3">
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-line bg-white">
             <div className="flex min-h-[38px] shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-2 py-1.5" role="tablist" aria-label="Chế độ xem worklist">
@@ -439,10 +428,11 @@ export function WorklistPage() {
                 variant="outline"
                 icon={<SlidersH size={13} />}
                 className="lg:hidden"
-                onClick={() => setFiltersOpen(true)}
-                aria-label="Mở bộ lọc máy chụp và ca chụp"
+                onClick={() => setFiltersOpen(o => !o)}
+                aria-expanded={filtersOpen}
+                aria-label="Bộ lọc máy chụp và ca chụp"
               >
-                Bộ lọc
+                Bộ lọc{filterCount > 0 && ` (${filterCount})`}
               </Button>
 
               <TabButton
@@ -524,8 +514,16 @@ export function WorklistPage() {
               </div>
             </div>
 
+            <StudyFilterBar
+              filters={filters}
+              onChange={patchFilters}
+              devices={reference.data?.devices ?? []}
+              serviceItems={reference.data?.serviceItems ?? []}
+              mobileOpen={filtersOpen}
+            />
+
             <WorklistTable
-              rows={visibleRows}
+              rows={rows}
               loading={worklist.loading}
               columns={tab === 'PENDING' ? PENDING_COLUMNS : DONE_COLUMNS}
               selectedId={selectedId}

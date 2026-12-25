@@ -12,7 +12,7 @@ import {
 
 const BASE: WorklistFilters = {
   tab: '', timeField: 'SCHEDULED', dateFrom: '', dateTo: '', statuses: [], departmentIds: [], deviceIds: [],
-  modality: '', patientClass: '', patientCode: '', fullName: '', visitCode: '', orderCode: '', page: 1, pageSize: 20, sort: '',
+  modalities: [], serviceItemIds: [], bodyParts: [], patientClass: '', patientCode: '', fullName: '', visitCode: '', orderCode: '', page: 1, pageSize: 20, sort: '',
 }
 
 const blobText = (b: Blob) => new Promise<string>(resolve => {
@@ -25,17 +25,17 @@ describe('toWorklistQuery', () => {
   it('bỏ các trường rỗng, cắt khoảng trắng và giữ mảng khi có giá trị', () => {
     expect(toWorklistQuery(BASE)).toEqual({
       tab: undefined, time_field: 'SCHEDULED', date_from: undefined, date_to: undefined, status: undefined,
-      department_id: undefined, device_id: undefined, modality: undefined, patient_class: undefined,
+      department_id: undefined, device_id: undefined, modality: undefined, service_item_id: undefined, body_part: undefined, patient_class: undefined,
       patient_code: undefined, full_name: undefined, visit_code: undefined, order_code: undefined,
       page: 1, page_size: 20, sort: undefined,
     })
     expect(toWorklistQuery({
       ...BASE, tab: 'DONE', dateFrom: '2026-11-01', dateTo: '2026-11-30', statuses: ['READ'], departmentIds: [1],
-      deviceIds: [2, 3], modality: 'CT', patientClass: 'INPATIENT', patientCode: ' BN1 ', fullName: ' An ',
+      deviceIds: [2, 3], modalities: ['CR', 'DX'], serviceItemIds: [2], bodyParts: ['Ngực'], patientClass: 'INPATIENT', patientCode: ' BN1 ', fullName: ' An ',
       visitCode: ' LS ', orderCode: ' PH ', sort: 'status,asc',
     })).toMatchObject({
       tab: 'DONE', date_from: '2026-11-01', date_to: '2026-11-30', status: ['READ'], department_id: [1],
-      device_id: [2, 3], modality: 'CT', patient_class: 'INPATIENT', patient_code: 'BN1', full_name: 'An',
+      device_id: [2, 3], modality: ['CR', 'DX'], service_item_id: [2], body_part: ['Ngực'], patient_class: 'INPATIENT', patient_code: 'BN1', full_name: 'An',
       visit_code: 'LS', order_code: 'PH', sort: 'status,asc',
     })
   })
@@ -48,7 +48,7 @@ describe('worklistApi + exportApi (qua mock server)', () => {
     const mr = await api.request<{ total: number }>({
       method: 'GET', path: '/studies/status-counts', query: { modality: 'MR', tab: 'PENDING' },
     })
-    expect(mr.total).toBe((await fetchWorklist({ ...BASE, pageSize: 200, modality: 'MR' })).total)
+    expect(mr.total).toBe((await fetchWorklist({ ...BASE, pageSize: 200, modalities: ['MR'] })).total)
     expect(mr.total).toBeLessThan(all.total)
   })
 

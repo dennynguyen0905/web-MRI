@@ -45,6 +45,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -322,6 +323,61 @@ class StudyControllerTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.items[0].accession_number").value("2026103100002"));
+    }
+
+    @Test
+    void list_va_status_counts_loc_theo_nhieu_modality_ke_ca_ca_chua_gan_may() throws Exception {
+        // "X-quang" tren giao dien gom ca CR va DX.
+        Long crId = saveServiceItem("XQ_NGUC_CR", Modality.CR).getId();
+        Long dxId = saveServiceItem("XQ_NGUC_DX", Modality.DX).getId();
+        saveStudy("2026103100011", orderId, crId, null, StudyStatus.SCHEDULED, null, null);
+        saveStudy("2026103100012", orderId, dxId, null, StudyStatus.SCHEDULED, null, null);
+
+        mockMvc.perform(get("/studies").param("modality", "CR", "DX")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.items[*].accession_number",
+                        containsInAnyOrder("2026103100011", "2026103100012")));
+        mockMvc.perform(get("/studies/status-counts").param("modality", "CR", "DX")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2));
+        mockMvc.perform(get("/studies").param("modality", "CR", "KHONG_HOP_LE")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void list_va_status_counts_loc_theo_chi_dinh_va_bo_phan_chup() throws Exception {
+        ServiceItem nguc = saveServiceItem("CT_NGUC", Modality.CT);
+        nguc.setBodyPart("Ngực");
+        ServiceItem bung = saveServiceItem("CT_BUNG", Modality.CT);
+        bung.setBodyPart("Bụng");
+        serviceItemDao.save(nguc);
+        serviceItemDao.save(bung);
+        saveStudy("2026103100021", orderId, nguc.getId(), null, StudyStatus.SCHEDULED, null, null);
+        saveStudy("2026103100022", orderId, bung.getId(), null, StudyStatus.SCHEDULED, null, null);
+
+        for (String path : List.of("/studies", "/studies/status-counts")) {
+            mockMvc.perform(get(path).param("service_item_id", bung.getId().toString())
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.total").value(1));
+            mockMvc.perform(get(path).param("body_part", "Ngực", "Bụng")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.total").value(2));
+            // Hai điều kiện kết hợp bằng AND; giá trị rỗng nghĩa là không lọc.
+            mockMvc.perform(get(path).param("service_item_id", bung.getId().toString()).param("body_part", "Ngực")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.total").value(0));
+            mockMvc.perform(get(path).param("service_item_id", nguc.getId().toString()).param("body_part", "")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.total").value(1));
+        }
     }
 
     @Test

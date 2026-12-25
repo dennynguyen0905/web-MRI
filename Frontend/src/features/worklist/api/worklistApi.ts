@@ -21,7 +21,10 @@ export interface WorklistFilters {
   statuses: StudyStatus[]
   departmentIds: number[]
   deviceIds: number[]
-  modality: Modality | ''
+  /** Rỗng nghĩa là mọi loại máy. */
+  modalities: Modality[]
+  serviceItemIds: number[]
+  bodyParts: string[]
   patientClass: PatientClass | ''
   patientCode: string
   fullName: string
@@ -41,7 +44,9 @@ export function toWorklistQuery(f: WorklistFilters): WorklistQueryDto {
     status: f.statuses.length ? f.statuses : undefined,
     department_id: f.departmentIds.length ? f.departmentIds : undefined,
     device_id: f.deviceIds.length ? f.deviceIds : undefined,
-    modality: f.modality || undefined,
+    modality: f.modalities.length ? f.modalities : undefined,
+    service_item_id: f.serviceItemIds.length ? f.serviceItemIds : undefined,
+    body_part: f.bodyParts.length ? f.bodyParts : undefined,
     patient_class: f.patientClass || undefined,
     patient_code: f.patientCode.trim() || undefined,
     full_name: f.fullName.trim() || undefined,

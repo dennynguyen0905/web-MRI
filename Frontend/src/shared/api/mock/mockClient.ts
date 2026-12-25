@@ -669,6 +669,9 @@ function filterWorklistRows(
   const statuses = ignoreTabStatus ? [] : (asArray(query.status) as StudyStatus[])
   const deptIds = asNumbers(query.department_id)
   const deviceIds = asNumbers(query.device_id)
+  const modalities = asArray(query.modality) as Modality[]
+  const serviceItemIds = asNumbers(query.service_item_id)
+  const bodyParts = asArray(query.body_part).map(String)
   const branch = deptIds.length ? departmentBranch(deptIds) : null
 
   const dateFrom = query.date_from ? new Date(`${query.date_from}T00:00:00`) : null
@@ -690,7 +693,9 @@ function filterWorklistRows(
     if (statuses.length && !statuses.includes(r.study.status)) return false
     if (branch && (r.device == null || !branch.has(r.device.department_id)) && !branch.has(r.order.ordering_department_id)) return false
     if (deviceIds.length && (r.study.device_id == null || !deviceIds.includes(r.study.device_id))) return false
-    if (query.modality && r.service_item.modality !== query.modality) return false
+    if (modalities.length && !modalities.includes(r.service_item.modality)) return false
+    if (serviceItemIds.length && !serviceItemIds.includes(r.service_item.id)) return false
+    if (bodyParts.length && !bodyParts.includes(r.service_item.body_part ?? '')) return false
     if (query.patient_class && r.order.patient_class !== query.patient_class) return false
     if (patientCode && !r.patient.patient_code.toLowerCase().includes(patientCode)) return false
     if (fullName && !r.patient.full_name.toLowerCase().includes(fullName)) return false
