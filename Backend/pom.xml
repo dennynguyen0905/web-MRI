@@ -39,7 +39,7 @@
         <checkstyle.plugin.version>3.5.0</checkstyle.plugin.version>
         <checkstyle.version>10.18.1</checkstyle.version>
         <jacoco.version>0.8.12</jacoco.version>
-        <sonar.plugin.version>4.0.0.4121</sonar.plugin.version>
+        <sonar.plugin.version>5.9.0.7382</sonar.plugin.version>
         <!-- Duong dan bao cao JaCoCo cho SonarQube doc. Khong co dong nay thi Sonar bao do phu 0%
              du JaCoCo da chay. -->
         <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
