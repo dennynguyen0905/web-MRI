@@ -36,7 +36,7 @@ RUN mvn -f Backend/pom.xml -B -q -DskipTests -Dspotless.check.skip=true -Dchecks
 # eclipse-temurin:21-jre-alpine - chi co JRE (khong co compiler/Maven) -> image nho hon nhieu so
 # voi dung lai image build. Alpine (musl) thay vi Debian slim: nho hon, du cho mot jar Spring Boot
 # thuan (khong dung thu vien native can glibc). Da pull va xac nhan ton tai tren Docker Hub.
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app
 
 # ttf-dejavu: font Unicode de dung PDF phieu ket qua co dau tieng Viet (Task 5). Font dung san
