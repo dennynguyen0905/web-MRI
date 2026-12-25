@@ -5,6 +5,7 @@ import com.vrris.pacs.dto.request.ImagingOrderUpdateRequest;
 import com.vrris.pacs.dto.response.ImagingOrderResponse;
 import com.vrris.pacs.dto.response.StudyResponse;
 import com.vrris.pacs.model.ImagingOrder;
+import com.vrris.pacs.rule.HospitalTime;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -14,7 +15,7 @@ import org.mapstruct.NullValuePropertyMappingStrategy;
 import java.util.List;
 
 /** Map chỉ định giữa entity và DTO. Các trường enum được MapStruct map theo tên. */
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", imports = HospitalTime.class)
 public interface ImagingOrderMapper {
 
     /**
@@ -23,6 +24,7 @@ public interface ImagingOrderMapper {
      * Danh sách ca chụp do service lấy rồi truyền vào.
      */
     @Mapping(target = "studies", source = "studies")
+    @Mapping(target = "orderedAtUtc", expression = "java(HospitalTime.toInstant(order.getOrderedAt()))")
     ImagingOrderResponse toResponse(ImagingOrder order, List<StudyResponse> studies);
 
     @Mapping(target = "id", ignore = true)

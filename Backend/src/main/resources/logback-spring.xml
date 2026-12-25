@@ -38,14 +38,43 @@
         </encoder>
     </appender>
 
-    <!-- additivity="false": không in trùng lên CONSOLE qua root, chỉ ghi file cho riêng logger này. -->
-    <logger name="com.vrris.pacs.clientlog" level="INFO" additivity="false">
-        <appender-ref ref="CLIENT_LOG_FILE"/>
-        <appender-ref ref="CLIENT_LOG_FILE_TXT"/>
-        <appender-ref ref="CONSOLE"/>
-    </logger>
+    <!--
+      Profile "prod" (doc/19-van-hanh-production.md mục 6): MỌI log ra stdout dạng JSON một dòng/sự kiện
+      để bộ gom log của cụm (Loki/ELK/Cloud Logging) đọc thẳng. Không ghi file trong container: ở prod
+      root filesystem chỉ đọc, file trong pod mất khi pod bị thay. Log lỗi trình duyệt (clientlog) cũng
+      ra stdout, phân biệt bằng trường "logger_name".
+    -->
+    <springProfile name="prod">
+        <appender name="JSON_CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+                <customFields>{"service":"ris-backend"}</customFields>
+                <!-- Không đưa MDC/khóa tùy ý nào chứa dữ liệu bệnh nhân vào log; stacktrace rút gọn. -->
+                <throwableConverter class="net.logstash.logback.stacktrace.ShortenedThrowableConverter">
+                    <maxDepthPerThrowable>30</maxDepthPerThrowable>
+                    <rootCauseFirst>true</rootCauseFirst>
+                </throwableConverter>
+            </encoder>
+        </appender>
 
-    <root level="INFO">
-        <appender-ref ref="CONSOLE"/>
-    </root>
+        <logger name="com.vrris.pacs.clientlog" level="INFO" additivity="false">
+            <appender-ref ref="JSON_CONSOLE"/>
+        </logger>
+
+        <root level="INFO">
+            <appender-ref ref="JSON_CONSOLE"/>
+        </root>
+    </springProfile>
+
+    <springProfile name="!prod">
+        <!-- additivity="false": không in trùng lên CONSOLE qua root, chỉ ghi file cho riêng logger này. -->
+        <logger name="com.vrris.pacs.clientlog" level="INFO" additivity="false">
+            <appender-ref ref="CLIENT_LOG_FILE"/>
+            <appender-ref ref="CLIENT_LOG_FILE_TXT"/>
+            <appender-ref ref="CONSOLE"/>
+        </logger>
+
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+        </root>
+    </springProfile>
 </configuration>

@@ -1,18 +1,21 @@
 openapi: 3.0.3
 info:
   title: VR-RIS PACS — RIS core API
-  version: 0.1.0
+  version: 0.3.0
   description: |
-    **BẢN NHÁP v0.1, chờ nhóm xác nhận `02-erd.md`, `03-state-machine.md`, `04-his-ris-reconciliation.md`.**
+    **BẢN NHÁP v0.3, chờ nhóm xác nhận `02-erd.md`, `03-state-machine.md`, `04-his-ris-reconciliation.md`.**
     Các tài liệu nguồn còn nhiều điểm ❓ (đề xuất, chưa được nhóm xác nhận); mọi điểm ❓ ở đó cũng là ❓ ở đây.
-    Spec này là bản viết tay trước, để đối chiếu với springdoc-openapi (IN-20) khi có backend.
+    Spec này viết tay; backend đã có và sinh spec riêng bằng springdoc-openapi (IN-20, `/v3/api-docs`, tắt ở profile `prod`).
+    Hai bên lệch nhau thì **code đang chạy là hiện trạng**, sửa lại file này. Đối chiếu lần cuối 2026-12-25: bổ sung
+    tag `admin-catalogs`, `admin-users`, `client-logs` (19 operation đã có trong code nhưng thiếu ở đây).
 
     ## Quy ước
 
     - JSON dùng **snake_case**, đúng tên cột trong ERD (`date_of_birth`, `to_status`, …) ❓.
-    - Mã **trạng thái, vai trò, giới tính, `dob_precision`** dùng đúng mã trong ERD (`SCHEDULED / UNREAD / READING / READ / APPROVING / APPROVED / CANCELLED`; `ADMIN / CLINICIAN / TECHNICIAN / RADIOLOGIST / APPROVER`; `M / F / O / U`; `DAY / MONTH / YEAR`). Không dùng mã tiếng Việt (`CHO_THUC_HIEN`, …) như Frontend hiện tại.
+    - Mã **trạng thái, vai trò, giới tính, `dob_precision`** dùng đúng mã trong ERD (`SCHEDULED / UNREAD / READING / READ / APPROVING / APPROVED / CANCELLED`; `ADMIN / CLINICIAN / TECHNICIAN / RADIOLOGIST / APPROVER`; `M / F / O / U`; `DAY / MONTH / YEAR`). Không dùng mã tiếng Việt (`CHO_THUC_HIEN`, …).
     - **Tuổi không phải dữ liệu nhập.** Request của `Patient` có `date_of_birth` + `dob_precision`, **không có `age`**. Response có `age` (chỉ đọc, tính từ ngày sinh) kèm cờ `age_approximate`; `age` là `null` khi chưa có ngày sinh (không bao giờ là 0 vì thiếu dữ liệu).
-    - Thời gian là `date-time` theo UTC (ERD 4.7); hiển thị quy đổi `Asia/Ho_Chi_Minh` ở client.
+    - Thời gian trong JSON là ngày giờ **không kèm offset** (`2026-12-25T08:30:00`, backend dùng `LocalDateTime`), Frontend hiển thị nguyên giá trị, không quy đổi.
+      ❓ **Chưa chốt là giờ nào:** ERD 4.7 ghi lưu UTC, còn giờ người dùng nhập (`scheduled_at`, `ordered_at`) là giờ bệnh viện. Container backend chạy `TZ=UTC` nên mốc do máy chủ sinh (`completed_at`, `occurred_at`, …) lệch 7 giờ so với giờ người dùng nhập. Xem `doc/09` mục 9.
     - **Không có endpoint nào lưu hoặc trả ảnh DICOM** (R-02). RIS chỉ trả `study_instance_uid` để client mở OHIF bằng deep-link. Ảnh lấy từ PACS qua DICOMweb, không qua API này.
     - Không có `DELETE` cho dữ liệu nghiệp vụ (ERD 4.6): hủy ca bằng chuyển trạng thái `CANCELLED`.
     - Phân trang: `page` (từ 1), `page_size`; sắp xếp: `sort=<field>,<asc|desc>`.
@@ -22,10 +25,11 @@ info:
     | Mã | Ý nghĩa |
     |---|---|
     | 400 | Request sai định dạng |
-    | 401 | Chưa đăng nhập hoặc token hết hạn |
+    | 401 | Chưa đăng nhập, token hết hạn, sai mật khẩu, hoặc tài khoản đang bị khóa tạm (5 lần sai → 15 phút; cố ý dùng chung một câu báo lỗi) |
     | 403 | Sai vai trò (RBAC chặn ở tầng API, IN-14) |
     | 404 | Không tìm thấy |
     | 409 | Xung đột: chuyển trạng thái không hợp lệ, ca đang bị khóa, hoặc trùng mã |
+    | 413 | Tải ảnh lên vượt giới hạn dung lượng |
     | 422 | Thiếu điều kiện nghiệp vụ (ví dụ thiếu lý do, báo cáo thiếu kỹ thuật/kết luận) |
     | 501 | Endpoint tag `future`, chưa làm trong 8 tuần |
 
@@ -53,13 +57,17 @@ info:
     | `GET/POST /identity-conflicts*` | ✔ | — | ✔ | — | — |
     | `GET /audit-logs` | ✔ | — | — | — | — |
     | `GET /departments`, `/devices`, `/service-items` | ✔ | ✔ | ✔ | ✔ | ✔ |
+    | `/admin/**` (danh mục, buồng/giường, tài khoản) | ✔ | — | — | — | — |
+    | `POST /client-logs` (lỗi phía trình duyệt, không phải audit log) | ✔ | ✔ | ✔ | ✔ | ✔ |
 
     Dữ liệu ví dụ chỉ là dữ liệu giả (mã `BN26…`, họ tên hư cấu theo kiểu tên phổ biến ở Việt Nam, không thuộc người thật nào).
   contact:
     name: Nhóm VR-RIS PACS
 servers:
   - url: http://localhost:8080/api/v1
-    description: Docker Compose / k8s local (NodePort hoặc Ingress) ❓ cổng chưa chốt
+    description: Cụm k8s demo — nginx của `ris-frontend` proxy `/api/**` sang `ris-backend` (`doc/14` mục 4)
+  - url: http://localhost:8081/api/v1
+    description: Backend chạy thẳng trên máy (`mvn spring-boot:run`)
 tags:
   - name: auth
     description: Đăng nhập, đăng xuất, người dùng hiện tại (IN-13)
@@ -77,6 +85,12 @@ tags:
     description: Nhật ký truy vết (IN-15)
   - name: printing
     description: In phiếu kết quả của một bệnh nhân (Task 5 — đề xuất, chưa được nhóm chốt)
+  - name: admin-catalogs
+    description: Quản trị danh mục khoa, máy chụp, dịch vụ, buồng/giường (chỉ ADMIN)
+  - name: admin-users
+    description: Quản trị tài khoản và vai trò (chỉ ADMIN)
+  - name: client-logs
+    description: Lỗi phía trình duyệt gửi về để đọc sau (log kỹ thuật, không phải `audit_log`)
   - name: reference-data
     description: Khoa, máy, danh mục dịch vụ
   - name: rooms-beds
@@ -364,6 +378,9 @@ paths:
         Gộp mọi lần khám (mỗi `imaging_order` là một lần khám) của một bệnh nhân, **mới nhất trước**: thông tin
         chỉ định, các ca chụp kèm trạng thái, phiên bản báo cáo mới nhất của từng ca, và dữ liệu lâm sàng hiện hành.
         Chỉ đọc, không ghi gì. Ghi `audit_log` (`READ`, `entity_type = PATIENT`) kèm `patient_id`.
+
+        **Quy ước thời gian:** các trường `date-time` (`ordered_at`, `scheduled_at`, `completed_at`, `created_at`...) là
+        `LocalDateTime` **không kèm múi giờ**, hiểu là giờ địa phương của bệnh viện; client hiển thị nguyên giá trị, không quy đổi.
 
         Quy tắc D34 giữ nguyên như `GET /imaging-orders/{id}/clinical-snapshot`: `CLINICIAN` xem chỉ định **không do
         mình chỉ định** vẫn thấy phần đầu chỉ định, ca chụp và báo cáo, nhưng `clinical = null` và
@@ -1153,27 +1170,33 @@ paths:
       operationId: uploadStudyImages
       summary: Tải ảnh DICOM của ca chụp lên PACS (đường phụ)
       description: |
-        **[CHƯA CHỐT] — đề xuất mới, backend chưa cài.** Thêm kèm nút "Tải ảnh lên" ở panel bên phải
-        của worklist (Frontend đã cài và chạy được ở chế độ `mock`).
+        **[NHÁP] Backend đã cài (2026-12-12)** — `StudyImageServiceImpl` + `OrthancPacsGateway`. Thêm kèm
+        nút "Tải ảnh lên" ở panel bên phải của worklist.
 
         Đường **bình thường** vẫn là máy chụp gửi ảnh thẳng vào PACS bằng C-STORE
         (`07-pacs-dicom.md` mục 2) — endpoint này là đường phụ cho ba trường hợp: máy chụp không nối
         được PACS, nhận đĩa/USB từ cơ sở khác, và dữ liệu demo của đồ án.
 
         Nguyên tắc bất biến vẫn giữ (README mục 0): **RIS không lưu ảnh DICOM**. Backend nhận
-        `multipart/form-data`, đọc tag định danh, chuyển tiếp sang PACS (Orthanc REST `POST /instances`
-        hoặc STOW-RS), rồi **chỉ** ghi lại `studies.study_instance_uid`; file không được lưu xuống đĩa
-        của RIS. Trình duyệt không gọi thẳng Orthanc vì Orthanc/OHIF không được mở công khai, và vì
+        `multipart/form-data`, chuyển tiếp từng file sang PACS bằng Orthanc REST `POST /instances`
+        (file `.zip` được backend mở ra, từng file bên trong đẩy riêng), hỏi lại Orthanc tag định danh
+        của study, rồi **chỉ** ghi lại `studies.study_instance_uid`; backend không giữ file (Spring chỉ
+        tạm đệm request vào thư mục tạm của JVM trong lúc xử lý). Trình duyệt không gọi thẳng Orthanc vì Orthanc/OHIF không được mở công khai, và vì
         mỗi lần đẩy ảnh phải ghi `audit_log` kèm `patient_id`.
 
         Việc backend **phải** kiểm:
-          - vai trò: chỉ `TECHNICIAN` và `ADMIN` (cùng luật với `study_instance_uid` ở `PATCH /studies/{studyId}`,
-            `06-rbac-matrix.md` mục 5);
+          - vai trò: chỉ `TECHNICIAN` (cùng luật với `study_instance_uid` ở `PATCH /studies/{studyId}`,
+            `06-rbac-matrix.md` mục 5; ADMIN không nhập dữ liệu nghiệp vụ từ 2026-12-11);
           - ca chụp đang ở trạng thái nhận được ảnh (`CANCELLED` → 409);
-          - từng file là DICOM hợp lệ; file hỏng/không phải DICOM trả về trong `rejected`, không làm
-            đổ cả lần tải;
-          - tag định danh khớp ca chụp (Accession Number / PatientID) — lệch thì 422 `STUDY_UID_MISMATCH`
-            [CHƯA CHỐT] hoặc ghi vào `identity_conflict` (`04-his-ris-reconciliation.md`): **cần nhóm chốt**.
+          - từng file là DICOM hợp lệ (do Orthanc kiểm); file hỏng/không phải DICOM trả về trong
+            `rejected`, không làm đổ cả lần tải. Không có file hợp lệ nào → 422 `NO_VALID_DICOM`;
+          - tag định danh khớp ca chụp: `AccessionNumber` ↔ `studies.accession_number`, `PatientID` ↔
+            `patient.patient_code`, `StudyInstanceUID` ↔ UID đã gán cho ca (chỉ so khi cả hai phía có
+            giá trị). **Lệch thì KHÔNG gắn study đó vào ca** và ghi `identity_conflict` (`source = MANUAL`,
+            `field_name` = `accession_number` | `patient_code` | `study_instance_uid`, `ris_value` = giá trị
+            RIS, `his_value` = giá trị đọc từ file, `resolution = PENDING`; không ghi trùng nếu đã có dòng
+            PENDING giống hệt). Ảnh vẫn nằm ở PACS (RIS không xóa thay PACS); các file đó nằm trong
+            `rejected` kèm lý do, response vẫn 200. [NHÁP] người dùng chọn hướng này 2026-12-12 (P-18);
 
         Endpoint **không** tự chuyển trạng thái ca: T2 ("Đánh dấu đã có ảnh") vẫn là bước người dùng
         bấm, giữ đúng nguyên tắc không để máy tự chuyển trạng thái thay người (`03-state-machine.md`).
@@ -1203,7 +1226,9 @@ paths:
                   example: '1.2.826.0.1.3680043.8.498.10000001'
       responses:
         '200':
-          description: PACS đã nhận ảnh
+          description: |
+            PACS đã nhận ảnh. `instances_received`/`series_received` chỉ đếm ảnh đã gắn vào ca; file lệch
+            định danh hoặc bị PACS từ chối nằm trong `rejected` (có thể `instances_received = 0`).
           content:
             application/json:
               schema:
@@ -1217,15 +1242,16 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
         '413':
-          description: Vượt giới hạn dung lượng của máy chủ
+          description: |
+            Vượt giới hạn dung lượng của máy chủ (backend: 1 GB mỗi file, 2 GB mỗi lần tải — khớp
+            Frontend `MAX_FILE_BYTES`/`MAX_TOTAL_BYTES` và `client_max_body_size` của nginx)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '422':
           description: |
-            Không có file DICOM hợp lệ (`NO_VALID_DICOM`), hoặc tag định danh không khớp ca chụp
-            (`STUDY_UID_MISMATCH`)
+            Không có file DICOM hợp lệ (`NO_VALID_DICOM`) hoặc không chọn file (`NO_FILES`)
           content:
             application/json:
               schema:
@@ -1555,7 +1581,8 @@ paths:
         Mỗi lần gọi trả **một** file cho **một** phần (`section`), đúng yêu cầu "mỗi thông tin là
         một tờ/file riêng". Muốn nhiều phần thì gọi nhiều lần.
 
-        Dữ liệu: chỉ `FUNCTIONAL` là dữ liệu thật của RIS (tên dịch vụ + nội dung báo cáo hiện hành);
+        Dữ liệu: chỉ `FUNCTIONAL` là dữ liệu thật của RIS (tên dịch vụ + nội dung báo cáo hiện hành) và **chỉ in được
+        khi báo cáo hiện hành đã `APPROVED`**, chưa duyệt thì trả 422;
         `OVERVIEW`/`LABS`/`DRUGS`/`SURGERY` đọc từ `clinical_snapshot` (dữ liệu mẫu hoặc nhập tay trong RIS từ
         2026-12-11); chưa có dữ liệu thì PDF vẫn tạo nhưng ghi rõ "chưa có dữ liệu" (`01-scope.md` mục 3.3).
 
@@ -1596,8 +1623,16 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          description: |
+            Có yêu cầu phần `FUNCTIONAL` nhưng báo cáo hiện hành (version lớn nhất) chưa `APPROVED`: chưa có báo cáo,
+            `DRAFT`, `FINAL`, `RETURNED`, hoặc đã duyệt rồi mở lại (`PRINT_REPORT_NOT_APPROVED`). Không ghi audit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '503':
-          description: Máy chủ chưa có font Unicode để dựng PDF tiếng Việt (`PRINT_FONT_MISSING`)
+          description: Không nạp được font của phiếu in, đóng gói sẵn trong ứng dụng (`PRINT_FONT_MISSING`)
           content:
             application/json:
               schema:
@@ -1613,7 +1648,7 @@ paths:
       description: |
         ⚠️ **Đề xuất kèm Task 5, nhóm chưa chốt.** Không trả file. Dùng khi người dùng in hoặc
         lưu PDF bằng hộp thoại của trình duyệt: dữ liệu vẫn rời khỏi hệ thống nên vẫn phải ghi
-        `audit_log` (`PRINT`) kèm `patient_id`.
+        `audit_log` (`PRINT`) kèm `patient_id`. Trình duyệt chỉ mở hộp thoại in sau khi endpoint này trả 204.
       x-allowed-roles: [ADMIN, CLINICIAN, TECHNICIAN, RADIOLOGIST, APPROVER]
       x-audit: PRINT
       requestBody:
@@ -1633,6 +1668,14 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          description: |
+            Có yêu cầu phần `FUNCTIONAL` nhưng báo cáo hiện hành (version lớn nhất) chưa `APPROVED`: chưa có báo cáo,
+            `DRAFT`, `FINAL`, `RETURNED`, hoặc đã duyệt rồi mở lại (`PRINT_REPORT_NOT_APPROVED`). Không ghi audit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /audit-logs:
     get:
@@ -1897,6 +1940,601 @@ paths:
                   $ref: '#/components/schemas/ServiceItem'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /admin/departments:
+    get:
+      tags: [admin-catalogs]
+      operationId: adminListDepartments
+      summary: Danh sách khoa/nhóm máy, gồm cả mục đã ngừng dùng
+      x-allowed-roles: [ADMIN]
+      responses:
+        '200':
+          description: Danh sách khoa và nhóm máy
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminDepartment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [admin-catalogs]
+      operationId: adminCreateDepartment
+      summary: Thêm khoa hoặc nhóm máy
+      description: |
+        Trùng mã trả `409` (`DEPARTMENT_DUPLICATE_CODE`). `NHOM` bắt buộc có `parent_id` đang tồn tại
+        (`422`, `DEPARTMENT_PARENT_REQUIRED` / `DEPARTMENT_PARENT_NOT_FOUND` / `DEPARTMENT_INVALID_PARENT`).
+      x-allowed-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminDepartmentCreate'
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDepartment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /admin/departments/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    patch:
+      tags: [admin-catalogs]
+      operationId: adminUpdateDepartment
+      summary: Sửa hoặc ngừng dùng khoa/nhóm máy
+      description: |
+        Chỉ gửi trường cần đổi; `code` không đổi được. Không có `DELETE`: ngừng dùng bằng `is_active = false`.
+      x-allowed-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminDepartmentUpdate'
+      responses:
+        '200':
+          description: Đã cập nhật
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDepartment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /admin/devices:
+    get:
+      tags: [admin-catalogs]
+      operationId: adminListDevices
+      summary: Danh sách máy chụp, gồm cả máy đã ngừng dùng
+      x-allowed-roles: [ADMIN]
+      responses:
+        '200':
+          description: Danh sách máy chụp
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminDevice'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [admin-catalogs]
+      operationId: adminCreateDevice
+      summary: Thêm máy chụp
+      description: |
+        Trùng mã trả `409` (`DEVICE_DUPLICATE_CODE`); khoa không tồn tại trả `422` (`DEVICE_DEPARTMENT_NOT_FOUND`).
+      x-allowed-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminDeviceCreate'
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDevice'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /admin/devices/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    patch:
+      tags: [admin-catalogs]
+      operationId: adminUpdateDevice
+      summary: Sửa hoặc ngừng dùng máy chụp
+      x-allowed-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminDeviceUpdate'
+      responses:
+        '200':
+          description: Đã cập nhật
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDevice'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /admin/service-items:
+    get:
+      tags: [admin-catalogs]
+      operationId: adminListServiceItems
+      summary: Danh sách dịch vụ chẩn đoán hình ảnh, gồm cả dịch vụ đã ngừng dùng
+      x-allowed-roles: [ADMIN]
+      responses:
+        '200':
+          description: Danh sách dịch vụ
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminServiceItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [admin-catalogs]
+      operationId: adminCreateServiceItem
+      summary: Thêm dịch vụ
+      description: |
+        Trùng mã trả `409` (`SERVICE_ITEM_DUPLICATE_CODE`).
+      x-allowed-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminServiceItemCreate'
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminServiceItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /admin/service-items/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    patch:
+      tags: [admin-catalogs]
+      operationId: adminUpdateServiceItem
+      summary: Sửa hoặc ngừng dùng dịch vụ
+      x-allowed-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminServiceItemUpdate'
+      responses:
+        '200':
+          description: Đã cập nhật
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminServiceItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /admin/rooms:
+    get:
+      tags: [admin-catalogs]
+      operationId: adminListRooms
+      summary: Buồng kèm từng giường và người đang nằm
+      description: |
+        Trả tên, mã bệnh nhân và mã lượt khám của người đang nằm (`beds[].occupant`).
+        ❓ **Hiện chưa ghi `audit_log`** dù là đọc dữ liệu bệnh nhân (phát hiện khi review 2026-12-25, chưa sửa).
+      x-allowed-roles: [ADMIN]
+      parameters:
+        - name: department_id
+          in: query
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Danh sách buồng
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminRoom'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [admin-catalogs]
+      operationId: adminCreateRoom
+      summary: Thêm buồng, có thể kèm sẵn giường
+      description: |
+        Mã buồng theo `doc/17` mục 2; sai quy tắc trả `422` (`ROOM_CODE_INVALID`), trùng trả `409` (`ROOM_DUPLICATE_CODE`).
+      x-allowed-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminRoomCreate'
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminRoom'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /admin/rooms/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    patch:
+      tags: [admin-catalogs]
+      operationId: adminUpdateRoom
+      summary: Đổi khoa hoặc ngừng dùng buồng
+      description: |
+        Buồng còn người nằm thì không ngừng dùng được: `409` (`ROOM_HAS_OCCUPIED_BEDS`).
+      x-allowed-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminRoomUpdate'
+      responses:
+        '200':
+          description: Đã cập nhật
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminRoom'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /admin/rooms/{roomId}/beds:
+    parameters:
+      - name: roomId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    post:
+      tags: [admin-catalogs]
+      operationId: adminCreateBed
+      summary: Thêm giường vào buồng
+      x-allowed-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminBedCreate'
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminBed'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /admin/beds/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    patch:
+      tags: [admin-catalogs]
+      operationId: adminUpdateBed
+      summary: Ngừng dùng hoặc dùng lại giường
+      description: |
+        Giường đang có người thì không ngừng dùng được: `409` (`BED_CURRENTLY_OCCUPIED`). Trả giường dùng `POST /beds/{bedId}/release`.
+      x-allowed-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminBedUpdate'
+      responses:
+        '200':
+          description: Đã cập nhật
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminBed'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /admin/users:
+    get:
+      tags: [admin-users]
+      operationId: adminListUsers
+      summary: Danh sách tài khoản
+      x-allowed-roles: [ADMIN]
+      parameters:
+        - name: q
+          in: query
+          description: Tìm trong tên đăng nhập, họ tên, email
+          schema:
+            type: string
+        - name: role
+          in: query
+          schema:
+            $ref: '#/components/schemas/RoleCode'
+        - name: department_id
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - name: is_active
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Danh sách tài khoản, không bao giờ kèm mật khẩu hay hash
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [admin-users]
+      operationId: adminCreateUser
+      summary: Tạo tài khoản
+      description: |
+        Tên đăng nhập chỉ gồm chữ thường, số, `.`, `_`, `-` (từ 3 ký tự). Trùng trả `409` (`USER_DUPLICATE_USERNAME`).
+      x-allowed-roles: [ADMIN]
+      x-audit: CREATE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUserCreate'
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /admin/users/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    patch:
+      tags: [admin-users]
+      operationId: adminUpdateUser
+      summary: Sửa thông tin, vai trò hoặc khóa tài khoản
+      description: |
+        `409` khi: tự khóa hoặc tự gỡ quyền ADMIN của mình (`ADMIN_SELF_LOCK_FORBIDDEN`), tự đổi vai trò của mình
+        (`ADMIN_SELF_ROLE_CHANGE_FORBIDDEN`), hoặc khóa ADMIN đang hoạt động cuối cùng (`LAST_ADMIN_PROTECTED`).
+        Token đã cấp vẫn dùng được tới khi hết hạn (`doc/09` mục 1.1).
+      x-allowed-roles: [ADMIN]
+      x-audit: UPDATE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUserUpdate'
+      responses:
+        '200':
+          description: Đã cập nhật
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /admin/users/{id}/reset-password:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    post:
+      tags: [admin-users]
+      operationId: adminResetPassword
+      summary: Đặt lại mật khẩu cho người khác
+      description: |
+        Mật khẩu mới không được ghi vào `audit_log`, chỉ ghi việc đã đặt lại.
+      x-allowed-roles: [ADMIN]
+      x-audit: UPDATE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminPasswordReset'
+      responses:
+        '204':
+          description: Đã đặt lại
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /client-logs:
+    post:
+      tags: [client-logs]
+      operationId: recordClientLog
+      summary: Ghi lỗi phía trình duyệt ra file log của backend
+      description: |
+        Dùng cho lỗi khó tái hiện (ví dụ chuyển NIfTI sang DICOM thất bại). Ghi vào `logs/client-errors.log`, không vào CSDL.
+        **Không gửi thông tin định danh bệnh nhân** trong `message`/`detail`.
+      x-allowed-roles: [ADMIN, CLINICIAN, TECHNICIAN, RADIOLOGIST, APPROVER]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClientLogRequest'
+      responses:
+        '204':
+          description: Đã ghi
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /integration/his/orders:
     post:
       tags: [future]
@@ -2123,7 +2761,7 @@ components:
       enum: [PENDING, KEEP_RIS, TAKE_HIS, MANUAL_EDIT]
     AuditAction:
       type: string
-      enum: [READ, VIEW_IMAGE, CREATE, UPDATE, DELETE, STATUS_CHANGE, LOGIN, PRINT, EXPORT]
+      enum: [READ, VIEW_IMAGE, CREATE, UPDATE, DELETE, STATUS_CHANGE, LOGIN, PRINT, EXPORT, LOGIN_FAILED, ACCESS_DENIED, UPLOAD_IMAGE]
     PrintSection:
       type: string
       description: |
@@ -2406,6 +3044,11 @@ components:
         ordered_at:
           type: string
           format: date-time
+        ordered_at_utc:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Cùng thời điểm với `ordered_at` nhưng ở dạng tuyệt đối (`…Z`); phiếu in dùng để đổi sang giờ Việt Nam
         studies:
           type: array
           readOnly: true
@@ -3031,6 +3674,12 @@ components:
         service_name: { type: string }
         status:
           $ref: '#/components/schemas/StudyStatus'
+        has_image:
+          type: boolean
+          description: |
+            PACS (Orthanc) có đang giữ ảnh của ca không — backend hỏi PACS theo `study_instance_uid`; `false` nếu ca chưa có UID
+            hoặc PACS không có study đó (ca seed dùng UID giả). **Vắng mặt** khi backend không hỏi được PACS (khi đó UI dựa
+            vào `status`). Dùng để bật/khóa nút "Xem ảnh"; không thay cho kiểm tra phía `GET /studies/{id}/viewer-link`.
         scheduled_at: { type: string, format: date-time, nullable: true }
         completed_at: { type: string, format: date-time, nullable: true }
         report:
@@ -3320,3 +3969,370 @@ components:
           $ref: '#/components/schemas/Modality'
         body_part:
           type: string
+    AdminDepartment:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        code:
+          type: string
+        name:
+          type: string
+        parent_id:
+          type: integer
+          format: int64
+          nullable: true
+        type:
+          type: string
+          enum: [KHOA, NHOM]
+        sort_order:
+          type: integer
+        is_active:
+          type: boolean
+    AdminDepartmentCreate:
+      type: object
+      required: [code, name, type]
+      properties:
+        code:
+          type: string
+          maxLength: 50
+        name:
+          type: string
+          maxLength: 255
+        parent_id:
+          type: integer
+          format: int64
+          nullable: true
+        type:
+          type: string
+          enum: [KHOA, NHOM]
+        sort_order:
+          type: integer
+        is_active:
+          type: boolean
+    AdminDepartmentUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        parent_id:
+          type: integer
+          format: int64
+        clear_parent:
+          type: boolean
+          description: '`true` = bỏ khoa cha (vì `null` nghĩa là không đổi)'
+        type:
+          type: string
+          enum: [KHOA, NHOM]
+        sort_order:
+          type: integer
+        is_active:
+          type: boolean
+    AdminDevice:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        code:
+          type: string
+        name:
+          type: string
+        modality:
+          $ref: '#/components/schemas/Modality'
+        department_id:
+          type: integer
+          format: int64
+        ae_title:
+          type: string
+          nullable: true
+        station_name:
+          type: string
+          nullable: true
+        is_active:
+          type: boolean
+    AdminDeviceCreate:
+      type: object
+      required: [code, name, modality, department_id]
+      properties:
+        code:
+          type: string
+          maxLength: 50
+        name:
+          type: string
+          maxLength: 255
+        modality:
+          $ref: '#/components/schemas/Modality'
+        department_id:
+          type: integer
+          format: int64
+        ae_title:
+          type: string
+          maxLength: 16
+        station_name:
+          type: string
+          maxLength: 64
+        is_active:
+          type: boolean
+    AdminDeviceUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        modality:
+          $ref: '#/components/schemas/Modality'
+        department_id:
+          type: integer
+          format: int64
+        ae_title:
+          type: string
+          maxLength: 16
+        station_name:
+          type: string
+          maxLength: 64
+        is_active:
+          type: boolean
+    AdminServiceItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        code:
+          type: string
+        name:
+          type: string
+        modality:
+          $ref: '#/components/schemas/Modality'
+        body_part:
+          type: string
+          nullable: true
+        is_active:
+          type: boolean
+    AdminServiceItemCreate:
+      type: object
+      required: [code, name, modality]
+      properties:
+        code:
+          type: string
+          maxLength: 50
+        name:
+          type: string
+          maxLength: 255
+        modality:
+          $ref: '#/components/schemas/Modality'
+        body_part:
+          type: string
+          maxLength: 100
+        is_active:
+          type: boolean
+    AdminServiceItemUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        modality:
+          $ref: '#/components/schemas/Modality'
+        body_part:
+          type: string
+          maxLength: 100
+        is_active:
+          type: boolean
+    AdminRoom:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        code:
+          type: string
+        floor_no:
+          type: integer
+        department_id:
+          type: integer
+          format: int64
+        is_active:
+          type: boolean
+        is_full:
+          type: boolean
+        beds:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminBed'
+    AdminRoomCreate:
+      type: object
+      required: [code, department_id]
+      properties:
+        code:
+          type: string
+          maxLength: 10
+        department_id:
+          type: integer
+          format: int64
+        initial_bed_count:
+          type: integer
+          description: Số giường tạo sẵn cùng lúc
+        is_active:
+          type: boolean
+    AdminRoomUpdate:
+      type: object
+      properties:
+        department_id:
+          type: integer
+          format: int64
+        is_active:
+          type: boolean
+    AdminBed:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        room_id:
+          type: integer
+          format: int64
+        code:
+          type: string
+        bed_no:
+          type: integer
+        is_active:
+          type: boolean
+        is_occupied:
+          type: boolean
+        occupant:
+          type: object
+          nullable: true
+          description: Người đang nằm; không có khi giường trống
+          properties:
+            assignment_id:
+              type: integer
+              format: int64
+            patient_id:
+              type: integer
+              format: int64
+            patient_code:
+              type: string
+            patient_name:
+              type: string
+            visit_code:
+              type: string
+              nullable: true
+            assigned_at:
+              type: string
+              format: date-time
+    AdminBedCreate:
+      type: object
+      required: [bed_no]
+      properties:
+        bed_no:
+          type: integer
+        is_active:
+          type: boolean
+    AdminBedUpdate:
+      type: object
+      required: [is_active]
+      properties:
+        is_active:
+          type: boolean
+    AdminUser:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        username:
+          type: string
+        full_name:
+          type: string
+        email:
+          type: string
+          nullable: true
+        department_id:
+          type: integer
+          format: int64
+          nullable: true
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleCode'
+    AdminUserCreate:
+      type: object
+      required: [username, password, full_name, roles]
+      properties:
+        username:
+          type: string
+          maxLength: 100
+        password:
+          type: string
+          minLength: 8
+          maxLength: 100
+          format: password
+        full_name:
+          type: string
+          maxLength: 255
+        email:
+          type: string
+          maxLength: 255
+        department_id:
+          type: integer
+          format: int64
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleCode'
+        is_active:
+          type: boolean
+    AdminUserUpdate:
+      type: object
+      properties:
+        full_name:
+          type: string
+          maxLength: 255
+        email:
+          type: string
+          maxLength: 255
+        department_id:
+          type: integer
+          format: int64
+        clear_department:
+          type: boolean
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleCode'
+        is_active:
+          type: boolean
+    AdminPasswordReset:
+      type: object
+      required: [new_password]
+      properties:
+        new_password:
+          type: string
+          minLength: 8
+          maxLength: 100
+          format: password
+    ClientLogRequest:
+      type: object
+      required: [source, message]
+      properties:
+        source:
+          type: string
+          maxLength: 100
+        message:
+          type: string
+          maxLength: 2000
+        detail:
+          type: string
+          maxLength: 4000
+        study_id:
+          type: integer
+          format: int64

@@ -1,5 +1,7 @@
 package com.vrris.pacs.rest;
 
+import com.lowagie.text.pdf.PdfReader;
+import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import com.vrris.pacs.dao.DepartmentDao;
 import com.vrris.pacs.dao.ImagingOrderDao;
 import com.vrris.pacs.dao.PatientDao;
@@ -12,6 +14,7 @@ import com.vrris.pacs.enums.Gender;
 import com.vrris.pacs.enums.Modality;
 import com.vrris.pacs.enums.OrderSource;
 import com.vrris.pacs.enums.PatientClass;
+import com.vrris.pacs.enums.PrintSection;
 import com.vrris.pacs.enums.ReportOrigin;
 import com.vrris.pacs.enums.ReportStatus;
 import com.vrris.pacs.enums.StudyStatus;
@@ -24,22 +27,24 @@ import com.vrris.pacs.model.ServiceItem;
 import com.vrris.pacs.model.Study;
 import com.vrris.pacs.security.JwtService;
 import com.vrris.pacs.support.AbstractIntegrationTest;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -49,24 +54,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * /patients/{id}/print-documents va /print-events (Task 5). Cung mau voi StudyControllerTest:
- * MockMvc that qua filter chain JWT thuc, MySQL thuc qua Testcontainers.
- *
- * Cac test dung PDF chi chay khi may co font TTF Unicode (xem service.impl.PdfPrintRenderer);
- * khong co font thi bo qua, khong bao do.
+ * MockMvc that qua filter chain JWT thuc, MySQL thuc qua Testcontainers. Font cua phieu dong goi san
+ * trong ung dung nen cac test dung PDF luon chay.
  */
 @Transactional
 class PrintControllerTest extends AbstractIntegrationTest {
 
-    private static final List<String> FONT_CANDIDATES = List.of(
-            "C:/Windows/Fonts/segoeui.ttf",
-            "C:/Windows/Fonts/arial.ttf",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-            "/usr/share/fonts/dejavu/DejaVuSans.ttf",
-            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf");
-
-    private static boolean hasFont() {
-        return FONT_CANDIDATES.stream().anyMatch(p -> Files.isReadable(Path.of(p)));
-    }
+    private static final String READER_NAME = "BS. Người Đọc (test)";
+    private static final String PRINTER_NAME = "KTV. Người In (test)";
 
     @Autowired
     private org.springframework.test.web.servlet.MockMvc mockMvc;
@@ -95,7 +90,13 @@ class PrintControllerTest extends AbstractIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private EntityManager entityManager;
+
     private String radiologistToken;
+    private Long readerId;
+    private Long orderId;
+    private Report report;
     private Long patientId;
     private Long otherPatientId;
     private Long studyId;
@@ -108,9 +109,10 @@ class PrintControllerTest extends AbstractIntegrationTest {
         otherPatientId = savePatient("TEST0002").getId();
         Long departmentId = saveDepartment("K01").getId();
         Long serviceItemId = saveServiceItem("CT_SO_NAO").getId();
-        Long orderId = saveOrder("PH20261031001", patientId, departmentId).getId();
+        orderId = saveOrder("PH20261031001", patientId, departmentId).getId();
         studyId = saveStudy("2026103100001", orderId, serviceItemId).getId();
-        saveReport(studyId, saveAppUser("bscdha"));
+        readerId = saveAppUser("bscdha", READER_NAME);
+        report = saveReport(1, ReportStatus.APPROVED);
     }
 
     /**
@@ -118,18 +120,16 @@ class PrintControllerTest extends AbstractIntegrationTest {
      * rong - phai tu them mot nguoi dung truoc khi insert report, vi report.created_by_user_id co
      * khoa ngoai toi app_user. Chua co model.AppUser nen them bang SQL.
      */
-    private Long saveAppUser(String username) {
+    private Long saveAppUser(String username, String fullName) {
         jdbcTemplate.update(
                 "INSERT INTO app_user (username, password_hash, full_name, email) VALUES (?, ?, ?, ?)",
-                username, "khong-dung-trong-test", "BS. CDHA (test)", username + "@vr-ris.local");
+                username, "khong-dung-trong-test", fullName, username + "@vr-ris.local");
         return jdbcTemplate.queryForObject(
                 "SELECT id FROM app_user WHERE username = ?", Long.class, username);
     }
 
     @Test
     void tai_duoc_mot_phan_phieu_dang_pdf() throws Exception {
-        assumeTrue(hasFont(), "May chay test chua co font TTF Unicode - bo qua");
-
         mockMvc.perform(get("/patients/" + patientId + "/print-documents")
                         .param("study_id", String.valueOf(studyId))
                         .param("section", "FUNCTIONAL")
@@ -142,8 +142,6 @@ class PrintControllerTest extends AbstractIntegrationTest {
 
     @Test
     void phan_chua_co_du_lieu_van_tra_file_chu_khong_bao_loi() throws Exception {
-        assumeTrue(hasFont(), "May chay test chua co font TTF Unicode - bo qua");
-
         mockMvc.perform(get("/patients/" + patientId + "/print-documents")
                         .param("study_id", String.valueOf(studyId))
                         .param("section", "DRUGS")
@@ -191,8 +189,6 @@ class PrintControllerTest extends AbstractIntegrationTest {
 
     @Test
     void moi_lan_in_deu_ghi_audit_log_PRINT_kem_patient_id() throws Exception {
-        assumeTrue(hasFont(), "May chay test chua co font TTF Unicode - bo qua");
-
         mockMvc.perform(get("/patients/" + patientId + "/print-documents")
                         .param("study_id", String.valueOf(studyId))
                         .param("section", "FUNCTIONAL")
@@ -218,19 +214,132 @@ class PrintControllerTest extends AbstractIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    /* ------------------------------------------------- Bao cao phai da duyet */
+
+    /** NONE: chua co bao cao. REOPENED: da duyet roi mo lai, ban hien hanh la DRAFT version 2. */
+    @ParameterizedTest
+    @ValueSource(strings = {"NONE", "DRAFT", "FINAL", "RETURNED", "REOPENED"})
+    void bao_cao_chua_duyet_thi_ca_hai_endpoint_tra_422_va_khong_ghi_audit(String state) throws Exception {
+        arrangeReport(state);
+
+        mockMvc.perform(document("FUNCTIONAL", radiologistToken))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("PRINT_REPORT_NOT_APPROVED"));
+        mockMvc.perform(printEvent("\"LABS\",\"FUNCTIONAL\""))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("PRINT_REPORT_NOT_APPROVED"));
+
+        assertThat(printAuditRows()).isZero();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = PrintSection.class, names = "FUNCTIONAL", mode = EnumSource.Mode.EXCLUDE)
+    void bao_cao_chua_duyet_van_in_duoc_bon_phan_con_lai(PrintSection section) throws Exception {
+        arrangeReport("DRAFT");
+
+        String text = pdfText(section.name(), radiologistToken);
+        mockMvc.perform(printEvent("\"" + section + "\"")).andExpect(status().isNoContent());
+
+        assertThat(text).contains(squash("Chưa có dữ liệu — chờ tích hợp HIS"), squash("BÁC SĨ CHỈ ĐỊNH"), squash("BS Test"));
+        assertThat(printAuditRows()).isEqualTo(2);
+    }
+
+    /* ----------------------------------------------------- Noi dung tren phieu */
+
+    @Test
+    void nguoi_ky_la_nguoi_doc_bao_cao_chu_khong_phai_nguoi_dang_in() throws Exception {
+        saveAppUser("ktv_in", PRINTER_NAME);
+        String text = pdfText("FUNCTIONAL", jwtService.generateToken("ktv_in", List.of("TECHNICIAN")));
+
+        assertThat(text).contains(squash("In bởi: " + PRINTER_NAME));
+        assertThat(text.split(java.util.regex.Pattern.quote(squash(PRINTER_NAME)), -1)).hasSize(2);
+        assertThat(text).contains(squash("BÁC SĨ ĐỌC KẾT QUẢ(Ký, ghi rõ họ tên)" + READER_NAME));
+    }
+
+    /** Cot DATETIME giu gio UTC: ghi thang bang SQL de khong di qua phep doi mui gio cua Hibernate. */
+    @Test
+    void thoi_gian_chi_dinh_luu_utc_in_ra_gio_viet_nam() throws Exception {
+        entityManager.flush();
+        jdbcTemplate.update("UPDATE imaging_order SET ordered_at = '2026-10-30 18:10:00' WHERE id = ?", orderId);
+        entityManager.clear();
+
+        assertThat(pdfText("LABS", radiologistToken)).contains(squash("Thời gian chỉ định")).contains("31/10/202601:10");
+        mockMvc.perform(get("/studies/" + studyId).header(HttpHeaders.AUTHORIZATION, "Bearer " + radiologistToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.order.ordered_at_utc").value("2026-10-30T18:10:00Z"));
+    }
+
+    /** Duong in cua trinh duyet lay ten nguoi ky tu day. */
+    @Test
+    void bao_cao_hien_hanh_tra_kem_ten_nguoi_tao() throws Exception {
+        mockMvc.perform(get("/studies/" + studyId + "/reports/current")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + radiologistToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.created_by.id").value(readerId))
+                .andExpect(jsonPath("$.created_by.full_name").value(READER_NAME));
+    }
+
+    private void arrangeReport(String state) {
+        switch (state) {
+            case "NONE" -> {
+                entityManager.flush();
+                jdbcTemplate.update("DELETE FROM report WHERE study_id = ?", studyId);
+                entityManager.clear();
+            }
+            case "REOPENED" -> saveReport(2, ReportStatus.DRAFT);
+            default -> report.setStatus(ReportStatus.valueOf(state));
+        }
+        entityManager.flush();
+    }
+
+    private MockHttpServletRequestBuilder document(String section, String token) {
+        return get("/patients/" + patientId + "/print-documents")
+                .param("study_id", String.valueOf(studyId))
+                .param("section", section)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+    }
+
+    private MockHttpServletRequestBuilder printEvent(String sections) {
+        return post("/patients/" + patientId + "/print-events")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"study_id\":" + studyId + ",\"sections\":[" + sections + "]}")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + radiologistToken);
+    }
+
+    /** Chu tren trang dau cua file PDF, bo het khoang trang vi vi tri ngat dong khong phai dieu can kiem. */
+    private String pdfText(String section, String token) throws Exception {
+        byte[] pdf = mockMvc.perform(document(section, token))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        PdfReader reader = new PdfReader(pdf);
+        String text = new PdfTextExtractor(reader).getTextFromPage(1);
+        reader.close();
+        return squash(text);
+    }
+
+    private static String squash(String text) {
+        return text.replaceAll("\\s+", "");
+    }
+
+    private Integer printAuditRows() {
+        entityManager.flush();
+        return jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM audit_log WHERE action = 'PRINT' AND patient_id = ?", Integer.class, patientId);
+    }
+
     /* ------------------------------------------------------------------ Seed */
 
-    private Report saveReport(Long studyId, Long createdByUserId) {
-        Report report = new Report();
-        report.setStudyId(studyId);
-        report.setVersion(1);
-        report.setStatus(ReportStatus.FINAL);
-        report.setOrigin(ReportOrigin.MANUAL);
-        report.setTechnique("CT so nao khong tiem thuoc (du lieu gia).");
-        report.setConclusion("Chua phat hien bat thuong (du lieu gia).");
-        report.setCreatedByUserId(createdByUserId);
-        report.setCreatedAt(LocalDateTime.now());
-        return reportDao.save(report);
+    private Report saveReport(int version, ReportStatus reportStatus) {
+        Report saved = new Report();
+        saved.setStudyId(studyId);
+        saved.setVersion(version);
+        saved.setStatus(reportStatus);
+        saved.setOrigin(ReportOrigin.MANUAL);
+        saved.setTechnique("CT so nao khong tiem thuoc (du lieu gia).");
+        saved.setConclusion("Chua phat hien bat thuong (du lieu gia).");
+        saved.setCreatedByUserId(readerId);
+        saved.setCreatedAt(LocalDateTime.now());
+        return reportDao.save(saved);
     }
 
     private Study saveStudy(String accessionNumber, Long orderId, Long serviceItemId) {

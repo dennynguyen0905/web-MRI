@@ -61,7 +61,7 @@ export function ConflictsPage() {
       <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-white px-3 py-2 desktop:h-[52px] desktop:flex-nowrap desktop:py-0">
         <Link
           to="/worklist"
-          className="focus-ring inline-flex h-7 items-center gap-1 rounded-md border border-line px-2 text-[12px] text-ink-2 transition-colors hover:bg-line-soft"
+          className="focus-ring inline-flex h-9 items-center gap-1 rounded-md border border-line px-2 text-[12px] text-ink-2 lg:h-7 transition-colors hover:bg-line-soft"
         >
           <ChevronLeft size={13} />
           Worklist
@@ -88,7 +88,7 @@ export function ConflictsPage() {
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-line bg-white">
           {/* Thanh bộ lọc — đúng các tham số `GET /identity-conflicts` nhận */}
           <div className="flex min-h-[38px] shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-2 py-1.5">
-            <div className="w-[160px]">
+            <div className="w-full sm:w-[160px]">
               <Select
                 aria-label="Trạng thái xử lý"
                 value={filters.resolution}
@@ -98,7 +98,7 @@ export function ConflictsPage() {
                   .map(r => ({ value: r, label: RESOLUTION_META[r].label }))}
               />
             </div>
-            <div className="w-[160px]">
+            <div className="w-full sm:w-[160px]">
               <Select
                 aria-label="Nguồn phát hiện"
                 value={filters.source}
@@ -110,7 +110,7 @@ export function ConflictsPage() {
                 ]}
               />
             </div>
-            <div className="w-[150px]">
+            <div className="w-full sm:w-[150px]">
               <Select
                 aria-label="Trường lệch"
                 value={filters.fieldName}
@@ -119,7 +119,7 @@ export function ConflictsPage() {
                 options={Object.entries(CONFLICT_FIELD_LABELS).map(([v, label]) => ({ value: v, label }))}
               />
             </div>
-            <div className="w-[150px]">
+            <div className="w-full sm:w-[150px]">
               <Select
                 aria-label="Sắp xếp"
                 value={filters.sort}

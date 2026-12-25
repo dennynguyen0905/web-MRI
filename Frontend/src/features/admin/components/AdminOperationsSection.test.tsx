@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockDbForTests, resetMockState } from '@/shared/api/mock/mockClient'
+import { seedCount } from '@/test/seed'
 import { renderWithProviders } from '@/test/renderWithProviders'
 import { AdminPage } from '../pages/AdminPage'
 import { AdminOperationsSection } from './AdminOperationsSection'
@@ -32,10 +33,10 @@ describe('AdminOperationsSection', () => {
     vi.unstubAllGlobals()
   })
 
-  it('tab khóa mềm liệt kê 3 ca READING (có nút T4) và 3 ca APPROVING chỉ để giám sát', async () => {
+  it('tab khóa mềm liệt kê ca READING (có nút T4) và ca APPROVING chỉ để giám sát', async () => {
     await renderOps()
-    expect(screen.getByRole('button', { name: 'Khóa mềm đang giữ (6)' })).toBeTruthy()
-    expect(screen.getAllByRole('button', { name: 'Giải phóng khóa (T4)' })).toHaveLength(3)
+    expect(screen.getByRole('button', { name: `Khóa mềm đang giữ (${seedCount('READING', 'APPROVING')})` })).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: 'Giải phóng khóa (T4)' })).toHaveLength(seedCount('READING'))
     expect(screen.getByText('2026103000001')).toBeTruthy() // ca APPROVING
     expect(within(rowOf('2026103000001')).queryByRole('button')).toBeNull()
     expect(within(rowOf('2026103000001')).getByText('Đang duyệt')).toBeTruthy()
@@ -43,6 +44,7 @@ describe('AdminOperationsSection', () => {
   })
 
   it('T4 bắt buộc lý do; có lý do thì trả ca về UNREAD, bỏ người giữ khóa và nạp lại danh sách', async () => {
+    const readingBefore = seedCount('READING')
     await renderOps()
     fireEvent.click(within(rowOf('2026103000002')).getByRole('button', { name: 'Giải phóng khóa (T4)' }))
     const dialog = screen.getByRole('dialog')
@@ -59,7 +61,7 @@ describe('AdminOperationsSection', () => {
     expect(study(4).status).toBe('UNREAD')
     expect(study(4).reading_user).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
-    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Giải phóng khóa (T4)' })).toHaveLength(2), T)
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Giải phóng khóa (T4)' })).toHaveLength(readingBefore - 1), T)
   })
 
   it('T9 mở lại ca đã duyệt về READING', async () => {

@@ -1,0 +1,31 @@
+# OHIF Viewer o production: Service ClusterIP (khong LoadBalancer cong khai).
+#
+# [CHUA CHOT - CHAN tinh nang "Xem anh" tren production] OHIF la SPA chay trong trinh duyet va goi
+# DICOMweb thang toi Orthanc. Nguyen tac bat bien (AGENTS.md muc 3) chi cho mo OHIF/Orthanc "sau khi da
+# dang nhap RIS", ma RIS giu JWT trong sessionStorage, khong phai cookie - nen khong the dung auth-url cua
+# Ingress de bao ve OHIF bang phien dang nhap RIS. Can mot quyet dinh kien truc (doc/19 muc 4.4, lien
+# quan P-09/S-15). Trong luc cho: nhan vien noi bo xem anh qua "kubectl port-forward" (doc/19 muc 8.4).
+apiVersion: v1
+kind: Service
+metadata:
+  name: ohif-viewer
+  namespace: vr-ris
+spec:
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ohif-viewer
+  namespace: vr-ris
+spec:
+  template:
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ohif-viewer
+          securityContext:
+            allowPrivilegeEscalation: false

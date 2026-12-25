@@ -44,9 +44,9 @@ export function TopBar({
   const isAdmin = isAdminUser(user)
 
   return (
-    <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-white px-3 py-2 desktop:h-[52px] desktop:flex-nowrap desktop:py-0">
+    <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-line bg-white px-3 py-2 desktop:h-[52px] desktop:flex-nowrap desktop:py-0">
       {/* Thương hiệu */}
-      <div className="flex shrink-0 items-center gap-2 pr-2">
+      <div className="order-1 flex shrink-0 items-center gap-2 pr-2">
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white">
           <Plus size={17} strokeWidth={2.4} />
         </div>
@@ -57,22 +57,22 @@ export function TopBar({
       </div>
 
       {/* Ô tìm kiếm nhanh */}
-      <div className="flex shrink-0 items-center gap-1.5">
-        <div className="w-[108px] desktop:w-[118px]">
+      <div className="order-3 flex w-full items-center gap-1.5 lg:order-none lg:w-auto lg:shrink-0">
+        <div className="min-w-0 flex-1 lg:w-[108px] lg:flex-none desktop:w-[118px]">
           <Input
             placeholder="Mã bệnh nhân"
             value={state.patientCode}
             onChange={e => onChange({ patientCode: e.target.value })}
           />
         </div>
-        <div className="w-[120px] desktop:w-[132px]">
+        <div className="min-w-0 flex-[1.3] lg:w-[120px] lg:flex-none desktop:w-[132px]">
           <Input
             placeholder="Họ tên bệnh nhân"
             value={state.patientName}
             onChange={e => onChange({ patientName: e.target.value })}
           />
         </div>
-        <div className="w-[88px] desktop:w-[96px]">
+        <div className="min-w-0 flex-1 lg:w-[88px] lg:flex-none desktop:w-[96px]">
           <Input
             placeholder="Mã LSVV"
             value={state.visitCode}
@@ -82,13 +82,13 @@ export function TopBar({
       </div>
 
       {/* Khoảng ngày — `date_from` / `date_to` của GET /studies */}
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="order-4 flex w-full flex-wrap items-center gap-1.5 lg:order-none lg:w-auto lg:shrink-0 lg:flex-nowrap">
         <input
           type="date"
           aria-label="Từ ngày"
           value={state.dateFrom}
           onChange={e => onChange({ dateFrom: e.target.value })}
-          className="focus-ring h-7 rounded-md border border-line bg-white px-2 text-[12px] text-ink"
+          className="focus-ring h-9 min-w-[8.5rem] flex-1 rounded-md border border-line bg-white px-2 text-[12px] text-ink sm:flex-none lg:h-7"
         />
         <span className="text-ink-4">—</span>
         <input
@@ -96,7 +96,7 @@ export function TopBar({
           aria-label="Đến ngày"
           value={state.dateTo}
           onChange={e => onChange({ dateTo: e.target.value })}
-          className="focus-ring h-7 rounded-md border border-line bg-white px-2 text-[12px] text-ink"
+          className="focus-ring h-9 min-w-[8.5rem] flex-1 rounded-md border border-line bg-white px-2 text-[12px] text-ink sm:flex-none lg:h-7"
         />
         <IconButton title="Xóa bộ lọc" onClick={onReset}><X size={14} /></IconButton>
         <IconButton title="Tải lại" onClick={onReload}><Refresh size={14} /></IconButton>
@@ -145,7 +145,7 @@ export function TopBar({
         </div>
       </div>
 
-      <div className="ml-auto flex shrink-0 items-center gap-1.5">
+      <div className="order-2 ml-auto flex shrink-0 items-center gap-1.5 lg:order-none">
         {isAdmin && (
           <Button
             variant="outline"
@@ -153,19 +153,19 @@ export function TopBar({
             onClick={() => navigate('/admin')}
             title="Chuyển về Trung tâm Quản trị Hệ thống (/admin)"
           >
-            Quản trị hệ thống
+            <span className="max-sm:hidden">Quản trị hệ thống</span>
           </Button>
         )}
 
       <div className="relative">
         <button
           onClick={account.toggle}
-          className="focus-ring flex h-7 items-center gap-1.5 rounded-md border border-line px-1.5 pr-2 transition-colors hover:bg-line-soft"
+          className="focus-ring flex h-9 items-center gap-1.5 rounded-md border border-line px-1.5 pr-2 transition-colors hover:bg-line-soft lg:h-7"
         >
           <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-600 text-[10px] font-bold text-white">
             {user.fullName.slice(0, 1)}
           </span>
-          <span className="max-w-[130px] truncate text-[12px] font-medium text-ink-2">{user.username}</span>
+          <span className="max-w-[130px] truncate text-[12px] font-medium text-ink-2 max-sm:hidden">{user.username}</span>
           <ChevronDown size={12} className="text-ink-4" />
         </button>
 

@@ -58,9 +58,10 @@
   * { border-color: var(--color-line); }
   html, body, #root { height: 100%; }
   html {
-    /* Chỉ hỗ trợ desktop (bác sĩ/KTV dùng máy tính) — 1024px là mốc nhỏ nhất.
-       Dưới mốc này cho cuộn ngang toàn trang, không co layout thêm. */
-    min-width: 1024px;
+    /* Responsive: từ 1024px (`lg`) trở lên là layout desktop; dưới đó layout co lại
+       (sidebar/panel thành ngăn kéo, bảng thành thẻ, hộp thoại gần toàn màn hình).
+       Không còn min-width cứng — tránh cuộn ngang cả trang trên điện thoại/máy tính bảng. */
+    -webkit-text-size-adjust: 100%;
   }
   body {
     margin: 0;
@@ -71,6 +72,10 @@
     -webkit-font-smoothing: antialiased;
   }
   input, select, button, textarea { font: inherit; }
+  /* iOS Safari tự phóng to trang khi ô nhập có cỡ chữ < 16px — ép 16px trên màn hình cảm ứng nhỏ. */
+  @media (max-width: 1023.98px) {
+    input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px !important; }
+  }
   ::-webkit-scrollbar { width: 9px; height: 9px; }
   ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
   ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }

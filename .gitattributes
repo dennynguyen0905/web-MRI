@@ -6,3 +6,9 @@
 # sang CRLF va lam build do o buoc spotless-check, nen ep LF tren moi may.
 *.java text eol=lf
 pom.xml text eol=lf
+# Chạy trong container/runner Linux: CRLF làm bash báo "\r: command not found", và biến trong .env dính thêm \r.
+*.sh          text eol=lf
+*.env.example text eol=lf
+*.template    text eol=lf
+*.conf        text eol=lf
+*.Dockerfile  text eol=lf

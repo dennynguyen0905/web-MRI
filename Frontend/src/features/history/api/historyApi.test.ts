@@ -13,8 +13,8 @@ import { fetchPatientTimeline } from './historyApi'
  * và báo cáo mới nhất, D34 (CLINICIAN chỉ thấy lâm sàng của chỉ định do mình chỉ định — còn lại
  * `clinical = null` + `clinical_restricted = true`, KHÔNG 403), 404 khi không có bệnh nhân, ghi audit READ.
  *
- * Seed mock có BN 4 (Phạm Thị Thu Hà) với 3 lần khám: chỉ định 4 và 34 do 'BS. Lâm Sàng (demo)' (`bslamsang`),
- * chỉ định 35 do 'BS. Trần Quốc Bảo'. BN 1 có 2 lần khám, cả hai do bác sĩ khác. BN 34 chưa có lần khám nào.
+ * Seed mock (V16) có BN 4 (Phạm Thị Thu Hà) với 3 lần khám: chỉ định 4 và 40 do 'BS. Lâm Sàng (demo)' (`bslamsang`),
+ * chỉ định 39 do 'BS. Trần Quốc Bảo'. BN 3 có 3 lần khám, cả ba do bác sĩ khác. Bệnh nhân mới tạo thì chưa có lần khám nào.
  * ---------------------------------------------------------------------------------------- */
 
 type Client = ReturnType<typeof createMockClient>
@@ -52,7 +52,7 @@ describe('GET /patients/{id}/timeline (mock server)', () => {
     const t = await getTimeline(client, 4)
     expect(t.patient.id).toBe(4)
     expect(t.patient.full_name).toBe('Phạm Thị Thu Hà')
-    expect(t.encounters.map(e => e.order_id)).toEqual([4, 34, 35])
+    expect(t.encounters.map(e => e.order_id)).toEqual([4, 40, 39])
     const dates = t.encounters.map(e => e.ordered_at)
     expect([...dates].sort().reverse()).toEqual(dates)
 
@@ -65,25 +65,40 @@ describe('GET /patients/{id}/timeline (mock server)', () => {
 
     const old = t.encounters[1]
     expect(old.studies[0].report).toMatchObject({ version: 1, status: 'APPROVED' })
-    expect(old.studies[0].report?.conclusion).toContain('viêm túi mật')
+    expect(old.studies[0].report?.conclusion).toContain('Bùn túi mật')
     expect(old.studies[0].report?.approved_at).not.toBeNull()
   })
 
   it('lần khám nội trú có buồng/giường, một lần khám nhiều ca chụp', async () => {
     await loginAs(client, 'admin')
     const t = await getTimeline(client, 1)
-    expect(t.encounters.map(e => e.order_id)).toEqual([1, 36])
+    expect(t.encounters.map(e => e.order_id)).toEqual([1, 35, 34])
     const inpatient = t.encounters[1]
     expect(inpatient.patient_class).toBe('INPATIENT')
-    expect(inpatient.room).toBe('204')
-    expect(inpatient.bed).toBe('204.1')
-    expect(inpatient.studies.map(s => s.study_id)).toEqual([39, 40])
+    expect(inpatient.room).toBe('203')
+    expect(inpatient.bed).toBe('203.2')
+    expect(inpatient.studies.map(s => s.study_id)).toEqual([38, 39])
+  })
+
+  it('has_image: chỉ ca có ảnh thật trong PACS demo mới true; UID giả hoặc chưa có UID thì false', async () => {
+    await loginAs(client, 'admin')
+    const bn1 = await getTimeline(client, 1) // CT + CR đã duyệt, UID giả
+    expect(bn1.encounters.flatMap(e => e.studies).filter(s => s.status === 'APPROVED').every(s => s.has_image === false)).toBe(true)
+    const studies = (await Promise.all([3, 9, 11].map(id => getTimeline(client, id)))).flatMap(t => t.encounters.flatMap(e => e.studies))
+    const mri = studies.find(s => s.study_id === 4 || s.study_id === 10 || s.study_id === 11)
+    expect(mri?.has_image).toBe(true)
+    expect(studies.filter(s => s.status === 'SCHEDULED').every(s => s.has_image === false)).toBe(true)
   })
 
   it('bệnh nhân chưa có lần khám → encounters rỗng (không phải lỗi)', async () => {
-    await loginAs(client, 'admin')
-    const t = await getTimeline(client, 34)
-    expect(t.patient.id).toBe(34)
+    // Sau V17 mọi bệnh nhân seed đều có chỉ định, nên tạo bệnh nhân mới (chưa có chỉ định nào).
+    await loginAs(client, 'ktv')
+    const created = await client.request<{ id: number }>({
+      method: 'POST', path: '/patients',
+      body: { full_name: 'Bệnh Nhân Mới Tạo', dob_precision: 'DAY', date_of_birth: '1990-01-01', gender: 'M', social_insurance_no: 'GD4010199009999' },
+    })
+    const t = await getTimeline(client, created.id)
+    expect(t.patient.id).toBe(created.id)
     expect(t.encounters).toEqual([])
   })
 
@@ -102,22 +117,22 @@ describe('GET /patients/{id}/timeline (mock server)', () => {
     const t = await getTimeline(client, 4) // KHÔNG ném 403
     const byOrder = Object.fromEntries(t.encounters.map(e => [e.order_id, e]))
 
-    for (const own of [4, 34]) {
+    for (const own of [4, 40]) {
       expect(byOrder[own].clinical_restricted).toBe(false)
       expect(byOrder[own].clinical?.payload).toBeTruthy()
     }
-    expect(byOrder[35].clinical_restricted).toBe(true)
-    expect(byOrder[35].clinical).toBeNull()
+    expect(byOrder[39].clinical_restricted).toBe(true)
+    expect(byOrder[39].clinical).toBeNull()
     // Phần đầu chỉ định, ca chụp và báo cáo vẫn thấy.
-    expect(byOrder[35].ordering_doctor_name).toBe('BS. Trần Quốc Bảo')
-    expect(byOrder[35].clinical_diagnosis).toBe('Đau thượng vị, khám tiêu hóa')
-    expect(byOrder[35].studies[0].report?.conclusion).toBeTruthy()
+    expect(byOrder[39].ordering_doctor_name).toBe('BS. Trần Quốc Bảo')
+    expect(byOrder[39].clinical_diagnosis).toBe('Khám sức khỏe định kỳ, đầy bụng thỉnh thoảng')
+    expect(byOrder[39].studies[0].report?.conclusion).toBeTruthy()
   })
 
   it('D34: BN chỉ có chỉ định của bác sĩ khác → mọi lần khám đều bị ẩn lâm sàng', async () => {
     await loginAs(client, 'bslamsang')
-    const t = await getTimeline(client, 1)
-    expect(t.encounters).toHaveLength(2)
+    const t = await getTimeline(client, 3)
+    expect(t.encounters).toHaveLength(3)
     expect(t.encounters.every(e => e.clinical === null && e.clinical_restricted)).toBe(true)
   })
 
@@ -156,11 +171,11 @@ describe('toPatientTimeline (mapper)', () => {
       gender: 'F', age: 66,
     },
     encounters: [{
-      order_id: 7, order_code: 'PH7', ordered_at: '2026-05-01T01:00:00Z', patient_class: 'INPATIENT',
+      order_id: 7, order_code: 'PH7', ordered_at: '2026-05-01T01:00:00', patient_class: 'INPATIENT',
       ordering_department_name: 'Nội tổng hợp',
       studies: [{
         study_id: 70, accession_number: 'ACC70', modality: 'CT', service_name: 'Chụp CT ngực', status: 'READ',
-        report: { version: 2, status: 'FINAL', conclusion: 'KL', created_at: '2026-05-01T03:00:00Z' },
+        report: { version: 2, status: 'FINAL', conclusion: 'KL', created_at: '2026-05-01T03:00:00' },
       }],
       clinical: { version_no: 3, source: 'MANUAL', updated_by: 'bslamsang', payload: { overview: { 'Lý do khám': 'Ho' } } },
       clinical_restricted: false,
@@ -178,7 +193,7 @@ describe('toPatientTimeline (mapper)', () => {
     })
     expect(e.studies[0]).toMatchObject({ studyId: 70, accessionNumber: 'ACC70', completedAt: null, scheduledAt: null })
     expect(e.studies[0].report).toMatchObject({
-      version: 2, status: 'FINAL', conclusion: 'KL', technique: null, approvedAt: null, createdAt: '2026-05-01T03:00:00Z',
+      version: 2, status: 'FINAL', conclusion: 'KL', technique: null, approvedAt: null, createdAt: '2026-05-01T03:00:00',
     })
     expect(e.clinical).toMatchObject({ versionNo: 3, source: 'MANUAL', updatedBy: 'bslamsang', updatedAt: null })
     expect(readClinical(e.clinical!).overview['Lý do khám']).toBe('Ho')
@@ -197,7 +212,7 @@ describe('toPatientTimeline (mapper)', () => {
     const t = toPatientTimeline({
       patient: dto.patient,
       encounters: [{
-        order_id: 1, order_code: 'PH1', ordered_at: '2026-01-01T00:00:00Z', patient_class: 'OUTPATIENT',
+        order_id: 1, order_code: 'PH1', ordered_at: '2026-01-01T00:00:00', patient_class: 'OUTPATIENT',
         studies: undefined as unknown as [],
         clinical: null,
       }],
@@ -217,7 +232,7 @@ describe('fetchPatientTimeline', () => {
     await http.api.request({ method: 'POST', path: '/auth/login', body: { username: 'bslamsang', password: DEMO_PASSWORD } })
     const t = await fetchPatientTimeline(4)
     expect(t.patient.patientCode).toBe('BN2608516')
-    expect(t.encounters.map(e => e.orderId)).toEqual([4, 34, 35])
+    expect(t.encounters.map(e => e.orderId)).toEqual([4, 40, 39])
     expect(t.encounters.map(e => e.clinicalRestricted)).toEqual([false, false, true])
     expect(t.encounters[2].clinical).toBeNull()
     expect(t.encounters[1].studies[0].report?.status).toBe('APPROVED')

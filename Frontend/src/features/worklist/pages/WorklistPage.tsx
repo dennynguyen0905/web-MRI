@@ -25,7 +25,7 @@ import type { StatusCounts, StudyStatus, TimeField, WorklistRow, WorklistTab } f
 import { StatusGlyph } from '@/shared/ui/StatusChip'
 import { useToast } from '@/shared/ui/Toast'
 import { Button, Checkbox, Select, cx } from '@/shared/ui/controls'
-import { Download, Printer, Warning } from '@/shared/ui/Icon'
+import { Download, Printer, SlidersH, Warning } from '@/shared/ui/Icon'
 import { DEFAULT_SIDEBAR_FILTERS, Sidebar, type SidebarFilters } from '../components/Sidebar'
 import { Pagination } from '../components/Pagination'
 import { PatientPanel } from '../components/PatientPanel'
@@ -95,6 +95,8 @@ export function WorklistPage() {
   const [filters, setFilters] = useState<SidebarFilters>(DEFAULT_SIDEBAR_FILTERS)
   const [columnFilters, setColumnFilters] = useState<ColumnFilters>(EMPTY_COLUMN_FILTERS)
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  // Màn hình nhỏ (< lg): bộ lọc trái là ngăn kéo, mở bằng nút "Bộ lọc" trên thanh công cụ bảng.
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState<number>(() => systemConfig.defaultPageSize)
   const [sort, setSort] = useState('')
@@ -188,14 +190,22 @@ export function WorklistPage() {
   // vẫn tải chi tiết ca đó qua `GET /studies/{id}` để PatientPanel cập nhật ngay mà không cần ép nhảy tab hay bật filter.
   const selectedFallback = useAsync<WorklistRow>(
     signal => fetchStudy(selectedId!, signal),
-    [selectedId, refreshKey],
-    { enabled: selectedId != null && rowInCurrentPage == null },
+    [selectedId],
+    { enabled: selectedId != null && rowInCurrentPage == null, reloadKey: refreshKey },
   )
 
-  const selected = useMemo(
+  const loadedSelected = useMemo(
     () => rowInCurrentPage ?? (selectedFallback.data?.study.id === selectedId ? selectedFallback.data : null),
     [rowInCurrentPage, selectedFallback.data, selectedId],
   )
+
+  // Đổi bộ lọc thì danh sách về rỗng trong lúc tải. Giữ hàng đã tải của CHÍNH ca đang chọn tới khi có dữ
+  // liệu mới, nếu không hộp thoại đang mở (Báo cáo…) bị đóng rồi mở lại và mất phần đang nhập — kể cả khi
+  // `ensureStatusVisible` tự bật thêm trạng thái vào bộ lọc sau khi chuyển trạng thái.
+  const [lastSelected, setLastSelected] = useState<WorklistRow | null>(null)
+  if (loadedSelected && loadedSelected !== lastSelected) setLastSelected(loadedSelected)
+  const keepLast = (worklist.loading || selectedFallback.loading) && lastSelected?.study.id === selectedId
+  const selected = loadedSelected ?? (keepLast ? lastSelected : null)
 
   /* --------------------------------- Các ca khác của cùng bệnh nhân (IN-08) */
 
@@ -221,8 +231,8 @@ export function WorklistPage() {
       }, signal)
       return page.items
     },
-    [relatedCode, refreshKey],
-    { enabled: relatedCode != null },
+    [relatedCode],
+    { enabled: relatedCode != null, reloadKey: refreshKey },
   )
 
   /* ------------------------------ Báo cáo hiện hành của ca đang chọn (panel) */
@@ -230,8 +240,8 @@ export function WorklistPage() {
   const selectedStudyId = selected?.study.id ?? null
   const selectedReport = useAsync(
     signal => fetchCurrentReport(selectedStudyId!, signal),
-    [selectedStudyId, refreshKey],
-    { enabled: selectedStudyId != null },
+    [selectedStudyId],
+    { enabled: selectedStudyId != null, reloadKey: refreshKey },
   )
 
   /* ---------------------------------------------------------- Thao tác */
@@ -418,11 +428,23 @@ export function WorklistPage() {
           serviceItems={reference.data?.serviceItems ?? []}
           counts={counts.data}
           visibleCount={total}
+          mobileOpen={filtersOpen}
+          onMobileClose={() => setFiltersOpen(false)}
         />
 
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-app p-2 desktop:p-3">
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-line bg-white">
             <div className="flex min-h-[38px] shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-2 py-1.5" role="tablist" aria-label="Chế độ xem worklist">
+              <Button
+                variant="outline"
+                icon={<SlidersH size={13} />}
+                className="lg:hidden"
+                onClick={() => setFiltersOpen(true)}
+                aria-label="Mở bộ lọc máy chụp và ca chụp"
+              >
+                Bộ lọc
+              </Button>
+
               <TabButton
                 active={tab === 'PENDING'}
                 onClick={() => { setTab('PENDING'); setPage(1) }}
@@ -471,8 +493,8 @@ export function WorklistPage() {
                 }}
               />
 
-              <div className="ml-auto flex flex-wrap items-center gap-1.5">
-                <div className="w-[150px]">
+              <div className="flex w-full flex-wrap items-center gap-1.5 lg:ml-auto lg:w-auto">
+                <div className="w-full sm:w-[150px]">
                   <Select
                     value={topbar.timeField}
                     onChange={e => patchTopbar({ timeField: e.target.value as TimeField })}
@@ -681,14 +703,14 @@ function TopStatusFilterBar({
   const allOn = isDoneTab && DONE_STATUSES.every(s => statuses.includes(s))
 
   return (
-    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+    <div className="order-last flex w-full items-center gap-x-2.5 gap-y-1 overflow-x-auto whitespace-nowrap pb-0.5 lg:order-none lg:w-auto lg:flex-wrap lg:overflow-visible lg:pb-0">
       {DONE_STATUSES.map(s => {
         const checked = isDoneTab && statuses.includes(s)
         const count = counts?.byStatus[s] ?? 0
         return (
           <div
             key={s}
-            className="flex h-6 items-center gap-1 rounded px-1 transition-colors hover:bg-line-soft"
+            className="flex h-8 shrink-0 items-center gap-1 rounded px-1 transition-colors hover:bg-line-soft lg:h-6"
           >
             <Checkbox
               checked={checked}
@@ -705,7 +727,7 @@ function TopStatusFilterBar({
         )
       })}
 
-      <div className="flex h-6 items-center gap-1 rounded px-1 transition-colors hover:bg-line-soft">
+      <div className="flex h-8 shrink-0 items-center gap-1 rounded px-1 transition-colors hover:bg-line-soft lg:h-6">
         <Checkbox
           checked={allOn}
           onChange={v => onToggleAll(v)}
@@ -725,7 +747,7 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
       aria-selected={active}
       onClick={onClick}
       className={cx(
-        'focus-ring h-7 rounded-md px-3.5 text-[12px] font-semibold transition-colors',
+        'focus-ring h-9 rounded-md px-3.5 text-[12px] font-semibold transition-colors lg:h-7',
         active ? 'bg-brand-600 text-white' : 'text-ink-3 hover:bg-line-soft hover:text-ink',
       )}
     >

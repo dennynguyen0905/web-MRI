@@ -22,6 +22,14 @@ Frontend/.env
 start_web.bat
 start_tailscale.bat
 
+# Secret that cua staging/prod (deploy/overlays/<moi-truong>/secrets/*.env) - CHI commit file .env.example.
+# Thu muc render tam cua deploy/scripts/deploy.sh. Xem doc/19-van-hanh-production.md muc 3.
+deploy/overlays/*/secrets/*.env
+deploy/overlays/.render-*/
+
+# Bien moi truong cua stack tu cap nhat (deploy/compose/docker-compose.live.yml) - chua JWT secret.
+deploy/compose/.env.live
+
 # Bộ nhớ đệm của SonarQube scanner (mvn sonar:sonar / sonar-scanner), không phải mã nguồn.
 .sonar/
 .scannerwork/

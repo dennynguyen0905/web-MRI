@@ -62,12 +62,13 @@ describe('PrintModal (chế độ live): tải PDF từ máy chủ', () => {
     expect(screen.getAllByText('Máy chủ không dựng được PDF.').length).toBeGreaterThanOrEqual(1)
   })
 
-  it('lỗi không phải ApiError thì dùng câu báo chung', async () => {
+  it('lỗi không phải ApiError cũng báo không tải được', async () => {
     vi.spyOn(api, 'requestBlob').mockRejectedValue(new TypeError('network'))
     renderWithProviders(<Harness />, { username: 'bslamsang' })
     const btn = (await screen.findByRole('button', { name: /Tải PDF từ máy chủ/ }, { timeout: 3000 })) as HTMLButtonElement
     await waitFor(() => expect(btn.disabled).toBe(false), { timeout: 3000 })
     fireEvent.click(btn)
-    expect((await screen.findAllByText('Không tải được phiếu PDF từ máy chủ.')).length).toBeGreaterThanOrEqual(1)
+    expect(await screen.findByText('Không tải được phiếu PDF')).toBeTruthy()
+    expect(screen.getByRole('dialog').textContent).toContain('network')
   })
 })

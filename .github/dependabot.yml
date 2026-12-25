@@ -1,0 +1,49 @@
+# Dependabot mo PR nang phien ban phu thuoc moi tuan (doc/19-van-hanh-production.md muc 9).
+# Moi PR van phai qua CI (mvn verify, vitest, build image + Trivy) truoc khi merge.
+# Nang MAJOR cua Spring Boot / React / Vite bi bo qua: do la doi stack (README muc 8.1), nhom quyet dinh rieng.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /Backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      spring:
+        patterns: ["org.springframework*"]
+    ignore:
+      - dependency-name: "org.springframework.boot:*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: maven
+    directory: /Test_cases
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: npm
+    directory: /Frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      dev-tooling:
+        dependency-type: development
+    ignore:
+      - dependency-name: "react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "vite"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker
+    directory: /deploy/docker
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef } from 'react'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { openStudyViewer } from '@/features/studies/api/viewerApi'
 import type { ApiError } from '@/shared/api/http'
 import { dash, formatAge, formatDob, genderLabel } from '@/shared/lib/format'
 import type { Patient, PatientTimeline } from '@/shared/lib/types'
 import { Button, EmptyState, Modal } from '@/shared/ui/controls'
-import { Clock, FileText, Refresh, Warning } from '@/shared/ui/Icon'
+import { Calendar, Clock, FileText, Folder, Phone, Pin, Refresh, User, Warning } from '@/shared/ui/Icon'
 import { useToast } from '@/shared/ui/Toast'
 import { usePatientTimeline } from '../hooks/usePatientTimeline'
 import { groupByMonth, timelineStats } from '../lib/timeline'
@@ -105,14 +105,10 @@ function TimelineBody({ loading, error, data, currentOrderId, onRetry }: {
             <div>
               {groups.map(g => (
                 <section key={g.key} aria-label={g.label} className="mb-4 last:mb-0">
-                  <h2 className="mb-2 text-[11.5px] font-bold uppercase tracking-wide text-ink-3">{g.label}</h2>
-                  <ol className="ml-1.5 space-y-3 border-l-2 border-brand-100 pl-4">
+                  <h2 className="mb-3 flex items-center gap-2 text-[13px] font-bold uppercase tracking-wide text-ink-3"><span aria-hidden="true" className="h-4 w-1 rounded-full bg-brand-500" />{g.label}</h2>
+                  <ol className="space-y-4">
                     {g.encounters.map(e => (
                       <li key={e.orderId} className="relative">
-                        <span
-                          aria-hidden="true"
-                          className="absolute -left-[23px] top-4 h-3 w-3 rounded-full border-2 border-white bg-brand-500 ring-1 ring-brand-200"
-                        />
                         <EncounterCard
                           encounter={e}
                           current={e.orderId === currentOrderId}
@@ -133,32 +129,42 @@ function TimelineBody({ loading, error, data, currentOrderId, onRetry }: {
 }
 
 function PatientHeader({ patient, encounters, studies }: { patient: Patient; encounters: number; studies: number }) {
-  const items: [string, string][] = [
-    ['Mã bệnh nhân', patient.patientCode],
-    ['Năm sinh', formatDob(patient.dateOfBirth, patient.dobPrecision)],
-    ['Tuổi', formatAge(patient)],
-    ['Giới tính', genderLabel(patient.gender)],
-    ['Mã BHXH', dash(patient.socialInsuranceNo)],
-    ['Điện thoại', dash(patient.phone)],
-    ['Địa chỉ', dash(patient.address)],
+  const left: [string, string, ReactNode][] = [
+    ['Mã bệnh nhân', patient.patientCode, <Folder key="i" size={15} />],
+    ['Tuổi', formatAge(patient), <Calendar key="i" size={15} />],
+    ['Mã BHXH', dash(patient.socialInsuranceNo), <FileText key="i" size={15} />],
+    ['Địa chỉ', dash(patient.address), <Pin key="i" size={15} />],
   ]
+  const right: [string, string, ReactNode][] = [
+    ['Năm sinh', formatDob(patient.dateOfBirth, patient.dobPrecision), <Calendar key="i" size={15} />],
+    ['Giới tính', genderLabel(patient.gender), <User key="i" size={15} />],
+    ['Điện thoại', dash(patient.phone), <Phone key="i" size={15} />],
+  ]
+  const col = (rows: [string, string, ReactNode][]) => (
+    <dl className="space-y-2">
+      {rows.map(([k, v, icon]) => (
+        <div key={k} className="flex items-start gap-2.5">
+          <span className="mt-0.5 text-ink-4">{icon}</span>
+          <dt className="w-[100px] shrink-0 text-[12.5px] text-ink-4">{k}</dt>
+          <dd className="min-w-0 flex-1 break-words text-[14px] font-semibold text-ink">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  )
   return (
-    <section className="card mb-4 p-3.5" aria-label="Thông tin bệnh nhân">
-      <div className="mb-2 flex flex-wrap items-center gap-2">
-        <h2 className="text-[14px] font-bold text-ink">{patient.fullName}</h2>
+    <section className="mb-5 rounded-2xl border border-line-soft bg-gradient-to-br from-white to-brand-50 p-5 shadow-sm" aria-label="Thông tin bệnh nhân">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <h2 className="text-[20px] font-bold text-ink">{patient.fullName}</h2>
         <span className="flex-1" />
-        <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-semibold text-brand-700">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-[12px] font-semibold text-brand-700 ring-1 ring-brand-100">
+          <Clock size={13} />
           {encounters} lần khám · {studies} ca chụp
         </span>
       </div>
-      <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-[11.5px] md:grid-cols-2">
-        {items.map(([k, v]) => (
-          <div key={k} className="flex gap-2">
-            <dt className="w-[100px] shrink-0 text-ink-4">{k}</dt>
-            <dd className="min-w-0 flex-1 break-words text-ink-2">{v}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2 md:divide-x md:divide-line-soft">
+        {col(left)}
+        <div className="md:pl-8">{col(right)}</div>
+      </div>
     </section>
   )
 }

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { login } from '@/features/auth/api/authApi'
 import { api } from '@/shared/api/client'
 import { resetMockState } from '@/shared/api/mock/mockClient'
+import { seedCount } from '@/test/seed'
 import { DEMO_PASSWORD } from '@/shared/api/mock/seed'
 import { downloadPatientsCsv, logListExportEvent } from './exportApi'
 import {
@@ -61,10 +62,10 @@ describe('worklistApi + exportApi (qua mock server)', () => {
 
   it('lấy worklist, số đếm, một ca và dữ liệu tham chiếu đã đổi sang kiểu miền', async () => {
     const page = await fetchWorklist({ ...BASE, tab: 'PENDING' })
-    expect(page.total).toBe(8)
+    expect(page.total).toBe(seedCount('SCHEDULED'))
     expect(page.items.every(r => r.study.status === 'SCHEDULED')).toBe(true)
     const counts = await fetchStatusCounts()
-    expect(counts.byStatus.SCHEDULED).toBe(8)
+    expect(counts.byStatus.SCHEDULED).toBe(seedCount('SCHEDULED'))
     const one = await fetchStudy(7)
     expect(one.patient.fullName).toBe('Hoàng Văn Nam')
     expect((await fetchDepartments()).find(d => d.id === 2)?.parentId).toBe(1)

@@ -130,13 +130,22 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
     if (token) headers.Authorization = `Bearer ${token}`
     if (req.body !== undefined) headers['Content-Type'] = 'application/json'
 
-    const res = await fetch(`${baseUrl}${req.path}${buildQueryString(req.query)}`, {
-      method: req.method,
-      headers,
-      body: req.body === undefined ? undefined : JSON.stringify(req.body),
-      signal: req.signal,
-      credentials: 'include', // để refresh token dạng cookie HttpOnly đi kèm khi backend làm xong
-    })
+    let res: Response
+    try {
+      res = await fetch(`${baseUrl}${req.path}${buildQueryString(req.query)}`, {
+        method: req.method,
+        headers,
+        body: req.body === undefined ? undefined : JSON.stringify(req.body),
+        signal: req.signal,
+        credentials: 'include', // để refresh token dạng cookie HttpOnly đi kèm khi backend làm xong
+      })
+    } catch (err) {
+      // Bên gọi tự hủy (AbortController) → giữ nguyên AbortError để bên gọi nhận ra và bỏ qua.
+      if (req.signal?.aborted) throw err
+      // `fetch` chỉ ném khi không tới được máy chủ (mất mạng, CORS, DNS…): chuẩn hóa giống đường
+      // XHR tải ảnh, thay vì để lộ "Failed to fetch" tiếng Anh ra giao diện.
+      throw new ApiError(0, 'NETWORK_ERROR', 'Không gọi được máy chủ.')
+    }
 
     if (res.ok) return res
 

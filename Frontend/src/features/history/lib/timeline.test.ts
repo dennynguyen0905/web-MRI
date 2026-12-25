@@ -26,16 +26,16 @@ const ids = (list: TimelineEncounter[]) => list.map(e => e.orderId)
 describe('sortEncountersNewestFirst', () => {
   it('mới nhất trước, cùng thời điểm thì id lớn hơn trước', () => {
     const out = sortEncountersNewestFirst([
-      enc(1, '2026-03-10T08:00:00Z'),
-      enc(2, '2026-11-02T08:00:00Z'),
-      enc(3, '2026-11-02T08:00:00Z'),
-      enc(4, '2026-07-15T08:00:00Z'),
+      enc(1, '2026-03-10T08:00:00'),
+      enc(2, '2026-11-02T08:00:00'),
+      enc(3, '2026-11-02T08:00:00'),
+      enc(4, '2026-07-15T08:00:00'),
     ])
     expect(ids(out)).toEqual([3, 2, 4, 1])
   })
 
   it('không đổi mảng gốc; thời gian hỏng xếp cuối', () => {
-    const input = [enc(1, 'không phải ngày'), enc(2, '2026-01-01T00:00:00Z')]
+    const input = [enc(1, 'không phải ngày'), enc(2, '2026-01-01T00:00:00')]
     const out = sortEncountersNewestFirst(input)
     expect(ids(out)).toEqual([2, 1])
     expect(ids(input)).toEqual([1, 2])
@@ -45,10 +45,10 @@ describe('sortEncountersNewestFirst', () => {
 describe('groupByMonth', () => {
   it('gom các lần khám cùng tháng, tháng mới nhất trước', () => {
     const groups = groupByMonth([
-      enc(1, '2026-06-05T08:00:00Z'),
-      enc(2, '2026-09-18T08:00:00Z'),
-      enc(3, '2026-09-03T08:00:00Z'),
-      enc(4, '2025-12-20T08:00:00Z'),
+      enc(1, '2026-06-05T08:00:00'),
+      enc(2, '2026-09-18T08:00:00'),
+      enc(3, '2026-09-03T08:00:00'),
+      enc(4, '2025-12-20T08:00:00'),
     ])
     expect(groups.map(g => g.key)).toEqual(['2026-09', '2026-06', '2025-12'])
     expect(groups.map(g => g.label)).toEqual(['Tháng 09/2026', 'Tháng 06/2026', 'Tháng 12/2025'])
@@ -57,7 +57,7 @@ describe('groupByMonth', () => {
 
   it('danh sách rỗng → không có nhóm; thời gian hỏng vào nhóm "Không rõ thời gian"', () => {
     expect(groupByMonth([])).toEqual([])
-    const groups = groupByMonth([enc(1, '2026-06-05T08:00:00Z'), enc(2, '')])
+    const groups = groupByMonth([enc(1, '2026-06-05T08:00:00'), enc(2, '')])
     expect(groups.map(g => g.key)).toEqual(['2026-06', 'unknown'])
     expect(groups[1].label).toBe('Không rõ thời gian')
   })
@@ -66,11 +66,11 @@ describe('groupByMonth', () => {
 describe('timelineStats', () => {
   it('đếm lần khám, ca chụp, nội/ngoại trú', () => {
     const study = { studyId: 1, accessionNumber: 'A', modality: 'MR', serviceName: 'x', status: 'APPROVED',
-      scheduledAt: null, completedAt: null, report: null } as const
+      hasImage: null, scheduledAt: null, completedAt: null, report: null } as const
     const stats = timelineStats([
-      enc(1, '2026-01-01T00:00:00Z', { studies: [study, { ...study, studyId: 2 }] }),
-      enc(2, '2026-02-01T00:00:00Z', { patientClass: 'INPATIENT', studies: [{ ...study, studyId: 3 }] }),
-      enc(3, '2026-03-01T00:00:00Z'),
+      enc(1, '2026-01-01T00:00:00', { studies: [study, { ...study, studyId: 2 }] }),
+      enc(2, '2026-02-01T00:00:00', { patientClass: 'INPATIENT', studies: [{ ...study, studyId: 3 }] }),
+      enc(3, '2026-03-01T00:00:00'),
     ])
     expect(stats).toEqual({ encounters: 3, studies: 3, inpatient: 1, outpatient: 2 })
   })
@@ -81,6 +81,12 @@ describe('studyHasImage', () => {
     expect(studyHasImage('SCHEDULED')).toBe(false)
     expect(studyHasImage('CANCELLED')).toBe(false)
     for (const s of ['UNREAD', 'READING', 'READ', 'APPROVING', 'APPROVED'] as const) expect(studyHasImage(s)).toBe(true)
+  })
+
+  it('has_image của backend (hỏi PACS) được ưu tiên hơn trạng thái ca', () => {
+    expect(studyHasImage('APPROVED', false)).toBe(false) // đã duyệt nhưng PACS không có ảnh (UID giả của seed)
+    expect(studyHasImage('SCHEDULED', true)).toBe(true)
+    expect(studyHasImage('APPROVED', null)).toBe(true) // PACS không trả lời → dựa vào trạng thái
   })
 })
 
@@ -95,7 +101,7 @@ describe('bedLabel', () => {
 describe('reportDetailSections', () => {
   const report = (over: Partial<TimelineReport>): TimelineReport => ({
     version: 1, status: 'APPROVED', technique: null, findings: null, diagnosis: null, conclusion: 'KL',
-    recommendation: null, createdAt: '2026-01-01T00:00:00Z', approvedAt: null, ...over,
+    recommendation: null, createdAt: '2026-01-01T00:00:00', approvedAt: null, ...over,
   })
 
   it('đúng thứ tự Kỹ thuật, Mô tả, Chẩn đoán, Khuyến nghị; bỏ mục trống và không lặp kết luận', () => {

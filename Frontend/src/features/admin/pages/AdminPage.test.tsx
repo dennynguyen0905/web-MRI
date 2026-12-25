@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetMockState } from '@/shared/api/mock/mockClient'
+import { seedCount } from '@/test/seed'
 import { renderWithProviders } from '@/test/renderWithProviders'
 import { AdminPage } from './AdminPage'
 
@@ -37,8 +38,8 @@ describe('AdminPage', () => {
     expect(heading().textContent).toBe('Tổng quan hệ thống')
     // 3 lệch HIS-RIS PENDING trong seed → huy hiệu đỏ trên mục Đối chiếu.
     expect(within(sidebarButton('Đối chiếu HIS')).getByText('3')).toBeTruthy()
-    // READING 3 + APPROVING 3 → 6 khóa mềm.
-    expect(within(sidebarButton('Điều phối')).getByText('6')).toBeTruthy()
+    // Khóa mềm = số ca READING + APPROVING.
+    expect(within(sidebarButton('Điều phối')).getByText(String(seedCount('READING', 'APPROVING')))).toBeTruthy()
     expect(screen.getByText('MOCK')).toBeTruthy()
     expect(screen.getByText('Quản trị viên (demo)')).toBeTruthy()
   })

@@ -1,0 +1,107 @@
+{
+  "_ghi_chu": "Các ca MRI của RIS (study.id) cần có ảnh thật trong Orthanc. Mỗi ca được nhân bản từ một study MSD BrainTumour (CC-BY-SA, công khai, đã ẩn danh) đã nạp sẵn (PatientID MSD-BRATS00x), rồi gán lại StudyInstanceUID/AccessionNumber/PatientID/PatientName của RIS. Họ tên là dữ liệu hư cấu, viết không dấu như các ca đã có (doc/12 mục 3.2). Sinh từ DB sau V13/V16/V17; chạy seed_mri_to_orthanc.py để nạp. Ba ca 4, 10, 11 đã có ảnh từ trước (nạp bằng cách khác); mục \"sua_tai_cho\": true nghĩa là chỉ sửa PatientID/PatientName/Accession (và giới tính nếu có) trong Orthanc cho khớp DB, giữ nguyên StudyInstanceUID/Series/SOP UID.",
+  "cases": [
+    {
+      "study_id": 4,
+      "study_instance_uid": "1.2.826.0.1.3680043.8.498.10000004",
+      "accession_number": "2026103000002",
+      "patient_id": "BN2608484",
+      "patient_name": "Tran^Quoc Thanh",
+      "patient_sex": "M",
+      "study_date": "20261030",
+      "study_time": "090000",
+      "patient_birth_date": "",
+      "source_patient_id": "MSD-BRATS004"
+    },
+    {
+      "study_id": 10,
+      "study_instance_uid": "1.2.826.0.1.3680043.8.498.10000007",
+      "accession_number": "2026110800001",
+      "patient_id": "BN2608650",
+      "patient_name": "Nguyen^Thi Ngoc Anh",
+      "patient_sex": "F",
+      "sua_tai_cho": true
+    },
+    {
+      "study_id": 11,
+      "study_instance_uid": "1.2.826.0.1.3680043.8.498.10000008",
+      "accession_number": "2026110800002",
+      "patient_id": "BN2608680",
+      "patient_name": "Tran^Minh Khang",
+      "patient_sex": "M",
+      "sua_tai_cho": true
+    },
+    {
+      "study_id": 26,
+      "study_instance_uid": "1.2.826.0.1.3680043.8.498.10000020",
+      "accession_number": "2026120100001",
+      "patient_id": "BN2608938",
+      "patient_name": "Ta^Thi Le Quyen",
+      "patient_sex": "F",
+      "patient_birth_date": "",
+      "study_date": "20261201",
+      "study_time": "025000",
+      "source_patient_id": "MSD-BRATS001"
+    },
+    {
+      "study_id": 27,
+      "study_instance_uid": "1.2.826.0.1.3680043.8.498.10000021",
+      "accession_number": "2026120200001",
+      "patient_id": "BN2608964",
+      "patient_name": "Duong^Thi Bich Ngoc",
+      "patient_sex": "F",
+      "patient_birth_date": "19791005",
+      "study_date": "20261202",
+      "study_time": "014000",
+      "source_patient_id": "MSD-BRATS002"
+    },
+    {
+      "study_id": 57,
+      "study_instance_uid": "1.2.826.0.1.3680043.8.498.10000120",
+      "accession_number": "2026020900001",
+      "patient_id": "BN2608890",
+      "patient_name": "Ly^Van Phuc",
+      "patient_sex": "M",
+      "patient_birth_date": "",
+      "study_date": "20260209",
+      "study_time": "022000",
+      "source_patient_id": "MSD-BRATS003"
+    },
+    {
+      "study_id": 95,
+      "study_instance_uid": "1.2.826.0.1.3680043.8.498.10000326",
+      "accession_number": "2026120900003",
+      "patient_id": "BN2610183",
+      "patient_name": "Nguyen^Thi Ngoc Mai",
+      "patient_sex": "F",
+      "patient_birth_date": "19390209",
+      "study_date": "20261209",
+      "study_time": "070400",
+      "source_patient_id": "MSD-BRATS004"
+    },
+    {
+      "study_id": 107,
+      "study_instance_uid": "1.2.826.0.1.3680043.8.498.10000333",
+      "accession_number": "2026121000005",
+      "patient_id": "BN2610555",
+      "patient_name": "Vu^Van Cuong",
+      "patient_sex": "M",
+      "patient_birth_date": "19500207",
+      "study_date": "20261210",
+      "study_time": "093700",
+      "source_patient_id": "MSD-BRATS001"
+    },
+    {
+      "study_id": 109,
+      "study_instance_uid": "1.2.826.0.1.3680043.8.498.10000335",
+      "accession_number": "2026121000007",
+      "patient_id": "BN2610651",
+      "patient_name": "Nguyen^Thi Khanh Quyen",
+      "patient_sex": "F",
+      "patient_birth_date": "19420430",
+      "study_date": "20261210",
+      "study_time": "162600",
+      "source_patient_id": "MSD-BRATS002"
+    }
+  ]
+}

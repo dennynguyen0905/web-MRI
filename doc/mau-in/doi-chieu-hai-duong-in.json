@@ -1,0 +1,2583 @@
+{
+ "_mo_ta": "Khóa hai đường in phiếu kết quả (PDF máy chủ và trình duyệt) cho ra cùng trường, nhãn, thứ tự, cách ngắt dòng và cách chia trang. Test hai bên cùng đọc file này: Backend service/impl/PrintParityTest, Frontend features/printing/lib/parity.test.ts. Toàn bộ dữ liệu là giả.",
+ "sheets": [
+  {
+   "name": "tổng quan: khóa tiếng Việt, khóa lạ in ở cuối",
+   "section": "OVERVIEW",
+   "input": {
+    "patient": {
+     "patient_code": "TEST0001",
+     "full_name": "Trần Thị Giả Định",
+     "date_of_birth": "1958-03-15",
+     "dob_precision": "DAY",
+     "age": 68,
+     "age_approximate": false,
+     "gender": "F",
+     "social_insurance_no": "GD4010000000001"
+    },
+    "order": {
+     "order_code": "PH20261031001",
+     "visit_code": "VV261031001",
+     "ordering_doctor_name": "BS. Lê Văn Chỉ Định",
+     "ordered_at_utc": "2026-10-31T01:10:00Z"
+    },
+    "accession_number": "2026103100001",
+    "department_name": "Khoa Cấp cứu",
+    "service_name": "Chụp CT sọ não không tiêm thuốc",
+    "device_name": "Máy CT 64 dãy 01",
+    "report": null,
+    "snapshot": {
+     "overview": {
+      "SpO2": "98 %",
+      "Dị ứng": "Chưa ghi nhận",
+      "Bệnh sử": "Đau đầu 2 ngày.\nKhông sốt.",
+      "Tiền sử": "",
+      "Khoa khám": "Cấp cứu",
+      "Huyết áp": "130/80 mmHg",
+      "Nhịp tim": "82 lần/phút",
+      "Nhịp thở": "18 lần/phút",
+      "Nhiệt độ": "36,8 °C",
+      "Lý do khám": "Đau đầu",
+      "Hướng xử trí": "Chụp CT",
+      "Khám lâm sàng": "Tỉnh, tiếp xúc tốt",
+      "Tiền sử gia đình": "Cha tăng huyết áp",
+      "Chẩn đoán phiếu khám": "Theo dõi",
+      "Cân nặng / Chiều cao": "52 kg / 156 cm"
+     }
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at_utc": "2026-12-25T00:57:00Z"
+   },
+   "expected": {
+    "form_code": "PK-01",
+    "title": "KẾT QUẢ TỔNG QUAN KHÁM",
+    "accession_number": "2026103100001",
+    "patient_code": "TEST0001",
+    "patient": [
+     [
+      "Họ tên",
+      "TRẦN THỊ GIẢ ĐỊNH"
+     ],
+     [
+      "Mã bệnh nhân",
+      "TEST0001"
+     ],
+     [
+      "Ngày sinh / Tuổi",
+      "15/03/1958 (68 tuổi)"
+     ],
+     [
+      "Giới tính",
+      "Nữ"
+     ],
+     [
+      "Mã BHXH",
+      "GD4010000000001"
+     ],
+     [
+      "Mã LSVV",
+      "VV261031001"
+     ],
+     [
+      "Mã phiếu",
+      "PH20261031001"
+     ],
+     [
+      "Khoa chỉ định",
+      "Khoa Cấp cứu"
+     ],
+     [
+      "Bác sĩ chỉ định",
+      "BS. Lê Văn Chỉ Định"
+     ],
+     [
+      "Thời gian chỉ định",
+      "31/10/2026 08:10"
+     ],
+     [
+      "Chỉ định",
+      "Chụp CT sọ não không tiêm thuốc"
+     ]
+    ],
+    "sections": [
+     {
+      "kind": "VITALS",
+      "heading": "SINH HIỆU",
+      "cells": [
+       [
+        "Huyết áp",
+        "130/80 mmHg"
+       ],
+       [
+        "Nhịp tim",
+        "82 lần/phút"
+       ],
+       [
+        "Nhịp thở",
+        "18 lần/phút"
+       ],
+       [
+        "Nhiệt độ",
+        "36,8 °C"
+       ],
+       [
+        "SpO2",
+        "98 %"
+       ],
+       [
+        "Cân nặng/Chiều cao",
+        "52 kg / 156 cm"
+       ]
+      ]
+     },
+     {
+      "kind": "FIELDS",
+      "heading": "KHÁM VÀ CHẨN ĐOÁN",
+      "rows": [
+       [
+        "Lý do khám",
+        "Đau đầu"
+       ],
+       [
+        "Bệnh sử",
+        "Đau đầu 2 ngày.\nKhông sốt."
+       ],
+       [
+        "Tiền sử",
+        "—"
+       ],
+       [
+        "Dị ứng",
+        "Chưa ghi nhận"
+       ],
+       [
+        "Khám lâm sàng",
+        "Tỉnh, tiếp xúc tốt"
+       ],
+       [
+        "Khoa khám",
+        "Cấp cứu"
+       ],
+       [
+        "Chẩn đoán phiếu khám",
+        "Theo dõi"
+       ],
+       [
+        "Hướng xử trí",
+        "Chụp CT"
+       ],
+       [
+        "Tiền sử gia đình",
+        "Cha tăng huyết áp"
+       ]
+      ]
+     }
+    ],
+    "signature": {
+     "date": "Ngày 25 tháng 12 năm 2026",
+     "role": "BÁC SĨ CHỈ ĐỊNH",
+     "name": "BS. Lê Văn Chỉ Định"
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at": "25/12/2026 07:57",
+    "qr": "2026103100001|PH20261031001|PK-01"
+   }
+  },
+  {
+   "name": "tổng quan: khóa snake_case, thiếu chỉ số in gạch ngang, khóa trùng nhãn không ghi đè",
+   "section": "OVERVIEW",
+   "input": {
+    "patient": {
+     "patient_code": "TEST0001",
+     "full_name": "Trần Thị Giả Định",
+     "date_of_birth": "1958-03-15",
+     "dob_precision": "DAY",
+     "age": 68,
+     "age_approximate": false,
+     "gender": "F",
+     "social_insurance_no": "GD4010000000001"
+    },
+    "order": {
+     "order_code": "PH20261031001",
+     "visit_code": "VV261031001",
+     "ordering_doctor_name": "BS. Lê Văn Chỉ Định",
+     "ordered_at_utc": "2026-10-31T01:10:00Z"
+    },
+    "accession_number": "2026103100001",
+    "department_name": "Khoa Cấp cứu",
+    "service_name": "Chụp CT sọ não không tiêm thuốc",
+    "device_name": "Máy CT 64 dãy 01",
+    "report": null,
+    "snapshot": {
+     "overview": {
+      "khoa_kham": "Nội",
+      "nhip_tim": 78,
+      "huyet_ap": "120/75",
+      "Huyết áp": "125/80",
+      "chan_doan_phieu_kham": "Tăng huyết áp"
+     }
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at_utc": "2026-12-25T00:57:00Z"
+   },
+   "expected": {
+    "form_code": "PK-01",
+    "title": "KẾT QUẢ TỔNG QUAN KHÁM",
+    "accession_number": "2026103100001",
+    "patient_code": "TEST0001",
+    "patient": [
+     [
+      "Họ tên",
+      "TRẦN THỊ GIẢ ĐỊNH"
+     ],
+     [
+      "Mã bệnh nhân",
+      "TEST0001"
+     ],
+     [
+      "Ngày sinh / Tuổi",
+      "15/03/1958 (68 tuổi)"
+     ],
+     [
+      "Giới tính",
+      "Nữ"
+     ],
+     [
+      "Mã BHXH",
+      "GD4010000000001"
+     ],
+     [
+      "Mã LSVV",
+      "VV261031001"
+     ],
+     [
+      "Mã phiếu",
+      "PH20261031001"
+     ],
+     [
+      "Khoa chỉ định",
+      "Khoa Cấp cứu"
+     ],
+     [
+      "Bác sĩ chỉ định",
+      "BS. Lê Văn Chỉ Định"
+     ],
+     [
+      "Thời gian chỉ định",
+      "31/10/2026 08:10"
+     ],
+     [
+      "Chỉ định",
+      "Chụp CT sọ não không tiêm thuốc"
+     ]
+    ],
+    "sections": [
+     {
+      "kind": "VITALS",
+      "heading": "SINH HIỆU",
+      "cells": [
+       [
+        "Huyết áp",
+        "120/75"
+       ],
+       [
+        "Nhịp tim",
+        "78"
+       ],
+       [
+        "Nhịp thở",
+        "—"
+       ],
+       [
+        "Nhiệt độ",
+        "—"
+       ],
+       [
+        "SpO2",
+        "—"
+       ],
+       [
+        "Cân nặng/Chiều cao",
+        "—"
+       ]
+      ]
+     },
+     {
+      "kind": "FIELDS",
+      "heading": "KHÁM VÀ CHẨN ĐOÁN",
+      "rows": [
+       [
+        "Khoa khám",
+        "Nội"
+       ],
+       [
+        "Chẩn đoán phiếu khám",
+        "Tăng huyết áp"
+       ],
+       [
+        "Huyết áp",
+        "125/80"
+       ]
+      ]
+     }
+    ],
+    "signature": {
+     "date": "Ngày 25 tháng 12 năm 2026",
+     "role": "BÁC SĨ CHỈ ĐỊNH",
+     "name": "BS. Lê Văn Chỉ Định"
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at": "25/12/2026 07:57",
+    "qr": "2026103100001|PH20261031001|PK-01"
+   }
+  },
+  {
+   "name": "tổng quan: không có chỉ số sinh hiệu thì bỏ cả mục",
+   "section": "OVERVIEW",
+   "input": {
+    "patient": {
+     "patient_code": "TEST0001",
+     "full_name": "Trần Thị Giả Định",
+     "date_of_birth": "1958-03-15",
+     "dob_precision": "DAY",
+     "age": 68,
+     "age_approximate": false,
+     "gender": "F",
+     "social_insurance_no": "GD4010000000001"
+    },
+    "order": {
+     "order_code": "PH20261031001",
+     "visit_code": "VV261031001",
+     "ordering_doctor_name": "BS. Lê Văn Chỉ Định",
+     "ordered_at_utc": "2026-10-31T01:10:00Z"
+    },
+    "accession_number": "2026103100001",
+    "department_name": "Khoa Cấp cứu",
+    "service_name": "Chụp CT sọ não không tiêm thuốc",
+    "device_name": "Máy CT 64 dãy 01",
+    "report": null,
+    "snapshot": {
+     "overview": {
+      "Lý do khám": "Kiểm tra định kỳ"
+     }
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at_utc": "2026-12-25T00:57:00Z"
+   },
+   "expected": {
+    "form_code": "PK-01",
+    "title": "KẾT QUẢ TỔNG QUAN KHÁM",
+    "accession_number": "2026103100001",
+    "patient_code": "TEST0001",
+    "patient": [
+     [
+      "Họ tên",
+      "TRẦN THỊ GIẢ ĐỊNH"
+     ],
+     [
+      "Mã bệnh nhân",
+      "TEST0001"
+     ],
+     [
+      "Ngày sinh / Tuổi",
+      "15/03/1958 (68 tuổi)"
+     ],
+     [
+      "Giới tính",
+      "Nữ"
+     ],
+     [
+      "Mã BHXH",
+      "GD4010000000001"
+     ],
+     [
+      "Mã LSVV",
+      "VV261031001"
+     ],
+     [
+      "Mã phiếu",
+      "PH20261031001"
+     ],
+     [
+      "Khoa chỉ định",
+      "Khoa Cấp cứu"
+     ],
+     [
+      "Bác sĩ chỉ định",
+      "BS. Lê Văn Chỉ Định"
+     ],
+     [
+      "Thời gian chỉ định",
+      "31/10/2026 08:10"
+     ],
+     [
+      "Chỉ định",
+      "Chụp CT sọ não không tiêm thuốc"
+     ]
+    ],
+    "sections": [
+     {
+      "kind": "FIELDS",
+      "heading": "KHÁM VÀ CHẨN ĐOÁN",
+      "rows": [
+       [
+        "Lý do khám",
+        "Kiểm tra định kỳ"
+       ]
+      ]
+     }
+    ],
+    "signature": {
+     "date": "Ngày 25 tháng 12 năm 2026",
+     "role": "BÁC SĨ CHỈ ĐỊNH",
+     "name": "BS. Lê Văn Chỉ Định"
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at": "25/12/2026 07:57",
+    "qr": "2026103100001|PH20261031001|PK-01"
+   }
+  },
+  {
+   "name": "tổng quan: không có snapshot",
+   "section": "OVERVIEW",
+   "input": {
+    "patient": {
+     "patient_code": "TEST0001",
+     "full_name": "Trần Thị Giả Định",
+     "date_of_birth": "1958-03-15",
+     "dob_precision": "DAY",
+     "age": 68,
+     "age_approximate": false,
+     "gender": "F",
+     "social_insurance_no": "GD4010000000001"
+    },
+    "order": {
+     "order_code": "PH20261031001",
+     "visit_code": "VV261031001",
+     "ordering_doctor_name": "BS. Lê Văn Chỉ Định",
+     "ordered_at_utc": "2026-10-31T01:10:00Z"
+    },
+    "accession_number": "2026103100001",
+    "department_name": "Khoa Cấp cứu",
+    "service_name": "Chụp CT sọ não không tiêm thuốc",
+    "device_name": "Máy CT 64 dãy 01",
+    "report": null,
+    "snapshot": null,
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at_utc": "2026-12-25T00:57:00Z"
+   },
+   "expected": {
+    "form_code": "PK-01",
+    "title": "KẾT QUẢ TỔNG QUAN KHÁM",
+    "accession_number": "2026103100001",
+    "patient_code": "TEST0001",
+    "patient": [
+     [
+      "Họ tên",
+      "TRẦN THỊ GIẢ ĐỊNH"
+     ],
+     [
+      "Mã bệnh nhân",
+      "TEST0001"
+     ],
+     [
+      "Ngày sinh / Tuổi",
+      "15/03/1958 (68 tuổi)"
+     ],
+     [
+      "Giới tính",
+      "Nữ"
+     ],
+     [
+      "Mã BHXH",
+      "GD4010000000001"
+     ],
+     [
+      "Mã LSVV",
+      "VV261031001"
+     ],
+     [
+      "Mã phiếu",
+      "PH20261031001"
+     ],
+     [
+      "Khoa chỉ định",
+      "Khoa Cấp cứu"
+     ],
+     [
+      "Bác sĩ chỉ định",
+      "BS. Lê Văn Chỉ Định"
+     ],
+     [
+      "Thời gian chỉ định",
+      "31/10/2026 08:10"
+     ],
+     [
+      "Chỉ định",
+      "Chụp CT sọ não không tiêm thuốc"
+     ]
+    ],
+    "sections": [
+     {
+      "kind": "EMPTY",
+      "heading": "KHÁM VÀ CHẨN ĐOÁN"
+     }
+    ],
+    "signature": {
+     "date": "Ngày 25 tháng 12 năm 2026",
+     "role": "BÁC SĨ CHỈ ĐỊNH",
+     "name": "BS. Lê Văn Chỉ Định"
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at": "25/12/2026 07:57",
+    "qr": "2026103100001|PH20261031001|PK-01"
+   }
+  },
+  {
+   "name": "xét nghiệm: in nguyên chuỗi, thiếu ô in gạch ngang",
+   "section": "LABS",
+   "input": {
+    "patient": {
+     "patient_code": "TEST0001",
+     "full_name": "Trần Thị Giả Định",
+     "date_of_birth": "1958-03-15",
+     "dob_precision": "DAY",
+     "age": 68,
+     "age_approximate": false,
+     "gender": "F",
+     "social_insurance_no": "GD4010000000001"
+    },
+    "order": {
+     "order_code": "PH20261031001",
+     "visit_code": "VV261031001",
+     "ordering_doctor_name": "BS. Lê Văn Chỉ Định",
+     "ordered_at_utc": "2026-10-31T01:10:00Z"
+    },
+    "accession_number": "2026103100001",
+    "department_name": "Khoa Cấp cứu",
+    "service_name": "Chụp CT sọ não không tiêm thuốc",
+    "device_name": "Máy CT 64 dãy 01",
+    "report": null,
+    "snapshot": {
+     "labs": [
+      {
+       "stt": 1,
+       "ten": "Glucose máu: 5,4 mmol/L (3,9 – 6,4)",
+       "trang_thai": "Bình thường"
+      },
+      {
+       "stt": 2,
+       "ten": "AST < 40 & ALT ↑",
+       "trang_thai": "Tăng"
+      },
+      {
+       "ten": "Nhóm máu"
+      }
+     ]
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at_utc": "2026-12-25T00:57:00Z"
+   },
+   "expected": {
+    "form_code": "PK-02",
+    "title": "KẾT QUẢ XÉT NGHIỆM",
+    "accession_number": "2026103100001",
+    "patient_code": "TEST0001",
+    "patient": [
+     [
+      "Họ tên",
+      "TRẦN THỊ GIẢ ĐỊNH"
+     ],
+     [
+      "Mã bệnh nhân",
+      "TEST0001"
+     ],
+     [
+      "Ngày sinh / Tuổi",
+      "15/03/1958 (68 tuổi)"
+     ],
+     [
+      "Giới tính",
+      "Nữ"
+     ],
+     [
+      "Mã BHXH",
+      "GD4010000000001"
+     ],
+     [
+      "Mã LSVV",
+      "VV261031001"
+     ],
+     [
+      "Mã phiếu",
+      "PH20261031001"
+     ],
+     [
+      "Khoa chỉ định",
+      "Khoa Cấp cứu"
+     ],
+     [
+      "Bác sĩ chỉ định",
+      "BS. Lê Văn Chỉ Định"
+     ],
+     [
+      "Thời gian chỉ định",
+      "31/10/2026 08:10"
+     ],
+     [
+      "Chỉ định",
+      "Chụp CT sọ não không tiêm thuốc"
+     ]
+    ],
+    "sections": [
+     {
+      "kind": "TABLE",
+      "heading": "DANH SÁCH XÉT NGHIỆM",
+      "columns": [
+       [
+        "STT",
+        12,
+        true
+       ],
+       [
+        "Tên xét nghiệm",
+        null,
+        false
+       ],
+       [
+        "Trạng thái",
+        36,
+        false
+       ]
+      ],
+      "rows": [
+       [
+        "1",
+        "Glucose máu: 5,4 mmol/L (3,9 – 6,4)",
+        "Bình thường"
+       ],
+       [
+        "2",
+        "AST < 40 & ALT ↑",
+        "Tăng"
+       ],
+       [
+        "—",
+        "Nhóm máu",
+        "—"
+       ]
+      ]
+     }
+    ],
+    "signature": {
+     "date": "Ngày 25 tháng 12 năm 2026",
+     "role": "BÁC SĨ CHỈ ĐỊNH",
+     "name": "BS. Lê Văn Chỉ Định"
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at": "25/12/2026 07:57",
+    "qr": "2026103100001|PH20261031001|PK-02"
+   }
+  },
+  {
+   "name": "xét nghiệm: mục rỗng",
+   "section": "LABS",
+   "input": {
+    "patient": {
+     "patient_code": "TEST0001",
+     "full_name": "Trần Thị Giả Định",
+     "date_of_birth": "1958-03-15",
+     "dob_precision": "DAY",
+     "age": 68,
+     "age_approximate": false,
+     "gender": "F",
+     "social_insurance_no": "GD4010000000001"
+    },
+    "order": {
+     "order_code": "PH20261031001",
+     "visit_code": "VV261031001",
+     "ordering_doctor_name": "BS. Lê Văn Chỉ Định",
+     "ordered_at_utc": "2026-10-31T01:10:00Z"
+    },
+    "accession_number": "2026103100001",
+    "department_name": "Khoa Cấp cứu",
+    "service_name": "Chụp CT sọ não không tiêm thuốc",
+    "device_name": "Máy CT 64 dãy 01",
+    "report": null,
+    "snapshot": {
+     "labs": []
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at_utc": "2026-12-25T00:57:00Z"
+   },
+   "expected": {
+    "form_code": "PK-02",
+    "title": "KẾT QUẢ XÉT NGHIỆM",
+    "accession_number": "2026103100001",
+    "patient_code": "TEST0001",
+    "patient": [
+     [
+      "Họ tên",
+      "TRẦN THỊ GIẢ ĐỊNH"
+     ],
+     [
+      "Mã bệnh nhân",
+      "TEST0001"
+     ],
+     [
+      "Ngày sinh / Tuổi",
+      "15/03/1958 (68 tuổi)"
+     ],
+     [
+      "Giới tính",
+      "Nữ"
+     ],
+     [
+      "Mã BHXH",
+      "GD4010000000001"
+     ],
+     [
+      "Mã LSVV",
+      "VV261031001"
+     ],
+     [
+      "Mã phiếu",
+      "PH20261031001"
+     ],
+     [
+      "Khoa chỉ định",
+      "Khoa Cấp cứu"
+     ],
+     [
+      "Bác sĩ chỉ định",
+      "BS. Lê Văn Chỉ Định"
+     ],
+     [
+      "Thời gian chỉ định",
+      "31/10/2026 08:10"
+     ],
+     [
+      "Chỉ định",
+      "Chụp CT sọ não không tiêm thuốc"
+     ]
+    ],
+    "sections": [
+     {
+      "kind": "EMPTY",
+      "heading": "DANH SÁCH XÉT NGHIỆM"
+     }
+    ],
+    "signature": {
+     "date": "Ngày 25 tháng 12 năm 2026",
+     "role": "BÁC SĨ CHỈ ĐỊNH",
+     "name": "BS. Lê Văn Chỉ Định"
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at": "25/12/2026 07:57",
+    "qr": "2026103100001|PH20261031001|PK-02"
+   }
+  },
+  {
+   "name": "thuốc: tự đánh số, số lượng in gọn",
+   "section": "DRUGS",
+   "input": {
+    "patient": {
+     "patient_code": "TEST0001",
+     "full_name": "Trần Thị Giả Định",
+     "date_of_birth": "1958-03-15",
+     "dob_precision": "DAY",
+     "age": 68,
+     "age_approximate": false,
+     "gender": "F",
+     "social_insurance_no": "GD4010000000001"
+    },
+    "order": {
+     "order_code": "PH20261031001",
+     "visit_code": "VV261031001",
+     "ordering_doctor_name": "BS. Lê Văn Chỉ Định",
+     "ordered_at_utc": "2026-10-31T01:10:00Z"
+    },
+    "accession_number": "2026103100001",
+    "department_name": "Khoa Cấp cứu",
+    "service_name": "Chụp CT sọ não không tiêm thuốc",
+    "device_name": "Máy CT 64 dãy 01",
+    "report": null,
+    "snapshot": {
+     "drugs": [
+      {
+       "ten": "Paracetamol 500 mg",
+       "so_luong": 20,
+       "don_vi": "viên"
+      },
+      {
+       "ten": "Natri clorid 0,9% 500 ml",
+       "so_luong": 2.5,
+       "don_vi": "chai"
+      },
+      {
+       "ten": "Băng gạc",
+       "don_vi": "gói"
+      }
+     ]
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at_utc": "2026-12-25T00:57:00Z"
+   },
+   "expected": {
+    "form_code": "PK-04",
+    "title": "ĐƠN THUỐC / VẬT TƯ TRONG PHIẾU KHÁM",
+    "accession_number": "2026103100001",
+    "patient_code": "TEST0001",
+    "patient": [
+     [
+      "Họ tên",
+      "TRẦN THỊ GIẢ ĐỊNH"
+     ],
+     [
+      "Mã bệnh nhân",
+      "TEST0001"
+     ],
+     [
+      "Ngày sinh / Tuổi",
+      "15/03/1958 (68 tuổi)"
+     ],
+     [
+      "Giới tính",
+      "Nữ"
+     ],
+     [
+      "Mã BHXH",
+      "GD4010000000001"
+     ],
+     [
+      "Mã LSVV",
+      "VV261031001"
+     ],
+     [
+      "Mã phiếu",
+      "PH20261031001"
+     ],
+     [
+      "Khoa chỉ định",
+      "Khoa Cấp cứu"
+     ],
+     [
+      "Bác sĩ chỉ định",
+      "BS. Lê Văn Chỉ Định"
+     ],
+     [
+      "Thời gian chỉ định",
+      "31/10/2026 08:10"
+     ],
+     [
+      "Chỉ định",
+      "Chụp CT sọ não không tiêm thuốc"
+     ]
+    ],
+    "sections": [
+     {
+      "kind": "TABLE",
+      "heading": "DANH MỤC THUỐC / VẬT TƯ",
+      "columns": [
+       [
+        "STT",
+        12,
+        true
+       ],
+       [
+        "Tên thuốc / vật tư",
+        null,
+        false
+       ],
+       [
+        "Số lượng",
+        28,
+        true
+       ],
+       [
+        "Đơn vị",
+        28,
+        false
+       ]
+      ],
+      "rows": [
+       [
+        "1",
+        "Paracetamol 500 mg",
+        "20",
+        "viên"
+       ],
+       [
+        "2",
+        "Natri clorid 0,9% 500 ml",
+        "2.5",
+        "chai"
+       ],
+       [
+        "3",
+        "Băng gạc",
+        "—",
+        "gói"
+       ]
+      ]
+     }
+    ],
+    "signature": {
+     "date": "Ngày 25 tháng 12 năm 2026",
+     "role": "BÁC SĨ CHỈ ĐỊNH",
+     "name": "BS. Lê Văn Chỉ Định"
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at": "25/12/2026 07:57",
+    "qr": "2026103100001|PH20261031001|PK-04"
+   }
+  },
+  {
+   "name": "thuốc: snapshot có nhưng thiếu mục",
+   "section": "DRUGS",
+   "input": {
+    "patient": {
+     "patient_code": "TEST0001",
+     "full_name": "Trần Thị Giả Định",
+     "date_of_birth": "1958-03-15",
+     "dob_precision": "DAY",
+     "age": 68,
+     "age_approximate": false,
+     "gender": "F",
+     "social_insurance_no": "GD4010000000001"
+    },
+    "order": {
+     "order_code": "PH20261031001",
+     "visit_code": "VV261031001",
+     "ordering_doctor_name": "BS. Lê Văn Chỉ Định",
+     "ordered_at_utc": "2026-10-31T01:10:00Z"
+    },
+    "accession_number": "2026103100001",
+    "department_name": "Khoa Cấp cứu",
+    "service_name": "Chụp CT sọ não không tiêm thuốc",
+    "device_name": "Máy CT 64 dãy 01",
+    "report": null,
+    "snapshot": {
+     "overview": {
+      "Lý do khám": "Đau đầu"
+     }
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at_utc": "2026-12-25T00:57:00Z"
+   },
+   "expected": {
+    "form_code": "PK-04",
+    "title": "ĐƠN THUỐC / VẬT TƯ TRONG PHIẾU KHÁM",
+    "accession_number": "2026103100001",
+    "patient_code": "TEST0001",
+    "patient": [
+     [
+      "Họ tên",
+      "TRẦN THỊ GIẢ ĐỊNH"
+     ],
+     [
+      "Mã bệnh nhân",
+      "TEST0001"
+     ],
+     [
+      "Ngày sinh / Tuổi",
+      "15/03/1958 (68 tuổi)"
+     ],
+     [
+      "Giới tính",
+      "Nữ"
+     ],
+     [
+      "Mã BHXH",
+      "GD4010000000001"
+     ],
+     [
+      "Mã LSVV",
+      "VV261031001"
+     ],
+     [
+      "Mã phiếu",
+      "PH20261031001"
+     ],
+     [
+      "Khoa chỉ định",
+      "Khoa Cấp cứu"
+     ],
+     [
+      "Bác sĩ chỉ định",
+      "BS. Lê Văn Chỉ Định"
+     ],
+     [
+      "Thời gian chỉ định",
+      "31/10/2026 08:10"
+     ],
+     [
+      "Chỉ định",
+      "Chụp CT sọ não không tiêm thuốc"
+     ]
+    ],
+    "sections": [
+     {
+      "kind": "EMPTY",
+      "heading": "DANH MỤC THUỐC / VẬT TƯ"
+     }
+    ],
+    "signature": {
+     "date": "Ngày 25 tháng 12 năm 2026",
+     "role": "BÁC SĨ CHỈ ĐỊNH",
+     "name": "BS. Lê Văn Chỉ Định"
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at": "25/12/2026 07:57",
+    "qr": "2026103100001|PH20261031001|PK-04"
+   }
+  },
+  {
+   "name": "phẫu thuật: đọc dữ liệu thật",
+   "section": "SURGERY",
+   "input": {
+    "patient": {
+     "patient_code": "TEST0001",
+     "full_name": "Trần Thị Giả Định",
+     "date_of_birth": "1958-03-15",
+     "dob_precision": "DAY",
+     "age": 68,
+     "age_approximate": false,
+     "gender": "F",
+     "social_insurance_no": "GD4010000000001"
+    },
+    "order": {
+     "order_code": "PH20261031001",
+     "visit_code": "VV261031001",
+     "ordering_doctor_name": "BS. Lê Văn Chỉ Định",
+     "ordered_at_utc": "2026-10-31T01:10:00Z"
+    },
+    "accession_number": "2026103100001",
+    "department_name": "Khoa Cấp cứu",
+    "service_name": "Chụp CT sọ não không tiêm thuốc",
+    "device_name": "Máy CT 64 dãy 01",
+    "report": null,
+    "snapshot": {
+     "surgery": [
+      {
+       "ten": "Khâu vết thương da đầu",
+       "ngay": "2026-10-31",
+       "ghi_chu": "Gây tê tại chỗ"
+      },
+      {
+       "ten": "Mổ ruột thừa",
+       "ngay": "khoảng năm 2010",
+       "ghi_chu": null
+      }
+     ]
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at_utc": "2026-12-25T00:57:00Z"
+   },
+   "expected": {
+    "form_code": "PK-05",
+    "title": "PHẪU THUẬT / THỦ THUẬT",
+    "accession_number": "2026103100001",
+    "patient_code": "TEST0001",
+    "patient": [
+     [
+      "Họ tên",
+      "TRẦN THỊ GIẢ ĐỊNH"
+     ],
+     [
+      "Mã bệnh nhân",
+      "TEST0001"
+     ],
+     [
+      "Ngày sinh / Tuổi",
+      "15/03/1958 (68 tuổi)"
+     ],
+     [
+      "Giới tính",
+      "Nữ"
+     ],
+     [
+      "Mã BHXH",
+      "GD4010000000001"
+     ],
+     [
+      "Mã LSVV",
+      "VV261031001"
+     ],
+     [
+      "Mã phiếu",
+      "PH20261031001"
+     ],
+     [
+      "Khoa chỉ định",
+      "Khoa Cấp cứu"
+     ],
+     [
+      "Bác sĩ chỉ định",
+      "BS. Lê Văn Chỉ Định"
+     ],
+     [
+      "Thời gian chỉ định",
+      "31/10/2026 08:10"
+     ],
+     [
+      "Chỉ định",
+      "Chụp CT sọ não không tiêm thuốc"
+     ]
+    ],
+    "sections": [
+     {
+      "kind": "TABLE",
+      "heading": "DANH SÁCH PHẪU THUẬT / THỦ THUẬT",
+      "columns": [
+       [
+        "STT",
+        12,
+        true
+       ],
+       [
+        "Phẫu thuật / thủ thuật",
+        null,
+        false
+       ],
+       [
+        "Ngày thực hiện",
+        32,
+        true
+       ],
+       [
+        "Ghi chú",
+        50,
+        false
+       ]
+      ],
+      "rows": [
+       [
+        "1",
+        "Khâu vết thương da đầu",
+        "31/10/2026",
+        "Gây tê tại chỗ"
+       ],
+       [
+        "2",
+        "Mổ ruột thừa",
+        "khoảng năm 2010",
+        "—"
+       ]
+      ]
+     }
+    ],
+    "signature": {
+     "date": "Ngày 25 tháng 12 năm 2026",
+     "role": "BÁC SĨ CHỈ ĐỊNH",
+     "name": "BS. Lê Văn Chỉ Định"
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at": "25/12/2026 07:57",
+    "qr": "2026103100001|PH20261031001|PK-05"
+   }
+  },
+  {
+   "name": "phẫu thuật: không có snapshot",
+   "section": "SURGERY",
+   "input": {
+    "patient": {
+     "patient_code": "TEST0001",
+     "full_name": "Trần Thị Giả Định",
+     "date_of_birth": "1958-03-15",
+     "dob_precision": "DAY",
+     "age": 68,
+     "age_approximate": false,
+     "gender": "F",
+     "social_insurance_no": "GD4010000000001"
+    },
+    "order": {
+     "order_code": "PH20261031001",
+     "visit_code": "VV261031001",
+     "ordering_doctor_name": "BS. Lê Văn Chỉ Định",
+     "ordered_at_utc": "2026-10-31T01:10:00Z"
+    },
+    "accession_number": "2026103100001",
+    "department_name": "Khoa Cấp cứu",
+    "service_name": "Chụp CT sọ não không tiêm thuốc",
+    "device_name": "Máy CT 64 dãy 01",
+    "report": null,
+    "snapshot": null,
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at_utc": "2026-12-25T00:57:00Z"
+   },
+   "expected": {
+    "form_code": "PK-05",
+    "title": "PHẪU THUẬT / THỦ THUẬT",
+    "accession_number": "2026103100001",
+    "patient_code": "TEST0001",
+    "patient": [
+     [
+      "Họ tên",
+      "TRẦN THỊ GIẢ ĐỊNH"
+     ],
+     [
+      "Mã bệnh nhân",
+      "TEST0001"
+     ],
+     [
+      "Ngày sinh / Tuổi",
+      "15/03/1958 (68 tuổi)"
+     ],
+     [
+      "Giới tính",
+      "Nữ"
+     ],
+     [
+      "Mã BHXH",
+      "GD4010000000001"
+     ],
+     [
+      "Mã LSVV",
+      "VV261031001"
+     ],
+     [
+      "Mã phiếu",
+      "PH20261031001"
+     ],
+     [
+      "Khoa chỉ định",
+      "Khoa Cấp cứu"
+     ],
+     [
+      "Bác sĩ chỉ định",
+      "BS. Lê Văn Chỉ Định"
+     ],
+     [
+      "Thời gian chỉ định",
+      "31/10/2026 08:10"
+     ],
+     [
+      "Chỉ định",
+      "Chụp CT sọ não không tiêm thuốc"
+     ]
+    ],
+    "sections": [
+     {
+      "kind": "EMPTY",
+      "heading": "DANH SÁCH PHẪU THUẬT / THỦ THUẬT"
+     }
+    ],
+    "signature": {
+     "date": "Ngày 25 tháng 12 năm 2026",
+     "role": "BÁC SĨ CHỈ ĐỊNH",
+     "name": "BS. Lê Văn Chỉ Định"
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at": "25/12/2026 07:57",
+    "qr": "2026103100001|PH20261031001|PK-05"
+   }
+  },
+  {
+   "name": "chẩn đoán hình ảnh: người ký là người đọc, không phải người in",
+   "section": "FUNCTIONAL",
+   "input": {
+    "patient": {
+     "patient_code": "TEST0001",
+     "full_name": "Trần Thị Giả Định",
+     "date_of_birth": "1958-03-15",
+     "dob_precision": "DAY",
+     "age": 68,
+     "age_approximate": false,
+     "gender": "F",
+     "social_insurance_no": "GD4010000000001"
+    },
+    "order": {
+     "order_code": "PH20261031001",
+     "visit_code": "VV261031001",
+     "ordering_doctor_name": "BS. Lê Văn Chỉ Định",
+     "ordered_at_utc": "2026-10-31T01:10:00Z"
+    },
+    "accession_number": "2026103100001",
+    "department_name": "Khoa Cấp cứu",
+    "service_name": "Chụp CT sọ não không tiêm thuốc",
+    "device_name": "Máy CT 64 dãy 01",
+    "report": {
+     "status": "APPROVED",
+     "technique": "Chụp cắt lớp vi tính sọ não.",
+     "findings": "Nhu mô não: đậm độ < 40 HU & đối xứng.\nHệ thống não thất không giãn.",
+     "diagnosis": "Theo dõi chấn thương sọ não nhẹ",
+     "conclusion": "Chưa thấy tổn thương nội sọ.",
+     "recommendation": null,
+     "created_by_name": "BS. Phạm Thị Đọc Phim"
+    },
+    "snapshot": null,
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at_utc": "2026-12-25T00:57:00Z"
+   },
+   "expected": {
+    "form_code": "PK-03",
+    "title": "KẾT QUẢ CHẨN ĐOÁN HÌNH ẢNH",
+    "accession_number": "2026103100001",
+    "patient_code": "TEST0001",
+    "patient": [
+     [
+      "Họ tên",
+      "TRẦN THỊ GIẢ ĐỊNH"
+     ],
+     [
+      "Mã bệnh nhân",
+      "TEST0001"
+     ],
+     [
+      "Ngày sinh / Tuổi",
+      "15/03/1958 (68 tuổi)"
+     ],
+     [
+      "Giới tính",
+      "Nữ"
+     ],
+     [
+      "Mã BHXH",
+      "GD4010000000001"
+     ],
+     [
+      "Mã LSVV",
+      "VV261031001"
+     ],
+     [
+      "Mã phiếu",
+      "PH20261031001"
+     ],
+     [
+      "Khoa chỉ định",
+      "Khoa Cấp cứu"
+     ],
+     [
+      "Bác sĩ chỉ định",
+      "BS. Lê Văn Chỉ Định"
+     ],
+     [
+      "Thời gian chỉ định",
+      "31/10/2026 08:10"
+     ],
+     [
+      "Chỉ định",
+      "Chụp CT sọ não không tiêm thuốc"
+     ]
+    ],
+    "sections": [
+     {
+      "kind": "FIELDS",
+      "heading": "THÔNG TIN DỊCH VỤ",
+      "rows": [
+       [
+        "Tên dịch vụ",
+        "Chụp CT sọ não không tiêm thuốc"
+       ],
+       [
+        "Máy chụp",
+        "Máy CT 64 dãy 01"
+       ],
+       [
+        "Chẩn đoán",
+        "Theo dõi chấn thương sọ não nhẹ"
+       ]
+      ]
+     },
+     {
+      "kind": "BOXES",
+      "heading": "KẾT QUẢ",
+      "boxes": [
+       [
+        "KỸ THUẬT",
+        "Chụp cắt lớp vi tính sọ não."
+       ],
+       [
+        "MÔ TẢ",
+        "Nhu mô não: đậm độ < 40 HU & đối xứng.\nHệ thống não thất không giãn."
+       ],
+       [
+        "KẾT LUẬN",
+        "Chưa thấy tổn thương nội sọ."
+       ],
+       [
+        "KHUYẾN NGHỊ",
+        "—"
+       ]
+      ]
+     }
+    ],
+    "signature": {
+     "date": "Ngày 25 tháng 12 năm 2026",
+     "role": "BÁC SĨ ĐỌC KẾT QUẢ",
+     "name": "BS. Phạm Thị Đọc Phim"
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at": "25/12/2026 07:57",
+    "qr": "2026103100001|PH20261031001|PK-03"
+   }
+  },
+  {
+   "name": "ngày sinh chỉ biết tháng, giới tính khác",
+   "section": "SURGERY",
+   "input": {
+    "patient": {
+     "patient_code": "TEST0001",
+     "full_name": "Trần Thị Giả Định",
+     "date_of_birth": "1958-03-01",
+     "dob_precision": "MONTH",
+     "age": 68,
+     "age_approximate": true,
+     "gender": "O",
+     "social_insurance_no": "GD4010000000001"
+    },
+    "order": {
+     "order_code": "PH20261031001",
+     "visit_code": "VV261031001",
+     "ordering_doctor_name": "BS. Lê Văn Chỉ Định",
+     "ordered_at_utc": "2026-10-31T01:10:00Z"
+    },
+    "accession_number": "2026103100001",
+    "department_name": "Khoa Cấp cứu",
+    "service_name": "Chụp CT sọ não không tiêm thuốc",
+    "device_name": "Máy CT 64 dãy 01",
+    "report": null,
+    "snapshot": null,
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at_utc": "2026-12-25T00:57:00Z"
+   },
+   "expected": {
+    "form_code": "PK-05",
+    "title": "PHẪU THUẬT / THỦ THUẬT",
+    "accession_number": "2026103100001",
+    "patient_code": "TEST0001",
+    "patient": [
+     [
+      "Họ tên",
+      "TRẦN THỊ GIẢ ĐỊNH"
+     ],
+     [
+      "Mã bệnh nhân",
+      "TEST0001"
+     ],
+     [
+      "Ngày sinh / Tuổi",
+      "03/1958 (~68 tuổi)"
+     ],
+     [
+      "Giới tính",
+      "Khác"
+     ],
+     [
+      "Mã BHXH",
+      "GD4010000000001"
+     ],
+     [
+      "Mã LSVV",
+      "VV261031001"
+     ],
+     [
+      "Mã phiếu",
+      "PH20261031001"
+     ],
+     [
+      "Khoa chỉ định",
+      "Khoa Cấp cứu"
+     ],
+     [
+      "Bác sĩ chỉ định",
+      "BS. Lê Văn Chỉ Định"
+     ],
+     [
+      "Thời gian chỉ định",
+      "31/10/2026 08:10"
+     ],
+     [
+      "Chỉ định",
+      "Chụp CT sọ não không tiêm thuốc"
+     ]
+    ],
+    "sections": [
+     {
+      "kind": "EMPTY",
+      "heading": "DANH SÁCH PHẪU THUẬT / THỦ THUẬT"
+     }
+    ],
+    "signature": {
+     "date": "Ngày 25 tháng 12 năm 2026",
+     "role": "BÁC SĨ CHỈ ĐỊNH",
+     "name": "BS. Lê Văn Chỉ Định"
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at": "25/12/2026 07:57",
+    "qr": "2026103100001|PH20261031001|PK-05"
+   }
+  },
+  {
+   "name": "ngày sinh chỉ biết năm",
+   "section": "SURGERY",
+   "input": {
+    "patient": {
+     "patient_code": "TEST0001",
+     "full_name": "Trần Thị Giả Định",
+     "date_of_birth": "1958-01-01",
+     "dob_precision": "YEAR",
+     "age": 68,
+     "age_approximate": true,
+     "gender": "F",
+     "social_insurance_no": "GD4010000000001"
+    },
+    "order": {
+     "order_code": "PH20261031001",
+     "visit_code": "VV261031001",
+     "ordering_doctor_name": "BS. Lê Văn Chỉ Định",
+     "ordered_at_utc": "2026-10-31T01:10:00Z"
+    },
+    "accession_number": "2026103100001",
+    "department_name": "Khoa Cấp cứu",
+    "service_name": "Chụp CT sọ não không tiêm thuốc",
+    "device_name": "Máy CT 64 dãy 01",
+    "report": null,
+    "snapshot": null,
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at_utc": "2026-12-25T00:57:00Z"
+   },
+   "expected": {
+    "form_code": "PK-05",
+    "title": "PHẪU THUẬT / THỦ THUẬT",
+    "accession_number": "2026103100001",
+    "patient_code": "TEST0001",
+    "patient": [
+     [
+      "Họ tên",
+      "TRẦN THỊ GIẢ ĐỊNH"
+     ],
+     [
+      "Mã bệnh nhân",
+      "TEST0001"
+     ],
+     [
+      "Ngày sinh / Tuổi",
+      "1958 (~68 tuổi)"
+     ],
+     [
+      "Giới tính",
+      "Nữ"
+     ],
+     [
+      "Mã BHXH",
+      "GD4010000000001"
+     ],
+     [
+      "Mã LSVV",
+      "VV261031001"
+     ],
+     [
+      "Mã phiếu",
+      "PH20261031001"
+     ],
+     [
+      "Khoa chỉ định",
+      "Khoa Cấp cứu"
+     ],
+     [
+      "Bác sĩ chỉ định",
+      "BS. Lê Văn Chỉ Định"
+     ],
+     [
+      "Thời gian chỉ định",
+      "31/10/2026 08:10"
+     ],
+     [
+      "Chỉ định",
+      "Chụp CT sọ não không tiêm thuốc"
+     ]
+    ],
+    "sections": [
+     {
+      "kind": "EMPTY",
+      "heading": "DANH SÁCH PHẪU THUẬT / THỦ THUẬT"
+     }
+    ],
+    "signature": {
+     "date": "Ngày 25 tháng 12 năm 2026",
+     "role": "BÁC SĨ CHỈ ĐỊNH",
+     "name": "BS. Lê Văn Chỉ Định"
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at": "25/12/2026 07:57",
+    "qr": "2026103100001|PH20261031001|PK-05"
+   }
+  },
+  {
+   "name": "không có ngày sinh và các ô tùy chọn khác",
+   "section": "SURGERY",
+   "input": {
+    "patient": {
+     "patient_code": "TEST0001",
+     "full_name": "Trần Thị Giả Định",
+     "date_of_birth": null,
+     "dob_precision": "YEAR",
+     "age": null,
+     "age_approximate": true,
+     "gender": "U",
+     "social_insurance_no": null
+    },
+    "order": {
+     "order_code": "PH20261031001",
+     "visit_code": null,
+     "ordering_doctor_name": "BS. Lê Văn Chỉ Định",
+     "ordered_at_utc": "2026-10-31T01:10:00Z"
+    },
+    "accession_number": "2026103100001",
+    "department_name": "Khoa Cấp cứu",
+    "service_name": "Chụp CT sọ não không tiêm thuốc",
+    "device_name": "Máy CT 64 dãy 01",
+    "report": null,
+    "snapshot": null,
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at_utc": "2026-12-25T00:57:00Z"
+   },
+   "expected": {
+    "form_code": "PK-05",
+    "title": "PHẪU THUẬT / THỦ THUẬT",
+    "accession_number": "2026103100001",
+    "patient_code": "TEST0001",
+    "patient": [
+     [
+      "Họ tên",
+      "TRẦN THỊ GIẢ ĐỊNH"
+     ],
+     [
+      "Mã bệnh nhân",
+      "TEST0001"
+     ],
+     [
+      "Ngày sinh / Tuổi",
+      "—"
+     ],
+     [
+      "Giới tính",
+      "—"
+     ],
+     [
+      "Mã BHXH",
+      "—"
+     ],
+     [
+      "Mã LSVV",
+      "—"
+     ],
+     [
+      "Mã phiếu",
+      "PH20261031001"
+     ],
+     [
+      "Khoa chỉ định",
+      "Khoa Cấp cứu"
+     ],
+     [
+      "Bác sĩ chỉ định",
+      "BS. Lê Văn Chỉ Định"
+     ],
+     [
+      "Thời gian chỉ định",
+      "31/10/2026 08:10"
+     ],
+     [
+      "Chỉ định",
+      "Chụp CT sọ não không tiêm thuốc"
+     ]
+    ],
+    "sections": [
+     {
+      "kind": "EMPTY",
+      "heading": "DANH SÁCH PHẪU THUẬT / THỦ THUẬT"
+     }
+    ],
+    "signature": {
+     "date": "Ngày 25 tháng 12 năm 2026",
+     "role": "BÁC SĨ CHỈ ĐỊNH",
+     "name": "BS. Lê Văn Chỉ Định"
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at": "25/12/2026 07:57",
+    "qr": "2026103100001|PH20261031001|PK-05"
+   }
+  },
+  {
+   "name": "thời điểm qua nửa đêm: giờ Việt Nam sang ngày hôm sau",
+   "section": "SURGERY",
+   "input": {
+    "patient": {
+     "patient_code": "TEST0001",
+     "full_name": "Trần Thị Giả Định",
+     "date_of_birth": "1958-03-15",
+     "dob_precision": "DAY",
+     "age": 68,
+     "age_approximate": false,
+     "gender": "F",
+     "social_insurance_no": "GD4010000000001"
+    },
+    "order": {
+     "order_code": "PH20261031001",
+     "visit_code": "VV261031001",
+     "ordering_doctor_name": "BS. Lê Văn Chỉ Định",
+     "ordered_at_utc": "2026-10-31T17:30:00Z"
+    },
+    "accession_number": "2026103100001",
+    "department_name": "Khoa Cấp cứu",
+    "service_name": "Chụp CT sọ não không tiêm thuốc",
+    "device_name": "Máy CT 64 dãy 01",
+    "report": null,
+    "snapshot": null,
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at_utc": "2026-12-31T18:05:00Z"
+   },
+   "expected": {
+    "form_code": "PK-05",
+    "title": "PHẪU THUẬT / THỦ THUẬT",
+    "accession_number": "2026103100001",
+    "patient_code": "TEST0001",
+    "patient": [
+     [
+      "Họ tên",
+      "TRẦN THỊ GIẢ ĐỊNH"
+     ],
+     [
+      "Mã bệnh nhân",
+      "TEST0001"
+     ],
+     [
+      "Ngày sinh / Tuổi",
+      "15/03/1958 (68 tuổi)"
+     ],
+     [
+      "Giới tính",
+      "Nữ"
+     ],
+     [
+      "Mã BHXH",
+      "GD4010000000001"
+     ],
+     [
+      "Mã LSVV",
+      "VV261031001"
+     ],
+     [
+      "Mã phiếu",
+      "PH20261031001"
+     ],
+     [
+      "Khoa chỉ định",
+      "Khoa Cấp cứu"
+     ],
+     [
+      "Bác sĩ chỉ định",
+      "BS. Lê Văn Chỉ Định"
+     ],
+     [
+      "Thời gian chỉ định",
+      "01/11/2026 00:30"
+     ],
+     [
+      "Chỉ định",
+      "Chụp CT sọ não không tiêm thuốc"
+     ]
+    ],
+    "sections": [
+     {
+      "kind": "EMPTY",
+      "heading": "DANH SÁCH PHẪU THUẬT / THỦ THUẬT"
+     }
+    ],
+    "signature": {
+     "date": "Ngày 01 tháng 01 năm 2027",
+     "role": "BÁC SĨ CHỈ ĐỊNH",
+     "name": "BS. Lê Văn Chỉ Định"
+    },
+    "printed_by": "KTV. Người Bấm In",
+    "printed_at": "01/01/2027 01:05",
+    "qr": "2026103100001|PH20261031001|PK-05"
+   }
+  }
+ ],
+ "clean": [
+  {
+   "raw": " a\r\nb\rc ",
+   "text": "a\nb\nc"
+  },
+  {
+   "raw": "Tiếng Việt",
+   "text": "Tiếng Việt"
+  },
+  {
+   "raw": "x\ty z​﻿",
+   "text": "x    y z"
+  },
+  {
+   "raw": "a‑b\u0007",
+   "text": "a-b"
+  },
+  {
+   "raw": "  \n",
+   "text": ""
+  }
+ ],
+ "wrap": [
+  {
+   "text": "aa bb cc",
+   "width": 5,
+   "lines": [
+    "aa bb",
+    "cc"
+   ]
+  },
+  {
+   "text": "aa  bb",
+   "width": 4,
+   "lines": [
+    "aa",
+    "bb"
+   ]
+  },
+  {
+   "text": "a\n\nb",
+   "width": 5,
+   "lines": [
+    "a",
+    "",
+    "b"
+   ]
+  },
+  {
+   "text": "abcdefg hi",
+   "width": 3,
+   "lines": [
+    "abc",
+    "def",
+    "g",
+    "hi"
+   ]
+  },
+  {
+   "text": "x abcdef",
+   "width": 4,
+   "lines": [
+    "x",
+    "abcd",
+    "ef"
+   ]
+  },
+  {
+   "text": "  aa bb",
+   "width": 7,
+   "lines": [
+    "  aa bb"
+   ]
+  },
+  {
+   "text": "",
+   "width": 5,
+   "lines": [
+    ""
+   ]
+  }
+ ],
+ "pagination": [
+  {
+   "name": "vừa một trang cùng khối ký",
+   "rows": [
+    {
+     "gap": 5,
+     "base": 2,
+     "min_height": 0,
+     "lines": [
+      8
+     ],
+     "keep_with_next": true,
+     "header": -1
+    },
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10
+     ],
+     "keep_with_next": false,
+     "header": -1
+    }
+   ],
+   "first": 100,
+   "next": 120,
+   "sign": 40,
+   "pages": [
+    [
+     [
+      0,
+      0,
+      1,
+      false
+     ],
+     [
+      1,
+      0,
+      1,
+      false
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "khối ký không đủ chỗ: hàng cuối đi cùng khối ký",
+   "rows": [
+    {
+     "gap": 5,
+     "base": 2,
+     "min_height": 0,
+     "lines": [
+      8
+     ],
+     "keep_with_next": true,
+     "header": -1
+    },
+    {
+     "gap": 0,
+     "base": 2,
+     "min_height": 0,
+     "lines": [
+      8
+     ],
+     "keep_with_next": true,
+     "header": -1
+    },
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10
+     ],
+     "keep_with_next": false,
+     "header": 1
+    },
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10
+     ],
+     "keep_with_next": false,
+     "header": 1
+    },
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10
+     ],
+     "keep_with_next": false,
+     "header": 1
+    },
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10
+     ],
+     "keep_with_next": false,
+     "header": 1
+    }
+   ],
+   "first": 100,
+   "next": 120,
+   "sign": 40,
+   "pages": [
+    [
+     [
+      0,
+      0,
+      1,
+      false
+     ],
+     [
+      1,
+      0,
+      1,
+      false
+     ],
+     [
+      2,
+      0,
+      1,
+      false
+     ],
+     [
+      3,
+      0,
+      1,
+      false
+     ],
+     [
+      4,
+      0,
+      1,
+      false
+     ]
+    ],
+    [
+     [
+      1,
+      0,
+      1,
+      true
+     ],
+     [
+      5,
+      0,
+      1,
+      false
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "bảng dài: lặp tiêu đề cột ở mọi trang",
+   "rows": [
+    {
+     "gap": 5,
+     "base": 2,
+     "min_height": 0,
+     "lines": [
+      8
+     ],
+     "keep_with_next": true,
+     "header": -1
+    },
+    {
+     "gap": 0,
+     "base": 2,
+     "min_height": 0,
+     "lines": [
+      8
+     ],
+     "keep_with_next": true,
+     "header": -1
+    },
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10
+     ],
+     "keep_with_next": false,
+     "header": 1
+    },
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10
+     ],
+     "keep_with_next": false,
+     "header": 1
+    },
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10
+     ],
+     "keep_with_next": false,
+     "header": 1
+    },
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10
+     ],
+     "keep_with_next": false,
+     "header": 1
+    },
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10
+     ],
+     "keep_with_next": false,
+     "header": 1
+    },
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10
+     ],
+     "keep_with_next": false,
+     "header": 1
+    },
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10
+     ],
+     "keep_with_next": false,
+     "header": 1
+    },
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10
+     ],
+     "keep_with_next": false,
+     "header": 1
+    },
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10
+     ],
+     "keep_with_next": false,
+     "header": 1
+    },
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10
+     ],
+     "keep_with_next": false,
+     "header": 1
+    },
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10
+     ],
+     "keep_with_next": false,
+     "header": 1
+    },
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10
+     ],
+     "keep_with_next": false,
+     "header": 1
+    },
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10
+     ],
+     "keep_with_next": false,
+     "header": 1
+    },
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10
+     ],
+     "keep_with_next": false,
+     "header": 1
+    }
+   ],
+   "first": 100,
+   "next": 120,
+   "sign": 40,
+   "pages": [
+    [
+     [
+      0,
+      0,
+      1,
+      false
+     ],
+     [
+      1,
+      0,
+      1,
+      false
+     ],
+     [
+      2,
+      0,
+      1,
+      false
+     ],
+     [
+      3,
+      0,
+      1,
+      false
+     ],
+     [
+      4,
+      0,
+      1,
+      false
+     ],
+     [
+      5,
+      0,
+      1,
+      false
+     ],
+     [
+      6,
+      0,
+      1,
+      false
+     ]
+    ],
+    [
+     [
+      1,
+      0,
+      1,
+      true
+     ],
+     [
+      7,
+      0,
+      1,
+      false
+     ],
+     [
+      8,
+      0,
+      1,
+      false
+     ],
+     [
+      9,
+      0,
+      1,
+      false
+     ],
+     [
+      10,
+      0,
+      1,
+      false
+     ],
+     [
+      11,
+      0,
+      1,
+      false
+     ],
+     [
+      12,
+      0,
+      1,
+      false
+     ],
+     [
+      13,
+      0,
+      1,
+      false
+     ]
+    ],
+    [
+     [
+      1,
+      0,
+      1,
+      true
+     ],
+     [
+      14,
+      0,
+      1,
+      false
+     ],
+     [
+      15,
+      0,
+      1,
+      false
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "tiêu đề không đứng một mình cuối trang",
+   "rows": [
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+     ],
+     "keep_with_next": false,
+     "header": -1
+    },
+    {
+     "gap": 5,
+     "base": 2,
+     "min_height": 0,
+     "lines": [
+      8
+     ],
+     "keep_with_next": true,
+     "header": -1
+    },
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10
+     ],
+     "keep_with_next": false,
+     "header": -1
+    }
+   ],
+   "first": 100,
+   "next": 120,
+   "sign": 40,
+   "pages": [
+    [
+     [
+      0,
+      0,
+      8,
+      false
+     ]
+    ],
+    [
+     [
+      1,
+      0,
+      1,
+      false
+     ],
+     [
+      2,
+      0,
+      1,
+      false
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "ô chữ rất dài tách theo dòng, không mất dòng nào",
+   "rows": [
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+     ],
+     "keep_with_next": false,
+     "header": -1
+    }
+   ],
+   "first": 100,
+   "next": 120,
+   "sign": 40,
+   "pages": [
+    [
+     [
+      0,
+      0,
+      9,
+      false
+     ]
+    ],
+    [
+     [
+      0,
+      9,
+      20,
+      false
+     ]
+    ],
+    [
+     [
+      0,
+      20,
+      25,
+      false
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "không để một dòng lẻ sang trang",
+   "rows": [
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+     ],
+     "keep_with_next": false,
+     "header": -1
+    }
+   ],
+   "first": 100,
+   "next": 120,
+   "sign": 40,
+   "pages": [
+    [
+     [
+      0,
+      0,
+      8,
+      false
+     ]
+    ],
+    [
+     [
+      0,
+      8,
+      10,
+      false
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "khối ký không đủ chỗ dưới ô dài: tách hai dòng cuối",
+   "rows": [
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 0,
+     "lines": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+     ],
+     "keep_with_next": false,
+     "header": -1
+    }
+   ],
+   "first": 100,
+   "next": 120,
+   "sign": 40,
+   "pages": [
+    [
+     [
+      0,
+      0,
+      6,
+      false
+     ]
+    ],
+    [
+     [
+      0,
+      6,
+      8,
+      false
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "chiều cao tối thiểu của ô kết quả",
+   "rows": [
+    {
+     "gap": 0,
+     "base": 5,
+     "min_height": 61,
+     "lines": [
+      10
+     ],
+     "keep_with_next": false,
+     "header": -1
+    }
+   ],
+   "first": 100,
+   "next": 120,
+   "sign": 40,
+   "pages": [
+    [],
+    [
+     [
+      0,
+      0,
+      1,
+      false
+     ]
+    ]
+   ]
+  }
+ ]
+}

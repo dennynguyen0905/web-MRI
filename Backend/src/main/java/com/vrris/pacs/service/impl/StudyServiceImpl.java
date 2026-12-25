@@ -120,6 +120,10 @@ public class StudyServiceImpl implements StudyService {
 
     @Value("${app.ohif.base-url:" + DEFAULT_OHIF_BASE_URL + "}")
     private String ohifBaseUrl = DEFAULT_OHIF_BASE_URL;
+
+    /** Phần đường dẫn nối sau base URL; mặc định của NeuroView. OHIF chuẩn dùng "/viewer?StudyInstanceUIDs=". */
+    @Value("${app.ohif.viewer-path:/mo-ca?uid=}")
+    private String ohifViewerPath = "/mo-ca?uid=";
     private final Clock clock;
 
     /** Khởi tạo với các DAO và mapper cần cho worklist, chi tiết ca, tạo/sửa ca và deep-link. */
@@ -242,9 +246,10 @@ public class StudyServiceImpl implements StudyService {
         if (base.endsWith("/")) {
             base = base.substring(0, base.length() - 1);
         }
+        String viewerPath = ohifViewerPath == null || ohifViewerPath.isBlank() ? "/mo-ca?uid=" : ohifViewerPath.trim();
         return new ViewerLinkResponse(
                 study.getId(), order.getPatientId(), study.getStudyInstanceUid(),
-                base + "/mo-ca?uid=" + URLEncoder.encode(study.getStudyInstanceUid(), StandardCharsets.UTF_8));
+                base + viewerPath + URLEncoder.encode(study.getStudyInstanceUid(), StandardCharsets.UTF_8));
     }
 
     /** Các ca chụp của một chỉ định. Dùng nội bộ, không ghi audit riêng để không nhân đôi dòng log. */

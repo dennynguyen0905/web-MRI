@@ -1,0 +1,14 @@
+# Cau hinh gitleaks (.github/workflows/security.yml). Dung bo luat mac dinh, chi bo qua dung nhung chuoi
+# da biet la gia tri mau CONG KHAI - khong bo qua ca file hay ca luat.
+# Them muc moi phai kem ly do; khong them de "cho CI xanh" khi chua xac nhan do khong phai bi mat that.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Gia tri mau cong khai trong repo (khong phai bi mat)"
+# So regex voi CA DONG chua phat hien (mac dinh gitleaks chi so voi phan "secret" trich ra).
+regexTarget = "line"
+regexes = [
+  # Tai khoan mac dinh cua Orthanc trong cau lenh vi du in ra man hinh (neuroview/**/nifti_to_dicom.py).
+  '''curl -u orthanc:orthanc''',
+]

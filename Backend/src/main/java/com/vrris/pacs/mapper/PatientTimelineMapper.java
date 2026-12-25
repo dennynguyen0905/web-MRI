@@ -33,7 +33,8 @@ public interface PatientTimelineMapper {
     @Mapping(target = "scheduledAt", source = "study.scheduledAt")
     @Mapping(target = "completedAt", source = "study.completedAt")
     @Mapping(target = "report", source = "report")
-    PatientTimelineStudy toStudy(Study study, ServiceItem serviceItem, PatientTimelineReport report);
+    @Mapping(target = "hasImage", source = "hasImage")
+    PatientTimelineStudy toStudy(Study study, ServiceItem serviceItem, PatientTimelineReport report, Boolean hasImage);
 
     @Mapping(target = "versionNo", source = "snapshot.versionNo")
     @Mapping(target = "source", source = "snapshot.source")

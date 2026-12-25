@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { login } from '@/features/auth/api/authApi'
 import { fetchStatusCounts, fetchWorklist } from '@/features/worklist/api/worklistApi'
 import { resetMockState } from '@/shared/api/mock/mockClient'
+import { seedCount } from '@/test/seed'
 import { DEMO_PASSWORD } from '@/shared/api/mock/seed'
 import type { WorklistRow } from '@/shared/lib/types'
 import {
@@ -56,7 +57,7 @@ describe('AdminDashboardSection', () => {
     const total = props.counts.total
     const approvedPct = Math.round((props.counts.byStatus.APPROVED / total) * 100)
     expect(screen.getByText(`${approvedPct}% đã duyệt`)).toBeTruthy()
-    expect(screen.getByText('3 đang đọc · 3 đang duyệt')).toBeTruthy()
+    expect(screen.getByText(`${seedCount('READING')} đang đọc · ${seedCount('APPROVING')} đang duyệt`)).toBeTruthy()
     expect(screen.getByText('Chờ đối chiếu')).toBeTruthy()
     // 10 bệnh nhân nội trú đang nằm trên 40 giường (10 buồng × 4).
     expect(screen.getByText('25% lấp đầy')).toBeTruthy()

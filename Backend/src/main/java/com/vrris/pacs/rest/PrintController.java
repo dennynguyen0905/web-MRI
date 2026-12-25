@@ -40,6 +40,8 @@ public class PrintController {
     @GetMapping(path = "/print-documents", produces = MediaType.APPLICATION_PDF_VALUE)
     @Operation(summary = "Tải một phần phiếu kết quả dạng PDF")
     @ApiResponse(responseCode = "200", description = "File PDF")
+    @ApiResponse(responseCode = "422",
+            description = "PRINT_REPORT_NOT_APPROVED: phần FUNCTIONAL chỉ in được khi báo cáo hiện hành đã duyệt")
     @PreAuthorize(READ_ROLES)
     public ResponseEntity<Resource> printDocument(
             @PathVariable Long patientId,
@@ -53,6 +55,8 @@ public class PrintController {
     @PostMapping(path = "/print-events", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Ghi nhận một lần in bằng hộp thoại trình duyệt")
     @ApiResponse(responseCode = "204", description = "Đã ghi nhận")
+    @ApiResponse(responseCode = "422",
+            description = "PRINT_REPORT_NOT_APPROVED: có phần FUNCTIONAL nhưng báo cáo hiện hành chưa duyệt; không ghi nhận gì")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize(READ_ROLES)
     public void recordPrintEvent(@PathVariable Long patientId, @Valid @RequestBody PrintEventRequest request) {

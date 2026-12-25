@@ -10,27 +10,32 @@ on:
       - "Frontend/**"
       - "Test_cases/**"
       - ".github/workflows/frontend-ci.yml"
+  # pull_request KHONG loc "paths": check bat buoc cua branch protection (doc/19 muc 8.2) ma workflow bi loc
+  # duong dan bo qua thi treo "Expected - Waiting" mai, PR chi sua tai lieu se khong merge duoc.
   pull_request:
-    paths:
-      - "Frontend/**"
-      - "Test_cases/**"
-      - ".github/workflows/frontend-ci.yml"
 
-# doc/14-devops-trien-khai.md muc 7: chua chay that tren GitHub (Backend/ va Frontend/ chua
-# commit vao git tinh den 2026-11-05 - xem README muc 7.2), chi chay thu local va dung cu phap
-# hop le. Node 22 - cung ly do chon o deploy/docker/frontend.Dockerfile (LTS thap nhat thoa dieu
-# kien engine cua Vite 7.1: ^20.19.0 || >=22.12.0).
+permissions:
+  contents: read
+
+# Push moi len cung nhanh/PR thi huy lan chay cu; rieng main chay het de moi commit deu co ket qua.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+# Node 22 - cung ly do chon o deploy/docker/frontend.Dockerfile (LTS thap nhat thoa dieu kien engine cua
+# Vite 7.1: ^20.19.0 || >=22.12.0).
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: Frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Node 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -49,10 +54,12 @@ jobs:
 
       - name: Luu bao cao do phu Frontend
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: frontend-coverage
           path: Frontend/coverage/
+          # Vitest khong xuat do phu khi co test do - khong can them canh bao "khong thay file".
+          if-no-files-found: ignore
           retention-days: 7
 
       - name: Type-check + build (tsc -b && vite build)
@@ -63,23 +70,24 @@ jobs:
   # nen KHONG can backend, MySQL hay Docker.
   test-cases:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       # Container/runner chay locale POSIX; thieu dong nay thi tieng Viet trong loi bao that bai
       # in ra thanh "Ch?a ??c", khop van dung nhung khong doc noi.
       LANG: C.UTF-8
       LC_ALL: C.UTF-8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
           cache: maven
 
       - name: Set up Node 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -111,7 +119,7 @@ jobs:
 
       - name: Luu bao cao khi that bai
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-cases-surefire-reports
           path: |

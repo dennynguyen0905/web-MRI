@@ -175,7 +175,49 @@ export function WorklistTable({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 overflow-auto">
+      {/* < md (điện thoại): mỗi ca một thẻ — bảng 920px+ không đọc được trên màn hình hẹp. */}
+      <div className="min-h-0 flex-1 overflow-auto md:hidden">
+        <ul className="divide-y divide-line-soft" aria-label="Danh sách ca chụp">
+          {rows.map(row => {
+            const selected = row.study.id === selectedId
+            return (
+              <li key={row.study.id}>
+                <button
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => onSelect(row)}
+                  className={cx(
+                    'relative flex w-full flex-col gap-1.5 px-3 py-2.5 text-left text-[13px] transition-colors active:bg-[#e8f0fe]',
+                    selected ? 'bg-[#e8f0fe]' : 'bg-white',
+                  )}
+                >
+                  {selected && <span className="absolute inset-y-0 left-0 w-[3px] bg-brand-600" />}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">{COLUMNS.patientInfo.render(row, 0)}</div>
+                    <div className="shrink-0">{COLUMNS.status.render(row, 0)}</div>
+                  </div>
+                  <div className="text-ink-2">{row.service.name}</div>
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11.5px] text-ink-3">
+                    <span className="tabular-nums">{formatTimeShort(row.study.scheduledAt)}</span>
+                    <span className="truncate">{row.order.orderingDoctorName}</span>
+                  </div>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+        {rows.length === 0 && !loading && (
+          <EmptyState
+            title="Không có ca chụp nào"
+            hint="Thay đổi khoảng thời gian hoặc bộ lọc để xem dữ liệu"
+          />
+        )}
+        {rows.length === 0 && loading && (
+          <div className="flex flex-1 items-center justify-center py-10 text-[12px] text-ink-4">Đang tải…</div>
+        )}
+      </div>
+
+      <div className="hidden min-h-0 flex-1 overflow-auto md:block">
         <table className="w-full min-w-[920px] border-collapse text-[12px] desktop:text-[13px]">
           <thead className="sticky top-0 z-20">
             <tr className="bg-[#e7eefb]">

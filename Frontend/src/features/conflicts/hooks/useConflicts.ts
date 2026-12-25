@@ -12,6 +12,7 @@ import { fetchConflicts, type ConflictFilters } from '../api/conflictsApi'
 export function useConflicts(filters: ConflictFilters, reloadKey: number) {
   return useAsync<Page<IdentityConflict>>(
     signal => fetchConflicts(filters, signal),
-    [JSON.stringify(filters), reloadKey],
+    [JSON.stringify(filters)],
+    { reloadKey },
   )
 }

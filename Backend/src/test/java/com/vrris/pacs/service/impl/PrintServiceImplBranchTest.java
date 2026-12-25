@@ -1,7 +1,9 @@
 package com.vrris.pacs.service.impl;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.vrris.pacs.dao.AppUserDao;
 import com.vrris.pacs.dao.ClinicalSnapshotDao;
+import com.vrris.pacs.dao.DepartmentDao;
 import com.vrris.pacs.dao.DeviceDao;
 import com.vrris.pacs.dao.ImagingOrderDao;
 import com.vrris.pacs.dao.PatientDao;
@@ -12,7 +14,9 @@ import com.vrris.pacs.dto.response.PrintDocumentResponse;
 import com.vrris.pacs.enums.DobPrecision;
 import com.vrris.pacs.enums.Gender;
 import com.vrris.pacs.enums.PrintSection;
+import com.vrris.pacs.enums.ReportStatus;
 import com.vrris.pacs.exception.ApiException;
+import com.vrris.pacs.model.AppUser;
 import com.vrris.pacs.model.ClinicalSnapshot;
 import com.vrris.pacs.model.Device;
 import com.vrris.pacs.model.ImagingOrder;
@@ -20,9 +24,12 @@ import com.vrris.pacs.model.Patient;
 import com.vrris.pacs.model.Report;
 import com.vrris.pacs.model.ServiceItem;
 import com.vrris.pacs.model.Study;
+import com.vrris.pacs.rule.PrintOverviewFields.Field;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -41,13 +48,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Phủ các phần in (OVERVIEW/LABS/DRUGS/SURGERY/FUNCTIONAL) và nhánh dữ liệu thiếu của PrintServiceImpl. */
+/** Phủ các phần in và nhánh dữ liệu thiếu của PrintServiceImpl; cách vẽ PDF ở PdfPrintRendererTest. */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class PrintServiceImplBranchTest {
@@ -63,26 +69,25 @@ class PrintServiceImplBranchTest {
     @Mock
     private DeviceDao deviceDao;
     @Mock
+    private DepartmentDao departmentDao;
+    @Mock
     private ReportDao reportDao;
     @Mock
     private ClinicalSnapshotDao clinicalSnapshotDao;
+    @Mock
+    private AppUserDao appUserDao;
     @Mock
     private PdfPrintRenderer renderer;
 
     private PrintServiceImpl service;
 
-    @SuppressWarnings("unchecked")
-    private final ArgumentCaptor<List<PdfPrintRenderer.Line>> patientCaptor = ArgumentCaptor.forClass(List.class);
-    @SuppressWarnings("unchecked")
-    private final ArgumentCaptor<List<PdfPrintRenderer.Line>> bodyCaptor = ArgumentCaptor.forClass(List.class);
-    private final ArgumentCaptor<PdfPrintRenderer.Table> tableCaptor = ArgumentCaptor.forClass(PdfPrintRenderer.Table.class);
-    private final ArgumentCaptor<String> noteCaptor = ArgumentCaptor.forClass(String.class);
+    private final ArgumentCaptor<PrintSheet> sheetCaptor = ArgumentCaptor.forClass(PrintSheet.class);
 
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-12-08T03:00:00Z"), ZoneOffset.UTC);
-        service = new PrintServiceImpl(patientDao, studyDao, imagingOrderDao, serviceItemDao, deviceDao, reportDao,
-                clinicalSnapshotDao, renderer, new ObjectMapper(), clock);
+        service = new PrintServiceImpl(patientDao, studyDao, imagingOrderDao, serviceItemDao, deviceDao,
+                departmentDao, reportDao, clinicalSnapshotDao, appUserDao, renderer, new ObjectMapper(), clock);
         Patient p = new Patient();
         p.setId(1L);
         p.setPatientCode("BN0001");
@@ -102,7 +107,7 @@ class PrintServiceImplBranchTest {
         when(serviceItemDao.findById(anyLong())).thenReturn(Optional.empty());
         when(reportDao.findCurrentByStudyId(anyLong())).thenReturn(Optional.empty());
         when(clinicalSnapshotDao.findByOrderId(anyLong())).thenReturn(Optional.empty());
-        when(renderer.render(anyString(), any(), any(), any(), anyString(), anyString())).thenReturn(new byte[]{1});
+        when(renderer.render(any())).thenReturn(new byte[]{1});
     }
 
     private void snapshot(String payload) {
@@ -112,31 +117,67 @@ class PrintServiceImplBranchTest {
         when(clinicalSnapshotDao.findByOrderId(100L)).thenReturn(Optional.of(snap));
     }
 
-    private PrintDocumentResponse renderAndCapture(PrintSection section) {
-        PrintDocumentResponse r = service.render(1L, 10L, section);
-        verify(renderer).render(anyString(), patientCaptor.capture(), bodyCaptor.capture(), tableCaptor.capture(),
-                noteCaptor.capture(), anyString());
-        return r;
+    private Report report(ReportStatus status) {
+        Report report = new Report();
+        report.setStatus(status);
+        report.setCreatedByUserId(7L);
+        when(reportDao.findCurrentByStudyId(10L)).thenReturn(Optional.of(report));
+        return report;
     }
 
-    private static String valueOf(List<PdfPrintRenderer.Line> lines, String label) {
-        return lines.stream().filter(l -> l.label().equals(label)).findFirst().orElseThrow().value();
+    private PrintSheet renderAndCapture(PrintSection section) {
+        PrintDocumentResponse r = service.render(1L, 10L, section);
+        assertThat(r.contentType()).isEqualTo("application/pdf");
+        assertThat(r.fileName()).contains("BN0001");
+        verify(renderer).render(sheetCaptor.capture());
+        return sheetCaptor.getValue();
+    }
+
+    private static String valueOf(List<Field> fields, String label) {
+        return fields.stream().filter(f -> f.label().equals(label)).findFirst().orElseThrow().value();
+    }
+
+    /** Mục nội dung duy nhất của tờ, đúng kiểu mong đợi. */
+    private static <T extends PrintSheet.Section> T onlySection(PrintSheet sheet, Class<T> type) {
+        assertThat(sheet.sections()).hasSize(1).first().isInstanceOf(type);
+        return type.cast(sheet.sections().get(0));
     }
 
     @Test
-    void phan_chuc_nang_khong_bao_cao_lay_chan_doan_chi_dinh_va_ghi_chu() {
-        PrintDocumentResponse r = renderAndCapture(PrintSection.FUNCTIONAL);
+    void phan_chuc_nang_khong_bao_cao_thi_422_va_khong_dung_pdf() {
+        assertThatThrownBy(() -> service.render(1L, 10L, PrintSection.FUNCTIONAL))
+                .isInstanceOf(ApiException.class)
+                .satisfies(e -> {
+                    assertThat(((ApiException) e).getStatus()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                    assertThat(((ApiException) e).getCode()).isEqualTo("PRINT_REPORT_NOT_APPROVED");
+                });
+        verify(renderer, never()).render(any());
+    }
 
-        assertThat(r.contentType()).isEqualTo("application/pdf");
-        assertThat(r.fileName()).contains("BN0001");
-        assertThat(valueOf(bodyCaptor.getValue(), "Chan doan")).isEqualTo("Dau dau");
-        assertThat(valueOf(bodyCaptor.getValue(), "Ket luan")).isNull();
-        assertThat(valueOf(bodyCaptor.getValue(), "May chup")).isNull();
-        assertThat(noteCaptor.getValue()).isEqualTo("Ca chup nay chua co bao cao ket qua.");
-        assertThat(tableCaptor.getValue()).isNull();
-        assertThat(valueOf(patientCaptor.getValue(), "Tuoi")).isEqualTo("—");
-        assertThat(valueOf(patientCaptor.getValue(), "Ngay sinh")).isNull();
-        assertThat(valueOf(patientCaptor.getValue(), "Gioi tinh")).isNull();
+    @ParameterizedTest
+    @EnumSource(value = ReportStatus.class, names = "APPROVED", mode = EnumSource.Mode.EXCLUDE)
+    void phan_chuc_nang_bao_cao_chua_duyet_thi_422(ReportStatus status) {
+        report(status);
+
+        assertThatThrownBy(() -> service.render(1L, 10L, PrintSection.FUNCTIONAL))
+                .isInstanceOf(ApiException.class)
+                .satisfies(e -> assertThat(((ApiException) e).getCode()).isEqualTo("PRINT_REPORT_NOT_APPROVED"));
+        verify(renderer, never()).render(any());
+    }
+
+    @Test
+    void phan_chuc_nang_thieu_du_lieu_phu_thi_in_gach_ngang() {
+        report(ReportStatus.APPROVED);
+
+        PrintSheet sheet = renderAndCapture(PrintSection.FUNCTIONAL);
+
+        PrintSheet.Fields service = (PrintSheet.Fields) sheet.sections().get(0);
+        assertThat(service.rows()).extracting(Field::value).containsOnly("—");
+        PrintSheet.Boxes result = (PrintSheet.Boxes) sheet.sections().get(1);
+        assertThat(result.boxes()).extracting(Field::value).containsOnly("—");
+        assertThat(valueOf(sheet.patient(), "Ngày sinh / Tuổi")).isEqualTo("—");
+        assertThat(valueOf(sheet.patient(), "Giới tính")).isEqualTo("—");
+        assertThat(sheet.signature().name()).isEqualTo("—");
     }
 
     @Test
@@ -152,56 +193,54 @@ class PrintServiceImplBranchTest {
         ServiceItem item = new ServiceItem();
         item.setName("CT so nao");
         when(serviceItemDao.findById(5L)).thenReturn(Optional.of(item));
-        Report report = new Report();
+        AppUser author = new AppUser();
+        author.setFullName("BS Doc Ket Qua");
+        when(appUserDao.findById(7L)).thenReturn(Optional.of(author));
+        Report report = report(ReportStatus.APPROVED);
         report.setTechnique("Khong tiem thuoc");
-        report.setFindings("Binh thuong");
+        report.setFindings("Nhu mo dong nhat");
         report.setDiagnosis("Khong bat thuong");
         report.setConclusion("Binh thuong");
         report.setRecommendation("Theo doi");
-        when(reportDao.findCurrentByStudyId(10L)).thenReturn(Optional.of(report));
 
-        renderAndCapture(PrintSection.FUNCTIONAL);
+        PrintSheet sheet = renderAndCapture(PrintSection.FUNCTIONAL);
 
-        assertThat(valueOf(bodyCaptor.getValue(), "May chup")).isEqualTo("CT 128 lat cat");
-        assertThat(valueOf(bodyCaptor.getValue(), "Ten dich vu")).isEqualTo("CT so nao");
-        assertThat(valueOf(bodyCaptor.getValue(), "Chan doan")).isEqualTo("Khong bat thuong");
-        assertThat(valueOf(bodyCaptor.getValue(), "Khuyen nghi")).isEqualTo("Theo doi");
-        assertThat(noteCaptor.getValue()).isEqualTo("Chua co du lieu — cho tich hop HIS.");
-        assertThat(valueOf(patientCaptor.getValue(), "Ngay sinh")).isEqualTo("1990-01-01");
-        assertThat(valueOf(patientCaptor.getValue(), "Gioi tinh")).isEqualTo("F");
-        assertThat(valueOf(patientCaptor.getValue(), "Tuoi")).isNotEqualTo("—");
-        assertThat(valueOf(patientCaptor.getValue(), "Chi dinh")).isEqualTo("CT so nao");
+        assertThat(((PrintSheet.Fields) sheet.sections().get(0)).rows()).containsExactly(
+                new Field("Tên dịch vụ", "CT so nao"), new Field("Máy chụp", "CT 128 lat cat"),
+                new Field("Chẩn đoán", "Khong bat thuong"));
+        assertThat(((PrintSheet.Boxes) sheet.sections().get(1)).boxes()).containsExactly(
+                new Field("KỸ THUẬT", "Khong tiem thuoc"), new Field("MÔ TẢ", "Nhu mo dong nhat"),
+                new Field("KẾT LUẬN", "Binh thuong"), new Field("KHUYẾN NGHỊ", "Theo doi"));
+        assertThat(valueOf(sheet.patient(), "Ngày sinh / Tuổi")).isEqualTo("01/01/1990 (36 tuổi)");
+        assertThat(valueOf(sheet.patient(), "Giới tính")).isEqualTo("Nữ");
+        assertThat(valueOf(sheet.patient(), "Chỉ định")).isEqualTo("CT so nao");
+        assertThat(sheet.signature().name()).isEqualTo("BS Doc Ket Qua");
     }
 
     @Test
     void phan_tong_quan_doc_tung_truong_cua_overview() {
-        snapshot("{\"overview\": {\"mach\": \"80\", \"huyet_ap\": \"120/80\"}}");
+        snapshot("{\"overview\": {\"mach\": \"80\", \"ghi_chu_rieng\": \"On dinh\"}}");
 
-        renderAndCapture(PrintSection.OVERVIEW);
+        PrintSheet.Fields fields = onlySection(renderAndCapture(PrintSection.OVERVIEW), PrintSheet.Fields.class);
 
-        assertThat(bodyCaptor.getValue()).containsExactly(
-                new PdfPrintRenderer.Line("mach", "80"), new PdfPrintRenderer.Line("huyet_ap", "120/80"));
-        assertThat(noteCaptor.getValue()).contains("tong quan kham");
+        // Khóa không nằm trong danh mục nhãn chuẩn vẫn được in nguyên tên, không bị bỏ.
+        assertThat(fields.rows()).containsExactly(new Field("mach", "80"), new Field("ghi_chu_rieng", "On dinh"));
     }
 
     @Test
-    void phan_tong_quan_khong_co_snapshot_body_rong() {
-        renderAndCapture(PrintSection.OVERVIEW);
-
-        assertThat(bodyCaptor.getValue()).isEmpty();
-        assertThat(tableCaptor.getValue()).isNull();
+    void phan_tong_quan_khong_co_snapshot_thi_in_muc_trong() {
+        onlySection(renderAndCapture(PrintSection.OVERVIEW), PrintSheet.Empty.class);
     }
 
     @Test
-    void phan_tong_quan_overview_null_hoac_json_loi_body_rong() {
+    void phan_tong_quan_overview_null_hoac_json_loi_thi_in_muc_trong() {
         snapshot("{\"overview\": null}");
         service.render(1L, 10L, PrintSection.OVERVIEW);
         snapshot("{khong phai json");
         service.render(1L, 10L, PrintSection.OVERVIEW);
 
-        verify(renderer, times(2)).render(anyString(), any(), bodyCaptor.capture(), any(),
-                anyString(), anyString());
-        assertThat(bodyCaptor.getAllValues()).allSatisfy(b -> assertThat(b).isEmpty());
+        verify(renderer, times(2)).render(sheetCaptor.capture());
+        assertThat(sheetCaptor.getAllValues()).allSatisfy(sheet -> onlySection(sheet, PrintSheet.Empty.class));
     }
 
     @Test
@@ -209,32 +248,30 @@ class PrintServiceImplBranchTest {
         snapshot("{\"labs\": [{\"stt\": 1, \"ten\": \"Cong thuc mau\", \"trang_thai\": null},"
                 + " {\"stt\": 2, \"ten\": \"Duong huyet\"}]}");
 
-        renderAndCapture(PrintSection.LABS);
+        PrintSheet.Table table = onlySection(renderAndCapture(PrintSection.LABS), PrintSheet.Table.class);
 
-        PdfPrintRenderer.Table table = tableCaptor.getValue();
-        assertThat(table.headers()).containsExactly("STT", "Ten xet nghiem", "Trang thai");
+        assertThat(table.columns()).extracting(PrintSheet.Column::title)
+                .containsExactly("STT", "Tên xét nghiệm", "Trạng thái");
         assertThat(table.rows()).containsExactly(
                 List.of("1", "Cong thuc mau", "—"), List.of("2", "Duong huyet", "—"));
-        assertThat(noteCaptor.getValue()).contains("xet nghiem");
     }
 
     @Test
-    void phan_thuoc_truong_khong_phai_mang_ra_bang_rong() {
+    void phan_thuoc_truong_khong_phai_mang_thi_in_muc_trong() {
         snapshot("{\"drugs\": {\"ten\": \"Paracetamol\"}}");
 
-        renderAndCapture(PrintSection.DRUGS);
+        PrintSheet.Empty empty = onlySection(renderAndCapture(PrintSection.DRUGS), PrintSheet.Empty.class);
 
-        assertThat(tableCaptor.getValue().rows()).isEmpty();
-        assertThat(tableCaptor.getValue().headers()).containsExactly("Ten thuoc/vat tu", "So luong", "Don vi");
+        assertThat(empty.heading()).isEqualTo("DANH MỤC THUỐC / VẬT TƯ");
     }
 
     @Test
     void phan_phau_thuat_doc_mang_surgery() {
         snapshot("{\"surgery\": [{\"ten\": \"Noi soi\", \"ngay\": \"2026-12-01\", \"ghi_chu\": \"On dinh\"}]}");
 
-        renderAndCapture(PrintSection.SURGERY);
+        PrintSheet.Table table = onlySection(renderAndCapture(PrintSection.SURGERY), PrintSheet.Table.class);
 
-        assertThat(tableCaptor.getValue().rows()).containsExactly(List.of("Noi soi", "2026-12-01", "On dinh"));
+        assertThat(table.rows()).containsExactly(List.of("1", "Noi soi", "01/12/2026", "On dinh"));
     }
 
     @Test
@@ -267,8 +304,10 @@ class PrintServiceImplBranchTest {
 
     @Test
     void ghi_su_kien_in_hop_le_khong_dung_pdf() {
+        report(ReportStatus.APPROVED);
+
         service.recordPrintEvent(1L, 10L, List.of(PrintSection.FUNCTIONAL));
 
-        verify(renderer, never()).render(any(), any(), any(), any(), any(), any());
+        verify(renderer, never()).render(any());
     }
 }

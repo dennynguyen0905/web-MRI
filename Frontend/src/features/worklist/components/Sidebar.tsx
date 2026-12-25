@@ -3,8 +3,8 @@ import { formatThousands } from '@/shared/lib/format'
 import type {
   Department, Device, Modality, PatientClass, ServiceItem, StatusCounts, StudyStatus,
 } from '@/shared/lib/types'
-import { Checkbox, Select } from '@/shared/ui/controls'
-import { ChevronDown, ChevronLeft, ChevronRight, Folder, Lock, Settings } from '@/shared/ui/Icon'
+import { Checkbox, Select, cx } from '@/shared/ui/controls'
+import { ChevronDown, ChevronLeft, ChevronRight, Folder, Lock, Settings, X } from '@/shared/ui/Icon'
 
 const MODALITIES: Modality[] = ['CT', 'MR', 'CR', 'DX', 'US']
 
@@ -51,6 +51,9 @@ interface Props {
   serviceItems: ServiceItem[]
   counts: StatusCounts | null
   visibleCount: number
+  /** Dưới `lg` bộ lọc là ngăn kéo trượt từ trái — trạng thái mở do trang Worklist giữ. */
+  mobileOpen?: boolean
+  onMobileClose?: () => void
 }
 
 /**
@@ -58,7 +61,9 @@ interface Props {
  * Bộ lọc "Trạng thái ca chụp" đã được chuyển lên thanh công cụ phía trên bảng worklist
  * cạnh hai tab "Chờ" và "Đã thực hiện".
  */
-export function Sidebar({ filters, onChange, departments, devices, serviceItems, counts, visibleCount }: Props) {
+export function Sidebar({
+  filters, onChange, departments, devices, serviceItems, counts, visibleCount, mobileOpen = false, onMobileClose,
+}: Props) {
   const [panelCollapsed, setPanelCollapsed] = useState(readSidebarCollapsed)
 
   const toggleCollapsed = () => {
@@ -69,25 +74,53 @@ export function Sidebar({ filters, onChange, departments, devices, serviceItems,
     })
   }
 
-  if (panelCollapsed) {
-    return (
-      <aside className="flex w-12 shrink-0 flex-col items-center border-r border-line bg-white pt-2.5">
-        <button
-          onClick={toggleCollapsed}
-          title="Mở rộng danh sách máy"
-          className="focus-ring flex h-7 w-7 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-line-soft hover:text-ink"
-        >
-          <ChevronRight size={14} />
-        </button>
-      </aside>
-    )
-  }
-
   return (
-    <aside
-      className="flex shrink-0 flex-col overflow-hidden border-r border-line bg-white"
-      style={{ width: 'var(--sidebar-w)' }}
-    >
+    <>
+      {/* Lớp nền mờ của ngăn kéo — chỉ có ở màn hình nhỏ. */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-[rgba(16,24,40,.45)] lg:hidden"
+          onClick={onMobileClose}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Dạng thu gọn (chỉ desktop). */}
+      {panelCollapsed && (
+        <aside className="hidden w-12 shrink-0 flex-col items-center border-r border-line bg-white pt-2.5 lg:flex">
+          <button
+            onClick={toggleCollapsed}
+            title="Mở rộng danh sách máy"
+            className="focus-ring flex h-7 w-7 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-line-soft hover:text-ink"
+          >
+            <ChevronRight size={14} />
+          </button>
+        </aside>
+      )}
+
+      <aside
+        aria-label="Bộ lọc worklist"
+        className={cx(
+          'flex shrink-0 flex-col overflow-hidden border-r border-line bg-white',
+          // < lg: ngăn kéo cố định bên trái, trượt vào/ra.
+          'fixed inset-y-0 left-0 z-40 w-[min(88vw,340px)] transition-transform duration-200',
+          mobileOpen ? 'translate-x-0 shadow-[0_0_40px_rgba(16,24,40,.35)]' : '-translate-x-full invisible',
+          // >= lg: cột cố định như cũ.
+          'lg:visible lg:static lg:z-auto lg:w-[var(--sidebar-w)] lg:translate-x-0 lg:shadow-none',
+          panelCollapsed && 'lg:hidden',
+        )}
+      >
+        <div className="flex h-11 shrink-0 items-center justify-between border-b border-line bg-[#e7eefb] px-3 lg:hidden">
+          <span className="text-[13px] font-semibold text-[#1e3a6b]">Bộ lọc</span>
+          <button
+            onClick={onMobileClose}
+            aria-label="Đóng bộ lọc"
+            className="focus-ring rounded p-2 text-[#1e3a6b] hover:bg-brand-100"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
       <DeviceTree
         filters={filters}
         onChange={onChange}
@@ -132,6 +165,7 @@ export function Sidebar({ filters, onChange, departments, devices, serviceItems,
         </div>
       </div>
     </aside>
+    </>
   )
 }
 
@@ -176,7 +210,7 @@ function DeviceTree({ filters, onChange, departments, devices, total, visibleCou
             <button
               onClick={onCollapse}
               title="Thu gọn panel"
-              className="focus-ring flex h-5 w-5 shrink-0 items-center justify-center rounded text-ink-4 transition-colors hover:bg-line-soft hover:text-ink"
+              className="focus-ring hidden h-5 w-5 shrink-0 items-center justify-center rounded text-ink-4 lg:flex transition-colors hover:bg-line-soft hover:text-ink"
             >
               <ChevronLeft size={12} />
             </button>
@@ -197,7 +231,7 @@ function DeviceTree({ filters, onChange, departments, devices, total, visibleCou
         />
       </div>
 
-      <div className="max-h-[260px] space-y-px overflow-y-auto pr-0.5 desktop:max-h-[340px]">
+      <div className="max-h-[40dvh] space-y-px overflow-y-auto pr-0.5 lg:max-h-[260px] desktop:max-h-[340px]">
         {roots.map(khoa => {
           const groups = departments.filter(d => d.parentId === khoa.id)
           const open = !collapsedNodes.has(khoa.id)
@@ -210,7 +244,7 @@ function DeviceTree({ filters, onChange, departments, devices, total, visibleCou
               <button
                 onClick={() => toggleNode(khoa.id)}
                 title={khoa.name}
-                className="flex h-[22px] w-full items-center gap-1 rounded px-0.5 text-left transition-colors hover:bg-line-soft desktop:h-[26px]"
+                className="flex h-9 w-full items-center gap-1 rounded px-0.5 text-left transition-colors hover:bg-line-soft lg:h-[22px] desktop:h-[26px]"
               >
                 {open ? <ChevronDown size={11} className="shrink-0 text-ink-4" /> : <ChevronRight size={11} className="shrink-0 text-ink-4" />}
                 <Lock size={11} className="shrink-0 text-brand-500" />
@@ -229,7 +263,7 @@ function DeviceTree({ filters, onChange, departments, devices, total, visibleCou
                     <button
                       onClick={() => toggleNode(nhom.id)}
                       title={nhom.name}
-                      className="flex h-[22px] w-full items-center gap-1 rounded px-0.5 text-left transition-colors hover:bg-line-soft desktop:h-[26px]"
+                      className="flex h-9 w-full items-center gap-1 rounded px-0.5 text-left transition-colors hover:bg-line-soft lg:h-[22px] desktop:h-[26px]"
                     >
                       {gopen ? <ChevronDown size={11} className="shrink-0 text-ink-4" /> : <ChevronRight size={11} className="shrink-0 text-ink-4" />}
                       <Folder size={11} className="shrink-0 text-ink-4" />
@@ -256,7 +290,7 @@ function DeviceRow({ device, checked, onToggle, indent }: {
   indent: string
 }) {
   return (
-    <div className={`flex h-[22px] items-center desktop:h-[26px] ${indent}`} title={device.name}>
+    <div className={`flex h-9 items-center lg:h-[22px] desktop:h-[26px] ${indent}`} title={device.name}>
       <Checkbox
         checked={checked}
         onChange={() => onToggle(device.id)}

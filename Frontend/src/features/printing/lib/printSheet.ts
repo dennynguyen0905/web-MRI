@@ -1,141 +1,30 @@
-import type { ClinicalSnapshot } from '@/features/clinical/api/clinicalApi'
-import { dash, formatAge, formatDateTime, formatDob, genderLabel } from '@/shared/lib/format'
-import type { Report, WorklistRow } from '@/shared/lib/types'
-import { PRINT_SECTION_LABEL, type PrintSection } from '../api/printApi'
+import boldUrl from '../assets/fonts/OpenSans-Bold.ttf?url'
+import italicUrl from '../assets/fonts/OpenSans-Italic.ttf?url'
+import regularUrl from '../assets/fonts/OpenSans-Regular.ttf?url'
+import symbolsUrl from '../assets/fonts/PrintSymbols.ttf?url'
+import type { PrintSheet } from './sheet'
+import { FONT_FAMILY, type MeasureChar, SHEET_CSS, sheetPagesHtml } from './sheetHtml'
 
 /**
- * Dựng HTML phiếu in rồi đưa vào một iframe ẩn để gọi `print()`.
- * Cách này cho người dùng chọn máy in **hoặc** "Save as PDF" ngay trong hộp thoại của trình duyệt,
- * và hiển thị đúng tiếng Việt vì dùng font của hệ thống.
+ * Đưa phiếu vào một iframe ẩn rồi gọi `print()` của trình duyệt: người dùng chọn máy in **hoặc** "Save as PDF" ngay
+ * trong hộp thoại. Mỗi phần được chọn là một tờ riêng, đánh số trang riêng.
  *
- * Mỗi phần được chọn là **một tờ riêng** (`page-break-after`), đúng yêu cầu của task.
+ * Font là bộ Open Sans đóng gói cùng ứng dụng, cùng file với máy chủ (`Backend/src/main/resources/fonts/print`),
+ * không tải từ CDN và không dùng font của máy người in.
  */
 
-const esc = (s: string) =>
-  s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!))
+const FONTS = [
+  { family: 'VR-RIS Print', url: regularUrl, weight: 400, style: 'normal', sample: 'a' },
+  { family: 'VR-RIS Print', url: boldUrl, weight: 700, style: 'normal', sample: 'a' },
+  { family: 'VR-RIS Print', url: italicUrl, weight: 400, style: 'italic', sample: 'a' },
+  { family: 'VR-RIS Print Symbols', url: symbolsUrl, weight: 400, style: 'normal', sample: '→' },
+]
 
-function rowsTable(headers: string[], rows: string[][]): string {
-  if (rows.length === 0) return '<p class="empty">Chưa có dữ liệu — chờ tích hợp HIS.</p>'
-  return `<table>
-    <thead><tr>${headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>
-  </table>`
-}
+const fontFaces = () => FONTS.map(f =>
+  `@font-face { font-family: "${f.family}"; font-weight: ${f.weight}; font-style: ${f.style}; font-display: block; src: url("${new URL(f.url, document.baseURI).href}") format("truetype"); }`,
+).join('\n')
 
-function patientBlock(row: WorklistRow): string {
-  const p = row.patient
-  const items: [string, string][] = [
-    ['Họ tên', p.fullName],
-    ['Mã bệnh nhân', p.patientCode],
-    ['Ngày sinh', formatDob(p.dateOfBirth, p.dobPrecision)],
-    ['Tuổi', formatAge(p)],
-    ['Giới tính', genderLabel(p.gender)],
-    ['Mã BHXH', dash(p.socialInsuranceNo)],
-    ['Mã phiếu', row.order.orderCode],
-    ['Mã LSVV', dash(row.order.visitCode)],
-    ['Khoa chỉ định', row.department?.name ?? '—'],
-    ['Bác sĩ chỉ định', row.order.orderingDoctorName],
-    ['Chỉ định', row.service.name],
-    ['Thời gian chỉ định', formatDateTime(row.order.orderedAt)],
-  ]
-  return `<div class="pt-grid">${items
-    .map(([k, v]) => `<div class="pt-row"><span class="pt-key">${esc(k)}</span><span>${esc(v)}</span></div>`)
-    .join('')}</div>`
-}
-
-function sectionBody(
-  section: PrintSection,
-  row: WorklistRow,
-  snapshot: ClinicalSnapshot | null,
-  report: Report | null,
-): string {
-  switch (section) {
-    case 'OVERVIEW': {
-      const entries = Object.entries(snapshot?.overview ?? {})
-      if (entries.length === 0) return '<p class="empty">Chỉ định này chưa có dữ liệu tổng quan khám.</p>'
-      return `<div class="pt-grid">${entries
-        .map(([k, v]) => `<div class="pt-row"><span class="pt-key">${esc(k)}</span><span>${esc(String(v))}</span></div>`)
-        .join('')}</div>`
-    }
-    case 'LABS':
-      return rowsTable(
-        ['STT', 'Tên xét nghiệm', 'Trạng thái'],
-        (snapshot?.labs ?? []).map(l => [String(l.stt), l.ten, l.trang_thai]),
-      )
-    case 'FUNCTIONAL': {
-      // Phần duy nhất là dữ liệu thật của RIS: tên dịch vụ + nội dung báo cáo hiện hành.
-      const fields: [string, string | null][] = [
-        ['Tên dịch vụ', row.service.name],
-        ['Máy chụp', row.device?.name ?? null],
-        ['Kỹ thuật', report?.technique ?? row.reportSummary?.technique ?? null],
-        ['Mô tả', report?.findings ?? null],
-        ['Chẩn đoán', report?.diagnosis ?? row.order.clinicalDiagnosis ?? null],
-        ['Kết luận', report?.conclusion ?? row.reportSummary?.conclusion ?? null],
-        ['Khuyến nghị', report?.recommendation ?? null],
-      ]
-      const body = `<div class="pt-grid">${fields
-        .map(([k, v]) => `<div class="pt-row"><span class="pt-key">${esc(k)}</span><span>${esc(v ?? '—')}</span></div>`)
-        .join('')}</div>`
-      const signer = report?.approvedBy?.fullName ?? report?.createdBy.fullName ?? ''
-      return `${body}<div class="sign"><div>Bác sĩ đọc kết quả</div><div class="sign-name">${esc(signer)}</div></div>`
-    }
-    case 'DRUGS':
-      return rowsTable(
-        ['Tên thuốc/vật tư', 'Số lượng', 'Đơn vị'],
-        (snapshot?.drugs ?? []).map(d => [d.ten, String(d.so_luong), d.don_vi]),
-      )
-    case 'SURGERY':
-      return rowsTable(['Nội dung'], [])
-  }
-}
-
-const STYLES = `
-  * { box-sizing: border-box; }
-  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 12px; color: #111928; margin: 0; }
-  .sheet { padding: 18mm 15mm; page-break-after: always; }
-  .sheet:last-child { page-break-after: auto; }
-  h1 { font-size: 15px; text-align: center; margin: 0 0 2px; text-transform: uppercase; }
-  .sub { text-align: center; color: #6b7280; font-size: 11px; margin-bottom: 14px; }
-  h2 { font-size: 12px; margin: 14px 0 6px; color: #1e3a6b; text-transform: uppercase; }
-  .pt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 16px; }
-  .pt-row { display: flex; gap: 8px; line-height: 1.5; }
-  .pt-key { width: 110px; flex: none; color: #6b7280; }
-  table { width: 100%; border-collapse: collapse; margin-top: 4px; }
-  th, td { border: 1px solid #d5dbe4; padding: 5px 7px; text-align: left; vertical-align: top; }
-  th { background: #eef3fb; font-size: 11px; }
-  .empty { color: #6b7280; font-style: italic; }
-  .sign { margin-top: 28px; text-align: right; }
-  .sign-name { margin-top: 42px; font-weight: 600; }
-  .foot { margin-top: 18px; border-top: 1px solid #d5dbe4; padding-top: 6px; color: #9aa4b2; font-size: 10px; }
-  @page { size: A4; margin: 0; }
-`
-
-export interface PrintSheetInput {
-  row: WorklistRow
-  snapshot: ClinicalSnapshot | null
-  report: Report | null
-  sections: PrintSection[]
-  printedBy: string
-}
-
-export function buildPrintHtml({ row, snapshot, report, sections, printedBy }: PrintSheetInput): string {
-  const sheets = sections.map(section => `
-    <div class="sheet">
-      <h1>Phiếu kết quả — ${esc(PRINT_SECTION_LABEL[section])}</h1>
-      <div class="sub">VR-RIS PACS · Dữ liệu giả phục vụ đồ án, không dùng cho mục đích lâm sàng</div>
-      <h2>Thông tin bệnh nhân</h2>
-      ${patientBlock(row)}
-      <h2>${esc(PRINT_SECTION_LABEL[section])}</h2>
-      ${sectionBody(section, row, snapshot, report)}
-      <div class="foot">Người in: ${esc(printedBy)} · In lúc ${esc(formatDateTime(new Date().toISOString()))} · Mã hồ sơ ${esc(row.study.accessionNumber)}</div>
-    </div>
-  `).join('')
-
-  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Phiếu kết quả</title><style>${STYLES}</style></head><body>${sheets}</body></html>`
-}
-
-/** Mở hộp thoại in của trình duyệt với nội dung đã dựng (in giấy hoặc lưu PDF). */
-export function printHtml(html: string): void {
+function hiddenFrame(): HTMLIFrameElement {
   const frame = document.createElement('iframe')
   frame.setAttribute('aria-hidden', 'true')
   frame.style.position = 'fixed'
@@ -145,7 +34,84 @@ export function printHtml(html: string): void {
   frame.style.height = '0'
   frame.style.border = '0'
   document.body.appendChild(frame)
+  return frame
+}
 
+/** Phiếu đã dựng xong trong iframe, chờ lệnh in. */
+export interface PreparedPrint {
+  print: () => void
+  /** Bỏ phiếu mà không in (ví dụ máy chủ từ chối ghi nhận lần in). */
+  dispose: () => void
+}
+
+/**
+ * Dựng sẵn các tờ phiếu và đợi font nạp xong. Tách khỏi lệnh in để nơi gọi ghi nhận lần in với máy chủ ở giữa: chỉ
+ * mở hộp thoại khi phiếu đã sẵn sàng **và** máy chủ đã chấp nhận.
+ */
+export async function preparePrint(sheets: PrintSheet[]): Promise<PreparedPrint> {
+  const frame = hiddenFrame()
+  const dispose = () => frame.remove()
+  try {
+    const doc = frame.contentDocument
+    const win = frame.contentWindow
+    if (!doc || !win) throw new Error('Trình duyệt không mở được khung in.')
+    doc.open()
+    doc.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Phiếu kết quả</title><style>${fontFaces()}${SHEET_CSS}</style></head><body></body></html>`)
+    doc.close()
+    await loadFonts(doc)
+    const measure = createMeasure(doc)
+    doc.body.innerHTML = sheets.flatMap(sheet => sheetPagesHtml(sheet, measure)).join('')
+    await doc.fonts.ready
+    return {
+      dispose,
+      print: () => {
+        // Gỡ iframe khi hộp thoại in đã đóng; hẹn giờ chỉ để phòng trình duyệt không báo `afterprint`.
+        win.addEventListener('afterprint', () => setTimeout(dispose, 1000), { once: true })
+        setTimeout(dispose, 10 * 60_000)
+        win.focus()
+        win.print()
+      },
+    }
+  } catch (err) {
+    dispose()
+    throw err
+  }
+}
+
+/** Thiếu font thì dừng hẳn, không in bằng font khác: phiếu sai dấu tiếng Việt là sai nội dung y tế. */
+async function loadFonts(doc: Document): Promise<void> {
+  try {
+    const loaded = await Promise.all(FONTS.map(f =>
+      doc.fonts.load(`${f.style} ${f.weight} 10pt "${f.family}"`, f.sample)))
+    if (loaded.some(faces => faces.length === 0)) throw new Error('font not matched')
+  } catch (cause) {
+    throw new Error('Không nạp được font của phiếu in, chưa in. Tải lại trang rồi thử lại.', { cause })
+  }
+}
+
+/** Đo bề rộng ký tự bằng font thật, làm tròn xuống phần nghìn cỡ chữ đúng như bảng bề rộng trong file PDF. */
+function createMeasure(doc: Document): MeasureChar {
+  const context = doc.createElement('canvas').getContext('2d')
+  if (!context) throw new Error('Trình duyệt không đo được chữ để dựng phiếu.')
+  // 2048 là số đơn vị trên một cỡ chữ của cả hai font, nên số đo ra đúng số nguyên ghi trong font.
+  const unitsPerEm = 2048
+  const cache = new Map<string, number>()
+  return (char, weight, italic) => {
+    const font = `${italic ? 'italic ' : ''}${weight} ${unitsPerEm}px ${FONT_FAMILY}`
+    const key = `${font}|${char}`
+    let width = cache.get(key)
+    if (width == null) {
+      context.font = font
+      width = Math.floor(Math.round(context.measureText(char).width) * 1000 / unitsPerEm)
+      cache.set(key, width)
+    }
+    return width
+  }
+}
+
+/** Mở hộp thoại in của trình duyệt với HTML đã dựng sẵn (dùng cho "In danh sách" của worklist). */
+export function printHtml(html: string): void {
+  const frame = hiddenFrame()
   const doc = frame.contentDocument
   if (!doc) {
     frame.remove()

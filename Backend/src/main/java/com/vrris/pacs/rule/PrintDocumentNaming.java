@@ -6,7 +6,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 
 /**
- * Đặt tên file PDF của phiếu in.
+ * Đặt tên file PDF, tiêu đề và mã mẫu của phiếu in.
  *
  * Mỗi phần in là MỘT file riêng, nên tên file phải mang cả mã bệnh nhân, mã hồ sơ và tên phần in
  * để người dùng không lẫn khi tải nhiều file cùng lúc.
@@ -28,13 +28,25 @@ public final class PrintDocumentNaming {
         };
     }
 
+    /** Tiêu đề in ở đầu tờ phiếu. */
     public static String title(PrintSection section) {
         return switch (section) {
-            case OVERVIEW -> "Ket qua tong quan kham";
-            case LABS -> "Ket qua xet nghiem";
-            case FUNCTIONAL -> "Ket qua chan doan chuc nang chinh";
-            case DRUGS -> "Don thuoc/vat tu trong phieu kham";
-            case SURGERY -> "Du lieu phau thuat thu thuat";
+            case OVERVIEW -> "KẾT QUẢ TỔNG QUAN KHÁM";
+            case LABS -> "KẾT QUẢ XÉT NGHIỆM";
+            case FUNCTIONAL -> "KẾT QUẢ CHẨN ĐOÁN HÌNH ẢNH";
+            case DRUGS -> "ĐƠN THUỐC / VẬT TƯ TRONG PHIẾU KHÁM";
+            case SURGERY -> "PHẪU THUẬT / THỦ THUẬT";
+        };
+    }
+
+    /** Mã mẫu phiếu, in dưới tiêu đề và nằm trong mã QR đối chiếu. */
+    public static String formCode(PrintSection section) {
+        return switch (section) {
+            case OVERVIEW -> "PK-01";
+            case LABS -> "PK-02";
+            case FUNCTIONAL -> "PK-03";
+            case DRUGS -> "PK-04";
+            case SURGERY -> "PK-05";
         };
     }
 

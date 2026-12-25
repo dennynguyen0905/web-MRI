@@ -96,7 +96,6 @@ export interface PatientDto {
   social_insurance_no?: string | null
   phone?: string | null
   address?: string | null
-  health_check_code?: string | null
 }
 
 export interface ImagingOrderDto {
@@ -114,6 +113,8 @@ export interface ImagingOrderDto {
   bed?: string | null
   clinical_diagnosis?: string | null
   ordered_at: string
+  /** Cùng thời điểm với `ordered_at` nhưng ở dạng tuyệt đối (`…Z`); phiếu in dùng để đổi sang giờ Việt Nam. */
+  ordered_at_utc?: string
 }
 
 export interface StudyDto {
@@ -276,6 +277,8 @@ export interface PatientTimelineStudyDto {
   modality: Modality
   service_name: string
   status: StudyStatus
+  /** true/false nếu hỏi được PACS; vắng mặt nếu PACS không trả lời. */
+  has_image?: boolean | null
   scheduled_at?: string | null
   completed_at?: string | null
   report?: PatientTimelineReportDto | null
@@ -337,9 +340,8 @@ export interface WorklistQueryDto {
  * Phản hồi của `POST /studies/{id}/images` — RIS chuyển file DICOM sang PACS (STOW-RS / REST của
  * Orthanc) rồi trả lại **đúng UID mà PACS ghi nhận**, không trả ảnh (R-02).
  *
- * [CHƯA CHỐT] Endpoint này là **đề xuất mới** kèm chức năng tải ảnh lên: `doc/api/openapi.yaml`
- * đã có contract nhưng backend chưa cài (xem `doc/07-pacs-dicom.md`). Mock server cài đúng hình
- * dạng dưới đây nên luồng chạy thử được ngay ở chế độ `mock`.
+ * Backend đã cài (`StudyImageServiceImpl`, 2026-12-12; xem `doc/07-pacs-dicom.md` mục 5.3). Mock
+ * server cài đúng hình dạng dưới đây nên luồng cũng chạy được ở chế độ `mock`.
  */
 export interface StudyImageUploadResultDto {
   study_id: number
@@ -349,7 +351,7 @@ export interface StudyImageUploadResultDto {
   instances_received: number
   /** Số chuỗi ảnh (series) phân biệt được. */
   series_received: number
-  /** Số file bị PACS từ chối, kèm lý do. */
+  /** File không được gắn vào ca (PACS từ chối, hoặc lệch định danh với ca), kèm lý do. */
   rejected: { filename: string; reason: string }[]
   /** Trạng thái ca sau khi nhận ảnh (backend có thể tự chuyển T2 hoặc để người dùng bấm). */
   study_status?: StudyStatus
@@ -359,7 +361,7 @@ export interface StudyImageUploadResultDto {
 
 export type AuditActionDto =
   | 'READ' | 'VIEW_IMAGE' | 'CREATE' | 'UPDATE' | 'DELETE' | 'STATUS_CHANGE'
-  | 'LOGIN' | 'PRINT' | 'EXPORT' | 'LOGIN_FAILED' | 'ACCESS_DENIED'
+  | 'LOGIN' | 'PRINT' | 'EXPORT' | 'LOGIN_FAILED' | 'ACCESS_DENIED' | 'UPLOAD_IMAGE'
 
 export type AuditEntityTypeDto =
   | 'PATIENT' | 'IMAGING_ORDER' | 'STUDY' | 'REPORT' | 'CLINICAL_SNAPSHOT'

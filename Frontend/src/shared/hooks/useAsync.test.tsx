@@ -34,19 +34,19 @@ describe('useAsync', () => {
     expect(result.current.data).toBeNull()
   })
 
-  it('lỗi thường thành ApiError NETWORK_ERROR kèm message gốc', async () => {
-    const { result } = renderHook(() => useAsync(() => Promise.reject(new Error('mất mạng')), []))
-    await waitFor(() => expect(result.current.error).not.toBeNull())
-    expect(result.current.error).toBeInstanceOf(ApiError)
-    expect(result.current.error?.status).toBe(0)
-    expect(result.current.error?.code).toBe('NETWORK_ERROR')
-    expect(result.current.error?.message).toBe('mất mạng')
-  })
-
-  it('lỗi không phải Error thì dùng câu báo mặc định', async () => {
-    const { result } = renderHook(() => useAsync(() => Promise.reject('chuỗi lỗi'), []))
-    await waitFor(() => expect(result.current.error).not.toBeNull())
-    expect(result.current.error?.message).toBe('Không gọi được máy chủ.')
+  it('lỗi không phải ApiError thành CLIENT_ERROR với câu báo chung, chi tiết chỉ ghi ra console', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    for (const thrown of [new Error('chi tiết kỹ thuật'), 'chuỗi lỗi']) {
+      const { result, unmount } = renderHook(() => useAsync(() => Promise.reject(thrown), []))
+      await waitFor(() => expect(result.current.error).not.toBeNull())
+      expect(result.current.error).toBeInstanceOf(ApiError)
+      expect(result.current.error).toMatchObject({
+        status: 0, code: 'CLIENT_ERROR', message: 'Có lỗi khi xử lý dữ liệu trên trình duyệt.',
+      })
+      expect(log).toHaveBeenLastCalledWith(expect.any(String), thrown)
+      unmount()
+    }
+    log.mockRestore()
   })
 
   it('enabled = false thì không gọi API và không ở trạng thái tải', () => {

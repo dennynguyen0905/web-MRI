@@ -125,7 +125,7 @@ export function ResolveConflictDialog({ open, conflict, canResolve, onClose, onR
       }
     >
       {/* Hai giá trị đang lệch */}
-      <div className="mb-3 grid grid-cols-2 gap-2">
+      <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
         <ValueCard label="Trong RIS" value={conflictValueLabel(conflict.fieldName, conflict.risValue)} />
         <ValueCard
           label="Bên HIS"

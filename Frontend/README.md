@@ -11,36 +11,42 @@ npm run dev     # http://localhost:5173
 npm run build   # ra dist/, dùng cho image nginx ở deploy/docker/frontend.Dockerfile
 ```
 
-Yêu cầu Node.js 20+.
+Yêu cầu Node.js 20+. CI chạy **Node 22** — trước khi push nên chạy test bằng đúng bản này: đã có test chỉ đỏ trên
+Node 22 mà xanh trên Node 24 (`shared/api/http.test.ts`, 2026-12-25).
 
 ### Biến môi trường
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
-| `VITE_API_MODE` | `mock` | `mock` chạy mock server trong trình duyệt; `live` gọi backend thật |
+| `VITE_API_MODE` | `live` | `live` gọi backend thật; `mock` chạy mock server trong trình duyệt. Vitest luôn dùng `mock` |
 | `VITE_API_BASE_URL` | `/api/v1` | Đường dẫn tương đối **cùng origin** (`doc/14` mục 3.2) — nginx của `ris-frontend` proxy `/api/` sang backend nên không cần CORS |
 | `VITE_DEV_API_TARGET` | `http://localhost:8081` | Khi `npm run dev`, proxy của Vite thay vai trò nginx |
-| `VITE_PERSIST_SESSION` | `false` | `true` thì access token sống qua lần tải lại trang — **nợ kỹ thuật**, xem `src/shared/api/session.ts` |
-| `VITE_OHIF_BASE_URL` | — | Base URL của OHIF để mở deep-link (IN-23, chưa dùng) |
+| `VITE_PERSIST_SESSION` | `true` | Access token giữ trong `sessionStorage`, sống qua lần tải lại trang — **nợ kỹ thuật** (`doc/09` mục 1.2). Đặt `false` để chỉ giữ trong bộ nhớ |
+| `VITE_OHIF_BASE_URL` | `http://127.0.0.1:8899` | Origin của OHIF: kiểm nguồn thông điệp nháp AI gửi về `ReportModal`, link NeuroView, và viewer-link ở chế độ mock. Ở `live`, link nút "Xem ảnh" do backend trả về |
 
-Gọi backend thật:
+Chạy giao diện khi không có backend:
 
 ```bash
-VITE_API_MODE=live npm run dev
+VITE_API_MODE=mock npm run dev
 ```
 
 ## Đăng nhập
 
-Mock server dùng đúng 7 tài khoản seed của `database/migrations/V7` + `V8`, mật khẩu chung `123456`:
+Cả hai chế độ dùng 7 tài khoản seed của `database/migrations/V7` + `V8`, mật khẩu chung `123456`:
 `admin`, `bslamsang`, `ktv`, `bscdha`, `bscdha2`, `bsduyet`, `bsduyet2`.
 
-Hai route cần đăng nhập: `/worklist` (worklist) và `/conflicts` (**Danh sách lệch dữ liệu HIS ↔ RIS**,
-vào bằng icon cảnh báo trên thanh công cụ; chỉ `ADMIN` và `TECHNICIAN` có `conflict.resolve` thấy dữ
-liệu, vai trò khác vào URL vẫn chỉ nhận thông báo thiếu quyền).
+Ba route cần đăng nhập:
+
+| Route | Nội dung |
+|---|---|
+| `/worklist` | Worklist — trang mặc định của mọi vai trò trừ ADMIN |
+| `/conflicts` | **Danh sách lệch dữ liệu HIS ↔ RIS**, vào bằng icon cảnh báo trên thanh công cụ. Chỉ `ADMIN` và `TECHNICIAN` (`conflict.resolve`) thấy dữ liệu; vai trò khác vào URL chỉ nhận thông báo thiếu quyền |
+| `/admin` | Cổng quản trị, chỉ `ADMIN`, là trang mặc định sau khi ADMIN đăng nhập: tổng quan, tài khoản, danh mục và buồng/giường, vận hành ca (giải phóng khóa), lệch dữ liệu, audit log, cấu hình |
 
 Chưa đăng nhập mà vào `/worklist` thì bị chuyển về `/login` và quay lại đúng chỗ sau khi đăng nhập.
-Access token giữ trong **bộ nhớ** (không phải localStorage) theo đề xuất ở `doc/09` mục 1.2, nên tải lại
-trang là mất phiên — đổi hành vi này bằng `VITE_PERSIST_SESSION`, nhưng phải ghi nợ kỹ thuật.
+Access token giữ trong **`sessionStorage`**: tải lại trang vẫn còn phiên, đóng tab là mất. Đề xuất ở `doc/09` mục 1.2 là
+chỉ giữ trong bộ nhớ + refresh token trong cookie `HttpOnly`, chưa làm được vì backend chưa có refresh token — đây là nợ
+kỹ thuật đang mở.
 
 Xử lý lỗi theo `doc/06` mục 8: **401** → dọn phiên, về trang login; **403** → hiện dải cảnh báo
 "không đủ quyền", **không** đăng xuất.
@@ -70,6 +76,7 @@ src/
     hooks/useAsync.ts          hook gọi API dùng chung
   features/
     auth/                      api, useAuth, RequireAuth, LoginPage
+    admin/                     api, AdminPage và 7 mục: Dashboard, Users, Catalogs, Operations, Conflicts, Audit, Settings
     worklist/                  api, hooks, Sidebar/TopBar/WorklistTable/PatientPanel/RelatedOrders/Pagination, WorklistPage
     clinical/                  api + ClinicalModal (5 tab)
     history/                   api, hook, lib (sắp xếp/gom tháng), EncounterCard, PatientTimelineModal — "Lịch sử khám" (IN-27)
@@ -78,21 +85,21 @@ src/
     reports/                   api, useStudyReport, ReportModal
     studies/                   AddStudyModal, UpdateStudyModal, UpdateFromHisModal,
                                UploadImagesModal (tải ảnh DICOM lên PACS)
-    printing/                  api, printSheet, PrintModal
+    printing/                  api, lib (dựng phiếu, chia trang, luồng in), PrintModal, font đóng gói
 ```
 
 ## Những chỗ bám tài liệu
 
-- **Mã trạng thái** dùng mã DB/API (`SCHEDULED/UNREAD/READING/READ/APPROVING/APPROVED`),
-  nhãn tiếng Việt nằm trong `shared/lib/status.ts`. `CANCELLED` **chưa có** — còn [CHƯA CHỐT], khớp
-  `enums.StudyStatus` của backend (nợ kỹ thuật, `doc/12` TC-16).
+- **Mã trạng thái** dùng mã DB/API, đủ 7 giá trị `SCHEDULED/UNREAD/READING/READ/APPROVING/APPROVED/CANCELLED`,
+  khớp `enums.StudyStatus` của backend; nhãn tiếng Việt nằm trong `shared/lib/status.ts`.
 - **Tuổi** lấy `age` + `age_approximate` từ API: `~68` khi ngày sinh chỉ có năm/tháng, `—` khi
   không có ngày sinh. Không bao giờ ra `0` (`01-scope.md` mục 6 bước 10, TC-09).
-- **Chuyển trạng thái** sinh từ `shared/lib/stateMachine.ts` (T2–T9 theo `doc/03`), lọc tiếp theo
+- **Chuyển trạng thái** sinh từ `shared/lib/stateMachine.ts` (T2–T10 theo `doc/03`), lọc tiếp theo
   vai trò. Backend vẫn kiểm lại — 403/409 hiện ngay trong modal báo cáo.
 - **Kỹ thuật và kết luận** lấy từ báo cáo hiện hành, không lấy từ `study` (`doc/02-erd.md` mục 10).
 - **Lọc theo thời gian**: chỉ hai ô chọn ngày, đúng tham số `date_from`/`date_to` của `GET /studies`.
   Năm nút khoảng thời gian nhanh đã bỏ theo yêu cầu của nhóm.
+- **Màn hình nhỏ**: dưới 1440px (mốc `desktop:` trong `index.css`), thanh bên và panel bệnh nhân thành ngăn kéo, bảng worklist thành thẻ.
 - **Bộ lọc đã [HOÃN]** (đồng bộ HIS, BHYT, ca quá hạn) không dựng, vì backend không có tham số
   tương ứng — dựng ra sẽ là nút bấm không làm gì.
 
@@ -100,13 +107,29 @@ src/
 
 Nút **In** ở panel bệnh nhân mở hộp thoại chọn nội dung. Mỗi mục được chọn in ra **một tờ riêng**.
 
-- **In / Lưu PDF**: dựng HTML rồi gọi hộp thoại in của trình duyệt (in giấy hoặc Save as PDF).
-  Chạy được cả ở chế độ mock. Trước khi mở hộp thoại có gọi `POST /patients/{id}/print-events`
-  để ghi `audit_log` action `PRINT`.
+- **In / Lưu PDF**: lấy lại dữ liệu mới nhất từ máy chủ, dựng phiếu trong iframe ẩn, gọi
+  `POST /patients/{id}/print-events` (ghi `audit_log` action `PRINT`), **thành công rồi mới** mở hộp thoại in của trình
+  duyệt (in giấy hoặc Save as PDF). Chạy được cả ở chế độ mock.
 - **Tải PDF từ máy chủ**: gọi `GET /patients/{id}/print-documents` cho từng mục, backend dựng PDF.
   Chỉ bật ở chế độ `live`.
 
-Dữ liệu: chỉ **Kết quả chẩn đoán chức năng chính** là dữ liệu thật của RIS; tổng quan khám và
+**Kết quả chẩn đoán hình ảnh** chỉ in được khi báo cáo hiện hành đã `APPROVED`: hộp thoại khóa lựa chọn này, máy chủ trả
+422 `PRINT_REPORT_NOT_APPROVED`. Chọn "Chọn tất cả" lúc chưa duyệt thì in bốn phần còn lại và báo rõ tờ bị bỏ lại.
+
+Hai đường in phải ra **cùng một phiếu** (mẫu: `doc/mau-in/`). `features/printing/lib` là bản chép đôi của Backend, sửa một
+bên thì sửa cả bên kia:
+
+| Việc | Frontend (`lib/`) | Backend |
+|---|---|---|
+| Nội dung từng tờ | `sheet.ts`, `overview.ts` | `PrintSheetFactory`, `PrintOverviewFields` |
+| Ngắt dòng, chia trang | `text.ts`, `paginate.ts` | `PrintText`, `PrintPagination` |
+| Kích thước, cỡ chữ | `metrics.ts` | `PrintMetrics`, `PdfPrintRenderer` |
+| Vẽ | `sheetHtml.ts`, `code128.ts` | `PdfPrintRenderer`, `PdfSheetBody`, `PdfPageCanvas` |
+
+`doc/mau-in/doi-chieu-hai-duong-in.json` là bộ ca đối chiếu chung: `parity.test.ts` và `PrintParityTest` cùng đọc, lệch một
+bên là test đỏ. Font (Open Sans, OFL) nằm ở `assets/fonts/` và phải là cùng file với `Backend/src/main/resources/fonts/print/`.
+
+Dữ liệu: chỉ **Kết quả chẩn đoán hình ảnh** là dữ liệu thật của RIS; tổng quan khám và
 xét nghiệm, đơn thuốc và phẫu thuật thủ thuật nằm trong `clinical_snapshot` (dữ liệu giả lúc đầu) và
 **sửa được** từ 2026-12-11 với quyền `clinical.edit` (chỉ CLINICIAN, chỉ chỉ định của mình; ADMIN không sửa): mỗi lần lưu ghi
 một phiên bản mới, nút "Lịch sử phiên bản" xem lại và khôi phục. Hộp thoại ghi rõ từng mục lấy dữ liệu từ đâu.
@@ -132,8 +155,8 @@ các ca chụp kèm kết luận báo cáo (bấm "Xem chi tiết báo cáo" đ�
 - Gọi `GET /patients/{id}/timeline` (`doc/api/openapi.yaml`, operationId `getPatientTimeline`) qua `features/history/api/historyApi.ts`.
 - **D34 không phải lỗi:** CLINICIAN xem chỉ định của bác sĩ khác thì backend trả `clinical = null` + `clinical_restricted = true`,
   thẻ hiện "Chỉ định của bác sĩ khác — không có quyền xem thông tin lâm sàng".
-- Timeline không có `study_instance_uid`, nên nút "Xem ảnh" coi ca đã có ảnh khi trạng thái khác `SCHEDULED`/`CANCELLED` (T2 chỉ xảy ra
-  khi PACS đã có ảnh); backend vẫn là nơi chốt khi gọi `viewer-link`.
+- Timeline không trả `study_instance_uid` mà trả cờ `has_image` (backend hỏi PACS); nút "Xem ảnh" theo cờ này. PACS không trả lời
+  thì cờ rỗng, lúc đó suy theo trạng thái ca. Backend vẫn là nơi chốt khi gọi `viewer-link`.
 - Mock: seed có thêm 4 chỉ định cũ (id 34-37) cho BN 1, 4, 15 — **chỉ có ở mock**. Dùng `bslamsang` xem BN 4 để thấy cả lần khám của mình
   lẫn lần của bác sĩ khác. Nếu trình duyệt đã lưu mock DB cũ (`localStorage` khóa `vr-ris.mock-db.v1`) thì xóa khóa đó để thấy dữ liệu mới.
 - Test: `features/history/**` (hàm thuần, mapper + mock D34, thẻ lần khám, modal trong jsdom).
@@ -258,7 +281,7 @@ chuỗi MRI nặng hàng trăm MB nên cần thanh tiến độ và nút **"Hủ
 **Không tự chuyển trạng thái:** tải xong, ca vẫn ở trạng thái cũ; người dùng phải bấm "Đánh dấu đã
 có ảnh" (T2). Giữ đúng nguyên tắc không để máy tự chuyển trạng thái thay người.
 
-Quyền: dùng lại `study.markReceived` (ADMIN, TECHNICIAN) — cùng vai trò được đặt
+Quyền: dùng lại `study.markReceived` (chỉ TECHNICIAN; ADMIN bỏ từ 2026-12-11) — cùng vai trò được đặt
 `study_instance_uid` (`doc/06-rbac-matrix.md` mục 5). Không thêm permission mới vì ma trận quyền bị
 `auth.test.ts` khóa vào `doc/06b` mục 1; nếu nhóm muốn tách riêng `study.uploadImage` thì phải sửa
 tài liệu trước.
@@ -280,16 +303,13 @@ npm run test
 
 ## Chưa làm
 
-- Màn **audit log** (IN-15, `audit.view`), **quản lý người dùng** và nút **"Giải phóng khóa mềm"**
-  (`study.release`) — xem
-  `doc/06b-ui-permission-spec.md` mục 3.
-- `PATCH /studies/{id}` đã có trong `openapi.yaml` và mock server, nhưng **backend chưa cài**
-  (KAN-34) — ở chế độ `live` phần đổi máy chụp sẽ báo chưa lưu được.
-- `POST /studies/{id}/images` (tải ảnh lên PACS) đã có contract trong `openapi.yaml` và chạy đầy đủ
-  ở chế độ `mock`, nhưng **backend chưa cài**: ở chế độ `live` sẽ trả 404/405 và hộp thoại nói rõ
-  điều đó. Hai điểm backend phải chốt trước khi cài: P-18 (tag lệch ca chụp thì 422 hay ghi
-  `identity_conflict`) và P-19 (đẩy sang Orthanc bằng REST `POST /instances` hay STOW-RS, giới hạn
-  dung lượng) — `doc/07-pacs-dicom.md` mục 10.
+- `POST /studies/{id}/images` (tải ảnh lên PACS) chạy ở cả hai chế độ: `mock` và `live` (backend cài
+  2026-12-12, đẩy sang Orthanc bằng REST `POST /instances`). Tag lệch ca chụp thì ảnh **không gắn
+  vào ca** và ghi `identity_conflict` (P-18, người dùng chọn); mock server chưa mô phỏng nhánh lệch
+  này. `doc/07-pacs-dicom.md` mục 5.3.
 - Lọc theo **Chỉ định** và **Bộ phận chụp** hiện lọc phía client trên trang đang xem, vì
   `GET /studies` chưa có tham số tương ứng trong `openapi.yaml`.
-- Chế độ `live` vẫn **chưa đăng nhập được**: backend chưa có `/auth/login`.
+- **Chọn quá 50 file DICOM lẻ trong một lần tải** ở chế độ `live` nhiều khả năng bị máy chủ từ chối: Tomcat giới hạn 50 phần
+  mỗi request multipart, còn giao diện cho chọn tới 5000. Tạm thời nén thành một file `.zip`. Phát hiện khi review
+  2026-12-25, chưa sửa.
+- Chưa có refresh token: hết hạn (15 phút, bản compose demo 480 phút) là phải đăng nhập lại.

@@ -50,7 +50,7 @@ export function Pagination({ page, pageSize, total, onPage, onPageSize, unitLabe
               key={p}
               onClick={() => onPage(p)}
               className={cx(
-                'focus-ring h-6 min-w-6 rounded px-1.5 text-[11.5px] font-medium tabular-nums transition-colors',
+                'focus-ring h-8 min-w-8 rounded px-1.5 lg:h-6 lg:min-w-6 text-[11.5px] font-medium tabular-nums transition-colors',
                 p === page ? 'bg-brand-600 text-white' : 'text-ink-2 hover:bg-line-soft',
               )}
             >
@@ -81,7 +81,7 @@ function PageBtn({ disabled, onClick, children }: { disabled: boolean; onClick: 
     <button
       disabled={disabled}
       onClick={onClick}
-      className="focus-ring flex h-6 w-6 items-center justify-center rounded text-ink-3 transition-colors hover:bg-line-soft disabled:cursor-not-allowed disabled:opacity-35"
+      className="focus-ring flex h-8 w-8 items-center justify-center rounded text-ink-3 lg:h-6 lg:w-6 transition-colors hover:bg-line-soft disabled:cursor-not-allowed disabled:opacity-35"
     >
       {children}
     </button>

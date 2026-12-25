@@ -61,7 +61,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex h-full items-center justify-center overflow-auto bg-app p-6">
+    <div className="flex h-full items-start justify-center overflow-auto bg-app p-3 sm:items-center sm:p-6">
       <div className="w-full max-w-[760px] desktop:max-w-[860px]">
         <div className="mb-5 flex items-center justify-center gap-2.5">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white">
@@ -74,7 +74,7 @@ export function LoginPage() {
         </div>
 
         <div className="grid gap-3 md:grid-cols-[320px_1fr] desktop:gap-4 desktop:grid-cols-[360px_1fr]">
-          <form onSubmit={submit} className="card p-5 desktop:p-6">
+          <form onSubmit={submit} className="card p-4 sm:p-5 desktop:p-6">
             <h1 className="mb-0.5 text-[14px] font-semibold text-ink">Đăng nhập</h1>
             <p className="mb-4 text-[11.5px] text-ink-4">Dùng tài khoản được cấp trong hệ thống.</p>
 

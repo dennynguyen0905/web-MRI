@@ -10,6 +10,7 @@ Tài liệu con của `README.md`, mục 6B ([T3] Dockerfile, manifest k8s, Conf
 | **Môi trường đã chốt** | **Docker Desktop Kubernetes** trên máy cá nhân (README mục 8.2, cập nhật bởi tài liệu này — xem mục 11) |
 | **Tài liệu liên quan** | `README.md` mục 2.6, 6B, 8.2 · `01-scope.md` IN-16/17/18, mục 6 (kịch bản nghiệm thu) · `02-erd.md` · `09-bao-mat-toan-ven-du-lieu.md` mục 5 (ConfigMap/Secret, nguồn chính cho *nguyên tắc* bảo mật — tài liệu này chỉ áp dụng cụ thể) · `10-lien-ket-he-thong.md` (đã sửa lại L-01/L-02/L-03/L-05/L-09/L-11/L-12 cho khớp quyết định ở đây — xem mục 11) · `15-kien-truc-backend.md` mục 3 (vị trí migration) |
 | **Thư mục liên quan** | `deploy/` (Dockerfile, Docker Compose, manifest k8s — **đã có**, không còn "dự kiến") |
+| **Staging/production** | `doc/19-van-hanh-production.md` + `deploy/overlays/` (2026-12-25). Tài liệu này vẫn là nguồn cho cụm demo (base `deploy/k8s`), các quyết định mục 4.4 (không Ingress) và 6.1 (commit secret giả) **chỉ áp dụng cho cụm demo**. |
 
 > **Quy ước nguồn:** tài liệu này là nguồn duy nhất cho quy ước đặt tên hạ tầng (image, namespace, Service/Deployment, biến môi trường) và cho sơ đồ triển khai *chi tiết* (tên đối tượng k8s thật). Sơ đồ *khái niệm* (README mục 2.6, `diagrams/06-trien-khai-k8s-local.mmd`) vẫn giữ nguyên làm bản tóm tắt — không xóa, không thay thế, chỉ được tài liệu này làm chi tiết hơn.
 
@@ -20,17 +21,17 @@ Tài liệu con của `README.md`, mục 6B ([T3] Dockerfile, manifest k8s, Conf
 | | **Docker Compose** (vòng dev hằng ngày) | **Kubernetes** (tuần 3 và tuần 8 — README mục 7.4) |
 |---|---|---|
 | Khi nào dùng | Code hằng ngày: sửa Backend/Frontend, chạy lại trong vài giây | Kiểm tra tích hợp đầy đủ, demo, nghiệm thu |
-| MySQL | `database/docker-compose.yml` (đã có từ trước) — container `vr-ris-mysql`, cổng host `3307` | `StatefulSet mysql` trong namespace `vr-ris`, PVC riêng |
+| MySQL | `database/docker-compose.yml` (đã có từ trước) — container `vr-ris-mysql`, cổng host `3308` | `StatefulSet mysql` trong namespace `vr-ris`, PVC riêng |
 | Migration | Container `flyway` riêng trong `database/docker-compose.yml` | **`ris-backend` tự chạy Flyway** lúc khởi động (profile `k8s`) — xem mục 5 |
 | Backend | Chạy **trực tiếp trên máy** bằng `mvn spring-boot:run` (hot reload, không build image) | Image `vrris/ris-backend:dev`, `Deployment ris-backend` |
 | Frontend | Chạy **trực tiếp trên máy** bằng `npm run dev` (Vite dev server, hot reload) | Image `vrris/ris-frontend:dev` (nginx + build tĩnh), `Deployment ris-frontend` |
 | "Chạy cả cụm bằng Docker, không cần k8s" | `deploy/compose/docker-compose.full.yml` (mới, mục 2) — build + chạy **cả 4** service bằng Docker, không hot reload. Dùng khi cần demo nhanh mà không muốn bật k8s | — |
-| Cổng mở ra máy host | `3307` (MySQL) | `8080` (frontend, **duy nhất người dùng RIS cần biết** — README mục 2.6), `8043` (OHIF), `4242`+`8042` (Orthanc) — xem mục 4 |
+| Cổng mở ra máy host | `3308` (MySQL) | `8080` (frontend, **duy nhất người dùng RIS cần biết** — README mục 2.6), `8043` (OHIF), `4242`+`8042` (Orthanc) — xem mục 4 |
 | Một lệnh khởi động | `cd database && docker compose up -d` rồi tự chạy `mvn spring-boot:run` / `npm run dev` | `kubectl apply -k deploy/k8s` (đúng cú pháp `01-scope.md` mục 6 bước 1) |
 
 **Vì sao giữ nguyên "chạy trực tiếp trên máy" cho vòng dev** thay vì bắt mọi người dùng `docker-compose.full.yml` hằng ngày: build lại Docker image sau mỗi lần sửa code mất 10–20 giây (Maven) hoặc vài giây (Vite, nhưng vẫn chậm hơn hot reload) — không đáng so với lợi ích. `docker-compose.full.yml` và k8s dùng **chung hai Dockerfile** (`deploy/docker/`), nên không có hai bộ cấu hình build khác nhau.
 
-[LƯU Ý] **Không chạy đồng thời `database/docker-compose.yml` (một mình) và `docker-compose.full.yml`** — cả hai cùng định nghĩa container `vr-ris-mysql` (cổng `3307`, xem mục 2): chạy cả hai sẽ báo lỗi trùng tên container/cổng. Dừng cái đang chạy trước khi đổi sang cái kia.
+[LƯU Ý] **Không chạy đồng thời `database/docker-compose.yml` (một mình) và `docker-compose.full.yml`** — cả hai cùng định nghĩa container `vr-ris-mysql` (cổng `3308`, xem mục 2): chạy cả hai sẽ báo lỗi trùng tên container/cổng. Dừng cái đang chạy trước khi đổi sang cái kia.
 
 ---
 
@@ -76,7 +77,7 @@ docker build -f deploy/docker/frontend.Dockerfile -t vrris/ris-frontend:dev .
 ```
 
 - **Stage build:** `node:22-alpine` (đã pull xác nhận). **Giữ nguyên stack hiện tại — React 19, TypeScript, Vite 7.1.9, Tailwind 4 — không hạ phiên bản**, đúng yêu cầu. Chọn **Node 22**: Vite 7.1 khai `engines` yêu cầu `^20.19.0 || >=22.12.0` — Node 20 "thường" (không phải đúng bản 20.19 rất mới) không chắc đủ, còn **22 là nhánh LTS thấp nhất chắc chắn thỏa điều kiện** với bất kỳ phiên bản 22.x nào ≥ 22.12 (các bản 22.x phát hành sau khi lên LTS đều ≥ đó). Máy dev hiện cài Node 24 (`node -v` = `v24.16.0`) nhưng đó là phiên bản máy cá nhân, không phải quyết định cho image — 22 là lựa chọn LTS an toàn hơn cho một image dùng lâu dài. `npm ci` (không `npm install`): dùng đúng bản trong `package-lock.json`, không tự nâng version giữa các lần build.
-- **Stage runtime:** `nginx:1.27-alpine` (đã pull xác nhận). Copy `dist/` (build tĩnh) vào `/usr/share/nginx/html`. Cấu hình nginx dùng cơ chế **template có sẵn của image nginx chính thức** (`/etc/nginx/templates/*.template` → `envsubst` → `/etc/nginx/conf.d/` lúc container khởi động, từ nginx 1.19): nhờ vậy **một image dùng được cho cả k8s lẫn `docker-compose.full.yml`**, chỉ đổi biến môi trường `BACKEND_UPSTREAM` (`ris-backend:8080` trong k8s, `backend:8080` trong Compose — khác tên Service/service-name giữa hai môi trường), không phải build lại image hay viết entrypoint riêng. **Đã xác nhận bằng thực nghiệm:** chạy container với `BACKEND_UPSTREAM=localhost:9999`, đọc `/etc/nginx/conf.d/default.conf` sinh ra bên trong container, thấy đúng `proxy_pass http://localhost:9999/api/;` — `envsubst` thay đúng biến mình đặt và **không** đụng vào biến nginx gốc (`$host`, `$remote_addr`…).
+- **Stage runtime:** `nginx:1.30-alpine` (2026-12-25: nâng từ `1.27-alpine` vì Trivy báo 3 CVE CRITICAL — `doc/19` mục 9). Header bảo mật/CSP, cache và `/healthz`: `doc/19` mục 4.3. Copy `dist/` (build tĩnh) vào `/usr/share/nginx/html`. Cấu hình nginx dùng cơ chế **template có sẵn của image nginx chính thức** (`/etc/nginx/templates/*.template` → `envsubst` → `/etc/nginx/conf.d/` lúc container khởi động, từ nginx 1.19): nhờ vậy **một image dùng được cho cả k8s lẫn `docker-compose.full.yml`**, chỉ đổi biến môi trường `BACKEND_UPSTREAM` (`ris-backend:8080` trong k8s, `backend:8080` trong Compose — khác tên Service/service-name giữa hai môi trường), không phải build lại image hay viết entrypoint riêng. **Đã xác nhận bằng thực nghiệm:** chạy container với `BACKEND_UPSTREAM=localhost:9999`, đọc `/etc/nginx/conf.d/default.conf` sinh ra bên trong container, thấy đúng `proxy_pass http://localhost:9999/api/;` — `envsubst` thay đúng biến mình đặt và **không** đụng vào biến nginx gốc (`$host`, `$remote_addr`…).
 - `frontend.nginx.conf.template`: SPA fallback (`try_files $uri $uri/ /index.html`) cho client-side routing, và `location /api/` proxy sang backend — **trình duyệt không bao giờ gọi thẳng `ris-backend`**, luôn qua nginx này. Hệ quả tốt: CORS (`app.cors.allowed-origins` ở `Backend/src/main/resources/application.yml`) **không cần cấu hình gì thêm trong k8s** — trình duyệt luôn gọi `/api/...` cùng origin với trang đang mở.
 - **Đã build và chạy thử thật** (xem mục 8).
 
@@ -191,7 +192,7 @@ Nguồn nguyên tắc: `doc/09-bao-mat-toan-ven-du-lieu.md` mục 5.1 (ConfigMap
 | Biến | Thành phần dùng | Vào ConfigMap hay Secret | Giá trị (dev/demo) | Lấy từ đâu |
 |---|---|---|---|---|
 | `SPRING_PROFILES_ACTIVE` | ris-backend | ConfigMap `backend-config` | `k8s` | Mới |
-| `SPRING_DATASOURCE_URL` | ris-backend | ConfigMap `backend-config` | `jdbc:mysql://mysql:3306/vr_ris?...` | Suy từ `application.yml` (đổi host `localhost:3307` → `mysql:3306`) |
+| `SPRING_DATASOURCE_URL` | ris-backend | ConfigMap `backend-config` | `jdbc:mysql://mysql:3306/vr_ris?...` | Suy từ `application.yml` (đổi host `localhost:3308` → `mysql:3306`) |
 | `SPRING_DATASOURCE_USERNAME` | ris-backend | ConfigMap `backend-config` | `ris` | `application.yml` |
 | `SPRING_DATASOURCE_PASSWORD` | ris-backend | **Secret `backend-secret`** | `ris_dev_pw` | `database/docker-compose.yml` (giá trị mặc định đã có) |
 | `APP_SECURITY_JWT_SECRET` | ris-backend | **Secret `backend-secret`** | `dev-only-secret-khong-dung-cho-production-doi-truoc-khi-deploy-32b` | **Y HỆT** chuỗi đã có sẵn trong `application.yml` — để một JWT ký lúc dev local và ký lúc chạy trong k8s dùng chung một secret, không phải đổi gì khi chuyển môi trường demo |
@@ -217,9 +218,10 @@ Nguồn nguyên tắc: `doc/09-bao-mat-toan-ven-du-lieu.md` mục 5.1 (ConfigMap
 
 | File | Việc làm | Đã chạy thật trên GitHub? |
 |---|---|---|
-| `.github/workflows/backend-ci.yml` (đã có từ trước) | `mvn verify` khi đụng `Backend/**` | [OK] Sẵn sàng — `Backend/` đã commit vào git (tự kích hoạt khi push/PR) |
-| `.github/workflows/frontend-ci.yml` (**mới**) | `npm ci` → `eslint .` → `npm run build` (`tsc -b && vite build`) khi đụng `Frontend/**` | [OK] Sẵn sàng — `Frontend/` đã commit vào git. **Đã chạy local**: `eslint`, `tsc -b && vite build` |
-| `.github/workflows/build-images.yml` (**mới**) | `docker build` (không `push`) cả hai Dockerfile khi đụng `Backend/`, `Frontend/`, `database/migrations/`, `deploy/docker/` | [OK] Sẵn sàng — toàn bộ code đã commit. **Logic đóng gói jar & build đã kiểm chứng thành công ở local** (`mvn -DskipTests clean package`) |
+| `.github/workflows/backend-ci.yml` | `mvn verify`: mọi PR; push thì chỉ khi đụng `Backend/**`, `database/**` | [OK] Đang chạy |
+| `.github/workflows/frontend-ci.yml` | `eslint` → Vitest kèm độ phủ → `npm run build`, và job E2E `Test_cases/` | [OK] Đang chạy |
+| `.github/workflows/build-images.yml` | Build 3 image (`ris-backend`, `ris-frontend`, `ris-migrations`), Trivy chặn CVE CRITICAL đã có bản vá, push GHCR chỉ khi ở `main`/tag `v*` — chi tiết `doc/19` mục 8.1. Cụm demo vẫn build image local như mục 8.2, không cần registry | [OK] Đang chạy |
+| `.github/workflows/deploy.yml`, `deploy-validate.yml`, `security.yml`, `.github/dependabot.yml` | CD staging/prod, kiểm manifest, quét bí mật/lỗ hổng — `doc/19` mục 8, 9 | [OK] Đang chạy, trừ `deploy.yml` (tắt cho tới khi có cụm) |
 
 ### 7.1. ESLint — thêm mới cho Frontend (chưa từng có trước 2026-11-05)
 
@@ -258,7 +260,7 @@ kubectl apply -k deploy/k8s
 # 4. Theo dõi tới khi mọi pod Ready.
 kubectl get pods -n vr-ris -w
 
-# 5. Theo dõi backend tự chạy Flyway xong (xem log có "Successfully applied 8 migrations").
+# 5. Theo dõi backend tự chạy Flyway xong (xem log có "Successfully applied 17 migrations").
 kubectl logs -n vr-ris deployment/ris-backend -f
 
 # 6. Mở trình duyệt: http://localhost:8080
@@ -279,10 +281,10 @@ kubectl delete -k deploy/k8s      # xóa mọi object, bao gồm PVC (mất dữ
 | Backend tự chạy Flyway V1→V8 trên MySQL rỗng (đúng kịch bản k8s) | [OK] Chạy thật bằng `docker run` + container MySQL rời (mục 5.3) — **không phải trong k8s thật**, nhưng cùng cơ chế |
 | `kubectl kustomize deploy/k8s` (dựng offline, không cần cụm) | [OK] Chạy thật — 18 object, không lỗi |
 | `docker compose -f deploy/compose/docker-compose.full.yml config` | [OK] Chạy thật — hợp lệ, `include` gộp đúng `database/docker-compose.yml` |
-| `docker compose -f deploy/compose/docker-compose.full.yml up` (chạy thật cả 4 service) | [KHÔNG] **Chưa chạy** — sẽ đụng container `vr-ris-mysql`/cổng `3307` đang chạy cho vòng dev (mục 1); cần dừng cụm dev trước, chưa làm trong phiên này để không ảnh hưởng máy đang dùng |
+| `docker compose -f deploy/compose/docker-compose.full.yml up` (chạy thật cả cụm, gồm Orthanc và OHIF) | [OK] Chạy thật (2026-12), RIS ở `localhost:8090` — `HUONG_DAN_CHAY_TOAN_BO.md` |
 | `kubectl apply -k deploy/k8s` trên cụm thật (`kubectl cluster-info`, `kubectl get storageclass`) | [KHÔNG] **Chưa chạy** — máy phiên 2026-11-05 chưa bật Docker Desktop Kubernetes (mục 8.1); máy kiểm tra ngày 2026-11-07 chỉ cài `MySQL Server 8.4.9` trực tiếp, **chưa cài Docker Desktop và `kubectl`**, nên chỉ kiểm chứng lại được Flyway `V1`→`V8` (kể cả xóa sạch chạy lại từ đầu ra `"Successfully applied 8 migrations"`) và full test suite 113/113 trên MySQL 8.4.9 cổng `3307`. Cần chạy trên máy thành viên có Docker Desktop bật Kubernetes |
-| Toàn bộ `deploy/k8s/40-orthanc.yaml`, `41-ohif.yaml` chạy thật, mở ảnh DICOM qua OHIF | [KHÔNG] **Chưa chạy** — đúng kế hoạch (tuần 7, IN-19), chỉ viết sẵn manifest |
-| `frontend-ci.yml`, `build-images.yml` trên GitHub Actions | [OK] **Sẵn sàng** — `Backend/`/`Frontend/`/`database/migrations/`/`deploy/docker/` đã commit vào git, tự động chạy khi push/PR lên GitHub |
+| Toàn bộ `deploy/k8s/40-orthanc.yaml`, `41-ohif.yaml` chạy thật, mở ảnh DICOM qua OHIF | [KHÔNG] **Chưa chạy trên k8s**; cùng image đó đã chạy và mở được ảnh trong Docker Compose |
+| Các workflow trên GitHub Actions | [OK] Đang chạy (mục 7) |
 
 ### 8.4. Sự cố thường gặp
 
@@ -291,7 +293,7 @@ kubectl delete -k deploy/k8s      # xóa mọi object, bao gồm PVC (mất dữ
 | Pod `ris-backend` ở trạng thái `CrashLoopBackOff` | Flyway không kết nối được MySQL (StatefulSet chưa Ready) | `kubectl logs -n vr-ris deployment/ris-backend` — nếu thấy lỗi kết nối JDBC, chờ thêm (`connect-retries=10` đã có, nhưng StatefulSet có thể chậm hơn khi mới `apply` lần đầu); `kubectl get pods -n vr-ris` xem `mysql-0` đã `1/1 Running` chưa |
 | Pod `mysql-0` không bao giờ `Running`, PVC ở `Pending` | StorageClass mặc định chưa được đánh dấu đúng, hoặc Docker Desktop Kubernetes mới bật chưa khởi tạo xong `hostpath` provisioner | `kubectl get storageclass` — phải thấy một dòng có `(default)`; nếu không, tắt/bật lại Kubernetes trong Docker Desktop Settings |
 | `kubectl apply -k` báo `image pull backoff` dù đã `docker build` | Gõ sai tag (`:dev` so với tag thật đã build), hoặc `imagePullPolicy` không phải `IfNotPresent`/`Never` nên kubelet cố pull từ Docker Hub một image `vrris/...` không tồn tại ở đó | `docker images | grep vrris` để xác nhận tag đúng tồn tại local; kiểm tra lại `imagePullPolicy: IfNotPresent` trong manifest (đã đặt sẵn, xem mục 4.3/4.6) |
-| Cổng `8080`/`3307`/`4242`/`8042`/`8043` "đã bị chiếm" khi `docker run`/`kubectl` cấp `LoadBalancer` | Một tiến trình khác trên máy (kể cả chính `database/docker-compose.yml` đang chạy vòng dev) đã dùng cổng đó | `netstat -ano | findstr <cổng>` (PowerShell: tương tự) tìm PID đang giữ; với MySQL cổng `3307`, nhớ **không chạy đồng thời** vòng dev và `docker-compose.full.yml`/k8s (mục 1) |
+| Cổng `8080`/`3308`/`4242`/`8042`/`8043` "đã bị chiếm" khi `docker run`/`kubectl` cấp `LoadBalancer` | Một tiến trình khác trên máy (kể cả chính `database/docker-compose.yml` đang chạy vòng dev) đã dùng cổng đó | `netstat -ano | findstr <cổng>` (PowerShell: tương tự) tìm PID đang giữ; với MySQL cổng `3308`, nhớ **không chạy đồng thời** vòng dev và `docker-compose.full.yml`/k8s (mục 1) |
 | `kubectl apply -k deploy/k8s` báo lỗi namespace | Thứ tự resource bị đảo (Namespace phải có trước các object khác) | Không cần tự sắp thứ tự — Kustomize tự nhóm Namespace lên trước; nếu vẫn lỗi, chạy riêng `kubectl apply -f deploy/k8s/00-namespace.yaml` trước rồi mới `apply -k` lại |
 
 ---
@@ -312,7 +314,7 @@ Nguồn: `diagrams/14-devops-trien-khai.mmd` — chi tiết hơn `diagrams/06-tr
 | D14-02 | `app-config.js` của OHIF (mục 4.6, 6) đúng schema không — chỉ xác nhận được khi có Orthanc thật để thử — bổ sung cho P-08 ở `07-pacs-dicom.md` | 4.6 | Như trên |
 | D14-03 | Có tăng `replicas` của `ris-backend` > 1 không — nếu có, cần kiểm chứng Flyway tự chạy ở nhiều pod cùng lúc có an toàn thật không (mục 4.3, 5) | 4.3, 5 | Không chặn 8 tuần (demo 1 replica là đủ) |
 | D14-04 | Giữ `docker-compose.full.yml` (mục 1, IN-18) hay bỏ nếu nhóm thấy không cần "chạy cả cụm bằng Docker, không k8s" — tốn công bảo trì hai bộ manifest (Compose + k8s) cho cùng một mục đích | 1 | Không chặn, chỉ ảnh hưởng khối lượng bảo trì |
-| D14-05 | Swagger UI (`K10-02` ở `doc/10-lien-ket-he-thong.md`) có cần chặn JWT trong k8s hay để mở — tài liệu này **chưa trả lời**, giữ nguyên mở | 4.3 | Bảo mật, không chặn 8 tuần |
+| D14-05 | Swagger UI (`K10-02` ở `doc/10-lien-ket-he-thong.md`) có cần chặn JWT trong k8s hay để mở — tài liệu này **chưa trả lời**, giữ nguyên mở **cho cụm demo**. Profile `prod` (staging/prod) đã tắt Swagger (`doc/19` mục 3.1) | 4.3 | Bảo mật, không chặn 8 tuần |
 | D14-06 | Có commit `deploy/k8s/21-secret.yaml` với giá trị giả trực tiếp (như đã làm, mục 6.1) hay nhóm muốn tách `.example` + `.gitignore` theo đúng đề xuất gốc của người giao việc | 6.1 | Quyết định quy ước — không chặn kỹ thuật, [CHƯA CHỐT] cần nhóm xác nhận lựa chọn đã chọn ở đây |
 | D14-07 | Resources requests/limits ở mục 4.2–4.6 là ước lượng theo kinh nghiệm, chưa đo tải thật trên máy nhóm — có cần hạ thêm cho máy yếu hơn không | 4 | Không chặn, chỉnh khi gặp `OOMKilled` thật |
 
@@ -325,6 +327,7 @@ Nguồn: `diagrams/14-devops-trien-khai.mmd` — chi tiết hơn `diagrams/06-tr
 3. **`database/README.md` mục "Khi có backend Spring Boot" từng để [CHƯA CHỐT] "migration chỉ nên chạy ở một nơi, nhóm quyết định"** — tài liệu này trả lời: **tùy môi trường** (Compose: container riêng như cũ; k8s: backend tự chạy) — đã sửa trực tiếp `database/README.md`, không phải chọn một trong hai như câu hỏi gốc ngụ ý mà là "cả hai, theo đúng môi trường".
 4. **`doc/08-hl7-message-spec.md` mục 8.3 đề xuất mở rộng `HisOrderSnapshot` và giao "Agent 2 sinh file JSON thật"** — việc này thuộc phạm vi `doc/12-seed-data-va-kich-ban-demo.md`, không phải tài liệu này, nhưng được thực hiện cùng phiên làm việc này (xem `doc/12-seed-data-va-kich-ban-demo.md` mục 3.2 và cập nhật trực tiếp trong `doc/08-hl7-message-spec.md` mục 8.2/8.3/12/14). Ghi chú ở đây để người đọc tài liệu DevOps không hiểu nhầm là bị bỏ sót.
 5. **Không tìm thấy mâu thuẫn nào khác** giữa tài liệu này và `01-scope.md`, `02-erd.md`, `06-rbac-matrix.md`, `07-pacs-dicom.md`, `09-bao-mat-toan-ven-du-lieu.md` — mọi quyết định bảo mật/ConfigMap/Secret ở mục 6 chỉ *áp dụng cụ thể* nguyên tắc đã có ở `09-…` mục 5, không thêm nguyên tắc mới.
+6. **(2026-12-25) Cổng backend lệch giữa `application.yml` và manifest k8s.** Commit `084b1e7` đổi `server.port` sang `8081` cho dev local, nhưng `deploy/k8s/22-backend.yaml` (containerPort, probe, Service) và nginx frontend (`ris-backend:8080`) vẫn dùng `8080`, còn profile `k8s` không đặt lại cổng. Hệ quả: pod backend trên cụm k8s không bao giờ Ready. Đã sửa bằng `server.port: 8080` trong `application-k8s.yml`, dev local giữ `8081`. Compose không bị vì có `SERVER_PORT=8080`. Phát hiện khi chạy thử image ở profile `k8s,prod` (`doc/19` mục 10).
 
 ---
 

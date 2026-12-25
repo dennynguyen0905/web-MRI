@@ -74,7 +74,7 @@ Sonar **chỉ đọc lại** báo cáo đã có; chạy Sonar mà chưa chạy t
 
 `mvn verify` đỏ nếu tụt xuống dưới ngưỡng. Đặt **80%** theo yêu cầu của trưởng nhóm (2026-12-22), sau
 khi đo thật trên máy có Docker: `mvn clean verify` **747/747 test**, JaCoCo **93,8% dòng / 87,3% nhánh /
-93,3% lệnh**. SonarQube cùng ngày: Backend 92,0%, Frontend 98,1% (Vitest), cả repo 96,6%; Quality Gate
+93,3% lệnh**. Đo lại 2026-12-25 sau khi gộp nhánh: **885/885**, 93,8% dòng / 86,4% nhánh. SonarQube ngày 2026-12-22: Backend 92,0%, Frontend 98,1% (Vitest), cả repo 96,6%; Quality Gate
 cả ba dự án đều Passed. Ngưỡng vẫn thấp hơn số đang đạt một khoảng để chặn tụt lùi mà không đỏ vô cớ.
 
 Đừng đặt ngưỡng cao hơn mức đang đạt: build sẽ đỏ mỗi lần chạy, và áp lực cho đủ số thường đẻ ra

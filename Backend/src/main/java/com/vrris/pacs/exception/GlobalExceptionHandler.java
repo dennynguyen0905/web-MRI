@@ -21,6 +21,8 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.Arrays;
@@ -130,6 +132,21 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleMissingParam(MissingServletRequestParameterException ex) {
         String issue = "Thieu tham so bat buoc '" + ex.getParameterName() + "'";
         return validationError(issue, List.of(new ApiErrorDetail(ex.getParameterName(), issue)));
+    }
+
+    /** Thiếu một phần của form multipart (ví dụ không gửi `files`). */
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ApiError> handleMissingPart(MissingServletRequestPartException ex) {
+        String issue = "Thieu phan bat buoc '" + ex.getRequestPartName() + "'";
+        return validationError(issue, List.of(new ApiErrorDetail(ex.getRequestPartName(), issue)));
+    }
+
+    /** Request multipart vượt spring.servlet.multipart.max-file-size / max-request-size. */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiError> handleUploadTooLarge(MaxUploadSizeExceededException ex) {
+        log.warn("Tai len vuot gioi han dung luong: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(ApiError.of("PAYLOAD_TOO_LARGE", "Dung luong tai len vuot gioi han cua may chu"));
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)

@@ -16,12 +16,13 @@ import {
 export function useWorklist(filters: WorklistFilters, reloadKey: number) {
   return useAsync<Page<WorklistRow>>(
     signal => fetchWorklist(filters, signal),
-    [JSON.stringify(filters), reloadKey],
+    [JSON.stringify(filters)],
+    { reloadKey },
   )
 }
 
 export function useStatusCounts(reloadKey: number) {
-  return useAsync<StatusCounts>(signal => fetchStatusCounts(signal), [reloadKey])
+  return useAsync<StatusCounts>(signal => fetchStatusCounts(signal), [], { reloadKey })
 }
 
 export interface ReferenceData {

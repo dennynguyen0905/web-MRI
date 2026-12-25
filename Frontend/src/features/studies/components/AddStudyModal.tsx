@@ -774,7 +774,7 @@ function PatientCard({ patient }: { patient: Patient }) {
           {patient.patientCode}
         </span>
       </div>
-      <dl className="grid grid-cols-3 gap-x-3 gap-y-1">
+      <dl className="grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-3">
         <Cell label="Giới tính" value={genderLabel(patient.gender)} />
         <Cell label="Tuổi" value={formatAge(patient)} />
         <Cell label="Ngày sinh" value={formatDob(patient.dateOfBirth, patient.dobPrecision)} />
@@ -1088,7 +1088,7 @@ export function messageFor(err: ApiError): string {
 }
 
 function Row({ children }: { children: React.ReactNode }) {
-  return <div className="mb-2.5 grid grid-cols-3 gap-2.5">{children}</div>
+  return <div className="mb-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">{children}</div>
 }
 
 function Field({ label, span = 1, error, children }: {
@@ -1097,7 +1097,7 @@ function Field({ label, span = 1, error, children }: {
   error?: string
   children: React.ReactNode
 }) {
-  const cls = span === 3 ? 'col-span-3' : span === 2 ? 'col-span-2' : 'col-span-1'
+  const cls = span === 3 ? 'sm:col-span-3' : span === 2 ? 'sm:col-span-2' : 'sm:col-span-1'
   return (
     <label className={cls}>
       <div className="mb-1 text-[11.5px] text-ink-3">{label}</div>

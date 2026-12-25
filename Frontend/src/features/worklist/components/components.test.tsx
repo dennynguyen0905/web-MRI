@@ -123,9 +123,12 @@ describe('WorklistTable', () => {
   it('không có hàng: đang tải thì hiện "Đang tải…", tải xong thì hiện trạng thái rỗng', () => {
     const props = { columns: ['index'] as ColumnKey[], selectedId: null, onSelect: () => {}, visibleOptional: allOptional, sort: '', onSort: () => {} }
     const { rerender } = render(<WorklistTable rows={[]} loading {...props} />)
-    expect(screen.getByText('Đang tải…')).toBeTruthy()
+    // Mỗi trạng thái có hai bản: thẻ (màn hình nhỏ) và bảng (từ `md`), CSS chỉ hiện một.
+    expect(screen.getAllByText('Đang tải…')).toHaveLength(2)
+    expect(screen.queryByText('Không có ca chụp nào')).toBeNull()
     rerender(<WorklistTable rows={[]} loading={false} {...props} />)
-    expect(screen.getByText('Không có ca chụp nào')).toBeTruthy()
+    expect(screen.getAllByText('Không có ca chụp nào')).toHaveLength(2)
+    expect(screen.queryByText('Đang tải…')).toBeNull()
   })
 
   it('useOptionalColumns bật sẵn các cột mặc định và bật/tắt được', () => {
@@ -270,14 +273,19 @@ describe('Sidebar', () => {
 
   it('thu gọn panel thì nhớ vào localStorage; dựng lại vẫn thu gọn, mở rộng lại được', () => {
     const { unmount } = render(<Controlled />)
+    // Thu gọn chỉ ẩn cột ở màn hình lớn (`lg:hidden`); panel vẫn ở trong DOM vì là ngăn kéo ở màn hình nhỏ.
+    const hiddenOnDesktop = () => screen.getByLabelText('Bộ lọc worklist').classList.contains('lg:hidden')
+    expect(hiddenOnDesktop()).toBe(false)
+    expect(screen.queryByTitle('Mở rộng danh sách máy')).toBeNull()
     fireEvent.click(screen.getByTitle('Thu gọn panel'))
-    expect(screen.queryByText('Danh sách máy')).toBeNull()
+    expect(hiddenOnDesktop()).toBe(true)
     expect(localStorage.getItem('vr-ris.worklist.sidebarCollapsed')).toBe('1')
     unmount()
     render(<Controlled />)
-    expect(screen.queryByText('Danh sách máy')).toBeNull()
+    expect(hiddenOnDesktop()).toBe(true)
     fireEvent.click(screen.getByTitle('Mở rộng danh sách máy'))
-    expect(screen.getByText('Danh sách máy')).toBeTruthy()
+    expect(hiddenOnDesktop()).toBe(false)
+    expect(screen.queryByTitle('Mở rộng danh sách máy')).toBeNull()
     expect(localStorage.getItem('vr-ris.worklist.sidebarCollapsed')).toBe('0')
   })
 

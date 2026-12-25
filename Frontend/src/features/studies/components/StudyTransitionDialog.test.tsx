@@ -189,6 +189,33 @@ describe('StudyTransitionDialog', () => {
     await screen.findByText(/không thực hiện được/, {}, { timeout: 3000 })
   })
 
+  it('bấm xác nhận ngay khi hộp thoại vừa hiện thì vẫn khóa nút trong lúc gửi', async () => {
+    // Trên máy chậm, cú bấm có thể tới trước khi React chạy `useEffect` của lần mở. Bước đặt lại trạng thái
+    // khi mở mà nằm ở `useEffect` thì xóa mất cờ đang gửi: nút không khóa, bấm được lần hai.
+    const request = api.request.bind(api)
+    vi.spyOn(api, 'request').mockImplementation(req =>
+      req.method === 'POST' && req.path.endsWith('/transitions') ? new Promise<never>(() => {}) : request(req))
+    const label = byCode('T2').label
+    const clicked = new Promise<void>(resolve => {
+      const observer = new MutationObserver(() => {
+        const button = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
+          .find(b => b.textContent === label)
+        if (!button) return
+        observer.disconnect()
+        button.click()
+        resolve()
+      })
+      observer.observe(document.body, { childList: true, subtree: true })
+    })
+
+    renderWithProviders(
+      <StudyTransitionDialog open onClose={vi.fn()} row={scheduled} transition={byCode('T2')} onDone={vi.fn()} />,
+      { username: 'ktv' },
+    )
+    await clicked
+    expect((await screen.findByRole('button', { name: 'Đang gửi…' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it('chưa nhập lý do thì "Hủy bỏ" đóng ngay; đã nhập thì hỏi lại trước khi bỏ', async () => {
     const t4 = byCode('T4')
     const { onClose } = await renderDialog(scheduled, t4)

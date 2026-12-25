@@ -17,7 +17,10 @@ const HEADERS = [
   { label: 'TG chụp', w: '130px' },
 ]
 
-/** Bảng các ca chụp khác của cùng bệnh nhân (IN-08), gom theo đợt khám (mã LSVV). */
+/**
+ * Bảng các ca chụp khác của cùng bệnh nhân (IN-08), gom theo đợt khám (mã LSVV).
+ * Bảng ngang 960px không dùng được trên điện thoại nên ẩn dưới `md` (xem `PatientPanel` thay thế).
+ */
 export function RelatedOrders({ rows, selectedId, onSelect, loading }: {
   rows: WorklistRow[]
   selectedId: number | null
@@ -28,7 +31,7 @@ export function RelatedOrders({ rows, selectedId, onSelect, loading }: {
   const selectedVisit = rows.find(r => r.study.id === selectedId)?.order.visitCode ?? null
 
   return (
-    <div className="flex h-[150px] shrink-0 flex-col overflow-hidden border-t border-line bg-white">
+    <div className="hidden h-[150px] shrink-0 flex-col overflow-hidden border-t border-line bg-white md:flex">
       <div className="min-h-0 flex-1 overflow-auto">
         <table className="w-full min-w-[960px] border-collapse text-[12px] desktop:text-[13px]">
           <thead className="sticky top-0 z-10">

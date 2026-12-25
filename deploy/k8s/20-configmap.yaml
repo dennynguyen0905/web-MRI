@@ -18,7 +18,8 @@ metadata:
 data:
   SPRING_PROFILES_ACTIVE: k8s
   # Theo dung quy uoc relaxed binding cua Spring Boot: SPRING_DATASOURCE_URL <-> spring.datasource.url.
-  SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/vr_ris?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC"
+  # sslMode=REQUIRED: MySQL bat require_secure_transport (deploy/k8s/10-mysql.yaml, doc/09 muc 5.3).
+  SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/vr_ris?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&sslMode=REQUIRED"
   SPRING_DATASOURCE_USERNAME: ris
   TZ: UTC
   # ❓ CHUA CO CODE DOC BIEN NAY (app.ohif.base-url khong ton tai trong application.yml nao hien
@@ -28,6 +29,8 @@ data:
   # dung, khong phai tu backend goi sang (xem doc/14-devops-trien-khai.md muc 4 va
   # doc/07-pacs-dicom.md muc 6.1, P-08).
   APP_OHIF_BASE_URL: "http://localhost:8043"
+  # Orthanc REST (Service "orthanc" trong cung namespace) de backend day anh DICOM sang PACS.
+  APP_PACS_BASE_URL: "http://orthanc:8042"
 ---
 apiVersion: v1
 kind: ConfigMap

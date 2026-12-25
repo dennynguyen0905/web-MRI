@@ -1,0 +1,66 @@
+# Cua vao duy nhat tu Internet/mang benh vien: HTTPS -> ris-frontend (nginx tu proxy /api sang backend).
+# Yeu cau cum co: ingress-nginx (ingressClassName nginx) + cert-manager (ClusterIssuer). Host va
+# ClusterIssuer dat theo moi truong o deploy/overlays/<moi-truong>/patches/ingress.yaml.
+#
+# Cum demo Docker Desktop (doc/14 muc 4.4) KHONG dung Ingress - quyet dinh do giu nguyen cho base; o day
+# la moi truong khac (staging/prod tren cluster that), noi Ingress + TLS la bat buoc.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ris-frontend
+  namespace: vr-ris
+  annotations:
+    cert-manager.io/cluster-issuer: CHANGE_ME_CLUSTER_ISSUER
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    # Tai anh DICOM: khop client_max_body_size 2g cua nginx frontend va multipart 2GB cua backend.
+    nginx.ingress.kubernetes.io/proxy-body-size: "2g"
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - ris.example.invalid
+      secretName: ris-frontend-tls
+  rules:
+    - host: ris.example.invalid
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ris-frontend
+                port:
+                  number: 8080
+---
+# Rieng /api/v1/auth/login: gioi han toc do theo IP de chan do mat khau (brute force). ingress-nginx gop
+# hai Ingress cung host; path Exact thang path Prefix "/" cho dung duong dan nay.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ris-login-ratelimit
+  namespace: vr-ris
+  annotations:
+    cert-manager.io/cluster-issuer: CHANGE_ME_CLUSTER_ISSUER
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/limit-rpm: "10"
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "2"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - ris.example.invalid
+      secretName: ris-frontend-tls
+  rules:
+    - host: ris.example.invalid
+      http:
+        paths:
+          - path: /api/v1/auth/login
+            pathType: Exact
+            backend:
+              service:
+                name: ris-frontend
+                port:
+                  number: 8080

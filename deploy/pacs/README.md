@@ -82,3 +82,16 @@ curl -X POST http://localhost:8042/instances --data-binary @samples/study.zip
 - Orthanc và OHIF chỉ bind trên mạng nội bộ / `localhost`, **không** expose công khai ra Internet.
 - Không dùng dữ liệu bệnh nhân thật dưới bất kỳ hình thức nào.
 
+
+---
+
+## 5. Nạp ảnh MRI thật cho các ca MRI của seed RIS (V13/V16/V17)
+
+Các ca MRI đã chụp trong DB (`study.id` 26, 27, 57, 95, 107, 109; ca 4, 10, 11 đã có ảnh từ trước) cần có study cùng `StudyInstanceUID` trong Orthanc thì nút "Xem ảnh" mới có ảnh. Danh sách ca nằm ở `mri_demo_cases.json`; script nhân bản 4 study MSD BrainTumour (CC-BY-SA, công khai, đã ẩn danh, PatientID `MSD-BRATS001`…`004`) rồi gán lại UID/Accession/PatientID/PatientName của RIS (~74 MB mỗi ca):
+
+```bash
+python deploy/pacs/seed_mri_to_orthanc.py --dry-run   # xem ca nào sẽ nạp
+python deploy/pacs/seed_mri_to_orthanc.py             # nạp (chạy lại an toàn, ca đã có thì bỏ qua)
+```
+
+Ca CT/CR (X-quang, CT) trước đây chỉ có 1 ảnh giả lập "DEMO X-quang ngực (gia lap)". Từ 2026-12-12 chúng dùng **chung** ảnh MRI não MSD (ảnh trùng nhau giữa các ca là chủ ý, chỉ để "Xem ảnh" có ảnh thật): `python deploy/pacs/replace_demo_images_with_msd.py [--dry-run]` nhân bản series "T1 sau tiêm thuốc" (~17 MB, 155 ảnh, luân phiên BRATS001→004) vào đúng study cũ (giữ nguyên StudyInstanceUID/Accession/PatientID/tên) rồi mới xoá series giả lập; chạy lại an toàn (study đã thay thì bỏ qua). Lưu ý: Modality của các ca này hiển thị `MR` dù RIS ghi CR/CT. Ảnh nằm trong volume Docker `orthanc_data`, không nằm trong git; dựng lại volume thì chạy lại script.

@@ -3,6 +3,29 @@
 # "hostpath", khong phai do nhom dat) - PVC duoi day KHONG khai bao storageClassName, de Kubernetes
 # tu dung StorageClass duoc danh dau (default) trong cum, dung voi moi cum Docker Desktop ma khong
 # phai doi ten cung tay cho tung may.
+# Ma hoa at rest + TLS bat buoc (doc/09-bao-mat-toan-ven-du-lieu.md muc 5.3, 5.4). Ba file duoi day
+# CHEP TU database/mysql-conf/ (kustomize khong doc duoc file ngoai deploy/k8s) - sua mot ben thi sua ca ben kia.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mysql-encryption
+  namespace: vr-ris
+  labels:
+    app.kubernetes.io/name: mysql
+    app.kubernetes.io/part-of: vr-ris-pacs
+data:
+  mysqld.my: |
+    {
+      "components": "file://component_keyring_file"
+    }
+  component_keyring_file.cnf: |
+    {
+      "path": "/var/lib/mysql-keyring/component_keyring_file",
+      "read_only": false
+    }
+  10-encrypt-system-tablespaces.sql: |
+    ALTER TABLESPACE mysql ENCRYPTION = 'Y';
+---
 apiVersion: v1
 kind: Service
 metadata:
@@ -41,6 +64,25 @@ spec:
         app.kubernetes.io/name: mysql
         app.kubernetes.io/part-of: vr-ris-pacs
     spec:
+      # Chay mysqld bang user mysql (uid 999) ngay tu dau - giong user: "999:999" o database/docker-compose.yml:
+      # entrypoint chay bang root se tao truoc file keyring rong thuoc root, mysqld khong doc duoc.
+      securityContext:
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+      initContainers:
+        # PVC moi cua StorageClass hostpath thuoc root - trao quyen cho user mysql truoc khi mysqld chay.
+        - name: chown-volumes
+          image: mysql:8.4
+          command: ["sh", "-c", "chown 999:999 /var/lib/mysql /var/lib/mysql-keyring && chmod 750 /var/lib/mysql-keyring"]
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+            - name: keyring
+              mountPath: /var/lib/mysql-keyring
       containers:
         - name: mysql
           image: mysql:8.4 # dung dung tag database/docker-compose.yml - khong doi phien ban giua 2 moi truong.
@@ -48,6 +90,13 @@ spec:
             - --character-set-server=utf8mb4
             - --collation-server=utf8mb4_0900_ai_ci
             - --default-time-zone=+00:00
+            # Giong het database/docker-compose.yml (doc/09 muc 5.3, 5.4).
+            - --default-table-encryption=ON
+            - --table-encryption-privilege-check=ON
+            - --innodb-redo-log-encrypt=ON
+            - --innodb-undo-log-encrypt=ON
+            - --binlog-encryption=ON
+            - --require-secure-transport=ON
           ports:
             - containerPort: 3306
           envFrom:
@@ -58,6 +107,21 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /var/lib/mysql
+            # [LUU Y] Mat PVC nay = mat khoa = KHONG doc lai duoc PVC data.
+            - name: keyring
+              mountPath: /var/lib/mysql-keyring
+            - name: encryption-config
+              mountPath: /usr/sbin/mysqld.my
+              subPath: mysqld.my
+              readOnly: true
+            - name: encryption-config
+              mountPath: /usr/lib64/mysql/plugin/component_keyring_file.cnf
+              subPath: component_keyring_file.cnf
+              readOnly: true
+            - name: encryption-config
+              mountPath: /docker-entrypoint-initdb.d/10-encrypt-system-tablespaces.sql
+              subPath: 10-encrypt-system-tablespaces.sql
+              readOnly: true
           readinessProbe:
             exec:
               command: ["mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
@@ -77,6 +141,12 @@ spec:
             limits:
               cpu: 1000m
               memory: 768Mi
+      volumes:
+        - name: encryption-config
+          configMap:
+            name: mysql-encryption
+  # [LUU Y] volumeClaimTemplates cua StatefulSet khong sua duoc tai cho: cum da apply ban cu (chi co "data")
+  # thi phai "kubectl delete statefulset mysql" (giu PVC) roi apply lai.
   volumeClaimTemplates:
     - metadata:
         name: data
@@ -85,3 +155,10 @@ spec:
         resources:
           requests:
             storage: 2Gi
+    - metadata:
+        name: keyring
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 16Mi

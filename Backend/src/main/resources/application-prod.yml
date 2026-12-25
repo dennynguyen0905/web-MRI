@@ -1,0 +1,81 @@
+# Profile "prod" - cau hinh cho moi truong staging/production. Xem doc/19-van-hanh-production.md muc 3.
+# Kich hoat CHONG len profile k8s: SPRING_PROFILES_ACTIVE=k8s,prod (deploy/overlays/hardened). Profile
+# dung sau ghi de profile dung truoc, nen cac khoa duoi day thang application-k8s.yml.
+#
+# Nguyen tac: moi gia tri bi mat o day KHONG co gia tri mac dinh. Thieu bien moi truong thi Spring
+# dung luc khoi dong ("Could not resolve placeholder ...") thay vi lang le chay bang mat khau dev.
+# config/ProductionConfigGuard con chan them truong hop bien CO dat nhung van la gia tri dev cu.
+
+spring:
+  datasource:
+    password: ${SPRING_DATASOURCE_PASSWORD}
+    hikari:
+      # Pod bi giet giua chung (rolling update) khong de lai ket noi treo qua lau phia MySQL.
+      max-lifetime: 1800000
+      connection-timeout: 10000
+  flyway:
+    # Migration chay o initContainer "db-migrate" (anh ris-migrations) bang user co quyen DDL, TRUOC khi
+    # container backend khoi dong. Backend chay bang user chi co quyen DML (ris_app) nen KHONG duoc tu
+    # chay Flyway - ghi de "enabled: true" cua application-k8s.yml.
+    enabled: false
+  lifecycle:
+    # Cho request dang xu ly (ke ca tai anh DICOM lon) chay xong truoc khi tat - khop
+    # terminationGracePeriodSeconds trong deploy/overlays/hardened/patches/backend-deployment.yaml.
+    timeout-per-shutdown-phase: 45s
+
+server:
+  shutdown: graceful
+  error:
+    # Khong bao gio tra stacktrace/thong diep ngoai le noi bo ra client o production.
+    include-stacktrace: never
+    include-message: never
+    include-binding-errors: never
+
+springdoc:
+  # Swagger UI va /v3/api-docs tat o production (khong mo ban do API cho nguoi chua dang nhap).
+  # Dev va profile k8s demo van mo nhu cu - cau hoi D14-05 (doc/14) cho cum demo van con mo.
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  server:
+    # Cong quan tri rieng: probe kubelet va Prometheus goi thang pod qua cong nay. nginx/Ingress chi
+    # chuyen tiep cong 8080 nen /actuator khong bao gio lo ra Internet.
+    port: 9091
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ris-backend
+
+app:
+  cors:
+    # Bat buoc dat dung domain that (vd https://ris.benhvien.local). Khong co gia tri mac dinh: danh sach
+    # localhost/Tailscale cua dev khong duoc theo vao production.
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS}
+  security:
+    jwt:
+      secret: ${APP_SECURITY_JWT_SECRET}
+  pacs:
+    # Orthanc o production BAT xac thuc (deploy/overlays/hardened/patches/orthanc.yaml).
+    username: ${APP_PACS_USERNAME}
+    password: ${APP_PACS_PASSWORD}
+  ohif:
+    base-url: ${APP_OHIF_BASE_URL}
+
+logging:
+  level:
+    root: INFO
+    com.vrris.pacs: INFO
+    # Khong log cau SQL/tham so (co the chua du lieu benh nhan).
+    org.hibernate.SQL: WARN
+    org.hibernate.orm.jdbc.bind: WARN

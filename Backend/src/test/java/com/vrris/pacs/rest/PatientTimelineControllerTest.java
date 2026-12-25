@@ -18,6 +18,7 @@ import com.vrris.pacs.enums.ReportStatus;
 import com.vrris.pacs.enums.SnapshotSource;
 import com.vrris.pacs.enums.StudyStatus;
 import com.vrris.pacs.enums.SyncStatus;
+import com.vrris.pacs.integration.PacsGateway;
 import com.vrris.pacs.model.ClinicalSnapshot;
 import com.vrris.pacs.model.Department;
 import com.vrris.pacs.model.ImagingOrder;
@@ -30,6 +31,7 @@ import com.vrris.pacs.support.AbstractIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -42,6 +44,8 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -60,6 +64,8 @@ class PatientTimelineControllerTest extends AbstractIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+    @MockBean
+    private PacsGateway pacsGateway;
     @Autowired
     private PatientDao patientDao;
     @Autowired
@@ -292,6 +298,43 @@ class PatientTimelineControllerTest extends AbstractIntegrationTest {
                 "SELECT COUNT(*) FROM audit_log WHERE action = 'READ' AND entity_type = 'PATIENT' "
                         + "AND patient_id = ? AND entity_id = ?", Integer.class, patientId, patientId);
         return count == null ? 0 : count;
+    }
+
+    /* ------------------------------------------------------------------ has_image (nút "Xem ảnh") */
+
+    @Test
+    void has_image_phan_anh_anh_that_trong_pacs_chu_khong_chi_trang_thai_ca() throws Exception {
+        ImagingOrder order = saveOrder("TL-IMG-1", "BS Nguyen Van A", LocalDateTime.of(2026, 12, 1, 8, 0));
+        saveStudyWithUid("TL-IMG-A", order.getId(), StudyStatus.UNREAD, "1.2.3.100");  // có ảnh thật
+        saveStudyWithUid("TL-IMG-B", order.getId(), StudyStatus.UNREAD, "1.2.3.200");  // UID giả, PACS không có
+        saveStudy("TL-IMG-C", order.getId(), StudyStatus.SCHEDULED);                   // chưa có UID
+        when(pacsGateway.studyExists("1.2.3.100")).thenReturn(true);
+        when(pacsGateway.studyExists("1.2.3.200")).thenReturn(false);
+
+        String body = timeline(adminToken).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        var studies = new com.fasterxml.jackson.databind.ObjectMapper().readTree(body).at("/encounters/0/studies");
+        java.util.Map<String, String> byAccession = new java.util.HashMap<>();
+        studies.forEach(st -> byAccession.put(st.get("accession_number").asText(), String.valueOf(st.get("has_image"))));
+        assertThat(byAccession).containsEntry("TL-IMG-A", "true").containsEntry("TL-IMG-B", "false")
+                .containsEntry("TL-IMG-C", "false");
+    }
+
+    @Test
+    void pacs_khong_tra_loi_thi_bo_has_image_chu_khong_loi_ca_man_hinh() throws Exception {
+        ImagingOrder order = saveOrder("TL-IMG-2", "BS Nguyen Van A", LocalDateTime.of(2026, 12, 1, 8, 0));
+        saveStudyWithUid("TL-IMG-D", order.getId(), StudyStatus.READ, "1.2.3.300");
+        when(pacsGateway.studyExists(anyString())).thenReturn(null);
+
+        timeline(adminToken)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.encounters[0].studies[0].accession_number").value("TL-IMG-D"))
+                .andExpect(jsonPath("$.encounters[0].studies[0].has_image").doesNotExist());
+    }
+
+    private Study saveStudyWithUid(String accessionNumber, Long orderId, StudyStatus status, String uid) {
+        Study study = saveStudy(accessionNumber, orderId, status);
+        study.setStudyInstanceUid(uid);
+        return studyDao.save(study);
     }
 
     private ResultActions timeline(String token) throws Exception {

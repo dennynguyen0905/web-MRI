@@ -2,21 +2,33 @@ import type { DobPrecision, Gender, Patient } from './types'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
+/**
+ * Parse thời điểm từ API thành `Date`. Quy ước của backend: `LocalDateTime` không kèm múi giờ (`2026-12-04T02:15:00`)
+ * là **giờ địa phương của bệnh viện**, hiển thị nguyên giá trị đó. Chuỗi có `Z`/offset thì là thời điểm tuyệt đối.
+ * Ngày thuần (`2026-12-04`, ngày sinh) cũng là ngày địa phương — không để `new Date` hiểu thành UTC 00:00
+ * (lùi một ngày ở múi giờ âm).
+ */
+export function parseApiDate(iso: string): Date {
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
+  if (dateOnly) return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
+  return new Date(iso)
+}
+
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—'
-  const d = new Date(iso)
+  const d = parseApiDate(iso)
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`
 }
 
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return '—'
-  const d = new Date(iso)
+  const d = parseApiDate(iso)
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 export function formatTimeShort(iso: string | null | undefined): string {
   if (!iso) return '—'
-  const d = new Date(iso)
+  const d = parseApiDate(iso)
   return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
@@ -35,14 +47,14 @@ export function todayInput(now = new Date()): string {
 /** `2026-08-09T…` → `2026-08-09`, dạng mà input[type=date] và query `date_from`/`date_to` dùng. */
 export function toDateInput(iso: string | null | undefined): string {
   if (!iso) return ''
-  const d = new Date(iso)
+  const d = parseApiDate(iso)
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
 /** Ngày sinh hiển thị theo độ chính xác đã lưu: chỉ có năm thì chỉ in năm. */
 export function formatDob(iso: string | null, precision: DobPrecision): string {
   if (!iso) return '—'
-  const d = new Date(iso)
+  const d = parseApiDate(iso)
   if (precision === 'YEAR') return String(d.getFullYear())
   if (precision === 'MONTH') return `${pad(d.getMonth() + 1)}/${d.getFullYear()}`
   return formatDate(iso)
@@ -62,7 +74,7 @@ export function formatAge(patient: Pick<Patient, 'age' | 'ageApproximate'>): str
 /** Tính tuổi từ ngày sinh — chỉ dùng cho dữ liệu giả; bản thật lấy `age` từ API. */
 export function calcAge(iso: string | null, precision: DobPrecision, now = new Date()): number | null {
   if (!iso) return null
-  const d = new Date(iso)
+  const d = parseApiDate(iso)
   let age = now.getFullYear() - d.getFullYear()
   if (precision === 'DAY' || precision === 'MONTH') {
     const beforeBirthday =

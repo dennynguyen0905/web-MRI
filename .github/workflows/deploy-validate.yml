@@ -1,0 +1,80 @@
+name: Deploy config validate
+
+# Kiem cau hinh trien khai truoc khi merge, KHONG can cum that:
+#   - kustomize render duoc base (cum demo) + staging + prod, va moi object dung schema Kubernetes (kubeconform).
+#   - nginx chap nhan cau hinh frontend sau envsubst (nginx -t).
+#   - script deploy/smoke-test khong co loi shell (shellcheck).
+# Xem doc/19-van-hanh-production.md muc 8.1.
+on:
+  push:
+    paths:
+      - "deploy/**"
+      - ".github/workflows/deploy-validate.yml"
+  # pull_request KHONG loc "paths": check bat buoc cua branch protection (doc/19 muc 8.2) ma workflow bi loc
+  # duong dan bo qua thi treo "Expected - Waiting" mai, PR chi sua tai lieu se khong merge duoc.
+  pull_request:
+
+permissions:
+  contents: read
+
+# Push moi len cung nhanh/PR thi huy lan chay cu; rieng main chay het de moi commit deu co ket qua.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  manifests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # Overlay can file secrets/*.env de render; dung file .example (gia tri mau, khong phai bi mat).
+      - name: Secret mau cho render
+        run: |
+          for e in staging prod; do
+            for f in mysql backend; do
+              cp "deploy/overlays/$e/secrets/$f.env.example" "deploy/overlays/$e/secrets/$f.env"
+            done
+          done
+
+      - name: kustomize render
+        run: |
+          mkdir -p out
+          kubectl kustomize deploy/k8s               > out/base.yaml
+          kubectl kustomize deploy/overlays/staging  > out/staging.yaml
+          kubectl kustomize deploy/overlays/prod     > out/prod.yaml
+          wc -l out/*.yaml
+
+      # Gia tri dev da commit (deploy/k8s/21-secret.yaml) KHONG duoc lot vao staging/prod.
+      - name: Khong co secret dev trong staging/prod
+        run: |
+          if grep -nE "dev_pw|dev-only-secret|cm9vdF9kZXZfcHc|cmlzX2Rldl9wdw" out/staging.yaml out/prod.yaml; then
+            echo "Phat hien gia tri dev trong manifest staging/prod" >&2; exit 1
+          fi
+
+      - name: kubeconform (strict)
+        run: |
+          docker run --rm -v "$PWD/out:/m" ghcr.io/yannh/kubeconform:v0.6.7 \
+            -strict -summary -kubernetes-version 1.30.0 /m/base.yaml /m/staging.yaml /m/prod.yaml
+
+  nginx:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: nginx -t voi cau hinh frontend
+        run: |
+          docker run --rm \
+            -e BACKEND_UPSTREAM=127.0.0.1:8080 -e CSP_CONNECT_EXTRA= \
+            -v "$PWD/deploy/docker/frontend.nginx.conf.template:/etc/nginx/templates/default.conf.template:ro" \
+            -v "$PWD/deploy/docker/frontend.security-headers.inc.template:/etc/nginx/templates/frontend.security-headers.inc.template:ro" \
+            nginx:1.30-alpine sh -c '/docker-entrypoint.d/20-envsubst-on-templates.sh && nginx -t'
+
+  shell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: shellcheck
+        run: shellcheck deploy/scripts/*.sh

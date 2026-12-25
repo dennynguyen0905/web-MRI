@@ -66,9 +66,9 @@ Người dùng bấm "Xem ảnh"
   → FE mở URL ở tab mới (window.open, noopener)
 ```
 
-### 3.1. Endpoint còn thiếu — việc của backend
+### 3.1. Endpoint trả URL viewer
 
-`doc/api/openapi.yaml` **chưa có** endpoint nào cho việc này. Hai hướng, cần nhóm chọn:
+**Đã làm theo hướng B** (`GET /studies/{id}/viewer-link`, ghi `VIEW_IMAGE`). Phần so sánh dưới đây giữ lại làm lý do chọn:
 
 | Hướng | Mô tả | Ưu | Nhược |
 |---|---|---|---|
@@ -91,7 +91,7 @@ Người dùng bấm "Xem ảnh"
 | Biến môi trường `VITE_OHIF_BASE_URL` đã khai trong `src/vite-env.d.ts` | [OK] |
 | Icon `Eye` đã có trong `shared/ui/Icon.tsx` | [OK] |
 | Cơ chế khóa nút theo vai trò kèm tooltip (`can` / `deniedReason`) | [OK] |
-| Cột "Xem ảnh", nút trong tab 3, endpoint viewer-link | [CHƯA] Chưa làm — tuần 6–7 |
+| Cột "Xem ảnh", nút trong tab 3, endpoint viewer-link | [OK] Đã làm; lịch sử khám (IN-27) cũng có nút này |
 
 Ước lượng khi có endpoint: khoảng **nửa ngày** cho cả hai cửa vào, vì chỉ là thêm một cột và một nút trên nền đã có.
 
@@ -109,7 +109,7 @@ Wireframe AI Panel trong OHIF là **KAN-19 / IN-21**, deliverable Figma, mô t�
 
 | Mã | Câu hỏi | Chặn việc gì |
 |---|---|---|
-| P-10 | Ca chưa có `study_instance_uid`: ẩn hay disable nút? Đề xuất **disable** (mục 2.3) | Vẽ Figma, code IN-23 |
-| — | Chọn hướng A hay B ở mục 3.1? Đề xuất **B** | Backend phải thêm endpoint trước khi FE code |
+| P-10 | Ca chưa có `study_instance_uid`: ẩn hay disable nút? Code đang **disable** kèm lý do (mục 2.3), chờ nhóm xác nhận | Vẽ Figma |
+| — | ~~Chọn hướng A hay B ở mục 3.1?~~ Đã cài theo **B** | — |
 | Câu 9 | Modality demo có thêm MR không? | Bộ DICOM mẫu tuần 4–5 |
 | — | Cách chặn truy cập OHIF (3 hướng ở `doc/07` mục 6.3) | Tuần 7, không chặn IN-23 |

@@ -128,7 +128,7 @@ export function AdminPage() {
   return (
     <div className="flex h-full flex-col overflow-hidden bg-app">
       {/* Top Admin Header */}
-      <header className="flex h-[48px] shrink-0 items-center justify-between gap-3 border-b border-line bg-white px-4 desktop:h-[52px]">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-line bg-white px-3 py-2 sm:px-4 lg:min-h-[48px] lg:py-0 desktop:min-h-[52px]">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
             <div className="flex h-7 w-7 items-center justify-center rounded-md bg-brand-600 text-white">
@@ -144,7 +144,7 @@ export function AdminPage() {
           <Tag tone={isMockMode ? 'amber' : 'green'}>{isMockMode ? 'MOCK' : 'LIVE'}</Tag>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="ghost" icon={<Refresh size={13} />} onClick={reload} disabled={loading}>
             {loading ? 'Đang tải…' : 'Làm mới'}
           </Button>
@@ -156,7 +156,7 @@ export function AdminPage() {
             Giám sát Worklist
           </Button>
 
-          <div className="ml-1 flex items-center gap-2 border-l border-line pl-3">
+          <div className="flex items-center gap-2 border-line sm:ml-1 sm:border-l sm:pl-3">
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-600 text-[11px] font-bold text-white">
               {user.fullName.slice(0, 1)}
             </span>
@@ -170,12 +170,13 @@ export function AdminPage() {
       </header>
 
       {/* Main Layout: Left Sidebar + Content */}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <aside className="flex w-[224px] shrink-0 flex-col border-r border-line bg-white p-2.5 desktop:w-[244px]">
-          <div className="mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-ink-4">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
+        <aside className="flex shrink-0 flex-col border-b border-line bg-white p-2 lg:w-[224px] lg:border-b-0 lg:border-r lg:p-2.5 desktop:w-[244px]">
+          <div className="mb-1.5 hidden px-2 text-[10px] font-semibold uppercase tracking-wider text-ink-4 lg:block">
             Nghiệp vụ Quản trị
           </div>
-          <nav className="space-y-0.5">
+          {/* < lg: menu thành một hàng chip cuộn ngang; >= lg: cột dọc như cũ. */}
+          <nav className="flex gap-1 overflow-x-auto lg:block lg:space-y-0.5 lg:overflow-visible" aria-label="Nghiệp vụ Quản trị">
             {SECTION_META.map(item => {
               const active = item.key === section
               const badge = item.key === 'operations'
@@ -189,14 +190,14 @@ export function AdminPage() {
                   type="button"
                   onClick={() => goSection(item.key)}
                   className={cx(
-                    'flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[12.5px] font-medium transition-colors',
+                    'flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-left text-[12.5px] font-medium transition-colors lg:w-full lg:gap-2.5 lg:px-2.5',
                     active
                       ? 'bg-brand-50 text-brand-700'
                       : 'text-ink-2 hover:bg-line-soft hover:text-ink',
                   )}
                 >
                   <span className={cx('shrink-0', active ? 'text-brand-600' : 'text-ink-4')}>{item.icon}</span>
-                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  <span className="min-w-0 flex-1 lg:truncate">{item.label}</span>
                   {badge > 0 && (
                     <span className={cx(
                       'inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[10px] font-bold',
@@ -212,14 +213,14 @@ export function AdminPage() {
             })}
           </nav>
 
-          <div className="mt-auto rounded-md border border-line bg-[#fafbfc] p-2.5 text-[11px] leading-relaxed text-ink-3">
+          <div className="mt-auto hidden rounded-md border border-line bg-[#fafbfc] p-2.5 text-[11px] leading-relaxed text-ink-3 lg:block">
             <div className="font-semibold text-ink-2">Nguyên tắc phân tách (D15)</div>
             Tài khoản <code className="font-mono text-ink">ADMIN</code> điều hành toàn bộ hạ tầng, danh mục,
             tài khoản và xử lý ngoại lệ, nhưng không đọc/duyệt kết quả lâm sàng.
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1 overflow-auto p-4 desktop:p-5">
+        <main className="min-w-0 flex-1 overflow-auto p-3 sm:p-4 desktop:p-5">
           <div className="mx-auto max-w-[1360px] space-y-4">
             <div>
               <h1 className="text-[16px] font-bold tracking-tight text-ink">{activeMeta.label}</h1>

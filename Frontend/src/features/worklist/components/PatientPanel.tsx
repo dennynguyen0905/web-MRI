@@ -4,7 +4,7 @@ import { holderBlockReason } from '@/shared/lib/transitionHolder'
 import type { AppUser, Report, WorklistRow } from '@/shared/lib/types'
 import { Button } from '@/shared/ui/controls'
 import {
-  Check, ChevronRight, Clock, Edit, Eye, FileText, Folder, Lock, Printer, Refresh, Stethoscope, Sync, Trash, Upload,
+  Check, ChevronRight, Clock, Edit, Eye, FileText, Folder, Lock, Printer, Refresh, Stethoscope, Sync, Trash, Upload, X,
   User, Warning,
 } from '@/shared/ui/Icon'
 
@@ -116,16 +116,18 @@ export function PatientPanel({
   const returnForRevisionDenied = holderBlockReason('T8', holderCtx)
 
   return (
-    <aside className="flex w-[260px] shrink-0 flex-col overflow-hidden border-l border-line bg-white desktop:w-[300px]">
-      <div className="flex h-[30px] shrink-0 items-center gap-1.5 border-b border-line bg-[#e7eefb] px-2 text-[11.5px] font-semibold text-[#1e3a6b]">
+    <aside className="fixed inset-0 z-40 flex w-full flex-col overflow-hidden bg-white lg:static lg:z-auto lg:w-[260px] lg:shrink-0 lg:border-l lg:border-line desktop:w-[300px]">
+      <div className="flex h-11 shrink-0 items-center gap-1.5 border-b border-line bg-[#e7eefb] px-2 text-[12.5px] font-semibold text-[#1e3a6b] lg:h-[30px] lg:text-[11.5px]">
         <User size={12} />
         <span className="flex-1">Thông tin bệnh nhân</span>
         <button
           onClick={onClose}
           title="Đóng panel, trả lại chiều ngang cho danh sách"
-          className="focus-ring rounded p-0.5 text-[#1e3a6b] transition-colors hover:bg-brand-100"
+          aria-label="Đóng panel thông tin bệnh nhân"
+          className="focus-ring rounded p-2 text-[#1e3a6b] transition-colors hover:bg-brand-100 lg:p-0.5"
         >
-          <ChevronRight size={13} />
+          <ChevronRight size={13} className="max-lg:hidden" />
+          <X size={16} className="lg:hidden" />
         </button>
       </div>
 

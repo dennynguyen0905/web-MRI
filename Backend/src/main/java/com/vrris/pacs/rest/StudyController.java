@@ -1,5 +1,6 @@
 package com.vrris.pacs.rest;
 
+import com.vrris.pacs.dto.request.ImageUploadFile;
 import com.vrris.pacs.dto.request.StudyUpdateRequest;
 import com.vrris.pacs.dto.request.TransitionRequest;
 import com.vrris.pacs.dto.request.WorklistFilterRequest;
@@ -9,11 +10,13 @@ import com.vrris.pacs.dto.response.ExportDocumentResponse;
 import com.vrris.pacs.dto.response.StatusCountsResponse;
 import com.vrris.pacs.dto.response.StatusHistoryEntry;
 import com.vrris.pacs.dto.response.StudyDetailResponse;
+import com.vrris.pacs.dto.response.StudyImageUploadResponse;
 import com.vrris.pacs.dto.response.StudyPageResponse;
 import com.vrris.pacs.dto.response.StudyResponse;
 import com.vrris.pacs.dto.response.TransitionResponse;
 import com.vrris.pacs.dto.response.ViewerLinkResponse;
 import com.vrris.pacs.service.StudyExportService;
+import com.vrris.pacs.service.StudyImageService;
 import com.vrris.pacs.service.StudyService;
 import com.vrris.pacs.service.StudyTransitionService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -35,12 +38,15 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.util.List;
 
 import static com.vrris.pacs.rest.RestSupport.READ_ROLES;
+import static com.vrris.pacs.rest.RestSupport.TECHNICIAN_ROLE;
 import static com.vrris.pacs.rest.RestSupport.TRANSITION_ROLES;
 import static com.vrris.pacs.rest.RestSupport.WRITE_ORDER_ROLES;
 import static com.vrris.pacs.rest.RestSupport.attachment;
@@ -53,12 +59,14 @@ public class StudyController {
     private final StudyService studyService;
     private final StudyTransitionService studyTransitionService;
     private final StudyExportService studyExportService;
+    private final StudyImageService studyImageService;
 
     public StudyController(StudyService studyService, StudyTransitionService studyTransitionService,
-                           StudyExportService studyExportService) {
+                           StudyExportService studyExportService, StudyImageService studyImageService) {
         this.studyService = studyService;
         this.studyTransitionService = studyTransitionService;
         this.studyExportService = studyExportService;
+        this.studyImageService = studyImageService;
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
@@ -157,6 +165,26 @@ public class StudyController {
     @PreAuthorize(WRITE_ORDER_ROLES)
     public StudyResponse updateStudy(@PathVariable Long studyId, @Valid @RequestBody StudyUpdateRequest request) {
         return studyService.update(studyId, request);
+    }
+
+    @PostMapping(path = "/{studyId}/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Tải ảnh DICOM của ca chụp lên PACS (đường phụ)")
+    @ApiResponse(responseCode = "200", description = "PACS đã nhận ảnh; file lệch định danh nằm trong rejected")
+    @ApiResponse(responseCode = "409", description = "Ca đã hủy, hoặc study_instance_uid đã gán cho ca khác")
+    @ApiResponse(responseCode = "413", description = "Vượt giới hạn dung lượng của máy chủ")
+    @ApiResponse(responseCode = "422", description = "Không có file DICOM hợp lệ nào")
+    @ApiResponse(responseCode = "502", description = "Không kết nối được PACS")
+    @PreAuthorize(TECHNICIAN_ROLE)
+    public StudyImageUploadResponse uploadImages(
+            @PathVariable Long studyId,
+            @RequestPart("files") List<MultipartFile> files,
+            @Parameter(description = "UID trình duyệt đọc được từ header file, chỉ để đối chiếu")
+            @RequestParam(name = "expected_study_instance_uid", required = false) String expectedStudyInstanceUid
+    ) {
+        List<ImageUploadFile> uploads = files.stream()
+                .map(f -> new ImageUploadFile(f.getOriginalFilename(), f.getSize(), f::getInputStream))
+                .toList();
+        return studyImageService.upload(studyId, uploads, expectedStudyInstanceUid);
     }
 
     @PostMapping(path = "/{studyId}/transitions", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)

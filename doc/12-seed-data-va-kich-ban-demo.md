@@ -71,7 +71,7 @@ Cột **Nguồn**: trỏ đúng mục đã đặc tả cơ chế (không lặp l
 | TC-13 | Sai thông tin bệnh nhân: xử lý một `identity_conflict` (`KEEP_RIS`/`TAKE_HIS`/`MANUAL_EDIT`) | `05-luong-ngoai-le.md` mục 3; `04-his-ris-reconciliation.md` RC-01, RC-12 | `identity_conflict` cho `patient_id=3` (`BN2608484`, lệch họ tên, V8) hoặc `patient_id=7` (`BN2608587`, lệch giới tính, V8) | Một trong ba lựa chọn cập nhật đúng `resolution`, ghi `audit_log` | — |
 | TC-14 | Mất kết nối HIS khi trả kết quả — **[HOÃN] H-03, chỉ mô tả hành vi mong đợi, không chạy được trong 8 tuần** | `05-luong-ngoai-le.md` mục 4 | Không áp dụng (chưa có Mock HIS thật) | Không có kết quả để kiểm — ghi vào báo cáo đồ án như giới hạn đã biết | H-03 |
 | TC-15 | Ca chưa có `study_instance_uid` → nút "Xem ảnh" ẩn/disable, không mở viewer rỗng | `01-scope.md` IN-23; `07-pacs-dicom.md` mục 6.2 (P-10) | `study.id ∈ {7, 8, 9}` (V7, `SCHEDULED`) | Nút ẩn hoặc disable ([CHƯA CHỐT] P-10 chưa chốt cái nào) | IN-23 |
-| TC-16 | Mỗi trạng thái (kể cả `CANCELLED` đề xuất) xuất hiện ít nhất một lần trong worklist, bộ đếm theo nhóm đúng | README mục 3.1, 3.2; `02-erd.md` mục 9 | `study.id=7,8,9` (`SCHEDULED`), `5` (`UNREAD`), `6` (`UNREAD`), `4` (`READING`), `2` (`READ`), `3` (`APPROVING`), `1` (`APPROVED`), `10` (`CANCELLED`, V8) | Đếm đúng 7 nhóm trạng thái (nếu Frontend đã thêm `CANCELLED` — hiện **chưa** có trong `Frontend/src/lib/types.ts`, ghi nợ kỹ thuật) | IN-07, IN-09, IN-12 |
+| TC-16 | Mỗi trạng thái (kể cả `CANCELLED` đề xuất) xuất hiện ít nhất một lần trong worklist, bộ đếm theo nhóm đúng | README mục 3.1, 3.2; `02-erd.md` mục 9 | `study.id=7,8,9` (`SCHEDULED`), `5` (`UNREAD`), `6` (`UNREAD`), `4` (`READING`), `2` (`READ`), `3` (`APPROVING`), `1` (`APPROVED`), `10` (`CANCELLED`, V8) | Đếm đúng 7 nhóm trạng thái (nếu Frontend đã thêm `CANCELLED` — hiện **chưa** có trong `Frontend/src/shared/lib/types.ts`, ghi nợ kỹ thuật) | IN-07, IN-09, IN-12 |
 | TC-17 | Lọc theo Modality (CT/MR/CR/US) | README mục 3.2; `01-scope.md` IN-12 | 4 máy, 6 dịch vụ (V1) trải đều 4 modality trong seed `study` | Mỗi modality lọc ra đúng số ca tương ứng | IN-12 |
 | TC-18 | Lọc theo khoảng thời gian (Hôm nay/Hôm qua/−3/−7/−30/tùy chọn) | README mục 3.2; `01-scope.md` IN-12 | Mọi `study.scheduled_at` trong seed | [LƯU Ý] **Rủi ro đã biết** (mục 6) — xem cảnh báo dưới | IN-12 |
 | TC-19 | Lọc theo loại bệnh nhân (Nội trú/Ngoại trú) | README mục 3.2; IN-12 | `imaging_order.patient_class` seed có cả `INPATIENT` (đơn 2, 3) và `OUTPATIENT` (còn lại) | Lọc đúng theo từng loại | IN-12 |
@@ -99,6 +99,10 @@ Cột **Nguồn**: trỏ đúng mục đã đặc tả cơ chế (không lặp l
 | `bed_assignment` | 10 bệnh nhân nội trú đang nằm: `201.3`, `202.1`, `202.3`, `204.4`, `301.3`, `302.3`, `101.4`, và 3 giường thêm ngày 2026-12-05 — `204.2` (id 31), `102.2` (id 32), `302.1` (id 33); các giường này được chọn vì không test nào dùng | IN-26 |
 
 [LƯU Ý] **`V14__seed_more_patients.sql` (2026-12-11) thêm 50 bệnh nhân** (id 34–83, `BN2609275`…`BN2610651`) vào bảng `patient`, đủ thông tin, **chỉ** bảng `patient`: chưa có chỉ định/ca chụp nên **chưa hiện ở worklist**, các bảng còn lại không đổi. Tổng `patient` sau V14 là **83**; mọi con số khác ở bảng trên không đổi. Xem mục 3.2.5.
+
+[LƯU Ý] **`V16__seed_exam_history.sql` (2026-12-12) thêm lịch sử khám cũ cho 10 bệnh nhân đang có trên worklist** (xem mục 3.2.6): +21 chỉ định (id 34–54), +23 ca chụp APPROVED (id 37–59), +23 báo cáo, +138 dòng lịch sử trạng thái, +21 snapshot lâm sàng. Sau V16: `imaging_order` **54**, `study` **59**, `report` **42**, `study_status_history` **260**, `clinical_snapshot` **54**. Các con số ở bảng trên (trạng thái sau V13) không đổi; worklist hiện **cả** các ca cũ này ở trạng thái `APPROVED`.
+
+[LƯU Ý] **`V17__seed_worklist_for_new_patients.sql` (2026-12-12) cho 50 bệnh nhân V14 mỗi người một chỉ định + ca chụp** (mục 3.2.7), nên từ đây **cả 83 bệnh nhân đều có mặt ở worklist**. Sau V17: `imaging_order` **104**, `study` **109** (APPROVED 45, SCHEDULED 20, UNREAD 15, READING 9, READ 8, APPROVING 8, CANCELLED 4), `report` **70**, `study_status_history` **427**, `clinical_snapshot` **104**. Câu "chưa hiện ở worklist" ở đoạn V14 ngay trên **không còn đúng** sau V17.
 
 Tổng sau V13 (chưa tính V14): **7 tài khoản**, **33 bệnh nhân RIS** (+2 "bệnh nhân HIS" chỉ tồn tại trong `his-orders.json`, chưa vào RIS), **33 chỉ định**, **36 ca chụp** (7 trạng thái), **3 `identity_conflict`**.
 
@@ -190,6 +194,40 @@ Mục đích: ai thêm bệnh nhân mới vào seed (file `V…__seed_…` mới
 
 ---
 
+#### 3.2.6. Lịch sử khám cũ cho 10 bệnh nhân (V16, 2026-12-12) [NHÁP]
+
+Mục đích: màn **"Lịch sử khám"** (IN-27, `GET /patients/{id}/timeline`) cần bệnh nhân có nhiều lần khám để xem. V13 chỉ cho mỗi bệnh nhân **một** chỉ định, nên `V16` thêm các lần khám **trước** lần hiện tại. Toàn bộ là hư cấu; không đụng dữ liệu V13/V14 (chỉ INSERT).
+
+| Bệnh nhân (id) | Lần hiện tại (V13) | Lần khám cũ thêm (ngày — khoa — dịch vụ) |
+|---|---|---|
+| 1 | 29/10/2026 Cấp cứu, đau đầu cấp, CT sọ não | 04/03/2026 Nội (**do `bslamsang`**) — X-quang ngực; 12/08/2026 Nội **nội trú** 203/203.2 — CT sọ não + X-quang ngực (một lần khám hai ca) |
+| 2 | 30/10/2026 Nội nội trú, ho kéo dài | 20/07/2026 Nội — CT ngực |
+| 3 | 30/10/2026 Nội nội trú, chóng mặt | 22/05/2026 Cấp cứu — X-quang ngực; 10/09/2026 Nội — CT sọ não |
+| 4 | 30/10/2026 Ngoại, đau hạ sườn phải | 05/06/2026 Nội (BS. Trần Quốc Bảo) — siêu âm bụng; 18/09/2026 Ngoại (**do `bslamsang`**) — siêu âm bụng |
+| 5 | 31/10/2026 Ngoại, đau thắt lưng | 17/04/2026 Nội — X-quang ngực; 30/08/2026 Cấp cứu — CT sọ não |
+| 6 | 31/10/2026 Nội, khó thở | 25/02/2026 Nội — X-quang ngực; 08/06/2026 Nội — X-quang ngực |
+| 12 | 13/11/2026 Ngoại nội trú, đau thắt lưng | 19/01/2026 Nội — siêu âm bụng; 05/09/2026 Ngoại — X-quang cột sống thắt lưng |
+| 15 | 18/11/2026 Nội nội trú, viêm phổi | 11/04/2026 Nội — X-quang ngực + siêu âm bụng; 02/10/2026 Nội — X-quang ngực |
+| 19 | 26/11/2026 Ngoại nội trú, sau mổ | 02/03/2026 Nội — siêu âm bụng; 06/11/2026 Ngoại nội trú 302/302.2 — CT ngực; 14/11/2026 Ngoại nội trú — X-quang ngực (kèm mục **phẫu thuật** ngày 10/11/2026) |
+| 21 | 30/11/2026 Cấp cứu nội trú, nghi đột quỵ | 09/02/2026 Nội — MRI sọ não; 30/06/2026 Cấp cứu — X-quang ngực; 22/09/2026 Nội — CT sọ não |
+
+- **Mỗi lần khám cũ** có đủ: chỉ định (`source = MANUAL`, không có phía HIS nên `his-orders.json` **không đổi**), ca chụp `APPROVED` (6 dòng `study_status_history` đúng nhịp ca 1 của V13), báo cáo phiên bản 1 `APPROVED`, và snapshot lâm sàng (bệnh sử, tiền sử, sinh hiệu, xét nghiệm, đơn thuốc; có mục phẫu thuật ở BN 19). Nội dung **khác** lần hiện tại (khác dịch vụ / khoa / chẩn đoán) và nối mạch với nhau (ví dụ BN 1: bóng tim to ở phim 3/2026, ổ khuyết hạch nền ở CT 8/2026; BN 19: khối phổi 11/2026, rồi hậu phẫu).
+- **Demo D34** (`06-rbac-matrix.md` mục 5): đăng nhập `bslamsang` xem BN 1 hoặc BN 4 thì **thấy lâm sàng** ở lần khám do `BS. Lâm Sàng (demo)` chỉ định, còn các lần của bác sĩ khác chỉ thấy ca chụp + báo cáo, phần lâm sàng hiện "không có quyền xem" (`clinical_restricted`). Các tài khoản khác thấy tất cả.
+- `study_instance_uid` là UID **giả** (`…498.10000100` trở đi), không có ảnh trong Orthanc: bấm "Xem ảnh" ở các ca cũ sẽ không mở được ảnh. Lần khám nội trú cũ chỉ ghi chữ `room`/`bed` trên chỉ định, **không** tạo `bed_assignment`, không đổi cờ giường/buồng.
+- **Nguồn sự thật:** `database/tools/gen_seed_history.py` (một bộ dữ liệu → `V16` và khối TypeScript chép sang `Frontend/src/shared/api/mock/seed.ts`). `python database/tools/gen_seed_history.py --check` báo lệch nếu `V16` không còn khớp script. Sửa `V16` đã áp lên DB người khác làm Flyway báo lệch checksum — muốn đổi dữ liệu thì thêm `V17`.
+- Test backend bỏ qua V16 (`SEED_VERSIONS` có `16`).
+
+#### 3.2.7. Chỉ định + ca chụp cho 50 bệnh nhân V14 (V17, 2026-12-12) [NHÁP]
+
+Mục đích: 50 bệnh nhân của V14 chỉ có hồ sơ nên không hiện ở worklist. `V17` cho **mỗi người một chỉ định + một ca chụp** để họ có mặt ở worklist và dùng được cho demo. Chỉ INSERT, không sửa V13/V14/V16.
+
+- **Thời điểm:** chỉ định = 15–60 phút sau `created_at` của bệnh nhân (V14: 06–10/12/2026); ca chụp lên lịch +30 phút. Tất cả **ngoại trú** (không tạo `bed_assignment`, không đổi cờ giường/buồng); `source = MANUAL`, không có phía HIS nên `his-orders.json` **không đổi**.
+- **Trạng thái ca (đủ 7 giá trị):** `APPROVED` 12, `SCHEDULED` 12, `UNREAD` 8, `READING` 6, `READ` 5, `APPROVING` 5, `CANCELLED` 2; gán ngẫu nhiên có seed cố định (`RANDOM_SEED = 20261212`). Lịch sử trạng thái đủ chuỗi tới trạng thái hiện tại; ca hủy có lý do. Báo cáo: `DRAFT` (chỉ kỹ thuật + mô tả) cho `READING`, `FINAL` cho `READ`/`APPROVING`, `APPROVED` cho `APPROVED`; `SCHEDULED`, `UNREAD`, `CANCELLED` chưa có báo cáo.
+- **Kịch bản lâm sàng** (mẫu chung, chọn theo tuổi: <18 chỉ chấn thương đầu hoặc ho; ≥60 ưu tiên chóng mặt/khó thở/đau lưng…): đau đầu → CT sọ não; chấn thương sọ não nhẹ → CT sọ não; chóng mặt → MRI sọ não; ho → X-quang ngực; khó thở → CT ngực; đau thắt lưng → X-quang cột sống; đau hạ sườn phải → siêu âm bụng; tầm soát gan mật → siêu âm bụng; khám sức khỏe → X-quang ngực. Mỗi kịch bản có 2 biến thể kết quả (bình thường / bất thường). Khoảng 15% chỉ định ở khoa Nội/Ngoại gán cho `BS. Lâm Sàng (demo)` (để `bslamsang` thấy thêm ca của mình).
+- `study_instance_uid` là UID **giả** (`…498.10000300` trở đi) — chỉ ca đã có ảnh (không phải `SCHEDULED`/`CANCELLED`) mới có UID; không có ảnh trong Orthanc nên "Xem ảnh" không mở được ảnh.
+- **Nguồn sự thật:** `database/tools/gen_seed_worklist.py` (đọc `V14` để lấy tuổi/giới/`created_at`, dùng chung hằng số với `gen_seed_history.py`); `--check` báo lệch; muốn đổi dữ liệu thì thêm `V18`, không sửa `V17` đã áp.
+- Hệ quả: các bệnh nhân này **chưa có lịch sử khám cũ** (chỉ lần khám hiện tại) — màn "Lịch sử khám" của họ chỉ có một thẻ. Test backend bỏ qua V17 (`SEED_VERSIONS` có `17`).
+
 ## 3.3. Ảnh DICOM — đang chờ, chưa chọn bộ cụ thể
 
 Nhóm có bộ ảnh riêng nhưng **chưa tải về được** tại thời điểm viết tài liệu này — không đoán, không chọn bộ thay. Dưới đây là tiêu chí để nhóm tự chọn, và việc phải làm **sau khi** có ảnh.
@@ -277,13 +315,13 @@ Viết lại từ đầu theo đúng yêu cầu (không chép `01-scope.md` mụ
 
 - Cụm k8s đã `kubectl apply -k deploy/k8s` **trước** buổi demo ít nhất 10 phút (để image Orthanc/OHIF kéo xong nếu lần đầu chạy trên máy đó).
 - Bộ ảnh DICOM mẫu đã tải, đã sửa tag (mục 3.3), đã kiểm thử `storescu`/`echoscu` một lần **ngoài buổi demo** — README mục 7.4 đã ghi rủi ro "ảnh DICOM mẫu không tương thích Orthanc/OHIF", cách giảm là thử trước tuần 4–5, không phải chờ tới lúc demo.
-- Máy demo đã đóng các tiến trình chiếm cổng `8080`/`4242`/`8042`/`8043`/`3307` (`doc/14-devops-trien-khai.md` mục 8.4).
+- Máy demo đã đóng các tiến trình chiếm cổng `8080`/`4242`/`8042`/`8043`/`3308` (`doc/14-devops-trien-khai.md` mục 8.4).
 
 ### 4.3. Cách reset để demo lại từ đầu
 
 ```bash
 kubectl delete -k deploy/k8s     # xóa toàn bộ, kể cả PVC (mất ca vừa tạo ở bước 2 — chủ ý)
-kubectl apply -k deploy/k8s      # dựng lại từ seed V1-V8 sạch
+kubectl apply -k deploy/k8s      # dựng lại từ migration V1-V17 sạch
 ```
 
 Ca tạo ở bước 2 **không phải seed** (nhập tay) nên sau khi reset, bước 2 lại tạo đúng một ca mới — demo lặp lại được nhiều lần không cần sửa gì thêm.

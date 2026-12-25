@@ -45,6 +45,23 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  // Phục vụ bản build (dist) cho https://mri.dtree.dev qua Cloudflare Tunnel.
+  preview: {
+    port: 5373,
+    strictPort: true,
+    host: '127.0.0.1',
+    allowedHosts: ['mri.dtree.dev', 'localhost', '127.0.0.1'],
+    proxy: {
+      '/api': {
+        target: process.env.VITE_DEV_API_TARGET ?? 'http://localhost:8091',
+        changeOrigin: true,
+        // Cùng origin qua tunnel nên bỏ Origin để backend không áp CORS (403).
+        configure: (proxy) => {
+          proxy.on('proxyReq', (proxyReq) => proxyReq.removeHeader('origin'))
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     strictPort: true,

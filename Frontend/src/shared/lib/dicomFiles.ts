@@ -58,6 +58,29 @@ export const MAX_FILE_BYTES = 1024 * 1024 * 1024
 /** Tổng dung lượng một lần tải lên — giữ nhỏ hơn giới hạn body của nginx/backend. */
 export const MAX_TOTAL_BYTES = 2 * 1024 * 1024 * 1024
 
+/**
+ * Số file tối đa một lần chọn. Một ca MRI thường chỉ vài trăm đến vài nghìn lát cắt; chọn cả thư mục
+ * mã nguồn hay ổ đĩa (hàng chục nghìn file) gần như chắc chắn là chọn nhầm — chặn sớm kèm lời nhắc
+ * thay vì để trình duyệt đứng hình khi dựng danh sách.
+ */
+export const MAX_FILES_PER_PICK = 5000
+
+/** Thư mục không bao giờ chứa ảnh của ca chụp — bỏ qua khi người dùng chọn cả thư mục cha. */
+const IGNORED_DIRECTORIES = new Set([
+  'node_modules', '.git', '.svn', '.hg', '.idea', '.vscode', '__pycache__', 'dist', 'build',
+])
+
+/**
+ * `true` nếu file nằm trong một thư mục công cụ/mã nguồn (ví dụ `node_modules`). Chỉ có nghĩa khi file
+ * đến từ ô "Chọn cả thư mục" (`webkitRelativePath` khác rỗng); file chọn lẻ luôn trả `false`.
+ */
+export function isIgnoredPath(file: File): boolean {
+  const relative = (file as File & { webkitRelativePath?: string }).webkitRelativePath ?? ''
+  if (!relative) return false
+  // Bỏ phần tử cuối (tên file) — chỉ xét các thư mục chứa nó.
+  return relative.split('/').slice(0, -1).some(segment => IGNORED_DIRECTORIES.has(segment))
+}
+
 export type FileKind = 'DICOM' | 'NIFTI' | 'ARCHIVE' | 'UNKNOWN'
 
 const lower = (name: string) => name.toLowerCase()

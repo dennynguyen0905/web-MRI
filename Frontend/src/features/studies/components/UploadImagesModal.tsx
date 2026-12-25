@@ -5,7 +5,8 @@ import {
   EMPTY_HEADER, MAGIC_BYTES, hasDicmMagic, readDicomHeader, readFileHead, type DicomHeader,
 } from '@/shared/lib/dicom'
 import {
-  IMAGE_UPLOAD_ACCEPT, MAX_TOTAL_BYTES, formatBytes, isArchive, isNifti, rejectReason,
+  IMAGE_UPLOAD_ACCEPT, MAX_FILES_PER_PICK, MAX_TOTAL_BYTES, formatBytes, isArchive, isIgnoredPath,
+  isNifti, rejectReason,
 } from '@/shared/lib/dicomFiles'
 import { NiftiError, readNiftiVolume, type NiftiHeader } from '@/shared/lib/nifti'
 import { convertNiftiToDicom, type ConversionResult } from '@/shared/lib/niftiToDicom'
@@ -54,6 +55,45 @@ interface Entry {
 
 const keyOf = (file: File) => `${file.name}#${file.size}#${file.lastModified}`
 
+/** Số file đọc header song song, và cũng là số file gộp thành một lần cập nhật state. */
+const HEADER_BATCH = 64
+
+/** Bảng chỉ vẽ ngần này dòng đầu; vẽ hàng nghìn `<tr>` là thứ làm trình duyệt đứng hình. */
+const VISIBLE_ROWS = 200
+
+const yieldToBrowser = () => new Promise<void>(resolve => setTimeout(resolve, 0))
+
+const makeEntry = (file: File): Entry => {
+  const reason = rejectReason(file)
+  return {
+    key: keyOf(file),
+    file,
+    state: reason ? 'REJECTED' : 'READING',
+    header: { ...EMPTY_HEADER },
+    reason,
+    archive: isArchive(file.name),
+    nifti: null,
+    converted: null,
+    convertProgress: 0,
+  }
+}
+
+/** Áp nhiều thay đổi theo `key` trong **một** lần duyệt danh sách (một lần `setEntries`). */
+const applyPatches = (current: Entry[], patches: Map<string, Partial<Entry>>): Entry[] =>
+  current.map(e => {
+    const patch = patches.get(e.key)
+    return patch ? { ...e, ...patch } : e
+  })
+
+/** Đọc magic + header một file không có phần mở rộng NIfTI/zip; không ném lỗi. */
+async function inspectDicomFile(file: File): Promise<Partial<Entry>> {
+  const head = await readFileHead(file, MAGIC_BYTES).catch(() => null)
+  if (!head || !hasDicmMagic(head)) {
+    return { state: 'REJECTED', reason: 'Không phải file DICOM — thiếu dấu hiệu "DICM" ở đầu file' }
+  }
+  return { state: 'READY', header: await readDicomHeader(file) }
+}
+
 /** File thật sự được gửi lên PACS từ một dòng: DICOM gốc, hoặc bộ DICOM đã chuyển từ NIfTI. */
 const filesOf = (entry: Entry): File[] =>
   (entry.state === 'CONVERTED' && entry.converted ? entry.converted.files : [entry.file])
@@ -80,12 +120,13 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
 }) {
   const toast = useToast()
   const [entries, setEntries] = useState<Entry[]>([])
-  // Bản sao danh sách hiện tại để `addFiles` (useCallback deps rỗng) biết file nào đã có mà không phải
-  // dựa vào hàm cập nhật của setEntries — hàm đó có thể chạy trễ khi React còn cập nhật khác đang chờ.
+  /**
+   * Bản sao danh sách để `addFiles` tính "file mới" **đồng bộ**. Không được tính trong hàm cập nhật
+   * của `setEntries`: React có thể hoãn chạy hàm đó, khi ấy danh sách file cần đọc header rỗng và mọi
+   * dòng kẹt ở "Đang đọc header…" mãi mãi.
+   */
   const entriesRef = useRef<Entry[]>([])
-  useEffect(() => {
-    entriesRef.current = entries
-  }, [entries])
+  useEffect(() => { entriesRef.current = entries }, [entries])
   const [dragOver, setDragOver] = useState(false)
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -198,55 +239,67 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
     }
   }, [])
 
-  const addFiles = useCallback(async (incoming: File[]) => {
-    if (incoming.length === 0) return
-    setError(null)
+  const addFiles = useCallback(async (picked: File[]) => {
+    if (picked.length === 0) return
     setResult(null)
 
-    // Bỏ file đã có trong danh sách (kéo–thả hai lần, hoặc thư mục lồng nhau).
-    // Tính danh sách mới NGOÀI hàm cập nhật của setEntries: khi React còn cập nhật khác đang chờ
-    // (ví dụ setDragOver(false) ngay trước khi thả file), hàm cập nhật chạy trễ, `fresh` còn rỗng lúc
-    // vòng đọc header bên dưới chạy và file kẹt mãi ở "Đang đọc header…".
+    // Bỏ file trong `node_modules`, `.git`… khi người dùng lỡ chọn cả thư mục cha của dự án.
+    const incoming = picked.filter(file => !isIgnoredPath(file))
+    if (incoming.length > MAX_FILES_PER_PICK) {
+      setError(
+        `Đã chọn ${incoming.length.toLocaleString('vi-VN')} file — vượt giới hạn `
+        + `${MAX_FILES_PER_PICK.toLocaleString('vi-VN')} file một lần. Hãy chọn đúng thư mục chứa ảnh của ca này.`,
+      )
+      return
+    }
+    setError(null)
+    if (incoming.length === 0) return
+
+    // Bỏ file đã có trong danh sách (kéo–thả hai lần, hoặc thư mục lồng nhau). Tính **đồng bộ** từ
+    // `entriesRef`, không đặt trong hàm cập nhật của `setEntries` (xem chú thích ở `entriesRef`).
     const seen = new Set(entriesRef.current.map(e => e.key))
-    const fresh: File[] = []
     const added: Entry[] = []
     for (const file of incoming) {
       const key = keyOf(file)
       if (seen.has(key)) continue
       seen.add(key)
-      fresh.push(file)
-      const reason = rejectReason(file)
-      added.push({
-        key,
-        file,
-        state: reason ? 'REJECTED' : 'READING',
-        header: { ...EMPTY_HEADER },
-        reason,
-        archive: isArchive(file.name),
-        nifti: null,
-        converted: null,
-        convertProgress: 0,
-      })
+      added.push(makeEntry(file))
     }
-    if (added.length > 0) {
-      // Ghi ngay vào bản sao để lần addFiles kế tiếp (trước khi render lại) không thêm trùng.
-      entriesRef.current = [...entriesRef.current, ...added]
-      setEntries(current => {
-        const have = new Set(current.map(e => e.key))
-        const extra = added.filter(e => !have.has(e.key))
-        return extra.length === 0 ? current : [...current, ...extra]
-      })
+    if (added.length === 0) return
+    entriesRef.current = [...entriesRef.current, ...added]
+    setEntries(current => {
+      // Chặn trùng `key` nếu hai lần chọn chồng lên nhau trước khi React kịp vẽ.
+      const have = new Set(current.map(e => e.key))
+      const extra = added.filter(e => !have.has(e.key))
+      return extra.length === 0 ? current : [...current, ...extra]
+    })
+
+    const pending = added.filter(e => e.state === 'READING').map(e => e.file)
+    const archives = pending.filter(file => isArchive(file.name))
+    const niftiFiles = pending.filter(file => isNifti(file.name))
+    const plain = pending.filter(file => !isArchive(file.name) && !isNifti(file.name))
+
+    if (archives.length > 0) {
+      const patches = new Map<string, Partial<Entry>>(archives.map(f => [keyOf(f), { state: 'READY' }]))
+      setEntries(current => applyPatches(current, patches))
     }
 
-    // Đọc header từng file (chỉ ~256 KB đầu file, không đọc pixel data).
-    for (const file of fresh) {
+    /*
+     * Đọc header (chỉ ~256 KB đầu file, không đọc pixel data) **theo lô**: mỗi lô `HEADER_BATCH` file
+     * đọc song song rồi cập nhật state đúng một lần. Cập nhật từng file một (như bản cũ) tốn
+     * O(N²) — mỗi lần là một lượt duyệt N dòng cộng một lần vẽ lại cả bảng — nên với vài nghìn file
+     * trang đứng hình ("Page Unresponsive").
+     */
+    for (let i = 0; i < plain.length; i += HEADER_BATCH) {
+      const chunk = plain.slice(i, i + HEADER_BATCH)
+      const results = await Promise.all(chunk.map(inspectDicomFile))
+      const patches = new Map<string, Partial<Entry>>(chunk.map((f, j) => [keyOf(f), results[j]]))
+      setEntries(current => applyPatches(current, patches))
+      await yieldToBrowser()
+    }
+
+    for (const file of niftiFiles) {
       const key = keyOf(file)
-      if (rejectReason(file)) continue
-
-      if (isArchive(file.name)) {
-        setEntries(current => current.map(e => (e.key === key ? { ...e, state: 'READY' } : e)))
-        continue
-      }
 
       /*
        * NIfTI: đọc header trước (nhanh, chỉ 348 byte đầu) rồi tự chuyển sang DICOM ngay — người
@@ -254,47 +307,29 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
        * chặn bằng hộp thoại (một thể tích BraTS ra hơn 150 file, việc chuyển đổi chạy qua
        * `convertEntry` ở trên).
        */
-      if (isNifti(file.name)) {
-        try {
-          // `.nii.gz` phải giải nén mới đọc được header, nên dùng luôn hàm đọc cả thể tích;
-          // với `.nii` thì chỉ tốn một lần đọc file.
-          const volume = await readNiftiVolume(file)
-          setEntries(current => current.map(e => (e.key === key
-            ? { ...e, nifti: volume.header }
-            : e)))
-          if (row) void convertEntry(key, file, row)
-        } catch (err) {
-          const message = err instanceof NiftiError
-            ? err.message
-            : 'Không đọc được file NIfTI này.'
-          console.error(`[nifti] đọc header thất bại: ${file.name}`, err)
-          void reportClientError({
-            source: 'nifti-read-header',
-            message: `Đọc header thất bại: ${file.name}`,
-            detail: err instanceof Error ? `${err.name}: ${err.message}` : String(err),
-            studyId: row?.study.id,
-          })
-          setEntries(current => current.map(e => (e.key === key
-            ? { ...e, state: 'REJECTED', reason: message }
-            : e)))
-        }
-        continue
-      }
-
-      const head = await readFileHead(file, MAGIC_BYTES).catch(() => null)
-      if (!head || !hasDicmMagic(head)) {
+      try {
+        // `.nii.gz` phải giải nén mới đọc được header, nên dùng luôn hàm đọc cả thể tích;
+        // với `.nii` thì chỉ tốn một lần đọc file.
+        const volume = await readNiftiVolume(file)
         setEntries(current => current.map(e => (e.key === key
-          ? {
-            ...e,
-            state: 'REJECTED',
-            reason: 'Không phải file DICOM — thiếu dấu hiệu "DICM" ở đầu file',
-          }
+          ? { ...e, nifti: volume.header }
           : e)))
-        continue
+        if (row) void convertEntry(key, file, row)
+      } catch (err) {
+        const message = err instanceof NiftiError
+          ? err.message
+          : 'Không đọc được file NIfTI này.'
+        console.error(`[nifti] đọc header thất bại: ${file.name}`, err)
+        void reportClientError({
+          source: 'nifti-read-header',
+          message: `Đọc header thất bại: ${file.name}`,
+          detail: err instanceof Error ? `${err.name}: ${err.message}` : String(err),
+          studyId: row?.study.id,
+        })
+        setEntries(current => current.map(e => (e.key === key
+          ? { ...e, state: 'REJECTED', reason: message }
+          : e)))
       }
-
-      const header = await readDicomHeader(file)
-      setEntries(current => current.map(e => (e.key === key ? { ...e, state: 'READY', header } : e)))
     }
   }, [row, convertEntry])
 
@@ -402,15 +437,22 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
       })
       setResult(uploaded)
       onUploaded()
+      if (uploaded.instancesReceived === 0) {
+        // Mọi file đều lệch định danh với ca (đã vào PACS nhưng không gắn vào ca, backend ghi lệch dữ liệu).
+        toast.warning('Chưa có ảnh nào được gắn vào ca này', [
+          `${uploaded.rejected.length} file không được gắn vào ca — xem chi tiết trong hộp thoại.`,
+        ])
+        return
+      }
       const lines = [
         `${uploaded.instancesReceived} ảnh · ${uploaded.seriesReceived} chuỗi`,
         uploaded.studyInstanceUid ? `StudyInstanceUID: ${uploaded.studyInstanceUid}` : '',
         'Bấm "Đánh dấu đã có ảnh" để chuyển ca sang trạng thái Chưa đọc.',
       ].filter(Boolean)
       if (uploaded.rejected.length > 0) {
-        toast.warning('PACS nhận ảnh nhưng từ chối một số file', [
+        toast.warning('Đã gắn ảnh vào ca, một số file không được gắn', [
           ...lines,
-          `${uploaded.rejected.length} file bị từ chối`,
+          `${uploaded.rejected.length} file không được gắn`,
         ])
       } else {
         toast.success('Đã tải ảnh lên PACS', lines)
@@ -443,6 +485,7 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
               {ready.length === 0
                 ? 'Chưa chọn file nào'
                 : `${uploadFiles.length} ảnh DICOM sẽ gửi · ${formatBytes(totalBytes)}`}
+              {parsing && ` · đang đọc header ${entries.filter(e => e.state === 'READING').length} file…`}
               {converting && ' · đang chuyển NIfTI sang DICOM…'}
               {rejectedEntries.length > 0 && ` · ${rejectedEntries.length} file bị loại`}
             </span>
@@ -484,7 +527,7 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
           </div>
         )}
 
-        <div className="mb-3 grid grid-cols-2 gap-x-4 gap-y-1 rounded-md border border-line bg-[#fafbfc] px-2.5 py-2 text-[11.5px]">
+        <div className="mb-3 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2 rounded-md border border-line bg-[#fafbfc] px-2.5 py-2 text-[11.5px]">
           <Line label="Bệnh nhân" value={`${row.patient.patientCode} — ${row.patient.fullName}`} />
           <Line label="Mã hồ sơ" value={row.study.accessionNumber} />
           <Line label="Chỉ định" value={row.service.name} />
@@ -611,7 +654,7 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
                   </tr>
                 </thead>
                 <tbody>
-                  {entries.map(e => (
+                  {entries.slice(0, VISIBLE_ROWS).map(e => (
                     <tr key={e.key} className={e.state === 'REJECTED' ? 'bg-[#fdf2f2]' : 'bg-white'}>
                       <td className="border-b border-line-soft px-2.5 py-1.5 text-ink-2">
                         <span className="block max-w-[240px] truncate" title={e.file.name}>{e.file.name}</span>
@@ -689,6 +732,14 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
                       </td>
                     </tr>
                   ))}
+                  {entries.length > VISIBLE_ROWS && (
+                    <tr>
+                      <td colSpan={6} className="bg-[#fafbfc] px-2.5 py-1.5 text-center text-[11px] text-ink-4">
+                        Đang hiện {VISIBLE_ROWS} file đầu — còn {entries.length - VISIBLE_ROWS} file nữa
+                        không hiện ở bảng nhưng vẫn được kiểm tra và tính vào tổng.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -696,23 +747,39 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
         )}
 
         {result && (
-          <div className="mt-3 rounded-md border border-[#c7e9da] bg-[#e6f5ef] px-2.5 py-2 text-[11.5px] text-[#057a55]">
+          <div
+            className={cx(
+              'mt-3 rounded-md border px-2.5 py-2 text-[11.5px]',
+              result.instancesReceived > 0
+                ? 'border-[#c7e9da] bg-[#e6f5ef] text-[#057a55]'
+                : 'border-[#fde3b4] bg-[#fffbeb] text-[#92400e]',
+            )}
+          >
             <div className="mb-1 flex items-center gap-1.5 font-semibold">
-              <Check size={13} /> PACS đã nhận ảnh
+              {result.instancesReceived > 0
+                ? <><Check size={13} /> PACS đã nhận ảnh</>
+                : <><Warning size={13} /> Chưa có ảnh nào được gắn vào ca này</>}
             </div>
-            <ul className="space-y-0.5">
-              <li>{result.instancesReceived} ảnh · {result.seriesReceived} chuỗi</li>
-              {result.studyInstanceUid && (
-                <li className="break-all">StudyInstanceUID: <code>{result.studyInstanceUid}</code></li>
-              )}
-              <li>
-                Ca chụp vẫn ở trạng thái hiện tại — bấm <b>"Đánh dấu đã có ảnh"</b> ở panel bên phải
-                để chuyển sang <b>Chưa đọc</b> (bước T2).
-              </li>
-            </ul>
+            {result.instancesReceived > 0 && (
+              <ul className="space-y-0.5">
+                <li>{result.instancesReceived} ảnh · {result.seriesReceived} chuỗi</li>
+                {result.studyInstanceUid && (
+                  <li className="break-all">StudyInstanceUID: <code>{result.studyInstanceUid}</code></li>
+                )}
+                <li>
+                  Ca chụp vẫn ở trạng thái hiện tại — bấm <b>"Đánh dấu đã có ảnh"</b> ở panel bên phải
+                  để chuyển sang <b>Chưa đọc</b> (bước T2).
+                </li>
+              </ul>
+            )}
             {result.rejected.length > 0 && (
-              <div className="mt-1.5 border-t border-[#c7e9da] pt-1.5 text-[#92400e]">
-                <div className="font-semibold">PACS từ chối {result.rejected.length} file:</div>
+              <div
+                className={cx(
+                  'text-[#92400e]',
+                  result.instancesReceived > 0 && 'mt-1.5 border-t border-[#c7e9da] pt-1.5',
+                )}
+              >
+                <div className="font-semibold">{result.rejected.length} file không được gắn vào ca:</div>
                 <ul className="list-disc pl-4">
                   {result.rejected.map(r => <li key={r.filename}>{r.filename} — {r.reason}</li>)}
                 </ul>
@@ -773,8 +840,7 @@ export function messageForUpload(err: ApiError): string {
       return 'Không kết nối được PACS. Thử lại sau hoặc báo kỹ thuật viên hệ thống.'
     case 'HTTP_404':
     case 'HTTP_405':
-      return 'Máy chủ chưa cài endpoint POST /studies/{id}/images — chức năng tải ảnh lên chờ backend '
-        + '(chạy ở chế độ mock để thử giao diện).'
+      return 'Máy chủ không có endpoint POST /studies/{id}/images — backend có thể đang chạy bản cũ, hãy dựng lại backend.'
     case 'HTTP_413':
       return 'File vượt giới hạn dung lượng của máy chủ — tải theo từng chuỗi nhỏ hơn.'
     default:

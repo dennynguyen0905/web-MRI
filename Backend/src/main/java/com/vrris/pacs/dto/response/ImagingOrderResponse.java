@@ -4,6 +4,7 @@ import com.vrris.pacs.enums.OrderSource;
 import com.vrris.pacs.enums.PatientClass;
 import com.vrris.pacs.enums.SyncStatus;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -11,6 +12,9 @@ import java.util.List;
  * Một chỉ định chụp.
  *
  * Danh sách ca chụp do service ghép vào sau, không do mapper sinh: logic nghiệp vụ nằm ở service.
+ *
+ * orderedAt không kèm múi giờ (theo múi giờ của máy chủ); orderedAtUtc là cùng thời điểm đó ở dạng tuyệt đối, để
+ * phiếu in của trình duyệt đổi đúng sang giờ Việt Nam.
  */
 public record ImagingOrderResponse(
         Long id,
@@ -27,6 +31,7 @@ public record ImagingOrderResponse(
         String bed,
         String clinicalDiagnosis,
         LocalDateTime orderedAt,
+        Instant orderedAtUtc,
         List<StudyResponse> studies,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
