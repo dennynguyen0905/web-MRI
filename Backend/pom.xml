@@ -38,7 +38,7 @@
         <spotless.version>2.43.0</spotless.version>
         <checkstyle.plugin.version>3.5.0</checkstyle.plugin.version>
         <checkstyle.version>10.18.1</checkstyle.version>
-        <jacoco.version>0.8.12</jacoco.version>
+        <jacoco.version>0.8.16</jacoco.version>
         <sonar.plugin.version>4.0.0.4121</sonar.plugin.version>
         <!-- Duong dan bao cao JaCoCo cho SonarQube doc. Khong co dong nay thi Sonar bao do phu 0%
              du JaCoCo da chay. -->
