@@ -26,6 +26,10 @@ import javax.crypto.SecretKey;
 @Component
 public class JwtService {
 
+    static final String CLAIM_STUDIES = "studies";
+    private static final String CLAIM_TOKEN_USE = "token_use";
+    private static final String TOKEN_USE_VIEWER = "viewer";
+
     private final SecretKey key;
     private final long expirationMinutes;
 
@@ -54,7 +58,36 @@ public class JwtService {
         return generateToken(null, username, roles);
     }
 
+    /**
+     * Token chỉ dùng để xem ảnh, đặt trong cookie HttpOnly (xem {@link ViewerAccessCookie}).
+     *
+     * Mang claim riêng để hai loại token không thay được cho nhau: token xem ảnh không gọi được API, và
+     * token API không mở được cổng ảnh.
+     */
+    String generateViewerToken(String username, List<String> roles, List<String> studyInstanceUids, Date expiration) {
+        return Jwts.builder()
+                .setSubject(username)
+                .claim(CLAIM_TOKEN_USE, TOKEN_USE_VIEWER)
+                .claim("username", username)
+                .claim("roles", roles)
+                .claim(CLAIM_STUDIES, studyInstanceUids)
+                .setIssuedAt(new Date())
+                .setExpiration(expiration)
+                .signWith(key, SignatureAlgorithm.HS256)
+                .compact();
+    }
+
+    /** Đọc token API (header Authorization). Token xem ảnh bị từ chối ở đây. */
     public Optional<Claims> parse(String token) {
+        return parseSigned(token).filter(claims -> claims.get(CLAIM_TOKEN_USE) == null);
+    }
+
+    /** Đọc token xem ảnh (cookie). Token API bị từ chối ở đây. */
+    Optional<Claims> parseViewerToken(String token) {
+        return parseSigned(token).filter(claims -> TOKEN_USE_VIEWER.equals(claims.get(CLAIM_TOKEN_USE)));
+    }
+
+    private Optional<Claims> parseSigned(String token) {
         try {
             Jws<Claims> jws = Jwts.parserBuilder()
                     .setSigningKey(key)

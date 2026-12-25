@@ -37,7 +37,8 @@ export async function openStudyViewer(studyId: number, notify: Pick<ToastApi, 'e
     const data = await fetchViewerLink(studyId)
     if (data.viewer_url) {
       const opened = window.open(data.viewer_url, '_blank')
-      registerOhifWindow(opened)
+      // Link có thể là đường dẫn cùng địa chỉ với RIS (`/api/xem-anh/viewer/…`) hoặc địa chỉ đầy đủ.
+      registerOhifWindow(opened, new URL(data.viewer_url, window.location.href).origin)
       // Trình duyệt chặn cửa sổ mới (popup blocker) thì `window.open` trả null: nói rõ thay vì im lặng.
       if (!opened) notify.warning('Trình duyệt chặn cửa sổ xem ảnh', ['Cho phép cửa sổ bật lên cho trang này rồi bấm "Xem ảnh" lại.'])
     } else {

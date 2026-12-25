@@ -434,6 +434,7 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
         expectedStudyInstanceUid: uidFromFiles,
         onProgress: setProgress,
         signal: controller.signal,
+        onPartial: onUploaded,
       })
       setResult(uploaded)
       onUploaded()

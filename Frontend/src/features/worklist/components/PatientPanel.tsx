@@ -1,3 +1,4 @@
+import { isNeuroViewBlockedByHttps } from '@/features/studies/api/neuroviewApi'
 import { type Permission, can, deniedReason } from '@/shared/lib/auth'
 import { dash, formatAge, formatDateTime, formatDob, genderLabel } from '@/shared/lib/format'
 import { holderBlockReason } from '@/shared/lib/transitionHolder'
@@ -88,6 +89,11 @@ export function PatientPanel({
    * Ca đã hủy thì PACS không nhận thêm ảnh; ca đã duyệt xong thì bổ sung ảnh phải mở lại ca (T9).
    */
   const canUpload = can(user, 'study.markReceived')
+  /*
+   * "Nạp ảnh chụp" duyệt thư mục trên chính máy chạy NeuroView, không phải máy người dùng. Mở RIS từ xa thì
+   * trình duyệt không gọi tới đó được, nên chỉ còn "Tải ảnh lên" (chọn file từ máy người dùng).
+   */
+  const canIngestLocal = !isNeuroViewBlockedByHttps()
   const uploadDenied = !canUpload
     ? deniedReason('study.markReceived')
     : status === 'CANCELLED'
@@ -160,13 +166,15 @@ export function PatientPanel({
           <>
             {can(user, 'study.markReceived') && (
               <>
-                <Button
-                  variant="primary"
-                  icon={<Folder size={12} />}
-                  onClick={onIngestImage}
-                >
-                  Nạp ảnh chụp
-                </Button>
+                {canIngestLocal && (
+                  <Button
+                    variant="primary"
+                    icon={<Folder size={12} />}
+                    onClick={onIngestImage}
+                  >
+                    Nạp ảnh chụp
+                  </Button>
+                )}
                 <Button
                   variant={hasImage ? 'primary' : 'outline'}
                   icon={<Check size={12} />}
@@ -201,7 +209,7 @@ export function PatientPanel({
             >
               Xem ảnh chụp
             </Button>
-            {status === 'UNREAD' && can(user, 'study.markReceived') && (
+            {status === 'UNREAD' && can(user, 'study.markReceived') && canIngestLocal && (
               <Button
                 variant="outline"
                 icon={<Folder size={12} />}

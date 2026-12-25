@@ -1,5 +1,9 @@
 server:
   port: 8081
+  tomcat:
+    # Mac dinh cua Tomcat la 50 phan/request: mot chuoi MRI hon 50 lat bi tu choi ngay. Frontend gui toi da
+    # 200 file moi dot (imageUploadApi.ts), de du cho cong cu goi thang API.
+    max-part-count: 1000
   servlet:
     context-path: /api/v1
 

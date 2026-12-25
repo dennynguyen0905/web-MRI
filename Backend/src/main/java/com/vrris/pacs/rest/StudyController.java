@@ -16,6 +16,7 @@ import com.vrris.pacs.dto.response.StudyPageResponse;
 import com.vrris.pacs.dto.response.StudyResponse;
 import com.vrris.pacs.dto.response.TransitionResponse;
 import com.vrris.pacs.dto.response.ViewerLinkResponse;
+import com.vrris.pacs.security.ViewerAccessCookie;
 import com.vrris.pacs.service.StudyExportService;
 import com.vrris.pacs.service.StudyImageService;
 import com.vrris.pacs.service.StudyService;
@@ -24,10 +25,13 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.core.io.Resource;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -61,13 +65,16 @@ public class StudyController {
     private final StudyTransitionService studyTransitionService;
     private final StudyExportService studyExportService;
     private final StudyImageService studyImageService;
+    private final ViewerAccessCookie viewerAccessCookie;
 
     public StudyController(StudyService studyService, StudyTransitionService studyTransitionService,
-                           StudyExportService studyExportService, StudyImageService studyImageService) {
+                           StudyExportService studyExportService, StudyImageService studyImageService,
+                           ViewerAccessCookie viewerAccessCookie) {
         this.studyService = studyService;
         this.studyTransitionService = studyTransitionService;
         this.studyExportService = studyExportService;
         this.studyImageService = studyImageService;
+        this.viewerAccessCookie = viewerAccessCookie;
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
@@ -157,8 +164,12 @@ public class StudyController {
     @ApiResponse(responseCode = "200", description = "Link mở ảnh trên OHIF Viewer")
     @ApiResponse(responseCode = "422", description = "Ca chụp chưa có ảnh trong PACS")
     @PreAuthorize(READ_ROLES)
-    public ViewerLinkResponse getViewerLink(@PathVariable Long studyId) {
-        return studyService.getViewerLink(studyId);
+    public ViewerLinkResponse getViewerLink(@PathVariable Long studyId, HttpServletRequest request,
+                                            HttpServletResponse response) {
+        ViewerLinkResponse link = studyService.getViewerLink(studyId);
+        response.addHeader(HttpHeaders.SET_COOKIE,
+                viewerAccessCookie.grant(request, link.studyInstanceUid()).toString());
+        return link;
     }
 
     @PatchMapping(path = "/{studyId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)

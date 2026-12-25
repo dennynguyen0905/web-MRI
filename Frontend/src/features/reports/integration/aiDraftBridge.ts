@@ -5,13 +5,13 @@
  *
  * Nguyên tắc cứng (xem báo cáo cuối task nối kênh):
  *   - KHÔNG BAO GIỜ dùng targetOrigin "*".
- *   - OHIF_ORIGIN lấy từ cấu hình (`VITE_OHIF_BASE_URL`, đã có sẵn cho deep-link — tái dùng, không
- *     thêm biến mới), KHÔNG hard-code.
+ *   - OHIF_ORIGIN là địa chỉ của chính cửa sổ RIS đã mở (từ link backend trả về); không biết thì
+ *     lấy cấu hình `VITE_OHIF_BASE_URL`. KHÔNG hard-code.
  *   - Chỉ tin message khi cả `event.origin` khớp allowlist VÀ `event.source` là một cửa sổ do
  *     chính RIS mở (`ohifWindowRegistry`) — sai thì bỏ qua im lặng (console.debug).
  *   - Không log nội dung nháp đầy đủ ra console (doc/11 mục 6.2) — chỉ log khoá trường.
  */
-import { isKnownOhifWindow } from '@/features/studies/lib/ohifWindowRegistry'
+import { isKnownOhifWindow, originOfOhifWindow } from '@/features/studies/lib/ohifWindowRegistry'
 import { resolveUrlForActiveHost } from '@/shared/lib/systemConfig'
 import type { ReportDraft } from '../hooks/useStudyReport'
 
@@ -79,7 +79,7 @@ export function parseAiDraftDismiss(data: unknown): AiDraftDismissMessage | null
 }
 
 function sendAck(target: Window, studyInstanceUID: string, ok: boolean, reason?: AiDraftAckReason): void {
-  const origin = getOhifOrigin()
+  const origin = originOfOhifWindow(target) ?? getOhifOrigin()
   if (!origin) return
   target.postMessage(
     { v: AI_DRAFT_SCHEMA_VERSION, type: 'AI_DRAFT_ACK', studyInstanceUID, ok, ...(reason ? { reason } : {}) },
@@ -105,7 +105,7 @@ export interface AiDraftBridgeHandlers {
 /** Gắn listener `message` cho kênh AI draft. Trả về hàm huỷ đăng ký. */
 export function attachAiDraftBridge(handlers: AiDraftBridgeHandlers): () => void {
   const listener = (event: MessageEvent) => {
-    const origin = getOhifOrigin()
+    const origin = originOfOhifWindow(event.source) ?? getOhifOrigin()
     if (!origin || event.origin !== origin) {
       console.debug('[ai-draft-bridge] bỏ message từ origin lạ', event.origin)
       return

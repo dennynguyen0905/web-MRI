@@ -28,15 +28,27 @@ import java.util.Optional;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final ViewerAccessCookie viewerAccessCookie;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(JwtService jwtService, ViewerAccessCookie viewerAccessCookie) {
         this.jwtService = jwtService;
+        this.viewerAccessCookie = viewerAccessCookie;
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                      HttpServletResponse response,
                                      FilterChain filterChain) throws ServletException, IOException {
+        if (request.getRequestURI().equals(request.getContextPath() + ViewerAccessCookie.CHECK_PATH)) {
+            // Cổng ảnh hỏi quyền: chỉ xét cookie xem ảnh. Danh sách ca được xem đặt ở details.
+            viewerAccessCookie.read(request).ifPresent(c -> {
+                UsernamePasswordAuthenticationToken authentication = toAuthentication(c);
+                authentication.setDetails(ViewerAccessCookie.studiesOf(c));
+                SecurityContextHolder.getContext().setAuthentication(authentication);
+            });
+            filterChain.doFilter(request, response);
+            return;
+        }
         String header = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (header != null && header.startsWith("Bearer ")) {
             String token = header.substring(7);

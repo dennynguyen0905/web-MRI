@@ -142,6 +142,7 @@ class StudyImageUploadControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.study_instance_uid").value(UID))
                 .andExpect(jsonPath("$.instances_received").value(2))
                 .andExpect(jsonPath("$.series_received").value(1))
+                .andExpect(jsonPath("$.pacs_series_ids.length()").value(1))
                 .andExpect(jsonPath("$.rejected.length()").value(0))
                 .andExpect(jsonPath("$.study_status").value("SCHEDULED"));
 

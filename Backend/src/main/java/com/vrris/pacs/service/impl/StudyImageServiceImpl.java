@@ -156,7 +156,7 @@ public class StudyImageServiceImpl implements StudyImageService {
             log.warn("Tai anh ca {}: UID trinh duyet doc duoc khac UID PACS ghi nhan", study.getId());
         }
         return new StudyImageUploadResponse(study.getId(), linkedUid, received, series.size(),
-                List.copyOf(batch.rejected), study.getStatus());
+                List.copyOf(series), List.copyOf(batch.rejected), study.getStatus());
     }
 
     /* --------------------------------------------------------- Đẩy file sang PACS */

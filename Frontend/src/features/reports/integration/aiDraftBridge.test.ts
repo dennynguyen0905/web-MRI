@@ -45,6 +45,17 @@ describe('attachAiDraftBridge', () => {
 
   afterEach(() => detach())
 
+  it('trình xem ảnh cùng địa chỉ với RIS: nhận đúng origin của cửa sổ đã mở, không nhận origin cấu hình', () => {
+    const source = { ...fakeOhifWindow(), postMessage: vi.fn() } as unknown as Window
+    registerOhifWindow(source, 'https://mri.dtree.dev')
+    const data = { v: 1, type: 'AI_DRAFT_APPLY', mode: 'use', studyInstanceUID: '1.2.3.4', fields: { findings: 'Nháp' } }
+    dispatch(data, origin, source)
+    expect(applyFields).not.toHaveBeenCalled()
+    dispatch(data, 'https://mri.dtree.dev', source)
+    expect(applyFields).toHaveBeenCalledTimes(1)
+    expect(source.postMessage).toHaveBeenCalledWith(expect.objectContaining({ ok: true }), 'https://mri.dtree.dev')
+  })
+
   it('bỏ qua message từ origin lạ (không gọi applyFields, không gửi ACK)', () => {
     const postMessage = vi.fn()
     const source = { ...fakeOhifWindow(), postMessage } as unknown as Window
