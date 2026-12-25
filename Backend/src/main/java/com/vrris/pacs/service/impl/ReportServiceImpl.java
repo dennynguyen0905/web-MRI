@@ -8,6 +8,7 @@ import com.vrris.pacs.dao.ReportDao;
 import com.vrris.pacs.dao.StudyDao;
 import com.vrris.pacs.dto.request.ReportWriteRequest;
 import com.vrris.pacs.dto.response.ReportResponse;
+import com.vrris.pacs.dto.response.UserRef;
 import com.vrris.pacs.enums.AuditAction;
 import com.vrris.pacs.enums.AuditEntityType;
 import com.vrris.pacs.enums.ReportStatus;
@@ -78,7 +79,10 @@ public class ReportServiceImpl implements ReportService {
         Report current = findCurrentOrThrow(studyId);
         AuditContext.recordPatientId(resolvePatientId(study));
         AuditContext.recordEntityId(current.getId());
-        return reportMapper.toResponse(current);
+        UserRef creator = appUserDao.findById(current.getCreatedByUserId())
+                .map(u -> new UserRef(u.getId(), u.getUsername(), u.getFullName()))
+                .orElse(null);
+        return reportMapper.toResponse(current, creator);
     }
 
     /**

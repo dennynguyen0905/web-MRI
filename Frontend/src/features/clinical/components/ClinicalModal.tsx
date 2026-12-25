@@ -173,14 +173,14 @@ export function ClinicalModal({ open, onClose, row }: {
   if (!open || !row) return null
 
   return (
-    <div className="fixed inset-0 z-50 bg-[rgba(16,24,40,.45)] p-5" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 bg-[rgba(16,24,40,.45)] p-0 sm:p-5" onMouseDown={onClose}>
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         onMouseDown={e => e.stopPropagation()}
-        className="mx-auto flex h-full max-w-[1180px] flex-col overflow-hidden rounded-lg bg-white shadow-[0_20px_60px_rgba(16,24,40,.3)] desktop:max-w-[1320px]"
+        className="mx-auto flex h-full max-w-[1180px] flex-col overflow-hidden bg-white sm:rounded-lg shadow-[0_20px_60px_rgba(16,24,40,.3)] desktop:max-w-[1320px]"
       >
         <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-4">
           <Stethoscope size={14} className="text-brand-600" />
@@ -189,22 +189,22 @@ export function ClinicalModal({ open, onClose, row }: {
             onClick={onClose}
             aria-label="Đóng hộp thoại"
             title="Đóng hộp thoại"
-            className="focus-ring rounded p-1 text-ink-4 transition-colors hover:bg-line-soft hover:text-ink"
+            className="focus-ring rounded p-2 text-ink-4 transition-colors hover:bg-line-soft hover:text-ink lg:p-1"
           >
             <X size={15} />
           </button>
         </div>
 
-        <div className="flex min-h-0 flex-1">
-          <nav className="w-[228px] shrink-0 overflow-y-auto border-r border-line p-2.5 desktop:w-[260px] desktop:p-3">
+        <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+          <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-line p-2 lg:block lg:w-[228px] lg:overflow-y-auto lg:overflow-x-visible lg:border-b-0 lg:border-r lg:p-2.5 desktop:w-[260px] desktop:p-3">
             {CLINICAL_SECTIONS.map((s, i) => (
               <button
                 key={s.key}
                 onClick={() => selectTab(i)}
                 className={cx(
-                  'mb-1 block w-full rounded-md px-2.5 py-2 text-left text-[11px] font-semibold leading-snug transition-colors desktop:text-[12px]',
+                  'block shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-left text-[12px] font-semibold leading-snug transition-colors lg:mb-1 lg:w-full lg:whitespace-normal lg:px-2.5 lg:text-[11px] desktop:text-[12px]',
                   i === tab
-                    ? 'border-l-[3px] border-brand-600 bg-brand-50 text-brand-700'
+                    ? 'bg-brand-50 text-brand-700 lg:border-l-[3px] lg:border-brand-600'
                     : 'text-ink-3 hover:bg-line-soft',
                 )}
               >
@@ -213,7 +213,7 @@ export function ClinicalModal({ open, onClose, row }: {
             ))}
           </nav>
 
-          <div className="min-h-0 flex-1 overflow-y-auto bg-app p-4 desktop:p-5">
+          <div className="min-h-0 flex-1 overflow-y-auto bg-app p-3 sm:p-4 desktop:p-5">
             <PatientCard row={row} />
 
             {snapshot.loading && !view && (
@@ -406,7 +406,7 @@ function PatientCard({ row }: { row: WorklistRow }) {
   ]
   return (
     <Card title="THÔNG TIN BỆNH NHÂN">
-      <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11.5px]">
+      <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-[11.5px] sm:grid-cols-2">
         {items.map(([k, v]) => (
           <div key={k} className="flex gap-2">
             <span className="w-[112px] shrink-0 text-ink-4">{k}</span>

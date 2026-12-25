@@ -40,7 +40,7 @@ export function ConflictTable({ rows, loading, canResolve, onOpen }: {
 
   return (
     <div className="min-h-0 flex-1 overflow-auto">
-      <table className="w-full border-collapse text-[12px]">
+      <table className="w-full min-w-[640px] border-collapse text-[12px]">
         <thead className="sticky top-0 z-10 bg-line-soft">
           <tr className="text-left text-[11px] font-semibold uppercase tracking-wide text-ink-3">
             <Th className="w-[136px]">Phát hiện lúc</Th>

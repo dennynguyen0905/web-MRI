@@ -51,7 +51,7 @@ function EditorShell({ children, saving, error, localError, onSubmit, onCancel, 
     >
       {children}
       <div className="flex items-center gap-2 border-t border-line-soft pt-3">
-        <label className="w-[112px] shrink-0 text-[11.5px] text-ink-4" htmlFor="clinical-change-note">Ghi chú sửa</label>
+        <label className="w-[88px] shrink-0 text-[11.5px] text-ink-4 sm:w-[112px]" htmlFor="clinical-change-note">Ghi chú sửa</label>
         <Input
           id="clinical-change-note"
           value={note}
@@ -132,8 +132,8 @@ export function OverviewEditor({ snapshot, saving, error, onSave, onCancel }: Ed
       </datalist>
       <div className="space-y-2">
         {rows.map((r, i) => (
-          <div key={r.id} className="flex items-start gap-2">
-            <div className="w-[200px] shrink-0">
+          <div key={r.id} className="flex flex-wrap items-start gap-2 sm:flex-nowrap">
+            <div className="w-full shrink-0 sm:w-[200px]">
               <Input
                 list="clinical-overview-keys"
                 aria-label={`Tên mục ${i + 1}`}
@@ -200,7 +200,7 @@ export function LabsEditor({ snapshot, saving, error, onSave, onCancel }: Editor
               onChange={e => patch(r.id, { ten: e.target.value })}
               disabled={saving}
             />
-            <div className="w-[150px] shrink-0">
+            <div className="w-full shrink-0 sm:w-[150px]">
               <Select
                 aria-label={`Trạng thái xét nghiệm ${i + 1}`}
                 value={r.trang_thai}
@@ -269,7 +269,7 @@ export function DrugsEditor({ snapshot, saving, error, onSave, onCancel }: Edito
                 disabled={saving}
               />
             </div>
-            <div className="w-[110px] shrink-0">
+            <div className="w-full shrink-0 sm:w-[110px]">
               <Input
                 aria-label={`Đơn vị ${i + 1}`}
                 list="clinical-drug-units"
@@ -316,7 +316,7 @@ export function SurgeryEditor({ snapshot, saving, error, onSave, onCancel }: Edi
       <div className="space-y-2">
         {rows.length === 0 && <div className="text-[11.5px] text-ink-4">Chưa có dòng nào. Bấm "Thêm phẫu thuật/thủ thuật".</div>}
         {rows.map((r, i) => (
-          <div key={r.id} className="flex items-start gap-2">
+          <div key={r.id} className="flex flex-wrap items-start gap-2 sm:flex-nowrap">
             <Input
               aria-label={`Tên phẫu thuật ${i + 1}`}
               value={r.ten}
@@ -325,7 +325,7 @@ export function SurgeryEditor({ snapshot, saving, error, onSave, onCancel }: Edi
               onChange={e => patch(r.id, { ten: e.target.value })}
               disabled={saving}
             />
-            <div className="w-[150px] shrink-0">
+            <div className="w-full shrink-0 sm:w-[150px]">
               <Input
                 aria-label={`Ngày thực hiện ${i + 1}`}
                 type="date"

@@ -1,4 +1,5 @@
 import { parsePayload } from '@/features/clinical/lib/snapshotEdit'
+import { parseApiDate } from '@/shared/lib/format'
 import type {
   ReportStatus, StudyStatus, TimelineClinical, TimelineEncounter, TimelineReport,
 } from '@/shared/lib/types'
@@ -12,7 +13,7 @@ import type {
 export const CLINICAL_RESTRICTED_MESSAGE = 'Chỉ định của bác sĩ khác — không có quyền xem thông tin lâm sàng'
 
 const time = (iso: string | null | undefined): number => {
-  const t = iso ? Date.parse(iso) : NaN
+  const t = iso ? parseApiDate(iso).getTime() : NaN
   return Number.isNaN(t) ? 0 : t
 }
 
@@ -45,8 +46,13 @@ export function groupByMonth(encounters: readonly TimelineEncounter[]): MonthGro
   return groups
 }
 
-/** Ca đã có ảnh trong PACS: T2 chỉ xảy ra khi có `study_instance_uid`, nên mọi trạng thái sau SCHEDULED (trừ hủy) đều có ảnh. */
-export function studyHasImage(status: StudyStatus): boolean {
+/**
+ * Ca có ảnh để mở không. Backend hỏi PACS và trả `has_image`: có giá trị thì tin nó (ca seed có `study_instance_uid` giả
+ * thì PACS không có ảnh dù trạng thái đã chụp). Không có (PACS không trả lời, hoặc mock cũ) thì suy từ trạng thái:
+ * T2 chỉ xảy ra khi có `study_instance_uid`, nên mọi trạng thái sau SCHEDULED (trừ hủy) coi như có ảnh.
+ */
+export function studyHasImage(status: StudyStatus, hasImage?: boolean | null): boolean {
+  if (hasImage != null) return hasImage
   return status !== 'SCHEDULED' && status !== 'CANCELLED'
 }
 

@@ -149,7 +149,7 @@ export function AdminOperationsSection({ initialTab = 'locks', allStudies, onCha
               <EmptyState icon={<Check size={16} />} title="Không có ca READING nào đang giữ khóa" />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-[12px]">
+                <table className="w-full min-w-[640px] border-collapse text-left text-[12px]">
                   <thead>
                     <tr className="border-b border-line bg-[#f8fafc] text-[11px] font-semibold uppercase text-ink-3">
                       <th className="px-3 py-2">Mã hồ sơ</th>
@@ -219,7 +219,7 @@ export function AdminOperationsSection({ initialTab = 'locks', allStudies, onCha
               <EmptyState icon={<Check size={16} />} title="Không có ca nào đang ở trạng thái APPROVING" />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-[12px]">
+                <table className="w-full min-w-[640px] border-collapse text-left text-[12px]">
                   <thead>
                     <tr className="border-b border-line bg-[#f8fafc] text-[11px] font-semibold uppercase text-ink-3">
                       <th className="px-3 py-2">Mã hồ sơ</th>
@@ -259,7 +259,7 @@ export function AdminOperationsSection({ initialTab = 'locks', allStudies, onCha
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-[12px]">
+            <table className="w-full min-w-[640px] border-collapse text-left text-[12px]">
               <thead>
                 <tr className="border-b border-line bg-[#f8fafc] text-[11px] font-semibold uppercase text-ink-3">
                   <th className="px-3 py-2">Mã hồ sơ</th>
@@ -319,7 +319,7 @@ export function AdminOperationsSection({ initialTab = 'locks', allStudies, onCha
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-[12px]">
+            <table className="w-full min-w-[640px] border-collapse text-left text-[12px]">
               <thead>
                 <tr className="border-b border-line bg-[#f8fafc] text-[11px] font-semibold uppercase text-ink-3">
                   <th className="px-3 py-2">Mã hồ sơ</th>

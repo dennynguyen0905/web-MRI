@@ -14,7 +14,7 @@ interface Props {
 
 const ACTIONS: AuditAction[] = [
   'LOGIN', 'LOGIN_FAILED', 'ACCESS_DENIED', 'CREATE', 'UPDATE', 'STATUS_CHANGE',
-  'VIEW_IMAGE', 'PRINT', 'EXPORT', 'READ', 'DELETE',
+  'VIEW_IMAGE', 'UPLOAD_IMAGE', 'PRINT', 'EXPORT', 'READ', 'DELETE',
 ]
 
 const ENTITIES: AuditEntityType[] = [
@@ -148,7 +148,7 @@ export function AdminAuditSection({ users }: Props) {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-[12px]">
+            <table className="w-full min-w-[640px] border-collapse text-left text-[12px]">
               <thead>
                 <tr className="border-b border-line bg-[#f8fafc] text-[11px] font-semibold uppercase text-ink-3">
                   <th className="px-3 py-2">Thời gian</th>

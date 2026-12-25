@@ -113,3 +113,6 @@ export const Pin = (p: P) => (
 export const Sort = (p: P) => (
   <svg {...base(p)} strokeWidth={1.4}><path d="M8 9 12 5l4 4M8 15l4 4 4-4" /></svg>
 )
+export const Phone = (p: P) => (
+  <svg {...base(p)}><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z" /></svg>
+)

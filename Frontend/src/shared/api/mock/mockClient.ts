@@ -11,7 +11,7 @@ import type {
   ClinicalSnapshotUpdateDto, ClinicalSnapshotVersionDto, ClinicalSnapshotVersionSummaryDto,
   IdentityConflictDto, LoginResponseDto, PageDto, PatientTimelineDto, PatientTimelineEncounterDto, ReportDto,
   ReportWriteDto, RoomDto, StatusCountsDto, StatusHistoryEntryDto, StudyDto, StudyImageUploadResultDto,
-  TransitionRequestDto, TransitionResultDto, WorklistRowDto,
+  TransitionRequestDto, TransitionResultDto, WorklistRowDto, ImagingOrderDto,
 } from '../dto'
 import { MAGIC_BYTES, hasDicmMagic, readFileHead } from '@/shared/lib/dicom'
 import { isArchive } from '@/shared/lib/dicomFiles'
@@ -323,6 +323,15 @@ function getClinicalVersion(orderId: number, versionNo: number): ClinicalSnapsho
  * kèm ca chụp, phiên bản báo cáo mới nhất của từng ca và lâm sàng hiện hành. D34 giống `enforceMockClinicianScope`
  * nhưng **không** ném 403: CLINICIAN xem chỉ định của bác sĩ khác thì `clinical = null`, `clinical_restricted = true`.
  */
+/**
+ * UID của các ca có ảnh thật trong Orthanc demo (`deploy/pacs/mri_demo_cases.json` + 2 ca test CR). Mock không có PACS nên
+ * giả lập `has_image` bằng danh sách này; ca còn lại trong seed có UID giả, giống backend thật.
+ */
+const MOCK_PACS_STUDY_UIDS = new Set([
+  ...[4, 7, 8, 20, 21, 120, 326, 333, 335].map(n => `1.2.826.0.1.3680043.8.498.${10000000 + n}`),
+  '2.25.1000000000000000000000000000000001',
+])
+
 function patientTimeline(patientId: number): PatientTimelineDto {
   if (!patients.some(p => p.id === patientId)) {
     throw new ApiError(404, 'PATIENT_NOT_FOUND', `Không tìm thấy bệnh nhân id=${patientId}.`)
@@ -359,6 +368,7 @@ function patientTimeline(patientId: number): PatientTimelineDto {
               modality: item?.modality ?? 'CR',
               service_name: item?.name ?? '',
               status: s.status,
+              has_image: s.study_instance_uid ? MOCK_PACS_STUDY_UIDS.has(s.study_instance_uid) : false,
               scheduled_at: s.scheduled_at,
               completed_at: s.completed_at ?? null,
               report: r ? {
@@ -524,7 +534,7 @@ export function resetMockState(): void {
  * (ví dụ ca APPROVING mất báo cáo do dữ liệu lệch — backend vẫn phải chặn T7). Gọi
  * `resetMockState()` sau đó để trả lại seed.
  */
-export const mockDbForTests = { studies, reports, rooms, beds, bedAssignments, conflicts, patients }
+export const mockDbForTests = { studies, orders, reports, rooms, beds, bedAssignments, conflicts, patients, auditLogs }
 
 /* ------------------------------------------------------------------ Tiện ích */
 
@@ -554,8 +564,14 @@ function currentReportOf(studyId: number): ReportDto | undefined {
     .sort((a, b) => b.version - a.version)[0]
 }
 
+/** Giống backend: giờ trong seed là UTC không kèm múi giờ, giờ mock tự sinh đã có `Z`. */
+const withOrderedAtUtc = (order: ImagingOrderDto): ImagingOrderDto => ({
+  ...order,
+  ordered_at_utc: new Date(order.ordered_at.endsWith('Z') ? order.ordered_at : `${order.ordered_at}Z`).toISOString(),
+})
+
 function rowOf(study: StudyDto): WorklistRowDto {
-  const order = orders.find(o => o.id === study.order_id)!
+  const order = withOrderedAtUtc(orders.find(o => o.id === study.order_id)!)
   const report = currentReportOf(study.id)
   return {
     study,
@@ -567,6 +583,22 @@ function rowOf(study: StudyDto): WorklistRowDto {
     report_summary: report
       ? { version: report.version, status: report.status, technique: report.technique, conclusion: report.conclusion }
       : null,
+  }
+}
+
+/** Điều kiện in phiếu, giống `PrintServiceImpl.load` của backend; bị từ chối thì không ghi audit. */
+function checkPrintable(patientId: number, studyId: number, sections: string[]) {
+  if (!patients.some(p => p.id === patientId)) {
+    throw new ApiError(404, 'PATIENT_NOT_FOUND', 'Không tìm thấy bệnh nhân.')
+  }
+  const study = studies.find(s => s.id === studyId)
+  if (!study) throw new ApiError(404, 'STUDY_NOT_FOUND', 'Không tìm thấy ca chụp.')
+  if (orders.find(o => o.id === study.order_id)?.patient_id !== patientId) {
+    throw new ApiError(400, 'STUDY_PATIENT_MISMATCH', 'Ca chụp không thuộc bệnh nhân này.')
+  }
+  if (sections.includes('FUNCTIONAL') && currentReportOf(studyId)?.status !== 'APPROVED') {
+    throw new ApiError(422, 'PRINT_REPORT_NOT_APPROVED',
+      'Báo cáo chưa được duyệt, chưa thể in phần Kết quả chẩn đoán hình ảnh.')
   }
 }
 
@@ -1029,7 +1061,6 @@ function createPatient(body: Record<string, unknown>) {
     social_insurance_no: bhxh,
     phone: str(body.phone),
     address: str(body.address),
-    health_check_code: null,
   }
   patients.push(created)
   recordAudit({
@@ -2576,15 +2607,13 @@ export function createMockClient(): HttpClient {
     }
 
     if ((m = matchPath('/patients/:id/print-events', path)) && method === 'POST') {
-      // Backend ghi audit_log action PRINT kem patient_id; mock chi ghi ra console de kiem chung.
       const body = req.body as { study_id: number; sections: string[] }
-      const patient = patients.find(p => p.id === Number(m!.id))
-      if (!patient) throw new ApiError(404, 'PATIENT_NOT_FOUND', 'Không tìm thấy bệnh nhân.')
+      checkPrintable(Number(m.id), body.study_id, body.sections)
       recordAudit({
         action: 'PRINT',
-        entityType: 'REPORT',
+        entityType: 'STUDY',
         entityId: body.study_id,
-        patientId: patient.id,
+        patientId: Number(m.id),
         after: { study_id: body.study_id, sections: body.sections },
       })
       return undefined
@@ -2818,6 +2847,9 @@ export function createMockClient(): HttpClient {
           filename: `danh-sach-benh-nhan_${stampFileDate()}.csv`,
         }
       }
+
+      const print = matchPath('/patients/:id/print-documents', req.path)
+      if (print) checkPrintable(Number(print.id), Number(query.study_id), [String(query.section)])
 
       throw new ApiError(
         501,

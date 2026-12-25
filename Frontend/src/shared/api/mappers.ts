@@ -102,7 +102,6 @@ export const toPatient = (d: PatientDto): Patient => ({
   socialInsuranceNo: nz(d.social_insurance_no),
   phone: nz(d.phone),
   address: nz(d.address),
-  healthCheckCode: nz(d.health_check_code),
 })
 
 export const toImagingOrder = (d: ImagingOrderDto): ImagingOrder => ({
@@ -253,6 +252,7 @@ const toTimelineStudy = (d: PatientTimelineStudyDto): TimelineStudy => ({
   modality: d.modality,
   serviceName: d.service_name,
   status: d.status,
+  hasImage: nz(d.has_image),
   scheduledAt: nz(d.scheduled_at),
   completedAt: nz(d.completed_at),
   report: d.report == null ? null : toTimelineReport(d.report),

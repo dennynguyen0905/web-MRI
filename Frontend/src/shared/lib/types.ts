@@ -106,7 +106,6 @@ export interface Patient {
   socialInsuranceNo: string | null
   phone: string | null
   address: string | null
-  healthCheckCode: string | null
 }
 
 export interface ImagingOrder {
@@ -212,6 +211,8 @@ export interface TimelineStudy {
   modality: Modality
   serviceName: string
   status: StudyStatus
+  /** PACS thật sự giữ ảnh của ca; `null` = backend không hỏi được PACS (khi đó nút "Xem ảnh" dựa vào trạng thái ca). */
+  hasImage: boolean | null
   scheduledAt: string | null
   completedAt: string | null
   report: TimelineReport | null
@@ -268,7 +269,7 @@ export interface StatusCounts {
 
 export type AuditAction =
   | 'READ' | 'VIEW_IMAGE' | 'CREATE' | 'UPDATE' | 'DELETE' | 'STATUS_CHANGE'
-  | 'LOGIN' | 'PRINT' | 'EXPORT' | 'LOGIN_FAILED' | 'ACCESS_DENIED'
+  | 'LOGIN' | 'PRINT' | 'EXPORT' | 'LOGIN_FAILED' | 'ACCESS_DENIED' | 'UPLOAD_IMAGE'
 
 export type AuditEntityType =
   | 'PATIENT' | 'IMAGING_ORDER' | 'STUDY' | 'REPORT' | 'CLINICAL_SNAPSHOT'

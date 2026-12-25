@@ -12,16 +12,16 @@ const user = (role: AppUser['roles'][number]): AppUser => ({
 
 const study = (over: Partial<TimelineStudy> = {}): TimelineStudy => ({
   studyId: 1, accessionNumber: 'ACC1', modality: 'US', serviceName: 'Siêu âm ổ bụng', status: 'APPROVED',
-  scheduledAt: '2026-09-18T03:10:00Z', completedAt: '2026-09-18T03:40:00Z',
+  hasImage: null, scheduledAt: '2026-09-18T03:10:00', completedAt: '2026-09-18T03:40:00',
   report: {
     version: 1, status: 'APPROVED', technique: 'Kỹ thuật A', findings: 'Mô tả B', diagnosis: null,
-    conclusion: 'Sỏi túi mật', recommendation: null, createdAt: '2026-09-18T04:30:00Z', approvedAt: '2026-09-18T05:10:00Z',
+    conclusion: 'Sỏi túi mật', recommendation: null, createdAt: '2026-09-18T04:30:00', approvedAt: '2026-09-18T05:10:00',
   },
   ...over,
 })
 
 const encounter = (over: Partial<TimelineEncounter> = {}): TimelineEncounter => ({
-  orderId: 34, orderCode: 'PH34', visitCode: 'VV34', orderedAt: '2026-09-18T02:30:00Z', patientClass: 'OUTPATIENT',
+  orderId: 34, orderCode: 'PH34', visitCode: 'VV34', orderedAt: '2026-09-18T02:30:00', patientClass: 'OUTPATIENT',
   orderingDepartmentName: 'Ngoại tổng hợp', orderingDoctorName: 'BS. A', clinicalDiagnosis: 'Đau hạ sườn phải',
   room: null, bed: null, studies: [study()], clinical: null, clinicalRestricted: false, ...over,
 })
@@ -74,7 +74,7 @@ describe('EncounterCard', () => {
   it('có lâm sàng: hiện phiên bản, nguồn, người cập nhật và tóm tắt số mục', () => {
     const out = html(encounter({
       clinical: {
-        versionNo: 3, source: 'MANUAL', updatedAt: '2026-10-01T01:00:00Z', updatedBy: 'bslamsang',
+        versionNo: 3, source: 'MANUAL', updatedAt: '2026-10-01T01:00:00', updatedBy: 'bslamsang',
         payload: { overview: { 'Lý do khám': 'Đau' }, labs: [{ stt: 1, ten: 'CRP', trang_thai: 'Tăng' }], drugs: [], surgery: [] },
       },
     }))
@@ -90,6 +90,17 @@ describe('EncounterCard', () => {
     expect(out).toContain('disabled=""')
     expect(out).toContain('title="Ca chưa có ảnh trong PACS"')
     expect(out).toContain('Chưa có báo cáo.')
+  })
+
+  it('ca đã chụp nhưng PACS không có ảnh (has_image=false): nút khóa kèm lý do riêng', () => {
+    const out = html(encounter({ studies: [study({ status: 'APPROVED', hasImage: false })] }))
+    expect(out).toContain('disabled=""')
+    expect(out).toContain('title="Ca đã chụp nhưng PACS chưa có ảnh (dữ liệu mẫu)"')
+  })
+
+  it('has_image=true mở được dù trạng thái nào; null thì dựa vào trạng thái', () => {
+    expect(html(encounter({ studies: [study({ hasImage: true })] }))).toContain('title="Xem ảnh trong OHIF"')
+    expect(html(encounter({ studies: [study({ hasImage: null })] }))).toContain('title="Xem ảnh trong OHIF"')
   })
 
   it('ca đã có ảnh: nút "Xem ảnh" mở được với mọi vai trò (study.viewImage)', () => {

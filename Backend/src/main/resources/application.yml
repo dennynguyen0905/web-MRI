@@ -6,9 +6,18 @@ server:
 spring:
   application:
     name: ris-backend
+  servlet:
+    multipart:
+      # Khop gioi han o Frontend (shared/lib/dicomFiles.ts: MAX_FILE_BYTES 1 GB, MAX_TOTAL_BYTES 2 GB) va
+      # client_max_body_size o nginx. Mac dinh cua Spring chi 1 MB/file, 10 MB/request - lam moi lan tai anh
+      # MRI that bi cat ket noi giua chung (trinh duyet chi thay "khong goi duoc may chu").
+      max-file-size: 1GB
+      max-request-size: 2GB
   datasource:
-    # Khop voi database/README.md: MySQL chay bang docker compose, cong 3307, db vr_ris.
-    url: jdbc:mysql://localhost:3307/vr_ris?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC
+    # Khop voi database/README.md: MySQL chay bang docker compose, cong 3308, db vr_ris.
+    # sslMode=REQUIRED: MySQL bat require_secure_transport (doc/09 muc 5.3) - ma hoa duong truyen, chua
+    # kiem chung chi (chung chi MySQL tu ky; VERIFY_CA can truststore, chua lam).
+    url: jdbc:mysql://localhost:3308/vr_ris?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&sslMode=REQUIRED
     username: ris
     password: ris_dev_pw
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -47,6 +56,13 @@ management:
       show-details: never
 
 app:
+  pacs:
+    # Orthanc REST. Trong Docker Compose: http://orthanc:8042 (doi qua APP_PACS_BASE_URL). Orthanc dev dang
+    # tat xac thuc; neu bat thi dat username/password.
+    base-url: ${APP_PACS_BASE_URL:http://localhost:8042}
+    username: ${APP_PACS_USERNAME:}
+    password: ${APP_PACS_PASSWORD:}
+    request-timeout-seconds: 600
   cors:
     # Cho phep local (Vite :5173, Docker Nginx :8090, loopback) va mang noi bo Tailscale (100.*, *.ts.net).
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost,http://localhost:*,http://127.0.0.1,http://127.0.0.1:*,http://[::1],http://[::1]:*,http://100.*,http://100.*:*,http://1ada2000,http://1ada2000:*,http://*.ts.net,http://*.ts.net:*,https://*.ts.net,https://*.ts.net:*}

@@ -34,7 +34,6 @@ const patientDto: PatientDto = {
   social_insurance_no: 'XX0000000000000',
   phone: '0900000000',
   address: 'Số 1 đường Thử Nghiệm',
-  health_check_code: null,
 }
 
 const orderDto: ImagingOrderDto = {
@@ -142,7 +141,6 @@ describe('bệnh nhân & chỉ định', () => {
       socialInsuranceNo: 'XX0000000000000',
       phone: '0900000000',
       address: 'Số 1 đường Thử Nghiệm',
-      healthCheckCode: null,
     })
 
     const thieuHet: PatientDto = { id: 10, patient_code: 'BN0000002', full_name: 'Trần Thị B (demo)', dob_precision: 'DAY', gender: 'F' }
@@ -153,7 +151,6 @@ describe('bệnh nhân & chỉ định', () => {
     expect(mapped.socialInsuranceNo).toBeNull()
     expect(mapped.phone).toBeNull()
     expect(mapped.address).toBeNull()
-    expect(mapped.healthCheckCode).toBeNull()
   })
 
   it('ageApproximate: backend trả thì tin backend, thiếu thì suy từ dob_precision', () => {

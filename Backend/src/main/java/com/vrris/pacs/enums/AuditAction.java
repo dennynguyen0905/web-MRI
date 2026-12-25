@@ -17,5 +17,6 @@ public enum AuditAction {
     PRINT,
     EXPORT,
     LOGIN_FAILED,
-    ACCESS_DENIED
+    ACCESS_DENIED,
+    UPLOAD_IMAGE
 }

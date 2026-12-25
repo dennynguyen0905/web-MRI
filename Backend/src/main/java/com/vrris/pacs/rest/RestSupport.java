@@ -29,6 +29,9 @@ final class RestSupport {
             "hasAuthority('ROLE_CLINICIAN')";
     static final String TECH_OR_ADMIN_ROLES =
             "hasAnyAuthority('ROLE_ADMIN','ROLE_TECHNICIAN')";
+    /** Tải ảnh DICOM lên PACS qua RIS: chỉ KTV (ADMIN không nhập dữ liệu nghiệp vụ, 2026-12-11). */
+    static final String TECHNICIAN_ROLE =
+            "hasAuthority('ROLE_TECHNICIAN')";
     static final String TRANSITION_ROLES =
             "hasAnyAuthority('ROLE_ADMIN','ROLE_TECHNICIAN','ROLE_RADIOLOGIST','ROLE_APPROVER')";
     static final String RADIOLOGIST_ROLE =

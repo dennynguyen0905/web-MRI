@@ -1,6 +1,8 @@
 package com.vrris.pacs.hibernateDao;
 
 import com.vrris.pacs.dao.IdentityConflictDao;
+import com.vrris.pacs.enums.ConflictResolution;
+import com.vrris.pacs.enums.ConflictSource;
 import com.vrris.pacs.model.IdentityConflict;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -40,6 +42,22 @@ public class IdentityConflictDaoImpl extends AbstractHibernateDao<IdentityConfli
         long total = entityManager.createQuery(countQuery).getSingleResult();
 
         return new SearchResult(items, total);
+    }
+
+    @Override
+    public boolean existsPending(Long orderId, ConflictSource source, String fieldName, String risValue,
+                                 String hisValue) {
+        CriteriaBuilder cb = criteriaBuilder();
+        CriteriaQuery<Long> query = cb.createQuery(Long.class);
+        Root<IdentityConflict> root = query.from(IdentityConflict.class);
+        query.select(cb.count(root)).where(
+                cb.equal(root.get("resolution"), ConflictResolution.PENDING),
+                cb.equal(root.get("orderId"), orderId),
+                cb.equal(root.get("source"), source),
+                cb.equal(root.get("fieldName"), fieldName),
+                cb.equal(root.get("risValue"), risValue),
+                cb.equal(root.get("hisValue"), hisValue));
+        return entityManager.createQuery(query).getSingleResult() > 0;
     }
 
     private Predicate[] predicates(CriteriaBuilder cb, Root<IdentityConflict> root, SearchCriteria criteria) {

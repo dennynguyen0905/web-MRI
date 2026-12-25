@@ -21,6 +21,7 @@ import com.vrris.pacs.enums.AuditAction;
 import com.vrris.pacs.enums.AuditEntityType;
 import com.vrris.pacs.enums.UserRole;
 import com.vrris.pacs.exception.ApiException;
+import com.vrris.pacs.integration.PacsGateway;
 import com.vrris.pacs.mapper.PatientMapper;
 import com.vrris.pacs.mapper.PatientTimelineMapper;
 import com.vrris.pacs.model.AppUser;
@@ -69,12 +70,14 @@ public class PatientTimelineServiceImpl implements PatientTimelineService {
     private final PatientMapper patientMapper;
     private final PatientTimelineMapper timelineMapper;
     private final ObjectMapper objectMapper;
+    private final PacsGateway pacsGateway;
     private final Clock clock;
 
     public PatientTimelineServiceImpl(PatientDao patientDao, ImagingOrderDao imagingOrderDao, StudyDao studyDao,
                                       ClinicalSnapshotDao clinicalSnapshotDao, StudyLookupDao studyLookupDao,
                                       AppUserDao appUserDao, PatientMapper patientMapper,
-                                      PatientTimelineMapper timelineMapper, ObjectMapper objectMapper, Clock clock) {
+                                      PatientTimelineMapper timelineMapper, ObjectMapper objectMapper, PacsGateway pacsGateway,
+                                      Clock clock) {
         this.patientDao = patientDao;
         this.imagingOrderDao = imagingOrderDao;
         this.studyDao = studyDao;
@@ -84,6 +87,7 @@ public class PatientTimelineServiceImpl implements PatientTimelineService {
         this.patientMapper = patientMapper;
         this.timelineMapper = timelineMapper;
         this.objectMapper = objectMapper;
+        this.pacsGateway = pacsGateway;
         this.clock = clock;
     }
 
@@ -114,6 +118,7 @@ public class PatientTimelineServiceImpl implements PatientTimelineService {
                 ids(studies, Study::getServiceItemId)), ServiceItem::getId);
         Map<Long, Department> departments = byId(studyLookupDao.findAllByIds(Department.class,
                 ids(orders, ImagingOrder::getOrderingDepartmentId)), Department::getId);
+        Map<String, Boolean> imageInPacs = imageAvailability(studies);
 
         // D34: chỉ nạp dữ liệu lâm sàng của những chỉ định người gọi được phép xem.
         Predicate<ImagingOrder> clinicalVisible = clinicalVisibility();
@@ -124,20 +129,44 @@ public class PatientTimelineServiceImpl implements PatientTimelineService {
         List<PatientTimelineEncounter> encounters = orders.stream()
                 .map(order -> toEncounter(order, studiesByOrder.getOrDefault(order.getId(), List.of()),
                         currentReportByStudy, serviceItems, departments.get(order.getOrderingDepartmentId()),
-                        clinicalVisible.test(order), snapshotByOrder.get(order.getId())))
+                        clinicalVisible.test(order), snapshotByOrder.get(order.getId()), imageInPacs))
                 .toList();
         return new PatientTimelineResponse(patientResponse, encounters);
+    }
+
+    /**
+     * Hỏi PACS (một lần cho mỗi StudyInstanceUID khác nhau) xem ca nào có ảnh thật. Khoá thiếu trong map = không
+     * hỏi được PACS; PACS ngừng trả lời thì bỏ qua các ca còn lại để không kéo chậm cả màn hình.
+     */
+    private Map<String, Boolean> imageAvailability(List<Study> studies) {
+        Map<String, Boolean> result = new HashMap<>();
+        for (Study study : studies) {
+            String uid = study.getStudyInstanceUid();
+            if (uid == null || uid.isBlank() || result.containsKey(uid)) {
+                continue;
+            }
+            Boolean exists = pacsGateway.studyExists(uid);
+            if (exists == null) {
+                break;
+            }
+            result.put(uid, exists);
+        }
+        return result;
     }
 
     private PatientTimelineEncounter toEncounter(ImagingOrder order, List<Study> studies,
                                                  Map<Long, Report> currentReportByStudy,
                                                  Map<Long, ServiceItem> serviceItems, Department department,
-                                                 boolean clinicalVisible, ClinicalSnapshot snapshot) {
+                                                 boolean clinicalVisible, ClinicalSnapshot snapshot,
+                                                 Map<String, Boolean> imageInPacs) {
         List<PatientTimelineStudy> studyResponses = studies.stream()
                 .map(study -> {
                     Report report = currentReportByStudy.get(study.getId());
                     PatientTimelineReport reportResponse = report == null ? null : timelineMapper.toReport(report);
-                    return timelineMapper.toStudy(study, serviceItems.get(study.getServiceItemId()), reportResponse);
+                    String uid = study.getStudyInstanceUid();
+                    Boolean hasImage = (uid == null || uid.isBlank()) ? Boolean.FALSE : imageInPacs.get(uid);
+                    return timelineMapper.toStudy(study, serviceItems.get(study.getServiceItemId()), reportResponse,
+                            hasImage);
                 })
                 .toList();
         PatientTimelineClinical clinical = (clinicalVisible && snapshot != null)

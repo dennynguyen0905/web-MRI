@@ -8,7 +8,7 @@ export const cx = (...v: (string | false | null | undefined)[]) => v.filter(Bool
 
 /* ------------------------------------------------------------------ Button */
 
-type Variant = 'primary' | 'outline' | 'danger' | 'ghost'
+type Variant = 'primary' | 'outline' | 'danger' | 'dangerSolid' | 'ghost'
 type Size = 'sm' | 'md'
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -22,6 +22,7 @@ const VARIANT: Record<Variant, string> = {
   primary: 'bg-brand-600 text-white border-brand-600 hover:bg-brand-700 hover:border-brand-700',
   outline: 'bg-white text-brand-600 border-brand-200 hover:bg-brand-50 hover:border-brand-300',
   danger: 'bg-white text-[#e02424] border-[#f7cfcf] hover:bg-[#fdf2f2]',
+  dangerSolid: 'bg-[#e02424] text-white border-[#e02424] hover:bg-[#c81e1e] hover:border-[#c81e1e]',
   ghost: 'bg-white text-ink-2 border-line hover:bg-line-soft',
 }
 
@@ -32,7 +33,7 @@ export function Button({ variant = 'primary', size = 'sm', icon, block, classNam
       className={cx(
         'focus-ring inline-flex items-center justify-center gap-1.5 rounded-md border font-medium',
         'transition-colors disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap',
-        size === 'sm' ? 'h-7 px-2.5 text-[12px]' : 'h-8 px-3 text-[13px]',
+        size === 'sm' ? 'h-9 px-3 text-[12px] lg:h-7 lg:px-2.5' : 'h-10 px-3 text-[13px] lg:h-8',
         VARIANT[variant], block && 'w-full', className,
       )}
     >
@@ -49,7 +50,7 @@ export function IconButton({ className, children, ...p }: ButtonHTMLAttributes<H
     <button
       {...p}
       className={cx(
-        'focus-ring inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md',
+        'focus-ring inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md lg:h-7 lg:w-7',
         'border border-line bg-white text-ink-3 transition-colors hover:bg-line-soft hover:text-ink',
         className,
       )}
@@ -74,7 +75,7 @@ export function Input({ withSearchIcon, className, ...p }: InputProps) {
       <input
         {...p}
         className={cx(
-          'focus-ring h-7 w-full rounded-md border border-line bg-white text-[12px] text-ink',
+          'focus-ring h-9 w-full rounded-md border border-line bg-white text-[12px] text-ink lg:h-7',
           'placeholder:text-ink-4 transition-colors',
           withSearchIcon ? 'pl-7 pr-2.5' : 'px-2.5',
           className,
@@ -117,7 +118,7 @@ export function Select({ options, placeholder, className, ...p }: SelectProps) {
       <select
         {...p}
         className={cx(
-          'focus-ring h-7 w-full appearance-none rounded-md border border-line bg-white pl-2.5 pr-7',
+          'focus-ring h-9 w-full appearance-none rounded-md border border-line bg-white pl-2.5 pr-7 lg:h-7',
           'text-[12px] text-ink transition-colors',
           !p.value && placeholder && 'text-ink-4',
           className,
@@ -256,7 +257,7 @@ export function Popover({ open, onClose, children, className, align = 'right' }:
     <div
       ref={ref}
       className={cx(
-        'absolute z-40 mt-1.5 rounded-lg border border-line bg-white shadow-[0_8px_28px_rgba(16,24,40,.14)]',
+        'absolute z-40 mt-1.5 max-w-[calc(100vw-1rem)] max-sm:fixed max-sm:inset-x-2 max-sm:w-auto rounded-lg border border-line bg-white shadow-[0_8px_28px_rgba(16,24,40,.14)]',
         align === 'right' ? 'right-0' : 'left-0',
         className,
       )}
@@ -330,7 +331,7 @@ export function Modal({ open, onClose, title, icon, width = 520, children, foote
 
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(16,24,40,.45)] p-4 desktop:p-6" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[rgba(16,24,40,.45)] p-0 sm:items-center sm:p-4 desktop:p-6" onMouseDown={onClose}>
       <div
         ref={panelRef}
         role="dialog"
@@ -338,7 +339,7 @@ export function Modal({ open, onClose, title, icon, width = 520, children, foote
         aria-labelledby={titleId}
         onMouseDown={e => e.stopPropagation()}
         style={{ width, maxWidth: '100%' }}
-        className="flex max-h-full flex-col overflow-hidden rounded-lg bg-white shadow-[0_20px_60px_rgba(16,24,40,.3)]"
+        className="flex max-h-[94dvh] flex-col overflow-hidden rounded-t-xl bg-white shadow-[0_20px_60px_rgba(16,24,40,.3)] sm:max-h-full sm:rounded-lg"
       >
         <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-4 desktop:h-12">
           {icon}
@@ -347,13 +348,13 @@ export function Modal({ open, onClose, title, icon, width = 520, children, foote
             onClick={onClose}
             aria-label="Đóng hộp thoại"
             title="Đóng hộp thoại"
-            className="focus-ring rounded p-1 text-ink-4 transition-colors hover:bg-line-soft hover:text-ink"
+            className="focus-ring rounded p-2 text-ink-4 transition-colors hover:bg-line-soft hover:text-ink lg:p-1"
           >
             <X size={15} />
           </button>
         </div>
-        <div className={cx('min-h-0 flex-1 overflow-auto', bodyClass ?? 'p-4 desktop:p-5')}>{children}</div>
-        {footer && <div className="flex shrink-0 items-center justify-end gap-2 border-t border-line px-4 py-2.5 desktop:py-3">{footer}</div>}
+        <div className={cx('min-h-0 flex-1 overflow-auto', bodyClass ?? 'p-3 sm:p-4 desktop:p-5')}>{children}</div>
+        {footer && <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-3 py-2.5 sm:px-4 desktop:py-3">{footer}</div>}
       </div>
     </div>
   )

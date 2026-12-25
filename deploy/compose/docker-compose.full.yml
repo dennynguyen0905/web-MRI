@@ -30,17 +30,22 @@ services:
     environment:
       # Giống hệt gia tri dev local trong Backend/src/main/resources/application.yml, NHUNG
       # SPRING_DATASOURCE_URL doi host "localhost" (dung khi backend chay tren may host, noi voi
-      # cong 3307 lo ra ngoai) thanh "mysql" (ten service trong CHINH compose project nay, cong noi
+      # cong 3308 lo ra ngoai) thanh "mysql" (ten service trong CHINH compose project nay, cong noi
       # bo 3306) - vi backend o day chay TRONG container, cung mang voi mysql.
-      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/vr_ris?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC"
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/vr_ris?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&sslMode=REQUIRED"
       SPRING_DATASOURCE_USERNAME: ris
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-ris_dev_pw}
       SERVER_PORT: "8080"
       SPRING_FLYWAY_ENABLED: "true"
       SPRING_FLYWAY_CONNECT_RETRIES: "10"
       TZ: UTC
-      # Base URL cua NeuroView Viewer cho link xem anh (IN-19, IN-23)
-      APP_OHIF_BASE_URL: "http://127.0.0.1:8899"
+      # Link "Xem anh" (IN-19, IN-23): mac dinh mo OHIF Viewer trong compose (cong 8043, doc anh tu Orthanc).
+      # Muon dung NeuroView (ban desktop, tu bat tren may): APP_OHIF_BASE_URL=http://127.0.0.1:8899 va
+      # APP_OHIF_VIEWER_PATH=/mo-ca?uid=
+      APP_OHIF_BASE_URL: "http://localhost:8043"
+      APP_OHIF_VIEWER_PATH: "/viewer/"
+      # Orthanc REST de backend day anh DICOM sang PACS (POST /studies/{id}/images). Ten service Compose, cong noi bo.
+      APP_PACS_BASE_URL: "http://orthanc:8042"
       APP_SECURITY_JWT_EXPIRATION_MINUTES: "480"
       APP_CORS_ALLOWED_ORIGINS: "http://localhost,http://localhost:*,http://127.0.0.1,http://127.0.0.1:*,http://[::1],http://[::1]:*,http://100.*,http://100.*:*,http://1ada2000,http://1ada2000:*,http://*.ts.net,http://*.ts.net:*,https://*.ts.net,https://*.ts.net:*"
       # Profile "default" (KHONG "k8s"): o day van co service "flyway" rieng (tu database/docker-compose.yml,

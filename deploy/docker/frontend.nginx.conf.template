@@ -73,7 +73,16 @@ server {
     # Service backend (giu dung so do 2.6/14: trinh duyet chi noi voi mot dia chi). Backend tu co
     # context-path "/api/v1" (Backend/src/main/resources/application.yml) nen giu nguyen duong dan,
     # khong rewrite.
+    #
+    # Tai anh DICOM len (POST /api/v1/studies/{id}/images): nginx mac dinh chi cho body 1 MB va dem toan
+    # bo request vao bo nho/dia truoc khi chuyen tiep - mot chuoi MRI vai tram MB se bi cat ket noi.
+    # Gioi han 2g khop spring.servlet.multipart.max-request-size cua backend va MAX_TOTAL_BYTES o Frontend;
+    # tat buffer de file chay thang sang backend roi sang PACS (RIS khong giu ban sao).
     location /api/ {
+        client_max_body_size 2g;
+        proxy_request_buffering off;
+        proxy_read_timeout 600s;
+        proxy_send_timeout 600s;
         proxy_pass http://${BACKEND_UPSTREAM}/api/;
         proxy_http_version 1.1;
         proxy_set_header Host $http_host;

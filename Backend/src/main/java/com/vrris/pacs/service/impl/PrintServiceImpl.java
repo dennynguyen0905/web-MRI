@@ -1,9 +1,12 @@
 package com.vrris.pacs.service.impl;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vrris.pacs.audit.Audited;
+import com.vrris.pacs.dao.AppUserDao;
 import com.vrris.pacs.dao.ClinicalSnapshotDao;
+import com.vrris.pacs.dao.DepartmentDao;
 import com.vrris.pacs.dao.DeviceDao;
 import com.vrris.pacs.dao.ImagingOrderDao;
 import com.vrris.pacs.dao.PatientDao;
@@ -14,15 +17,18 @@ import com.vrris.pacs.dto.response.PrintDocumentResponse;
 import com.vrris.pacs.enums.AuditAction;
 import com.vrris.pacs.enums.AuditEntityType;
 import com.vrris.pacs.enums.PrintSection;
+import com.vrris.pacs.enums.ReportStatus;
 import com.vrris.pacs.exception.ApiException;
+import com.vrris.pacs.model.AppUser;
 import com.vrris.pacs.model.ClinicalSnapshot;
+import com.vrris.pacs.model.Department;
 import com.vrris.pacs.model.Device;
 import com.vrris.pacs.model.ImagingOrder;
 import com.vrris.pacs.model.Patient;
 import com.vrris.pacs.model.Report;
 import com.vrris.pacs.model.ServiceItem;
 import com.vrris.pacs.model.Study;
-import com.vrris.pacs.rule.AgeCalculator;
+import com.vrris.pacs.rule.HospitalTime;
 import com.vrris.pacs.rule.PrintDocumentNaming;
 import com.vrris.pacs.service.PrintService;
 import org.slf4j.Logger;
@@ -32,44 +38,43 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
+import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 
-import static com.vrris.pacs.service.impl.ServiceSupport.currentUsername;
+import static com.vrris.pacs.service.impl.ServiceSupport.currentUser;
 
 @Service
 public class PrintServiceImpl implements PrintService {
 
     private static final Logger log = LoggerFactory.getLogger(PrintServiceImpl.class);
-    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     private final PatientDao patientDao;
     private final StudyDao studyDao;
     private final ImagingOrderDao imagingOrderDao;
     private final ServiceItemDao serviceItemDao;
     private final DeviceDao deviceDao;
+    private final DepartmentDao departmentDao;
     private final ReportDao reportDao;
     private final ClinicalSnapshotDao clinicalSnapshotDao;
+    private final AppUserDao appUserDao;
     private final PdfPrintRenderer renderer;
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
     /** Khởi tạo với các DAO cần để gom dữ liệu phiếu in và bộ dựng PDF. */
     public PrintServiceImpl(PatientDao patientDao, StudyDao studyDao, ImagingOrderDao imagingOrderDao,
-                            ServiceItemDao serviceItemDao, DeviceDao deviceDao, ReportDao reportDao,
-                            ClinicalSnapshotDao clinicalSnapshotDao, PdfPrintRenderer renderer,
-                            ObjectMapper objectMapper, Clock clock) {
+                            ServiceItemDao serviceItemDao, DeviceDao deviceDao, DepartmentDao departmentDao,
+                            ReportDao reportDao, ClinicalSnapshotDao clinicalSnapshotDao, AppUserDao appUserDao,
+                            PdfPrintRenderer renderer, ObjectMapper objectMapper, Clock clock) {
         this.patientDao = patientDao;
         this.studyDao = studyDao;
         this.imagingOrderDao = imagingOrderDao;
         this.serviceItemDao = serviceItemDao;
         this.deviceDao = deviceDao;
+        this.departmentDao = departmentDao;
         this.reportDao = reportDao;
         this.clinicalSnapshotDao = clinicalSnapshotDao;
+        this.appUserDao = appUserDao;
         this.renderer = renderer;
         this.objectMapper = objectMapper;
         this.clock = clock;
@@ -80,56 +85,11 @@ public class PrintServiceImpl implements PrintService {
     @Transactional
     @Audited(action = AuditAction.PRINT, entityType = AuditEntityType.STUDY, patientIdArg = 0, entityIdArg = 1)
     public PrintDocumentResponse render(Long patientId, Long studyId, PrintSection section) {
-        Context ctx = load(patientId, studyId);
-        List<PdfPrintRenderer.Line> patientLines = patientLines(ctx);
-        List<PdfPrintRenderer.Line> body = new ArrayList<>();
-        PdfPrintRenderer.Table table = null;
-        String emptyNote = "Chua co du lieu — cho tich hop HIS.";
-
-        switch (section) {
-            case FUNCTIONAL -> {
-                Report report = ctx.report().orElse(null);
-                body.add(new PdfPrintRenderer.Line("Ten dich vu", ctx.serviceItem().map(ServiceItem::getName).orElse(null)));
-                body.add(new PdfPrintRenderer.Line("May chup", ctx.device().map(Device::getName).orElse(null)));
-                body.add(new PdfPrintRenderer.Line("Ky thuat", report == null ? null : report.getTechnique()));
-                body.add(new PdfPrintRenderer.Line("Mo ta", report == null ? null : report.getFindings()));
-                body.add(new PdfPrintRenderer.Line("Chan doan", report == null
-                        ? ctx.order().getClinicalDiagnosis() : report.getDiagnosis()));
-                body.add(new PdfPrintRenderer.Line("Ket luan", report == null ? null : report.getConclusion()));
-                body.add(new PdfPrintRenderer.Line("Khuyen nghi", report == null ? null : report.getRecommendation()));
-                if (report == null) {
-                    emptyNote = "Ca chup nay chua co bao cao ket qua.";
-                }
-            }
-            case OVERVIEW -> {
-                JsonNode overview = snapshotNode(ctx, "overview");
-                if (overview != null) {
-                    overview.fields().forEachRemaining(e ->
-                            body.add(new PdfPrintRenderer.Line(e.getKey(), e.getValue().asText())));
-                }
-                emptyNote = "Chi dinh nay chua co du lieu tong quan kham trong clinical_snapshot.";
-            }
-            case LABS -> {
-                table = arrayTable(snapshotNode(ctx, "labs"), List.of("stt", "ten", "trang_thai"),
-                        List.of("STT", "Ten xet nghiem", "Trang thai"));
-                emptyNote = "Chi dinh nay chua co ket qua xet nghiem trong clinical_snapshot.";
-            }
-            case DRUGS -> table = arrayTable(snapshotNode(ctx, "drugs"), List.of("ten", "so_luong", "don_vi"),
-                    List.of("Ten thuoc/vat tu", "So luong", "Don vi"));
-            case SURGERY -> table = arrayTable(snapshotNode(ctx, "surgery"), List.of("ten", "ngay", "ghi_chu"),
-                    List.of("Phau thuat/thu thuat", "Ngay thuc hien", "Ghi chu"));
-        }
-
-        String footer = "Nguoi in: %s · In luc %s · Ma ho so %s · Ma benh nhan %s".formatted(
-                currentUsername(), STAMP.format(LocalDateTime.now(clock)),
-                ctx.study().getAccessionNumber(), ctx.patient().getPatientCode());
-
-        byte[] pdf = renderer.render(
-                PrintDocumentNaming.title(section), patientLines, body, table, emptyNote, footer);
-
+        PrintSource source = load(patientId, studyId, List.of(section));
+        byte[] pdf = renderer.render(PrintSheetFactory.build(section, source));
         return new PrintDocumentResponse(
-                PrintDocumentNaming.fileName(
-                        ctx.patient().getPatientCode(), ctx.study().getAccessionNumber(), section, LocalDate.now(clock)),
+                PrintDocumentNaming.fileName(source.patient().getPatientCode(), source.study().getAccessionNumber(),
+                        section, HospitalTime.dateOf(source.printedAt())),
                 "application/pdf",
                 pdf);
     }
@@ -139,29 +99,18 @@ public class PrintServiceImpl implements PrintService {
     @Transactional
     @Audited(action = AuditAction.PRINT, entityType = AuditEntityType.STUDY, patientIdArg = 0, entityIdArg = 1)
     public void recordPrintEvent(Long patientId, Long studyId, List<PrintSection> sections) {
-        Context ctx = load(patientId, studyId);
+        PrintSource source = load(patientId, studyId, sections);
         log.info("Ghi su kien in: benh nhan {}, ca chup {}, cac phan {}",
-                ctx.patient().getPatientCode(), ctx.study().getAccessionNumber(), sections);
-    }
-
-    private record Context(
-            Patient patient,
-            Study study,
-            ImagingOrder order,
-            Optional<ServiceItem> serviceItem,
-            Optional<Device> device,
-            Optional<Report> report,
-            Optional<ClinicalSnapshot> snapshot
-    ) {
+                source.patient().getPatientCode(), source.study().getAccessionNumber(), sections);
     }
 
     /**
-     * Nạp toàn bộ dữ liệu liên quan cho một lần in.
+     * Nạp toàn bộ dữ liệu liên quan cho một lần in và kiểm điều kiện in.
      *
      * Kiểm ca chụp có thuộc đúng bệnh nhân trong đường dẫn, để không ai in được phiếu của người khác
      * bằng cách đoán id ca chụp.
      */
-    private Context load(Long patientId, Long studyId) {
+    private PrintSource load(Long patientId, Long studyId, List<PrintSection> sections) {
         Patient patient = patientDao.findById(patientId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PATIENT_NOT_FOUND", "Khong tim thay benh nhan."));
         Study study = studyDao.findById(studyId)
@@ -173,61 +122,43 @@ public class PrintServiceImpl implements PrintService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "STUDY_PATIENT_MISMATCH", "Ca chup khong thuoc benh nhan nay.");
         }
 
-        return new Context(
-                patient, study, order,
-                serviceItemDao.findById(study.getServiceItemId()),
-                study.getDeviceId() == null ? Optional.empty() : deviceDao.findById(study.getDeviceId()),
-                reportDao.findCurrentByStudyId(studyId),
-                clinicalSnapshotDao.findByOrderId(order.getId()));
-    }
-
-    /** Dựng khối "nhãn : giá trị" thông tin bệnh nhân và chỉ định in ở đầu phiếu. */
-    private List<PdfPrintRenderer.Line> patientLines(Context ctx) {
-        Patient p = ctx.patient();
-        String ageText = p.getDateOfBirth() == null
-                ? "—"
-                : AgeCalculator.calculate(
-                        p.getDateOfBirth(), p.getDobPrecision(), LocalDate.now(clock)).format();
-
-        return List.of(
-                new PdfPrintRenderer.Line("Ho ten", p.getFullName()),
-                new PdfPrintRenderer.Line("Ma benh nhan", p.getPatientCode()),
-                new PdfPrintRenderer.Line("Ngay sinh", p.getDateOfBirth() == null ? null : p.getDateOfBirth().toString()),
-                new PdfPrintRenderer.Line("Tuoi", ageText),
-                new PdfPrintRenderer.Line("Gioi tinh", p.getGender() == null ? null : p.getGender().name()),
-                new PdfPrintRenderer.Line("Ma BHXH", p.getSocialInsuranceNo()),
-                new PdfPrintRenderer.Line("Ma phieu", ctx.order().getOrderCode()),
-                new PdfPrintRenderer.Line("Ma LSVV", ctx.order().getVisitCode()),
-                new PdfPrintRenderer.Line("Bac si chi dinh", ctx.order().getOrderingDoctorName()),
-                new PdfPrintRenderer.Line("Chi dinh", ctx.serviceItem().map(ServiceItem::getName).orElse(null))
-        );
-    }
-
-    /** Lấy một nhánh trong payload JSON của dữ liệu lâm sàng; thiếu hoặc JSON lỗi thì trả null. */
-    private JsonNode snapshotNode(Context ctx, String field) {
-        return ctx.snapshot().map(s -> {
-            try {
-                JsonNode root = objectMapper.readTree(s.getPayload());
-                JsonNode node = root.get(field);
-                return node == null || node.isNull() ? null : node;
-            } catch (Exception e) {
-                log.warn("clinical_snapshot cua chi dinh {} khong phai JSON hop le: {}", s.getOrderId(), e.getMessage());
-                return null;
-            }
-        }).orElse(null);
-    }
-
-    /** Chuyển một mảng JSON thành bảng để in; ô thiếu điền dấu gạch ngang. */
-    private PdfPrintRenderer.Table arrayTable(JsonNode array, List<String> fields, List<String> headers) {
-        List<List<String>> rows = new ArrayList<>();
-        if (array != null && array.isArray()) {
-            for (JsonNode item : array) {
-                rows.add(fields.stream()
-                        .map(item::get)
-                        .map(val -> val == null || val.isNull() ? "—" : val.asText())
-                        .toList());
-            }
+        Report report = reportDao.findCurrentByStudyId(studyId).orElse(null);
+        if (sections.contains(PrintSection.FUNCTIONAL)) {
+            requireApproved(report);
         }
-        return new PdfPrintRenderer.Table(headers, rows);
+
+        Instant now = clock.instant();
+        return new PrintSource(
+                patient, study, order,
+                departmentDao.findById(order.getOrderingDepartmentId()).map(Department::getName).orElse(null),
+                serviceItemDao.findById(study.getServiceItemId()).map(ServiceItem::getName).orElse(null),
+                study.getDeviceId() == null ? null : deviceDao.findById(study.getDeviceId()).map(Device::getName).orElse(null),
+                report,
+                report == null ? null : appUserDao.findById(report.getCreatedByUserId()).map(AppUser::getFullName).orElse(null),
+                clinicalSnapshotDao.findByOrderId(order.getId()).map(this::payloadOf).orElse(null),
+                currentUser(appUserDao).map(AppUser::getFullName).filter(name -> !name.isBlank()).orElseGet(ServiceSupport::currentUsername),
+                HospitalTime.toInstant(order.getOrderedAt()),
+                now);
+    }
+
+    /**
+     * Chỉ báo cáo hiện hành (version lớn nhất) đã duyệt mới được in. Ca đã duyệt rồi mở lại có bản DRAFT mới là
+     * bản hiện hành nên cũng bị chặn, không lấy bản APPROVED cũ để in.
+     */
+    private static void requireApproved(Report current) {
+        if (current == null || current.getStatus() != ReportStatus.APPROVED) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "PRINT_REPORT_NOT_APPROVED",
+                    "Báo cáo chưa được duyệt, chưa thể in phần Kết quả chẩn đoán hình ảnh.");
+        }
+    }
+
+    /** Payload JSON của dữ liệu lâm sàng; JSON lỗi thì trả null. */
+    private JsonNode payloadOf(ClinicalSnapshot snapshot) {
+        try {
+            return objectMapper.readTree(snapshot.getPayload());
+        } catch (JsonProcessingException e) {
+            log.warn("clinical_snapshot cua chi dinh {} khong phai JSON hop le: {}", snapshot.getOrderId(), e.getMessage());
+            return null;
+        }
     }
 }

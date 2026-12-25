@@ -11,6 +11,9 @@ services:
     image: mysql:8.4
     container_name: vr-ris-mysql
     restart: unless-stopped
+    # Chạy hẳn bằng user mysql (uid 999 của image): entrypoint chạy bằng root sẽ tạo trước file keyring
+    # rỗng thuộc root, rồi mysqld (user mysql) không đọc được -> InnoDB không khởi động.
+    user: "999:999"
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev_pw}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-vr_ris}
@@ -22,11 +25,25 @@ services:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_0900_ai_ci
       - --default-time-zone=+00:00
+      # Mã hóa at rest (doc/09-bao-mat-toan-ven-du-lieu.md mục 5.4): schema/bảng mới, redo, undo, binlog.
+      # Khóa nằm ở keyring (volume mysql_keyring); tablespace hệ thống `mysql` do mysql-conf/initdb mã hóa.
+      - --default-table-encryption=ON
+      - --table-encryption-privilege-check=ON
+      - --innodb-redo-log-encrypt=ON
+      - --innodb-undo-log-encrypt=ON
+      - --binlog-encryption=ON
+      # Bắt buộc TLS cho mọi kết nối TCP (doc/09 mục 5.3). Chứng chỉ tự ký MySQL tự sinh trong datadir.
+      - --require-secure-transport=ON
     ports:
-      # Mặc định 3307 để không đụng MySQL cài sẵn trên máy (thường chiếm 3306).
-      - "${MYSQL_PORT:-3307}:3306"
+      # Mặc định 3308 để không đụng MySQL cài sẵn trên máy (thường chiếm 3306).
+      - "${MYSQL_PORT:-3308}:3306"
     volumes:
       - mysql_data:/var/lib/mysql
+      # [LƯU Ý] Mất volume này = mất khóa = KHÔNG đọc lại được mysql_data. Xóa thì xóa cả hai (down -v).
+      - mysql_keyring:/var/lib/mysql-keyring
+      - ./mysql-conf/keyring/mysqld.my:/usr/sbin/mysqld.my:ro
+      - ./mysql-conf/keyring/component_keyring_file.cnf:/usr/lib64/mysql/plugin/component_keyring_file.cnf:ro
+      - ./mysql-conf/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
       interval: 5s
@@ -42,7 +59,10 @@ services:
         condition: service_healthy
     command: -connectRetries=10 migrate
     environment:
-      FLYWAY_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-vr_ris}?useSSL=false&allowPublicKeyRetrieval=true
+      # Image flyway/flyway:11 nối jdbc:mysql bằng driver MariaDB 2.7 (không có driver MySQL):
+      # useSsl + trustServerCertificate = bật TLS, không kiểm chứng chỉ (chứng chỉ MySQL tự ký).
+      # Không dùng "sslMode=..." — driver MariaDB 2.x bỏ qua, kết nối thành không TLS và bị từ chối.
+      FLYWAY_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-vr_ris}?useSsl=true&trustServerCertificate=true
       FLYWAY_USER: ${MYSQL_USER:-ris}
       FLYWAY_PASSWORD: ${MYSQL_PASSWORD:-ris_dev_pw}
       FLYWAY_LOCATIONS: filesystem:/flyway/sql
@@ -52,3 +72,4 @@ services:
 
 volumes:
   mysql_data:
+  mysql_keyring:

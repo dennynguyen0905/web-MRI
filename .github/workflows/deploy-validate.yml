@@ -10,19 +10,24 @@ on:
     paths:
       - "deploy/**"
       - ".github/workflows/deploy-validate.yml"
+  # pull_request KHONG loc "paths": check bat buoc cua branch protection (doc/19 muc 8.2) ma workflow bi loc
+  # duong dan bo qua thi treo "Expected - Waiting" mai, PR chi sua tai lieu se khong merge duoc.
   pull_request:
-    paths:
-      - "deploy/**"
-      - ".github/workflows/deploy-validate.yml"
 
 permissions:
   contents: read
 
+# Push moi len cung nhanh/PR thi huy lan chay cu; rieng main chay het de moi commit deu co ket qua.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   manifests:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Overlay can file secrets/*.env de render; dung file .example (gia tri mau, khong phai bi mat).
       - name: Secret mau cho render
@@ -55,8 +60,9 @@ jobs:
 
   nginx:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: nginx -t voi cau hinh frontend
         run: |
           docker run --rm \
@@ -67,7 +73,8 @@ jobs:
 
   shell:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: shellcheck
         run: shellcheck deploy/scripts/*.sh

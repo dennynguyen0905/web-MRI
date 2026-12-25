@@ -433,15 +433,22 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
       })
       setResult(uploaded)
       onUploaded()
+      if (uploaded.instancesReceived === 0) {
+        // Mọi file đều lệch định danh với ca (đã vào PACS nhưng không gắn vào ca, backend ghi lệch dữ liệu).
+        toast.warning('Chưa có ảnh nào được gắn vào ca này', [
+          `${uploaded.rejected.length} file không được gắn vào ca — xem chi tiết trong hộp thoại.`,
+        ])
+        return
+      }
       const lines = [
         `${uploaded.instancesReceived} ảnh · ${uploaded.seriesReceived} chuỗi`,
         uploaded.studyInstanceUid ? `StudyInstanceUID: ${uploaded.studyInstanceUid}` : '',
         'Bấm "Đánh dấu đã có ảnh" để chuyển ca sang trạng thái Chưa đọc.',
       ].filter(Boolean)
       if (uploaded.rejected.length > 0) {
-        toast.warning('PACS nhận ảnh nhưng từ chối một số file', [
+        toast.warning('Đã gắn ảnh vào ca, một số file không được gắn', [
           ...lines,
-          `${uploaded.rejected.length} file bị từ chối`,
+          `${uploaded.rejected.length} file không được gắn`,
         ])
       } else {
         toast.success('Đã tải ảnh lên PACS', lines)
@@ -516,7 +523,7 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
           </div>
         )}
 
-        <div className="mb-3 grid grid-cols-2 gap-x-4 gap-y-1 rounded-md border border-line bg-[#fafbfc] px-2.5 py-2 text-[11.5px]">
+        <div className="mb-3 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2 rounded-md border border-line bg-[#fafbfc] px-2.5 py-2 text-[11.5px]">
           <Line label="Bệnh nhân" value={`${row.patient.patientCode} — ${row.patient.fullName}`} />
           <Line label="Mã hồ sơ" value={row.study.accessionNumber} />
           <Line label="Chỉ định" value={row.service.name} />
@@ -737,23 +744,39 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
         )}
 
         {result && (
-          <div className="mt-3 rounded-md border border-[#c7e9da] bg-[#e6f5ef] px-2.5 py-2 text-[11.5px] text-[#057a55]">
+          <div
+            className={cx(
+              'mt-3 rounded-md border px-2.5 py-2 text-[11.5px]',
+              result.instancesReceived > 0
+                ? 'border-[#c7e9da] bg-[#e6f5ef] text-[#057a55]'
+                : 'border-[#fde3b4] bg-[#fffbeb] text-[#92400e]',
+            )}
+          >
             <div className="mb-1 flex items-center gap-1.5 font-semibold">
-              <Check size={13} /> PACS đã nhận ảnh
+              {result.instancesReceived > 0
+                ? <><Check size={13} /> PACS đã nhận ảnh</>
+                : <><Warning size={13} /> Chưa có ảnh nào được gắn vào ca này</>}
             </div>
-            <ul className="space-y-0.5">
-              <li>{result.instancesReceived} ảnh · {result.seriesReceived} chuỗi</li>
-              {result.studyInstanceUid && (
-                <li className="break-all">StudyInstanceUID: <code>{result.studyInstanceUid}</code></li>
-              )}
-              <li>
-                Ca chụp vẫn ở trạng thái hiện tại — bấm <b>"Đánh dấu đã có ảnh"</b> ở panel bên phải
-                để chuyển sang <b>Chưa đọc</b> (bước T2).
-              </li>
-            </ul>
+            {result.instancesReceived > 0 && (
+              <ul className="space-y-0.5">
+                <li>{result.instancesReceived} ảnh · {result.seriesReceived} chuỗi</li>
+                {result.studyInstanceUid && (
+                  <li className="break-all">StudyInstanceUID: <code>{result.studyInstanceUid}</code></li>
+                )}
+                <li>
+                  Ca chụp vẫn ở trạng thái hiện tại — bấm <b>"Đánh dấu đã có ảnh"</b> ở panel bên phải
+                  để chuyển sang <b>Chưa đọc</b> (bước T2).
+                </li>
+              </ul>
+            )}
             {result.rejected.length > 0 && (
-              <div className="mt-1.5 border-t border-[#c7e9da] pt-1.5 text-[#92400e]">
-                <div className="font-semibold">PACS từ chối {result.rejected.length} file:</div>
+              <div
+                className={cx(
+                  'text-[#92400e]',
+                  result.instancesReceived > 0 && 'mt-1.5 border-t border-[#c7e9da] pt-1.5',
+                )}
+              >
+                <div className="font-semibold">{result.rejected.length} file không được gắn vào ca:</div>
                 <ul className="list-disc pl-4">
                   {result.rejected.map(r => <li key={r.filename}>{r.filename} — {r.reason}</li>)}
                 </ul>
@@ -816,8 +839,7 @@ export function messageForUpload(err: ApiError): string {
       return 'Không kết nối được PACS. Thử lại sau hoặc báo kỹ thuật viên hệ thống.'
     case 'HTTP_404':
     case 'HTTP_405':
-      return 'Máy chủ chưa cài endpoint POST /studies/{id}/images — chức năng tải ảnh lên chờ backend '
-        + '(chạy ở chế độ mock để thử giao diện).'
+      return 'Máy chủ không có endpoint POST /studies/{id}/images — backend có thể đang chạy bản cũ, hãy dựng lại backend.'
     case 'HTTP_413':
       return 'File vượt giới hạn dung lượng của máy chủ — tải theo từng chuỗi nhỏ hơn.'
     default:

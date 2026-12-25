@@ -188,8 +188,8 @@ export function ReportModal({ open, onClose, row, user, onChanged }: {
         </>
       }
     >
-      <div className="flex min-h-0">
-        <div className="min-w-0 flex-1 border-r border-line p-4 desktop:p-5">
+      <div className="flex min-h-0 flex-col lg:flex-row">
+        <div className="min-w-0 flex-1 border-b border-line p-3 sm:p-4 lg:border-b-0 lg:border-r desktop:p-5">
           <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md bg-line-soft px-3 py-2">
             <span className="text-[13px] font-semibold text-ink">{row.patient.fullName}</span>
             <span className="text-[11.5px] text-ink-3">
@@ -261,7 +261,7 @@ export function ReportModal({ open, onClose, row, user, onChanged }: {
           </div>
         </div>
 
-        <div className="w-[228px] shrink-0 overflow-y-auto p-4 desktop:w-[260px] desktop:p-5">
+        <div className="shrink-0 p-3 sm:p-4 lg:w-[228px] lg:overflow-y-auto desktop:w-[260px] desktop:p-5">
           <div className="mb-2 section-label">Lịch sử trạng thái</div>
           {loading && <p className="text-[11.5px] text-ink-4">Đang tải…</p>}
           {!loading && history.length === 0 && (
@@ -311,7 +311,7 @@ export function ReportModal({ open, onClose, row, user, onChanged }: {
 function Line({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex gap-2 leading-snug">
-      <span className="w-[112px] shrink-0 text-ink-4">{label}</span>
+      <span className="w-[96px] shrink-0 text-ink-4 sm:w-[112px]">{label}</span>
       <span className="flex-1 text-ink-2">{value}</span>
     </div>
   )

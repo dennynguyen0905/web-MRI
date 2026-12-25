@@ -2,10 +2,10 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { SOURCE_LABEL } from '@/features/clinical/lib/snapshotEdit'
 import { DataTable, DrugsView, LabsView, OverviewView, SOURCE_TONE, SurgeryView } from '@/features/clinical/components/ClinicalParts'
 import { can, deniedReason } from '@/shared/lib/auth'
-import { dash, formatDateTime } from '@/shared/lib/format'
+import { dash, formatDateTime, parseApiDate } from '@/shared/lib/format'
 import type { AppUser, TimelineClinical, TimelineEncounter, TimelineReport, TimelineStudy } from '@/shared/lib/types'
 import { Button, Tag, cx } from '@/shared/ui/controls'
-import { ChevronDown, ChevronUp, Eye, Lock } from '@/shared/ui/Icon'
+import { Check, ChevronDown, ChevronUp, Eye, Lock, Pin, Stethoscope, User } from '@/shared/ui/Icon'
 import { StatusChip } from '@/shared/ui/StatusChip'
 import {
   CLINICAL_RESTRICTED_MESSAGE, REPORT_STATUS_META, bedLabel, encounterAnchorId, readClinical, reportDetailSections,
@@ -30,12 +30,15 @@ export function EncounterCard({ encounter, current, user, onViewImage }: {
 
   const inpatient = encounter.patientClass === 'INPATIENT'
   const bed = bedLabel(encounter)
-  const meta: [string, string][] = [
-    ['Bác sĩ chỉ định', dash(encounter.orderingDoctorName)],
-    ['Khoa chỉ định', dash(encounter.orderingDepartmentName)],
-    ['Chẩn đoán lâm sàng', dash(encounter.clinicalDiagnosis)],
+  const d = parseApiDate(encounter.orderedAt)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const dateText = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`
+  const timeText = `${pad(d.getHours())}:${pad(d.getMinutes())}`
+  const meta: { label: string; value: string; icon: ReactNode }[] = [
+    { label: 'Bác sĩ chỉ định', value: dash(encounter.orderingDoctorName), icon: <User size={16} /> },
+    { label: 'Khoa chỉ định', value: dash(encounter.orderingDepartmentName), icon: <Stethoscope size={16} /> },
   ]
-  if (bed) meta.push(['Buồng / giường', bed])
+  if (bed) meta.push({ label: 'Buồng / giường', value: bed, icon: <Pin size={16} /> })
 
   return (
     <article
@@ -43,48 +46,85 @@ export function EncounterCard({ encounter, current, user, onViewImage }: {
       id={encounterAnchorId(encounter.orderId)}
       aria-current={current ? 'true' : undefined}
       aria-label={`Lần khám ${formatDateTime(encounter.orderedAt)}`}
-      className={cx('card p-3.5', current && 'border-brand-500 ring-2 ring-brand-100')}
+      className={cx(
+        'flex flex-col overflow-hidden rounded-2xl border border-line-soft bg-white shadow-sm sm:flex-row',
+        current && 'border-brand-500 ring-2 ring-brand-100',
+      )}
     >
-      <header className="mb-2 flex flex-wrap items-center gap-2">
-        <h3 className="text-[12.5px] font-bold tabular-nums text-ink">{formatDateTime(encounter.orderedAt)}</h3>
-        <Tag tone={inpatient ? 'amber' : 'blue'}>{inpatient ? 'NỘI TRÚ' : 'NGOẠI TRÚ'}</Tag>
-        {current && <Tag tone="green">ĐANG XEM</Tag>}
-        <span className="flex-1" />
-        <span className="text-[11px] tabular-nums text-ink-4">
-          {encounter.orderCode}{encounter.visitCode ? ` · LSVV ${encounter.visitCode}` : ''}
-        </span>
-      </header>
+      <div className="flex w-full shrink-0 flex-col gap-2 bg-gradient-to-b from-brand-50 to-white p-3 sm:w-[150px] sm:p-4">
+        <h3 className="text-[15px] font-bold leading-tight tabular-nums text-ink">
+          <span className="block">{dateText}</span>
+          <span className="block text-[20px]">{timeText}</span>
+        </h3>
+        <EncounterDone studies={encounter.studies} />
+      </div>
 
-      <dl className="mb-3 grid grid-cols-1 gap-x-4 gap-y-1 text-[11.5px] md:grid-cols-2">
-        {meta.map(([k, v]) => (
-          <div key={k} className="flex gap-2">
-            <dt className="w-[116px] shrink-0 text-ink-4">{k}</dt>
-            <dd className="min-w-0 flex-1 break-words text-ink-2">{v}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="min-w-0 flex-1 border-t border-line-soft p-3 sm:border-l sm:border-t-0 sm:p-4">
+        <header className="mb-3 flex flex-wrap items-center gap-2">
+          <Tag tone={inpatient ? 'amber' : 'blue'}>{inpatient ? 'NỘI TRÚ' : 'NGOẠI TRÚ'}</Tag>
+          {current && <Tag tone="green">ĐANG XEM</Tag>}
+          <span className="flex-1" />
+          <span className="text-[11.5px] tabular-nums text-ink-4">
+            {encounter.orderCode}{encounter.visitCode ? ` · LSVV ${encounter.visitCode}` : ''}
+          </span>
+        </header>
 
-      <Section title={`CA CHỤP (${encounter.studies.length})`}>
-        {encounter.studies.length === 0 ? (
-          <div className="text-[11.5px] italic text-ink-4">Lần khám này chưa có ca chụp.</div>
-        ) : (
-          <ul className="space-y-2">
-            {encounter.studies.map(s => (
-              <StudyItem key={s.studyId} study={s} user={user} onViewImage={onViewImage} />
-            ))}
-          </ul>
-        )}
-      </Section>
+        <dl className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:divide-x sm:divide-line-soft">
+          {meta.map(m => (
+            <div key={m.label} className="flex items-start gap-2.5 sm:px-3 sm:first:pl-0">
+              <span className="mt-0.5 text-brand-600">{m.icon}</span>
+              <div className="min-w-0">
+                <dt className="text-[11.5px] text-ink-4">{m.label}</dt>
+                <dd className="break-words text-[13px] font-semibold text-ink">{m.value}</dd>
+              </div>
+            </div>
+          ))}
+        </dl>
 
-      <ClinicalBlock encounter={encounter} />
+        <section className="mb-3 border-l-[3px] border-brand-500 pl-2.5">
+          <h4 className="text-[12.5px] font-semibold text-ink">Chẩn đoán lâm sàng</h4>
+          <p className="text-[13px] text-ink-2">{dash(encounter.clinicalDiagnosis)}</p>
+        </section>
+
+        <div className="border-t border-line-soft pt-3">
+          <Section title={`CA CHỤP (${encounter.studies.length})`}>
+            {encounter.studies.length === 0 ? (
+              <div className="text-[11.5px] italic text-ink-4">Lần khám này chưa có ca chụp.</div>
+            ) : (
+              <ul className="space-y-2">
+                {encounter.studies.map(s => (
+                  <StudyItem key={s.studyId} study={s} user={user} onViewImage={onViewImage} />
+                ))}
+              </ul>
+            )}
+          </Section>
+
+          <ClinicalBlock encounter={encounter} />
+        </div>
+      </div>
     </article>
+  )
+}
+
+/** Chip tổng quát cho cột ngày: "Đã thực hiện" khi mọi ca đã chụp xong, ngược lại "Đang xử lý". */
+function EncounterDone({ studies }: { studies: TimelineStudy[] }) {
+  const done = studies.length > 0 && studies.every(s => s.completedAt || s.status === 'APPROVED')
+  return (
+    <span
+      className={cx(
+        'inline-flex w-fit items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-semibold',
+        done ? 'bg-brand-50 text-brand-700' : 'bg-[#f3f4f6] text-ink-3',
+      )}
+    >
+      <Check size={12} /> {done ? 'Đã thực hiện' : 'Chưa thực hiện'}
+    </span>
   )
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mb-3 last:mb-0">
-      <h4 className="mb-1.5 text-[11px] font-bold tracking-wide text-[#1e3a6b]">{title}</h4>
+      <h4 className="mb-2 flex items-center gap-1.5 text-[12px] font-bold tracking-wide text-ink">{title}</h4>
       {children}
     </section>
   )
@@ -97,12 +137,14 @@ function StudyItem({ study, user, onViewImage }: {
   user: AppUser | null
   onViewImage: (studyId: number) => void
 }) {
-  const hasImage = studyHasImage(study.status)
+  const hasImage = studyHasImage(study.status, study.hasImage)
   const canView = can(user, 'study.viewImage')
-  const viewDenied = !hasImage ? 'Ca chưa có ảnh trong PACS' : !canView ? deniedReason('study.viewImage') : undefined
+  const viewDenied = !hasImage
+    ? (study.status === 'SCHEDULED' || study.status === 'CANCELLED' ? 'Ca chưa có ảnh trong PACS' : 'Ca đã chụp nhưng PACS chưa có ảnh (dữ liệu mẫu)')
+    : !canView ? deniedReason('study.viewImage') : undefined
 
   return (
-    <li className="overflow-hidden rounded-md border border-line-soft">
+    <li className="overflow-hidden rounded-xl border border-line-soft bg-[#f8fafc]">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-[11.5px]">
         <span className="font-semibold text-ink">{study.serviceName}</span>
         <Tag tone="gray">{study.modality}</Tag>
@@ -124,7 +166,7 @@ function StudyItem({ study, user, onViewImage }: {
           Xem ảnh
         </Button>
       </div>
-      <div className="border-t border-line-soft bg-[#fafbfd] px-3 py-2">
+      <div className="border-t border-line-soft bg-white px-3 py-2">
         <ReportSummary report={study.report} cancelled={study.status === 'CANCELLED'} />
       </div>
     </li>
@@ -194,7 +236,7 @@ function ClinicalBlock({ encounter }: { encounter: TimelineEncounter }) {
       <Section title="THÔNG TIN LÂM SÀNG">
         <div
           role="note"
-          className="flex items-center gap-2 rounded-md border border-[#f6e0b5] bg-[#fdf9ef] px-3 py-2 text-[11.5px] text-[#92400e]"
+          className="flex items-center gap-2 rounded-lg border border-[#f6e0b5] bg-[#fef6e0] px-3 py-2.5 text-[12px] text-[#92400e]"
         >
           <Lock size={13} className="shrink-0" />
           <span>{CLINICAL_RESTRICTED_MESSAGE}</span>

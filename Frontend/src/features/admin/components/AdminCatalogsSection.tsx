@@ -99,7 +99,7 @@ function DepartmentsTab({ departments, onChanged }: { departments: AdminDepartme
         <Button icon={<Plus size={13} />} onClick={() => setEditing('CREATE')}>Thêm Khoa / Nhóm</Button>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-[12px]">
+        <table className="w-full min-w-[640px] border-collapse text-left text-[12px]">
           <thead>
             <tr className="border-b border-line bg-[#f8fafc] text-[11px] font-semibold uppercase text-ink-3">
               <th className="px-3 py-2">Mã</th>
@@ -310,7 +310,7 @@ function DevicesTab({
         <Button icon={<Plus size={13} />} onClick={() => setEditing('CREATE')}>Thêm máy chụp</Button>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-[12px]">
+        <table className="w-full min-w-[640px] border-collapse text-left text-[12px]">
           <thead>
             <tr className="border-b border-line bg-[#f8fafc] text-[11px] font-semibold uppercase text-ink-3">
               <th className="px-3 py-2">Mã máy</th>
@@ -514,7 +514,7 @@ function ServiceItemsTab({ serviceItems, onChanged }: { serviceItems: AdminServi
         <Button icon={<Plus size={13} />} onClick={() => setEditing('CREATE')}>Thêm dịch vụ kỹ thuật</Button>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-[12px]">
+        <table className="w-full min-w-[640px] border-collapse text-left text-[12px]">
           <thead>
             <tr className="border-b border-line bg-[#f8fafc] text-[11px] font-semibold uppercase text-ink-3">
               <th className="px-3 py-2">Mã dịch vụ</th>

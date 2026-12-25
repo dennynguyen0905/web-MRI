@@ -104,8 +104,8 @@ export function StudyTransitionDialog({ open, onClose, row, transition, onDone }
         <>
           <Button variant="ghost" onClick={guard.requestClose} disabled={busy}>Hủy bỏ</Button>
           <Button
-            variant={transition.exceptional ? 'danger' : 'primary'}
-            icon={transition.exceptional ? <Warning size={12} /> : <Check size={12} />}
+            variant={transition.exceptional ? 'dangerSolid' : 'primary'}
+            icon={transition.exceptional ? undefined : <Check size={12} />}
             disabled={busy || reasonMissing}
             title={reasonMissing ? 'Thao tác này bắt buộc nhập lý do' : undefined}
             onClick={() => void confirm()}
