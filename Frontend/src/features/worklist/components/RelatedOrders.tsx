@@ -89,7 +89,7 @@ export function RelatedOrders({ rows, selectedId, onSelect, loading }: {
         </table>
 
         {rows.length === 0 && !loading && (
-          <EmptyState title="Chưa chọn ca chụp" hint="Các ca chụp của cùng bệnh nhân sẽ hiển thị tại đây" />
+          <EmptyState compact title="Chưa chọn ca chụp" hint="Các ca chụp của cùng bệnh nhân sẽ hiển thị tại đây" />
         )}
       </div>
     </div>

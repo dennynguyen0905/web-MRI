@@ -56,8 +56,10 @@ export function LoginPage() {
 
   const quickFill = (name: string) => {
     setUsername(name)
-    setPassword(DEMO_PASSWORD)
+    // Chỉ mock server mới chắc còn mật khẩu seed; backend thật có thể đã đổi (doc/19 mục 13.4).
+    setPassword(isMockMode ? DEMO_PASSWORD : '')
     setError(null)
+    if (!isMockMode) document.getElementById('login-password')?.focus()
   }
 
   return (
@@ -133,7 +135,7 @@ export function LoginPage() {
             <h2 className="mb-0.5 text-[13px] font-semibold text-ink">Tài khoản demo</h2>
             <p className="mb-3 text-[11.5px] text-ink-4">
               7 tài khoản seed của <code className="rounded bg-line-soft px-1 py-0.5 font-mono text-[11px] text-ink-2">V7</code>/<code className="rounded bg-line-soft px-1 py-0.5 font-mono text-[11px] text-ink-2">V8</code>.
-              Mật khẩu chung: <code className="rounded bg-line-soft px-1 py-0.5 font-mono text-[11px] text-ink-2">{DEMO_PASSWORD}</code>
+              {isMockMode && <> Mật khẩu chung: <code className="rounded bg-line-soft px-1 py-0.5 font-mono text-[11px] text-ink-2">{DEMO_PASSWORD}</code></>}
             </p>
 
             <div className="space-y-1.5">

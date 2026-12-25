@@ -77,6 +77,7 @@ describe('WorklistTable', () => {
     expect(within(r1).getByText('PCD-1')).toBeTruthy()
     expect(within(r1).getByText('Nội tổng hợp')).toBeTruthy()
     expect(within(r1).getByText('Duyệt xong')).toBeTruthy()
+    expect(within(r1).getByText('Duyệt xong').querySelector('svg')).toBeNull() // cột Trạng thái không có icon
     // Hàng 2: tuổi xấp xỉ có tooltip, thiếu máy/khoa hiện gạch
     expect(within(r2).getByTitle('Tuổi xấp xỉ vì ngày sinh chỉ có năm hoặc tháng')).toBeTruthy()
     expect(within(r2).getAllByText('—').length).toBeGreaterThan(3)
@@ -92,6 +93,20 @@ describe('WorklistTable', () => {
     expect(headers).toContain('Họ tên')
     expect(headers).toContain('Chỉ định')
     expect(headers).not.toContain('Mã đoàn khám')
+  })
+
+  it('Chỉ định và Kết luận chia chỗ theo tỉ lệ; tab Chờ chưa có kết luận nên cột đó hẹp lại', () => {
+    const widths = (columns: ColumnKey[]) => {
+      render(
+        <WorklistTable rows={[makeRow({ conclusion: 'Không thấy bất thường' })]} loading={false} columns={columns}
+          selectedId={null} onSelect={() => {}} visibleOptional={allOptional} sort="" onSort={() => {}} />,
+      )
+      const w = ['Chỉ định', 'Kết luận'].map(n => screen.getByRole('columnheader', { name: n }).style.width)
+      cleanup()
+      return w
+    }
+    expect(widths(['index', 'status', 'service', 'conclusion'])).toEqual(['20%', '26%'])
+    expect(widths(['index', 'patientCode', 'service', 'conclusion'])).toEqual(['28%', '12%'])
   })
 
   it('bấm tiêu đề cột sắp xếp được thì gọi onSort đúng trường; cột không sắp xếp thì nút bị khóa', () => {

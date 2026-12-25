@@ -51,12 +51,12 @@ export function StatusGlyph({ status, size = 12 }: { status: StudyStatus; size?:
   }
 }
 
-/** Nhãn trạng thái đầy đủ dùng trong cột "Trạng thái" của tab Đã thực hiện. */
-export function StatusChip({ status }: { status: StudyStatus }) {
+/** Nhãn trạng thái đầy đủ. Cột "Trạng thái" của worklist chỉ dùng chữ màu (`icon={false}`). */
+export function StatusChip({ status, icon = true }: { status: StudyStatus; icon?: boolean }) {
   const m = STATUS_META[status]
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-medium" style={{ color: m.color }}>
-      <StatusGlyph status={status} />
+      {icon && <StatusGlyph status={status} />}
       {m.label}
     </span>
   )

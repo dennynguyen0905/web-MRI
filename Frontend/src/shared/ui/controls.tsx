@@ -290,9 +290,10 @@ export function usePopover() {
 
 /* -------------------------------------------------------------- EmptyState */
 
-export function EmptyState({ title, hint, icon }: { title: string; hint?: string; icon?: ReactNode }) {
+export function EmptyState({ title, hint, icon, compact }: { title: string; hint?: string; icon?: ReactNode; compact?: boolean }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-2.5 px-6 py-10 text-center">
+    // `compact` cho khung thấp (bảng "ca liên quan" cao 150px): khoảng đệm thường làm mất dòng gợi ý.
+    <div className={cx('flex flex-1 flex-col items-center justify-center px-6 text-center', compact ? 'gap-1 py-2' : 'gap-2.5 py-10')}>
       <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-50 text-brand-500">
         {icon ?? <Search size={16} />}
       </div>

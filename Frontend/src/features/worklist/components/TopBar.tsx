@@ -128,7 +128,7 @@ export function TopBar({
               onChange={e => onChange({ patientCode: e.target.value })}
             />
           </div>
-          <div className="min-w-0 flex-[1.3] lg:w-[120px] lg:flex-none desktop:w-[132px]">
+          <div className="min-w-0 flex-[1.3] lg:w-[136px] lg:flex-none desktop:w-[148px]">
             <Input
               placeholder="Họ tên bệnh nhân"
               value={state.patientName}

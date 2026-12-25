@@ -64,7 +64,7 @@ export function Pagination({ page, pageSize, total, onPage, onPageSize, unitLabe
         </div>
       </div>
 
-      <div className="w-[88px] shrink-0">
+      <div className="w-[108px] shrink-0">
         <Select
           value={String(pageSize)}
           onChange={e => onPageSize(Number(e.target.value))}
