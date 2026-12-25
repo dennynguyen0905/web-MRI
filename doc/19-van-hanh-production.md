@@ -128,7 +128,7 @@ Mặc định chặn hết, cả chiều vào lẫn chiều ra. Chỉ mở đún
 
 - Orthanc: Service `ClusterIP`, **bật xác thực**. Tài khoản lấy từ `backend-secret`; biến `ORTHANC__*` ghi đè `orthanc.json` (đã kiểm: không xác thực → 401, có xác thực → 200). Probe đổi sang `tcpSocket` vì `/system` đòi xác thực.
 - OHIF: Service `ClusterIP`.
-- **Hệ quả:** nút "Xem ảnh" (IN-19/IN-23) **không dùng được** cho người dùng production. OHIF là SPA gọi DICOMweb thẳng từ trình duyệt, mà nguyên tắc bất biến chỉ cho mở OHIF/Orthanc "sau khi đã đăng nhập RIS". RIS lại giữ JWT trong `localStorage`, không phải cookie, nên không dùng được `auth-url` của Ingress để bảo vệ OHIF bằng phiên RIS. Cần quyết định kiến trúc, ví dụ proxy DICOMweb qua backend có kiểm JWT, hoặc chuyển phiên sang cookie (Q19-03, liên quan P-09/S-15). Trong lúc chờ, nhân viên nội bộ xem ảnh qua port-forward (mục 8.4).
+- **Hệ quả:** nút "Xem ảnh" (IN-19/IN-23) **không dùng được** cho người dùng production. OHIF là SPA gọi DICOMweb thẳng từ trình duyệt, mà nguyên tắc bất biến chỉ cho mở OHIF/Orthanc "sau khi đã đăng nhập RIS". RIS lại giữ JWT trong `sessionStorage`, không phải cookie, nên không dùng được `auth-url` của Ingress để bảo vệ OHIF bằng phiên RIS. Cần quyết định kiến trúc, ví dụ proxy DICOMweb qua backend có kiểm JWT, hoặc chuyển phiên sang cookie (Q19-03, liên quan P-09/S-15). Trong lúc chờ, nhân viên nội bộ xem ảnh qua port-forward (mục 8.4).
 - Cổng DICOM 4242 cho máy chụp thật: chưa mở ra ngoài cụm. Cần một Service nội bộ riêng (LoadBalancer internal/NodePort sau firewall VLAN máy chụp) và thay `DicomAlwaysAllowStore` bằng danh sách AE Title được phép (Q19-05, liên quan P-02).
 
 ### 4.5. Runtime container
@@ -232,7 +232,13 @@ tag vX.Y.Z: push image :vX.Y.Z + GitHub Release
 tay     : Deploy (prod, tag cụ thể) → chờ người duyệt (Environment "production") → smoke test → rollback nếu hỏng
 ```
 
-Image bị chặn nếu Trivy thấy CVE **CRITICAL đã có bản vá**, trừ các mục ghi trong `.trivyignore` (có hạn). Dependabot mở PR nâng phụ thuộc mỗi tuần; bản major của Spring Boot/React/Vite bị bỏ qua vì đó là đổi stack.
+Image bị chặn nếu Trivy thấy CVE **CRITICAL đã có bản vá**, trừ các mục ghi trong `.trivyignore` (có hạn). Các action của bên thứ ba có quyền cao (`trivy-action`, `setup-kubectl`) **ghim theo SHA**, không theo tag: tháng 3/2026 tag của `trivy-action` từng bị chiếm để cài mã độc (GHSA-69fq-xp46-6x23), và sau đó tag cũ bị gỡ làm CI đỏ. Dependabot mở PR nâng phụ thuộc mỗi tuần; bản major của Spring Boot/React/Vite bị bỏ qua vì đó là đổi stack.
+
+Quy tắc của pipeline (từ 2026-12-25):
+- **Mọi PR đều chạy đủ check**, không lọc theo thư mục. Check bắt buộc mà workflow bị lọc thì GitHub treo mãi ở "Expected — Waiting for status to be reported".
+- `Deploy` chỉ chạy từ `main`, và chỉ nhận commit **đã nằm trên `main`**; tag phải đúng dạng `sha-<7 ký tự>` hoặc `vX.Y.Z`.
+- `deploy.sh` ghi lại revision trước khi áp manifest và lùi về **đúng revision đó** khi rollout hoặc smoke test hỏng; Deployment không đổi thì không bị lùi nhầm.
+- CI chạy Node 22 và JDK 21. Test xanh trên bản khác chưa chắc xanh ở đây.
 
 ### 8.2. Thiết lập một lần trên GitHub — [THỦ CÔNG], chưa làm
 
@@ -294,7 +300,7 @@ kubectl -n vr-ris port-forward svc/orthanc 8042:8042   # trình duyệt sẽ h�
 | `deploy.sh`: chặn `change-me` trong secret/manifest, chặn tag `latest`, render image theo tag | [OK] với kubeconfig giả; các bước apply/rollout/rollback [KHÔNG] chưa có cụm |
 | Trivy CRITICAL (đã có bản vá): `ris-migrations` 0, `nginx:1.30-alpine` 0, `ris-backend` 3 (`spring-webmvc`, đã ghi `.trivyignore` có hạn — mục 9) | [OK] quét trên máy 2026-12-25 |
 | `kubectl apply` lên cụm thật (Ingress, cert-manager, NetworkPolicy, HPA, CronJob) | [KHÔNG] chưa có cụm |
-| Workflow GitHub Actions mới chạy trên GitHub | [KHÔNG] chưa push |
+| Workflow GitHub Actions chạy trên GitHub | [OK] Đã chạy trên GitHub ngày 2026-12-25 với commit `ef55461` (nhánh `Linh`, PR #33): Backend CI, Frontend CI (gồm E2E), Build Docker images, Deploy config validate và Security đều xanh ở cả hai sự kiện `push` và `pull_request`. **Chưa chạy:** `Deploy`, và bước push GHCR (chỉ chạy khi vào `main` hoặc tag) |
 | Mọi endpoint với quyền `ris_app` | [KHÔNG] mới kiểm luồng chính |
 | Stack tự cập nhật `docker-compose.live.yml` (mục 13): cập nhật khi có image mới, tự quay về khi bản mới hỏng, không lặp lại bản lỗi | [OK] chạy thử với registry local 2026-12-25; [KHÔNG] chưa chạy với GHCR thật (chưa có image nào trên GHCR) |
 

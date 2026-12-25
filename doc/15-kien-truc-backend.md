@@ -18,18 +18,19 @@ README mục 7.2 (tuần 3) đã có việc "Khởi tạo Spring Boot + React + 
 
 ---
 
-## 1. [OK] Hiện trạng code (sau refactor 2026-11-05)
+## 1. [OK] Hiện trạng code
 
-`Backend/` đã được refactor sang kiến trúc ở tài liệu này, theo đúng cây package mục 3. Vẫn **chưa commit vào git** (working tree) — xem README mục 11 để biết lúc nào commit.
+`Backend/` theo đúng cây package ở mục 3 và **đã nằm trong git**. Rà lại 2026-12-25:
 
-- 3 endpoint `GET /departments`, `GET /devices`, `GET /service-items` (tag `reference-data`) đã chuyển tu package-by-feature cu sang package-by-layer: `rest/`, `service/`, `service/impl/`, `dao/`, `hibernateDao/`, `model/`, `dto/response/`, `mapper/`, `enums/`, `exception/` (đổi tên từ `common/`).
-- DAO tu viet bang EntityManager + JPA Criteria API (`BaseDao`/`AbstractHibernateDao`), **khong** con Spring Data JPA repository nao (`DepartmentRepository`/`DeviceRepository`/`ServiceItemRepository` cu da xoa) — kiem boi ArchUnit L9 (muc 5).
-- Them moi (chua co tinh nang nghiep vu nao dung toi, la khung cho Pha sau): `rule/` (`AgeCalculator`, `StudyStateMachine` + unit test), `integration/` + `integration/impl/` (`HisGateway`, `JsonFileHisGateway`), `audit/` (`Audited`, `AuditLogAspect` — dong bo, xem muc 10), `security/` (JWT khung + `SecurityConfig`), `model/AuditLog` + `dao/AuditLogDao` + `hibernateDao/AuditLogDaoImpl`.
-- `pom.xml` them: ArchUnit (test), MapStruct (+ `mapstruct-processor` qua `annotationProcessorPaths`), Testcontainers MySQL + JUnit 5 (test), Flyway (test, tro vao `database/migrations` qua `filesystem:` location, chi chay toi V6 — khong seed V7 trong test), Spring Security + `spring-boot-starter-aop`, `jjwt` 0.11.5. **Bo H2.**
-- **`mvn verify` XANH: 35/35 test, BUILD SUCCESS** (12 ArchUnit + 2 DAO/Testcontainers + 9 API/MockMvc + 12 unit test `rule/`). 3 vấn đề gặp phải lúc chạy và cách sửa — xem lịch sử thay đổi mục 13: (1) ArchUnit API dùng sai ở L6 (`@Transactional` là annotation cấp METHOD, phải dùng `methods()` không phải `classes()`); (2) Testcontainers 1.20.1 không nhận Docker Desktop 29.x (`BadRequestException` khi gọi `/info` qua named pipe) — nâng `testcontainers-bom` lên 1.21.4; (3) dùng `@Container`/`@Testcontainers` khiến container MySQL bị **dừng sau mỗi test class** (JUnit5 extension không biết các class khác đang dùng chung field `static`) → đổi sang mẫu "singleton container" chính thức của Testcontainers (tự `start()` trong static block, không `stop()`); (4) `@PreAuthorize` ném `AuthorizationDeniedException` bị `@RestControllerAdvice` (tầng MVC) bắt trước khi tới được `ExceptionTranslationFilter`/`RestAccessDeniedHandler` (tầng Security filter) → thêm `@ExceptionHandler(AccessDeniedException.class)` ngay trong `GlobalExceptionHandler`.
-- Base package: **`com.vrris.pacs`** (khong doi).
+- Đủ các lát dọc của RIS core (bệnh nhân, chỉ định, ca chụp, báo cáo, lâm sàng, lệch dữ liệu, buồng/giường, in phiếu, tải ảnh, audit log) và `/admin/**`. Danh sách endpoint: `api/openapi.yaml`, tóm tắt ở `Backend/README.md`.
+- DAO tự viết bằng `EntityManager` + JPA Criteria API (`BaseDao`/`AbstractHibernateDao`), không có Spring Data JPA repository nào — kiểm bởi ArchUnit L9 (mục 5).
+- Test DAO/controller chạy trên MySQL thật bằng Testcontainers theo mẫu "singleton container" (tự `start()`, không `@Container`), vì `@Container` dừng container sau mỗi lớp test.
+- `@PreAuthorize` bị chặn thì `@ExceptionHandler(AccessDeniedException.class)` trong `GlobalExceptionHandler` trả `403`, còn `audit/AccessDeniedAuditListener` ghi `ACCESS_DENIED`.
+- `mvn verify` gồm 12 `@ArchTest`, Spotless, Checkstyle và JaCoCo (`18-do-phu-test-va-sonarqube.md`).
 
-**Chua lam trong lan refactor nay** (ghi lai de khong lam trung o Pha sau): dung `ProblemDetail` thay `ApiError` (muc 12 — van giu `ApiError` de khong pha `doc/api/openapi.yaml`); patient/imaging_order/study/report (chua co tinh nang nao dung `rule/`, `integration/`, `audit/` — moi thu moi la khung); RBAC day du tra DB `app_user/role/user_role` (JWT hien chi doc claim `roles` tho trong token).
+**Còn khác thiết kế:** vẫn dùng `ApiError` thay cho `ProblemDetail` (mục 12); vai trò lấy từ claim `roles` trong JWT, nên đổi vai trò chỉ có hiệu lực khi token cũ hết hạn.
+
+Quá trình refactor ngày 2026-11-05 và các lỗi đã gặp: mục 13.
 
 ---
 
@@ -242,7 +243,7 @@ Dùng lại nghiệp vụ đã có (3 endpoint reference-data), đổi sang cấ
 - Vì sao AOP, không gọi tay trong `service.impl`: tránh quên gọi ở một trong nhiều chỗ đọc/sửa dữ liệu bệnh nhân (README nguyên tắc bất biến "mọi hành vi đọc/sửa/duyệt dữ liệu bệnh nhân đều phải ghi audit log") — annotation là cách duy nhất để ArchUnit (hoặc review) kiểm được "đã đánh dấu audit chưa" bằng cách grep `@Audited`, thay vì phải đọc từng dòng code.
 - `audit/` chỉ phụ thuộc `dao` (interface), `model`, `enums` và Spring AOP; không phụ thuộc `rest`/`hibernateDao` — giữ đúng hướng phụ thuộc một chiều ở mục 4.
 - **[OK] Ghi đồng bộ** (trong cùng thread/transaction với hành vi chính, trước khi request trả về) — xác nhận 2026-11-05, không chuyển bất đồng bộ trong 8 tuần (khối lượng nhỏ, không cần hàng đợi).
-- **Nợ kỹ thuật còn lại:** chưa có method nghiệp vụ nào gắn `@Audited` (3 endpoint reference-data là danh mục, không phải dữ liệu bệnh nhân → không audit theo đúng quy tắc). `entity_id`/`patient_id`/`before_value`/`after_value` chưa được trích từ tham số/kết quả method — làm khi có tính năng patient/study đầu tiên gắn `@Audited`.
+- **Còn thiếu (review 2026-12-25):** `AdminCatalogServiceImpl` chưa gắn `@Audited`, trong khi `GET /admin/rooms` trả thông tin bệnh nhân đang nằm (`09-bao-mat-toan-ven-du-lieu.md` S-17). Các service nghiệp vụ khác đã gắn đủ.
 
 ---
 

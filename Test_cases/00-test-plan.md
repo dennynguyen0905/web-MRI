@@ -62,7 +62,7 @@ Lỗi này còn sống sót qua cả một đợt review code.
 | Node | 22.23.5 (thỏa engine Vite 7.1) |
 | Vitest | 2.1.8 — môi trường `jsdom` |
 | Playwright | 1.63.0 — Chromium `chromium-1243` tại `PLAYWRIGHT_BROWSERS_PATH` |
-| Chế độ API | `mock` (mặc định) — không cần backend/MySQL/Docker |
+| Chế độ API | `mock` — bộ test tự đặt `VITE_API_MODE=mock` (mặc định của Frontend là `live`); không cần backend/MySQL/Docker |
 | Tài khoản | 7 tài khoản seed V7/V8, mật khẩu demo nằm công khai trong `mock/seed.ts` và hiện trên màn đăng nhập |
 
 **Giới hạn đã biết của môi trường:** Docker daemon không dùng được ⇒ `mvn verify` sẽ đỏ vì

@@ -302,11 +302,11 @@ Cột "Quyết định" lấy từ nhóm; **trống hoặc [CHƯA CHỐT] nghĩa
 
 ## 10. Việc tiếp theo
 
-Trạng thái ngày 2026-11-05: scope doc vẫn ở **v0.9**. Các bản nháp mới đã có trong repo nhưng **chưa được nhóm xác nhận**, nên các ô dưới đây vẫn để trống.
+Trạng thái ngày 2026-11-05: scope doc vẫn ở **v0.9**. Các bản nháp mới đã có trong repo nhưng **chưa được nhóm xác nhận**, nên các ô dưới đây vẫn để trống. *(Rà lại 2026-12-25: phần code đã đi xa hơn danh sách này — xem README mục 7.2; các ô còn trống là việc **nhóm xác nhận**, không phải việc code.)*
 
 - [ ] Xác nhận 2 mặc định còn lại ở mục 8 (câu 8, 9) → nâng scope doc lên v1.0 — **danh sách đầy đủ điều kiện và file phụ thuộc ở mục 10.1**
 - [ ] Xác nhận `02-erd.md` (hiện v0.9, còn 7 ô [CHƯA CHỐT] ở mục 9 của file đó — thêm 2 ô ngày 2026-11-05)
-- [ ] **Xác nhận `15-kien-truc-backend.md`** (R-05, nháp v0.1, thêm 2026-11-05) — gồm cả **kế hoạch refactor `Backend/` hiện có** (chưa commit, đang package-by-feature + Spring Data JPA) sang kiến trúc phân tầng, trước khi động vào code ở Pha 2
+- [ ] **Xác nhận `15-kien-truc-backend.md`** (R-05, nháp v0.1, thêm 2026-11-05) — gồm cả **kế hoạch refactor `Backend/` hiện có** (đã làm xong và đã commit; trước đó package-by-feature + Spring Data JPA) sang kiến trúc phân tầng, trước khi động vào code ở Pha 2 — *(refactor đã xong và đã commit; còn thiếu bước nhóm xác nhận tài liệu)*
 - [x] Cập nhật README: mục 8.2 dòng “Mock HIS” từ [CHƯA CHỐT] sang [OK] HL7 v2; Phần 9 câu 7, 17, 19 đánh dấu đã chốt — **đã làm** (bản nháp 2026-10-31, đối chiếu lại 2026-11-05). Việc *nhóm xác nhận nội dung đã chốt* là dòng “Xác nhận …” riêng bên dưới
 - [ ] Nhóm xác nhận các kết luận ở README Phần 9 câu 7, 17, 19 và mục 8.2 (đã viết là [OK] nhưng là [OK] do tài liệu đề xuất, chưa có biên bản nhóm)
 - [ ] **Viết `07-pacs-dicom.md`** (README 6B, tuần 4–5) — *(khung v0.1 đã có trong repo ngày 2026-11-05: 10 mục, phần lớn còn [CHƯA CHỐT]; cần điền AE Title, port, quy tắc khi header DICOM lệch dữ liệu RIS)*
@@ -351,7 +351,9 @@ Scope doc **không lên v1.0** cho tới khi 3 nhóm dưới đây được nhó
 
 ## 11. Ghi chú về Frontend hiện có
 
-- Frontend (`Frontend/`) là **prototype dùng dữ liệu giả** (`src/data/mock.ts`), chưa nối API. Mọi dữ liệu bệnh nhân là dữ liệu giả (R-03).
-- **Mã trạng thái trong Frontend sẽ được đồng bộ theo ERD** (`SCHEDULED / UNREAD / READING / READ / APPROVING / APPROVED`, xem `02-erd.md` 4.5), không đổi ERD cho khớp Frontend. Các chỗ lệch khác giữa Frontend và ERD ở `02-erd.md` mục 10.
-- Frontend chưa có: nối API, deep-link OHIF (IN-19) và **nút “Xem ảnh” ở cả hai cửa vào (IN-23)**, màn xem audit log, màn danh sách lệch dữ liệu HIS ↔ RIS (`04-his-ris-reconciliation.md` mục 8), `Dockerfile`/`nginx.conf`.
+Cập nhật 2026-12-25 — bản đầu của mục này viết khi Frontend còn là prototype dữ liệu giả.
+
+- Frontend **đã nối API thật** (mặc định `VITE_API_MODE=live`); chế độ mock vẫn giữ để chạy khi không có backend. Mọi dữ liệu bệnh nhân là dữ liệu giả (R-03).
+- Mã trạng thái đã đồng bộ theo ERD, đủ 7 giá trị (`02-erd.md` 4.5).
+- Đã có: nút "Xem ảnh" ở cả hai cửa vào (IN-19, IN-23), màn audit log (IN-15), màn danh sách lệch dữ liệu HIS ↔ RIS (IN-05), `Dockerfile` và cấu hình nginx.
 - Frontend **không phải lớp bảo vệ** quyền và điều kiện chuyển trạng thái (IN-14): backend phải kiểm tra lại (`03-state-machine.md` mục 2.4).

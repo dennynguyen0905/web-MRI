@@ -217,8 +217,7 @@ Vì sao đi qua backend chứ không gọi thẳng Orthanc từ trình duyệt:
 - Orthanc và OHIF **không được mở công khai** (README mục 0) — trình duyệt người dùng không có
   đường tới Orthanc ngoài cụm;
 - mỗi lần đẩy ảnh phải ghi `audit_log` kèm `patient_id` (`09-bao-mat-toan-ven-du-lieu.md` mục 2.2);
-- backend là chỗ kiểm lại vai trò (chỉ `TECHNICIAN`, `ADMIN` — như `study_instance_uid` ở
-  `06-rbac-matrix.md` mục 5) và kiểm tag định danh khớp ca chụp.
+- backend là chỗ kiểm lại vai trò (chỉ `TECHNICIAN` — `06-rbac-matrix.md` mục 5) và kiểm tag định danh khớp ca chụp.
 
 **Giữ nguyên nguyên tắc bất biến:** RIS **không lưu** ảnh DICOM — backend nhận, chuyển tiếp sang
 PACS, rồi chỉ giữ `study_instance_uid` (R-02). Tải ảnh lên **không** tự chuyển trạng thái ca: T2
@@ -230,8 +229,25 @@ máy ghi đĩa hay xuất dạng `IM_0001`, `I10`), `.zip` chứa cả một chu
 PAR/REC, NRRD, MetaImage, PNG/JPEG: mỗi định dạng cần một bộ đọc riêng, và cách thường làm là đổi
 sang NIfTI hoặc DICOM trước (`dcm2niix`, 3D Slicer…).
 
-Contract: `doc/api/openapi.yaml`, operationId `uploadStudyImages`. Frontend đã cài và chạy được ở
-chế độ `mock`; **backend chưa cài** (xem câu P-18, P-19).
+Contract: `doc/api/openapi.yaml`, operationId `uploadStudyImages`. Frontend chạy được ở cả `mock` và
+`live`. **Backend đã cài 2026-12-12** (`StudyImageServiceImpl`, `OrthancPacsGateway`):
+
+- Đẩy từng file sang Orthanc bằng REST `POST /instances` (body là file DICOM thô), rồi `GET /studies/{id}`
+  để đọc `StudyInstanceUID`, `AccessionNumber`, `PatientID`. Orthanc là bên đọc và kiểm file, nên backend
+  không cần thư viện DICOM (P-19). File `.zip` do backend mở ra, bỏ `__MACOSX`, file ẩn, `DICOMDIR`.
+- [LƯU Ý] **Tối đa 50 file mỗi lần tải** (đo 2026-12-25): mỗi file là một phần multipart, Tomcat mặc định chặn từ phần thứ 51 và trả `413` với câu báo "vượt giới hạn dung lượng" dù file rất nhỏ. Chuỗi MRI thường có hàng trăm ảnh, nên hiện phải nén thành `.zip`. Cách sửa: đặt `server.tomcat.max-part-count`.
+- Giới hạn: 1 GB mỗi file, 2 GB mỗi lần (`spring.servlet.multipart.*`, nginx `client_max_body_size 2g`,
+  tắt `proxy_request_buffering`). Mặc định của Spring chỉ 1 MB/10 MB — từng làm mọi lần tải MRI thật bị cắt
+  kết nối, trình duyệt chỉ báo "Không gọi được máy chủ khi tải ảnh lên".
+- Địa chỉ PACS: `APP_PACS_BASE_URL` (Compose: `http://orthanc:8042`; k8s: ConfigMap `backend-config`).
+- Chỉ `TECHNICIAN` được gọi; ghi `audit_log` hành động `UPLOAD_IMAGE` kèm `patient_id`.
+- **Lệch định danh (P-18, người dùng chọn 2026-12-12):** study ở PACS có `AccessionNumber`, `PatientID` hoặc
+  `StudyInstanceUID` khác ca chụp thì **không gắn** vào ca, ghi `identity_conflict` (`source = MANUAL`) và liệt
+  kê trong `rejected`. Ảnh đã nằm ở PACS và RIS không xóa. Xử lý ở màn "Danh sách lệch dữ liệu": `KEEP_RIS`
+  dùng được cho mọi trường; `TAKE_HIS`/`MANUAL_EDIT` chỉ áp tự động cho `patient_code`, còn
+  `accession_number`/`study_instance_uid` trả 422 (chưa hỗ trợ áp dụng tự động).
+- Chưa làm: xóa study lệch khỏi PACS; giữ kết nối DB suốt lúc đẩy file (`@Transactional` bao cả request)
+  — ổn với một người dùng, cần tách giao dịch nếu nhiều KTV tải đồng thời.
 
 #### 5.3.1. [NHÁP] NIfTI → DICOM, chuyển ngay trong trình duyệt
 
@@ -496,7 +512,7 @@ Khác với mục 9 ở trên (vẫn [CHƯA CHỐT] chưa tải TCIA chính th�
 
 | Gì | Chi tiết |
 |---|---|
-| Nguồn ảnh | Bộ nghiên cứu công khai **TopCoW** (MRA sọ não, định dạng `.nii`/NIfTI), lấy từ `Frontend/dataTesting` |
+| Nguồn ảnh | Bộ nghiên cứu công khai **TopCoW** (MRA sọ não, định dạng `.nii`/NIfTI), lấy từ `dataTesting/` |
 | Chuyển đổi | NIfTI → DICOM bằng `nibabel` + `pydicom` (script tạm, không nằm trong repo) — **không dùng** file mask phân đoạn kèm theo (`topcow_mr_027.nii`), chỉ dùng ảnh gốc (`topcow_mr_027_0000.nii`) |
 | Bệnh nhân giả | `Nguyễn Thị Ngọc Ánh` (BN2608650, `study_instance_uid` kết thúc `...10000007`) và `Trần Minh Khang` (BN2608680, `...10000008`) — cùng một ảnh nguồn, hai UID khác nhau |
 | Seed | `Frontend/src/shared/api/mock/seed.ts` — thêm `PATIENTS`/`IMAGING_ORDERS`/`STUDIES` id 9–11, trạng thái `UNREAD` |
@@ -534,7 +550,7 @@ Tổng hợp mọi [CHƯA CHỐT] ở trên. Không có ô nào được nhóm x
 | P-15 | Có đẩy `visit_code` vào `AdmissionID` (0038,0010) và chẩn đoán ban đầu vào header không | 7.2 | MWL |
 | P-16 | Modality demo cuối cùng (đề xuất CR + CT) | 3.1, 9 | Tải bộ DICOM mẫu, tuần 4–5 |
 | P-17 | Orthanc báo study mới bằng webhook (Lua) hay RIS poll QIDO-RS | 2.2 | H-02 (ngoài 8 tuần) |
-| P-18 | Khi tag định danh trong file tải lên lệch ca chụp: trả 422 `STUDY_UID_MISMATCH` hay ghi `identity_conflict` | 5.3 | Backend `POST /studies/{id}/images` |
-| P-19 | Backend đẩy sang Orthanc bằng REST `POST /instances` hay STOW-RS; giới hạn dung lượng một lần tải | 5.3 | Backend `POST /studies/{id}/images`, cấu hình nginx |
+| P-18 | Khi tag định danh trong file tải lên lệch ca chụp: trả 422 `STUDY_UID_MISMATCH` hay ghi `identity_conflict` — **đã chọn ghi `identity_conflict`** (người dùng, 2026-12-12), chờ nhóm xác nhận | 5.3 | Backend `POST /studies/{id}/images` |
+| P-19 | Backend đẩy sang Orthanc bằng REST `POST /instances` hay STOW-RS; giới hạn dung lượng một lần tải — **đã cài REST `POST /instances`, 1 GB/file, 2 GB/lần** (2026-12-12), chờ nhóm xác nhận | 5.3 | Backend `POST /studies/{id}/images`, cấu hình nginx |
 
 **Hai câu phải chốt sớm nhất:** **P-04** (chặn nghiệm thu, và sai thì không sửa được sau khi header vào PACS) và **P-01** (chặn tuần 7).

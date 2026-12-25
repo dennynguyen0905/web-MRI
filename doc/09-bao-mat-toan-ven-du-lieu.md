@@ -38,7 +38,9 @@ Cơ chế đã chốt ở README mục 8.2: **Spring Security + JWT** ([GỢI Ý
 | Cookie `HttpOnly` + `Secure` + `SameSite=Strict` | JavaScript không đọc được → XSS không lấy được token | Cần backend set cookie; phải chống CSRF; phức tạp hơn khi FE và BE khác origin |
 | Access token trong **biến JS (memory)** + refresh token trong cookie `HttpOnly` | An toàn nhất trong ba cách | Mất đăng nhập khi reload tab cho tới khi refresh xong |
 
-**Đề xuất [CHƯA CHỐT]:** cách thứ ba. **Chưa chốt** — Frontend hiện chưa nối API nên chưa có code nào lưu token (`01-scope.md` mục 11). Quyết định trước khi làm IN-13 (tuần 3).
+**Đề xuất [CHƯA CHỐT]:** cách thứ ba.
+
+**Hiện trạng code (rà 2026-12-25):** access token nằm trong **`sessionStorage`** (`Frontend/src/shared/api/session.ts`, tắt bằng `VITE_PERSIST_SESSION=false`), **chưa có refresh token**. `sessionStorage` mất khi đóng tab nhưng vẫn **đọc được bằng JavaScript**, nên rủi ro XSS giống dòng `localStorage` ở bảng trên. Đây là nợ kỹ thuật đang mở, chờ nhóm chốt S-02.
 
 > [LƯU Ý] Nếu nhóm chọn `localStorage` vì nhanh, **phải ghi vào nợ kỹ thuật tuần 8** kèm câu: trong hệ thống thật có dữ liệu bệnh nhân, đây không phải lựa chọn chấp nhận được.
 
@@ -63,6 +65,8 @@ Cơ chế đã chốt ở README mục 8.2: **Spring Security + JWT** ([GỢI Ý
 | Lưu ở đâu | [CHƯA CHỐT] **Chưa có chỗ.** `app_user` không có `failed_login_count` / `locked_until`. Hai hướng: (a) thêm 2 cột → **migration V8+**; (b) đếm trong bộ nhớ ứng dụng, mất khi pod restart |
 | Thông báo lỗi | Luôn trả cùng một câu ("Tên đăng nhập hoặc mật khẩu không đúng") kể cả khi tài khoản không tồn tại — **không** để kẻ tấn công biết username nào có thật |
 | Audit | Mỗi lần đăng nhập sai ghi `audit_log` với `action = 'LOGIN'` và kết quả thất bại — xem 2.2 [CHƯA CHỐT] |
+
+**Hiện trạng code:** đã làm theo cách (b), 5 lần sai → khóa 15 phút (`AuthServiceImpl`). Bộ đếm nằm riêng ở từng pod, nên chạy 2 replica thì số lần thử thực tế có thể gấp đôi.
 
 **Đề xuất cho 8 tuần:** cách (b), đếm trong bộ nhớ, và **ghi vào nợ kỹ thuật**. Lý do: thêm cột vào `app_user` cần migration mới và nhóm chưa xác nhận ERD v0.9; mất bộ đếm khi restart pod là thiệt hại chấp nhận được trong đồ án.
 
@@ -105,6 +109,8 @@ Lấy đúng tên cột ở `02-erd.md`:
 | `STATUS_CHANGE` | Mỗi lần chuyển trạng thái ca chụp (T1–T10) | Có | **Ghi song song với `study_status_history`**, không thay thế — xem 3.1 |
 | `PRINT` | In báo cáo / in danh sách | Có | In là mang dữ liệu bệnh nhân ra khỏi hệ thống |
 | `EXPORT` | Tải danh sách, xuất file | Có nếu một bệnh nhân; `NULL` nếu nhiều | |
+
+**Đã có trong code (rà 2026-12-25):** `enums.AuditAction` có thêm `LOGIN_FAILED`, `ACCESS_DENIED` và `UPLOAD_IMAGE`; lần bị chặn `403` do `audit/AccessDeniedAuditListener` ghi. Đoạn dưới giữ lại làm bối cảnh cho S-06.
 
 **Thêm vào danh sách [CHƯA CHỐT]:** mỗi lần bị **từ chối vì sai quyền** (`403`) phải ghi audit — yêu cầu này đã có ở `06-rbac-matrix.md` mục 1 điểm 5 và RBAC-14. Nhưng **không có `action` nào ứng với nó**. [CHƯA CHỐT] Đề xuất thêm `ACCESS_DENIED`. Cần nhóm xác nhận (và đổi comment cột, xem 2.6).
 
@@ -174,7 +180,7 @@ COMMIT
 ```mermaid
 flowchart TB
     A["Người dùng yêu cầu chuyển trạng thái"] --> B{"Đúng vai trò?<br/>06-rbac-matrix mục 4"}
-    B -- "không" --> X1["403 + ghi audit ACCESS_DENIED [CHƯA CHỐT]<br/>(mục 2.2 — chưa có action này)"]
+    B -- "không" --> X1["403 + ghi audit ACCESS_DENIED<br/>(mục 2.2)"]
     B -- "có" --> C{"Đúng người giữ ca?<br/>06 mục 5"}
     C -- "không" --> X2["409"]
     C -- "có" --> D{"Chuyển hợp lệ?<br/>03-state-machine mục 2"}
@@ -297,11 +303,48 @@ README 2.6 đã chốt: cấu hình qua **ConfigMap + Secret**, **không hard-co
 | Chặng | Trong đồ án | Ghi chú |
 |---|---|---|
 | Trình duyệt → Ingress | [CHƯA CHỐT] **Chưa chốt.** Đề xuất: HTTP trong cụm local, ghi rõ là nợ kỹ thuật | Cần TLS thật thì phải sinh cert tự ký và cấu hình Ingress; tốn thời gian, không thuộc tiêu chí nghiệm thu nào |
-| Backend → MySQL | HTTP/plain trong namespace | |
+| Backend → MySQL | [NHÁP] **Bắt buộc TLS** (từ 2026-12-12): MySQL bật `require_secure_transport=ON`, chứng chỉ tự ký MySQL tự sinh trong datadir; backend `sslMode=REQUIRED`, Flyway `useSsl=true&trustServerCertificate=true` | **Mã hóa đường truyền nhưng không kiểm chứng chỉ** (không chống được giả mạo server). Kiểm chứng (`VERIFY_CA`) cần CA + truststore — chưa làm. Cấu hình: mục 5.4 |
 | OHIF → Orthanc (DICOMweb) | HTTP trong namespace | |
 | Máy chụp → Orthanc (DICOM) | **DICOM thuần, không TLS** | DICOM có TLS nhưng cấu hình phức tạp; `07-pacs-dicom.md` mục 3.1 ghi đây là socket thuần không qua Ingress |
 
 **Đề xuất [CHƯA CHỐT]:** không làm TLS trong 8 tuần, **ghi vào báo cáo như một hạn chế có ý thức** (không phải bỏ sót). Lý do nêu được: cụm local, dữ liệu giả, và không có chặng nào đi qua mạng không tin cậy.
+
+> **Cập nhật 2026-12-12 [NHÁP]:** riêng chặng **Backend → MySQL** đã làm TLS (bảng trên) theo yêu cầu của người dùng, đi kèm mã hóa at rest ở mục 5.4. Các chặng còn lại giữ nguyên đề xuất cũ. S-13 vì vậy chỉ còn hỏi cho ba chặng kia.
+
+### 5.4. Mã hóa dữ liệu lưu trữ (at rest) [NHÁP]
+
+**Trạng thái:** đã cấu hình và chạy thật trên MySQL 8.4 (2026-12-12), **chưa được nhóm xác nhận**. Phương án do người dùng chọn: mã hóa **ở tầng MySQL** (InnoDB tablespace encryption), **không** mã hóa theo cột ở backend.
+
+**Bảo vệ được gì / không được gì:**
+
+| | |
+|---|---|
+| **Chống được** | Ai lấy được **file dữ liệu** (volume Docker, PVC, bản sao ổ đĩa, file `.ibd`/binlog chép ra) mà **không có file keyring** thì không đọc được dữ liệu bệnh nhân. Đã thử: số điện thoại của một bệnh nhân seed tìm thấy dạng thô trong `patient.ibd` trước khi mã hóa, không còn thấy sau khi mã hóa |
+| **Không chống được** | Ai **đăng nhập được MySQL** (backend, Adminer, IDE, `mysqldump`) vẫn thấy dữ liệu thô — mã hóa trong suốt. Muốn che dữ liệu với cả người có tài khoản DB thì phải mã hóa theo cột (phương án đã cân nhắc và **không chọn**: làm hỏng tìm kiếm `LIKE` trên `full_name`/`patient_code`/`social_insurance_no` ở `PatientDaoImpl`, `StudyDaoImpl`) |
+| **Khóa nằm cạnh dữ liệu** | Keyring là file (`component_keyring_file`) trên **volume riêng** `mysql_keyring` (k8s: PVC `keyring`), cùng máy với dữ liệu. Đủ cho đồ án; hệ thống thật cần KMS/Vault (`component_keyring_*` khác hoặc bản Enterprise) |
+
+**Cái gì được mã hóa:**
+
+| Thành phần | Cơ chế | Ghi chú |
+|---|---|---|
+| Mọi bảng của schema ứng dụng | `--default-table-encryption=ON` → schema tạo lúc khởi tạo có `DEFAULT ENCRYPTION='Y'`, bảng Flyway tạo sau tự kế thừa | Không cần migration; **không thêm file `V…` nào** (Testcontainers ở `Backend/` chạy MySQL không có keyring — migration có `ENCRYPTION` sẽ làm đỏ toàn bộ test DAO) |
+| Chặn tạo bảng không mã hóa | `--table-encryption-privilege-check=ON` | User `ris` không có `TABLE_ENCRYPTION_ADMIN` → không tạo được bảng `ENCRYPTION='N'` |
+| Tablespace hệ thống `mysql` (tài khoản, quyền) | `database/mysql-conf/initdb/10-encrypt-system-tablespaces.sql` (chạy một lần khi khởi tạo volume) | |
+| Redo log, undo log, binlog | `--innodb-redo-log-encrypt`, `--innodb-undo-log-encrypt`, `--binlog-encryption` | |
+| `innodb_system` (`ibdata1`) | **Không mã hóa được** trên MySQL Community (lỗi 3119) | Với `innodb_file_per_table` (mặc định) dữ liệu bảng không nằm ở đây; vẫn ghi là hạn chế |
+
+**File cấu hình** (nguồn: `database/`; `deploy/k8s/10-mysql.yaml` chép lại vì kustomize không đọc file ngoài thư mục của nó):
+
+| File | Vai trò |
+|---|---|
+| `database/docker-compose.yml` | Các cờ ở bảng trên + `--require-secure-transport=ON` (mục 5.3); volume `mysql_keyring`; `user: "999:999"` (bắt buộc: entrypoint chạy bằng root sẽ tạo trước file keyring rỗng thuộc root, mysqld không đọc được → InnoDB không khởi động) |
+| `database/mysql-conf/keyring/mysqld.my` | Manifest nạp `component_keyring_file`, mount vào `/usr/sbin/mysqld.my` |
+| `database/mysql-conf/keyring/component_keyring_file.cnf` | Đường dẫn file khóa `/var/lib/mysql-keyring/component_keyring_file` |
+| `database/tools/encrypt-existing-volume.sql` | Mã hóa **volume cũ** tạo trước 2026-12-12, giữ nguyên dữ liệu (chạy lại được nhiều lần); xóa luôn binlog cũ chứa dữ liệu thô |
+
+[LƯU Ý] **Mất volume keyring = mất toàn bộ dữ liệu**, không có cách khôi phục. Xóa thì xóa cả hai (`docker compose down -v`). Sao lưu bằng `mysqldump` (dữ liệu đã giải mã) chứ không chép file `.ibd`.
+
+**Cách kiểm tra:** SEC-16, SEC-17 ở mục 7.1.
 
 ---
 
@@ -346,6 +389,8 @@ Nguyên tắc bất biến (README mục 0) yêu cầu che **trước** khi đư
 | Chặn quyền ở API, không chỉ ẩn nút | `06-rbac-matrix.md` | 4 | `06-rbac-matrix.md` mục 8 |
 | Không hard-code mật khẩu | ConfigMap + Secret | 5.1 | SEC-14 |
 | OHIF không truy cập được từ ngoài | [CHƯA CHỐT] chưa chốt | 5.2, `07` 6.3 | SEC-15 |
+| Lấy được file dữ liệu MySQL không đọc được dữ liệu bệnh nhân | InnoDB tablespace encryption + keyring [NHÁP] | 5.4 | SEC-16 |
+| Kết nối tới MySQL không đi dạng thô | `require_secure_transport=ON` [NHÁP] | 5.3 | SEC-17 |
 
 ### 7.1. Test case bảo mật tối thiểu
 
@@ -367,6 +412,8 @@ Quyền (`403`) đã có bộ riêng ở `06-rbac-matrix.md` mục 8 — **khôn
 | SEC-12 | Hai bác sĩ CĐHA cùng mở một ca `UNREAD` | Chỉ người đầu giữ ca; người thứ hai nhận `409` [CHƯA CHỐT] |
 | SEC-14 | `grep` toàn repo tìm mật khẩu / JWT secret | Không có giá trị thật nào trong image, Dockerfile, hay file cấu hình đã commit |
 | SEC-15 | Gọi OHIF và Orthanc từ ngoài cụm | Không truy cập được [CHƯA CHỐT] (phụ thuộc cách chặn được chọn) |
+| SEC-16 | `SELECT table_name, create_options FROM information_schema.tables WHERE table_schema='vr_ris'`; rồi `grep -a '<một số điện thoại seed>' /var/lib/mysql/vr_ris/patient.ibd` trong container | Mọi bảng có `ENCRYPTION='Y'`; `grep` không tìm thấy (đã chạy 2026-12-12: 20/20 bảng, `grep` = 0) |
+| SEC-17 | `mysql -h127.0.0.1 --ssl-mode=DISABLED` vào MySQL; xem `Ssl_version` của các kết nối `ris` từ backend | Kết nối không TLS bị từ chối; kết nối backend là `TLSv1.3` (đã chạy 2026-12-12) |
 
 > SEC-13 thuộc **H-03** (sau 8 tuần). SEC-03, 08, 11, 12, 15 phụ thuộc các ô [CHƯA CHỐT] ở trên — **chưa viết được test cho tới khi chốt cơ chế**.
 
@@ -409,6 +456,9 @@ Quyền (`403`) đã có bộ riêng ở `06-rbac-matrix.md` mục 8 — **khôn
 | S-13 | Có làm TLS trong 8 tuần không | 5.3 | IN-17 |
 | S-14 | Git history có còn giữ tên/mã bệnh nhân thật ở bản README cũ không | 6.2 | **Nguyên tắc bất biến** — cần kiểm tra ngay |
 | S-15 | Thời gian lưu audit log trong hệ thống thật | 2.6 | Không chặn (ngoài phạm vi, nêu trong báo cáo) |
+| S-16 | **Múi giờ của các mốc thời gian.** ERD 4.7 ghi lưu UTC, nhưng API trả ngày giờ không kèm offset và giao diện hiển thị nguyên giá trị. Container backend chạy `TZ=UTC` nên mốc do máy chủ sinh (`completed_at`, `occurred_at`, mốc đổi trạng thái) lệch 7 giờ so với giờ người dùng nhập (`scheduled_at`, `ordered_at`). Hai hướng: (a) chạy backend ở `Asia/Ho_Chi_Minh`, DB vẫn UTC; (b) trả thời gian kèm offset và quy đổi ở giao diện. Cả hai đều phải tính cách xử lý dữ liệu đã có | `02-erd.md` 4.7 | Độ đúng của audit log và thống kê thời gian; phát hiện khi review 2026-12-25 |
+| S-17 | **`GET /admin/rooms` trả tên, mã bệnh nhân, mã lượt khám của người đang nằm nhưng không ghi `audit_log`**; các thao tác sửa danh mục trong `/admin/**` cũng chưa ghi | 2.3 | **Trái nguyên tắc bất biến** — cần sửa code; phát hiện khi review 2026-12-25 |
+| S-18 | IP trong `audit_log` lấy phần tử đầu của `X-Forwarded-For`, mà client tự gửi được header này | 2.1 | Độ tin cậy của audit log; phát hiện khi review 2026-12-25 |
 
 **Ba câu phải chốt sớm nhất:** **S-05** (chặn IN-15 tuần 3, sửa muộn phải viết lại cách ghi audit), **S-14** (nguyên tắc bất biến, kiểm tra được ngay hôm nay), **S-11** (thêm UNIQUE muộn thì không thêm được).
 
@@ -425,7 +475,8 @@ Không ô nào dưới đây đã được nhóm xác nhận.
 | Append-only bằng trigger + không có endpoint (không dùng 2 user DB) | Mục 2.5 | Cần một file migration cho trigger |
 | Thêm cột `row_version` cho khóa lạc quan trên `report` | Mục 3.2(a) | **Migration V8+**; `02-erd.md` mục 4.10 phải nói rõ hai loại version |
 | `MSH-10` làm khóa idempotency + `UNIQUE(his_order_id)` | Mục 3.4 | **Migration**; `08-hl7-message-spec.md` phải bám theo |
-| Không làm TLS trong 8 tuần, ghi là hạn chế có ý thức | Mục 5.3 | Nếu làm → thêm việc cho IN-17 |
+| Không làm TLS trong 8 tuần, ghi là hạn chế có ý thức | Mục 5.3 | Nếu làm → thêm việc cho IN-17. **2026-12-12:** chặng Backend → MySQL đã làm |
+| Mã hóa at rest ở tầng MySQL (keyring file), không mã hóa theo cột | Mục 5.4 | Đổi sang theo cột → sửa DAO tìm kiếm, kiểu cột (migration mới), MapStruct, seed, test |
 | Gộp mọi thay đổi comment cột `audit_log.action` vào **một** migration V8 | Mục 2.6 | Cùng vấn đề với `VIEW_IMAGE` ở `02-erd.md` 4.11 |
 
 > **Ghi chú về phạm vi:** file này **không thêm hạng mục IN mới**. Mọi nội dung thuộc IN-13, IN-14, IN-15 đã có trong `01-scope.md` mục 3.4. Những chỗ cần **migration V8+** (S-04, S-09, S-11, S-06) là *thay đổi schema*, không phải thêm phạm vi chức năng — nhưng vẫn cần nhóm xác nhận ERD trước, theo `01-scope.md` mục 9.

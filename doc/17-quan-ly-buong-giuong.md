@@ -14,8 +14,8 @@
 | Bác sĩ chọn Khoa → Buồng → Giường từ dropdown khi tạo/sửa chỉ định nội trú | Làm |
 | Cờ `bed.is_occupied`, `room.is_full` tự bật/tắt khi xếp / chuyển / trả giường | Làm |
 | Lịch sử nằm giường (`bed_assignment`) | Làm |
-| Màn quản trị danh mục (thêm/sửa/ngừng dùng buồng, giường) | **[HOÃN]** — hiện thêm bằng migration |
-| Nút "Trả giường" trên giao diện | **[HOÃN]** — API và quyền `bed.release` đã có, chưa có nút |
+| Màn quản trị danh mục (thêm/sửa/ngừng dùng buồng, giường) | Làm — `/admin` mục Danh mục, chỉ ADMIN (`/admin/rooms`, `/admin/beds`) |
+| Nút "Trả giường" trên giao diện | Làm cho ADMIN ở `/admin` mục Danh mục; CLINICIAN có quyền gọi API nhưng chưa có nút |
 | Đồng bộ giường với HIS qua bản tin ADT (`ADT^A02` chuyển giường, `ADT^A03` xuất viện) | **[HOÃN]** — xem mục 6 |
 
 RIS **không** là nguồn sự thật về giường của bệnh viện (đó là HIS). Bảng này chỉ phục vụ **chọn vị trí khi chỉ định chụp** và tránh hai bệnh nhân cùng một giường trong RIS.

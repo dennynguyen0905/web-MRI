@@ -8,6 +8,7 @@ Tài liệu con của `README.md`, mục 6E: [T3→T8] `doc/11-ai-design.md`. De
 | Trạng thái tài liệu | Mọi điểm gắn [CHƯA CHỐT] là **đề xuất, chờ nhóm xác nhận**. Ba quyết định ở mục 0 đã được nhóm chốt trước khi viết file này — các mục còn lại **thiết kế theo đúng ba quyết định đó**, không mở lại |
 | Nguồn | README mục 0, 2.1, 2.2, 2.7, Phần 9 (câu 11–13) · `01-scope.md` IN-21, IN-22, H-04 · `02-erd.md` mục 2 (`report.origin`), mục 4.10, mục 8 · `03-state-machine.md` mục 2.2, 2.5, 2.6 (sửa trong lần này — xem mục 11 dưới) · `06-rbac-matrix.md` · `09-bao-mat-toan-ven-du-lieu.md` mục 2 · `07-pacs-dicom.md` mục 1, 6 · `api/openapi.yaml` (`Report`, `ReportWrite`, `/integration/pacs/study-notifications`) |
 | Không đọc được độc lập | Tài liệu này **đọc được độc lập** (README mục 6.0): không hạng mục nào chặn nó, và nó không chặn hạng mục nào ngoài chính nó (IN-21, IN-22) |
+| Bản nghiên cứu đã có (rà 2026-12-25) | `ai-panel/` (panel trong OHIF + `inference-server`) và `neuroview/` chạy trên máy cá nhân có GPU, **ngoài RIS core**. Chúng khác thiết kế này ở bốn điểm, liệt kê ở `ai-panel/README.md` mục "Chạy model thật trên GPU cục bộ"; nhóm cần chọn sửa tài liệu theo code hay ngược lại. Tích hợp chính thức vẫn [HOÃN] H-04 |
 
 ---
 
@@ -67,7 +68,7 @@ Vì quyết định 1 ở mục 0 là dùng model có sẵn, tài liệu này kh
 | Định dạng đầu vào giả định | Ảnh DICOM một series, grayscale, đã chuẩn hoá kích thước/windowing theo tiền xử lý chuẩn của model (mục 2 bước 3) | Để pipeline tiền xử lý (bước 3) có một mục tiêu rõ ràng, không phụ thuộc model cụ thể |
 | Định dạng đầu ra giả định | (a) **mask** theo từng pixel/voxel, có thể đóng gói thành DICOM SEG; (b) **nhãn phân loại** kèm **điểm tin cậy dạng xác suất [0,1]** cho mỗi nhãn | Khớp với mục 3 (DICOM SEG cho mask) và mục 5 (AI Panel hiển thị điểm tin cậy) |
 | Suy luận | Chỉ **inference** (forward pass), không fine-tune trong đồ án | Khớp quyết định 1 |
-| Thời gian chạy | Chấp nhận được trên CPU của máy demo (không có GPU chuyên dụng trong cụm k8s local) — [CHƯA CHỐT] ngưỡng cụ thể chưa đo được vì chưa chọn model, xem mục 2 bước 4 |
+| Thời gian chạy | Chấp nhận được trên CPU của máy demo (không có GPU chuyên dụng trong cụm k8s local) | [CHƯA CHỐT] Ngưỡng cụ thể chưa đo được vì chưa chọn model, xem mục 2 bước 4 |
 
 ### 1.3. Loại ảnh AI xử lý (README Phần 9 câu 11 — chưa chốt)
 

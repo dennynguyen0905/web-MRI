@@ -40,9 +40,9 @@ Lần đầu mất vài phút (build backend Maven + frontend). Khi xong:
 
 Đăng nhập RIS: tài khoản `bscdha` (bác sĩ CĐHA), mật khẩu `123456`. Các tài khoản demo khác (`admin`, `bsduyet`, …) cùng mật khẩu.
 
-> Bản RIS trong Docker chạy **dữ liệu mô phỏng trong trình duyệt** (chế độ mock), nên MySQL/backend được bật nhưng giao diện chưa dùng tới. Danh sách ca (kể cả 2 ca MRI sọ não bên dưới) lấy từ dữ liệu mô phỏng đó.
+> Bản RIS trong Docker gọi **backend thật** (`VITE_API_MODE=live` trong `deploy/docker/frontend.Dockerfile`), dữ liệu nằm trong MySQL và được Flyway nạp sẵn lúc khởi động (`database/migrations`). Mọi bệnh nhân đều là dữ liệu giả. Muốn xem giao diện mà không cần backend: `cd Frontend && VITE_API_MODE=mock npm run dev`.
 
-Nếu cổng 8090/8043/8042/8044/3307/4242 bị chương trình khác chiếm, sửa phần `ports:` trong `deploy/compose/docker-compose.full.yml`.
+Nếu cổng 8090/8091/8043/8042/8044/4242 bị chương trình khác chiếm, sửa phần `ports:` trong `deploy/compose/docker-compose.full.yml`. Cổng MySQL (mặc định **3308**) đổi bằng biến `MYSQL_PORT` trong `database/.env`.
 
 ## 3. Dựng dịch vụ AI (một lần)
 
@@ -116,3 +116,4 @@ Mở thẳng không qua RIS: http://localhost:8043/viewer/1.2.826.0.1.3680043.8.
 - AI backend, API, cấu hình, đo thử: `ai-panel/inference-server/README.md`
 - AI Panel (React) và extension OHIF: `ai-panel/README.md`
 - Kiến trúc cả dự án: `README.md` (gốc repo) và thư mục `doc/`
+- Đưa lên staging/production: `doc/19-van-hanh-production.md` — file này chỉ dành cho máy cá nhân

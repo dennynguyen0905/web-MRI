@@ -67,15 +67,15 @@ Thêm (2026-12-04): `bed.assign`, `bed.release` cho ADMIN và CLINICIAN (`17-qua
 ## 3. Permission chưa gắn UI nào (liệt kê, không tự tạo giao diện)
 
 Theo đúng yêu cầu khi đồng bộ (T30): các permission dưới đây đã thêm vào `auth.ts` theo đề xuất
-ở `06-rbac-matrix.md` mục 6, nhưng **không có component/nút/màn hình nào trong Frontend hiện tại
-dùng tới** — không tự tạo giao diện mới ngoài phạm vi được giao.
+ở `06-rbac-matrix.md` mục 6, nhưng **lúc đó không có component/nút/màn hình nào dùng tới** — không tự tạo giao diện mới ngoài phạm vi được giao.
+Rà lại 2026-12-25: mọi dòng đều đã có giao diện, trừ phần ghi rõ bên dưới.
 
 | Permission | Vai trò | Màn hình còn thiếu | Story liên quan (`13-user-stories.md`) |
 |---|---|---|---|
 | ~~`study.cancel`~~ | `ADMIN`, `TECHNICIAN` | [OK] **Đã làm 2026-11-12** — nút "Hủy ca" ở `PatientPanel` (chỉ hiện khi ca `SCHEDULED`), mở `StudyTransitionDialog` bắt nhập lý do. `CANCELLED` đã vào `StudyStatus` Frontend và `T10` đã vào `stateMachine.ts` (backend `enums.StudyStatus` đã có `CANCELLED`) | US-KTV-08 |
-| `study.release` | `ADMIN` | Nút "Giải phóng khóa mềm" khi `ADMIN` muốn thực hiện T4 thay người đang đọc — Frontend hiện **không có khóa mềm** (`reading_user_id`/`approving_user_id`), nút T4 trong `ReportModal` hiện dùng chung `report.write` (chỉ `RADIOLOGIST`), không phân biệt được trường hợp `ADMIN` giải phóng khóa | US-ADMIN-06 |
+| ~~`study.release`~~ | `ADMIN` | [OK] **Đã làm** — nút giải phóng khóa (T4) ở `PatientPanel`, `ReportModal` và `/admin` mục Vận hành (`AdminOperationsSection`), bắt nhập lý do. `ADMIN` đi qua `study.release`, người đang đọc đi qua `report.write` | US-ADMIN-06 |
 | ~~`conflict.resolve`~~ | `ADMIN`, `TECHNICIAN` | [OK] **Đã làm 2026-12-08** — route `/conflicts` (`features/conflicts`), bảng danh sách + hộp thoại ba lựa chọn `KEEP_RIS`/`TAKE_HIS`/`MANUAL_EDIT` gọi `GET /identity-conflicts`, `POST /identity-conflicts/{id}/resolution`. Lối vào: icon cảnh báo ở `TopBar`. `UpdateFromHisModal` vẫn **không phải** màn này | US-KTV-07, US-ADMIN-02, US-ADMIN-03 |
-| `bed.release` | `ADMIN`, `CLINICIAN` | Nút "Trả giường" (ra viện / bỏ vị trí) — API `POST /beds/{id}/release` và quyền đã có, chưa có nút nào gọi (`17-quan-ly-buong-giuong.md` mục 1, [HOÃN]) | — |
+| ~~`bed.release`~~ | `ADMIN`, `CLINICIAN` | [OK] **Có nút ở `/admin` mục Danh mục** (`AdminCatalogsSection`), nên hiện chỉ `ADMIN` bấm được trên giao diện. `CLINICIAN` có quyền gọi API nhưng chưa có nút (`17-quan-ly-buong-giuong.md` mục 1) | — |
 | `audit.view` | `ADMIN` | Màn xem `audit_log`: đã có trong cổng `/admin` (`AdminAuditSection`, `GET /audit-logs`); chưa có bộ lọc theo bệnh nhân/ca riêng. Cập nhật 2026-12-11 | US-ADMIN-04 |
 
 **Cập nhật 2026-11-12.** `study.markReceived` trước đây cũng không có nút riêng — chỉ chạm tới được
@@ -102,6 +102,5 @@ buộc nhập lý do** trước khi gửi (SM-11), lý do được ghi vào `stu
    chậm): hiện tại giữ tab "Chờ" cho tới khi có số đếm rồi mới đổi sang `READ`/`APPROVING` — có
    thể gây giật tab ngay sau khi đăng nhập. Chưa hỏi ý kiến nhóm UX, tạm chấp nhận vì tải worklist
    vốn đã thường dưới 1 giây ở môi trường mock/dev.
-3. `study.release` qua T4: chưa rõ nên tách một permission riêng cho "Admin giải phóng khóa" hay
-   dùng chung `report.write`/`study.release` một khi khóa mềm được cài đặt thật — để ngỏ tới khi
-   khóa mềm (D20) được code.
+3. ~~`study.release` qua T4: tách permission riêng hay dùng chung `report.write`~~ — code hiện tách riêng:
+   `ADMIN` dùng `study.release`, người đang đọc dùng `report.write`. Còn chờ nhóm xác nhận cách này.

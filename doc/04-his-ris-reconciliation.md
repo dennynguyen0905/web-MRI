@@ -176,11 +176,12 @@ Dữ liệu hoàn toàn giả. Chia theo yêu cầu README 2.5: lệch họ tên
 - **Hộp thoại xử lý** một conflict: hiển thị `ris_value` và `his_value` cạnh nhau, ba lựa chọn `KEEP_RIS` / `TAKE_HIS` / `MANUAL_EDIT` (kèm ô nhập giá trị cho `MANUAL_EDIT`), ô ghi chú, xác nhận.
 - **"Cập nhật chỉ định từ HIS"** phải đánh dấu trường nào lệch và không cho cập nhật trường đang bị chặn.
 
-**Frontend hiện CHƯA có các thứ trên** (đọc code ngày 2026-10-31):
+**Hiện trạng Frontend (rà 2026-12-25):**
 
-- `UpdateFromHisModal` và `UpdateStudyModal` chỉ là giao diện tĩnh: nút xác nhận ("Cập nhật", "Lưu") chỉ gọi `onClose`, không gửi hay đổi dữ liệu gì. `AddStudyModal` ("Tạo mới") tương tự.
-- Không có kiểu `IdentityConflict` trong `Frontend/src/lib/types.ts`, không có màn danh sách và hộp thoại xử lý.
-- Hiển thị tuổi: `calcAge` trả `—` khi không có ngày sinh (đúng), nhưng chưa hiển thị tuổi xấp xỉ khi chỉ biết năm sinh (xem `02-erd.md` mục 10).
+- **Đã có** màn danh sách lệch dữ liệu ở `/conflicts` và ở `/admin`, kèm hộp thoại ba lựa chọn `KEEP_RIS` / `TAKE_HIS` / `MANUAL_EDIT` (`features/conflicts`, `features/admin`).
+- `UpdateFromHisModal` chỉ **tra cứu**; nút "Cập nhật" còn khóa vì chưa có endpoint đồng bộ HIS (H-03 [HOÃN]).
+- Tuổi xấp xỉ khi chỉ biết năm sinh đã hiển thị đúng (`~68`).
+- [LƯU Ý] Bảng `identity_conflict` còn nhận cả lệch giữa **ảnh tải lên và hồ sơ RIS** (`source = MANUAL`, `07-pacs-dicom.md` mục 5.3). Với loại này, `his_value` thật ra là giá trị đọc từ file DICOM, không phải của HIS. Chọn `TAKE_HIS` cho `patient_code` sẽ **ghi đè mã bệnh nhân trong RIS bằng mã nằm trong file ảnh**, nên cần sửa nhãn trên giao diện và chặn hoặc cảnh báo ở luồng này.
 
 ## 9. Sơ đồ luồng đối chiếu
 

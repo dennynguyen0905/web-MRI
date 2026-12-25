@@ -13,18 +13,18 @@ bắt lỗi nghiệp vụ mà chưa ai nghĩ tới.
 
 ## Chuẩn bị trước khi bắt đầu
 
-- [ ] Chọn chế độ: `mock` (chỉ frontend, `npm run dev` trong `Frontend/`) **hoặc** `live` (cần
+- [ ] Chọn chế độ: `mock` (chỉ frontend, `VITE_API_MODE=mock npm run dev` trong `Frontend/`) **hoặc** `live` (cần
       backend + MySQL + Docker)
 - [ ] Nếu `live`: `kubectl apply -k deploy/k8s` **trước ít nhất 10 phút** (lần đầu phải kéo image
       Orthanc/OHIF)
-- [ ] Nếu `live`: đã đóng tiến trình chiếm cổng `8080` / `4242` / `8042` / `8043` / `3307`
+- [ ] Nếu `live`: đã đóng tiến trình chiếm cổng `8080` / `4242` / `8042` / `8043` / `3308`
 - [ ] Biết trước: **dữ liệu seed nằm ở 29–31/10/2026 và 05/11/2026** → bộ lọc "Hôm nay"/"Hôm qua"
       sẽ rỗng. Đây là rủi ro `D12-02` đã biết, **không phải lỗi**.
 
 Lệnh reset để chạy lại từ đầu (chế độ `live`):
 ```bash
 kubectl delete -k deploy/k8s     # xóa cả PVC, mất ca vừa tạo — chủ ý
-kubectl apply -k deploy/k8s      # dựng lại từ seed V1-V8 sạch
+kubectl apply -k deploy/k8s      # dựng lại từ migration V1-V17 sạch
 ```
 
 ## Tài khoản (mật khẩu chung `123456`)
@@ -153,7 +153,7 @@ kiểm tay khi đổi bảng quyền trong `auth.ts`.
 - [ ] **TC-18** Chọn "Hôm nay" → **rỗng là ĐÚNG** (rủi ro `D12-02`, không phải lỗi)
 - [ ] Tìm theo mã bệnh nhân / họ tên trên thanh trên → ra đúng
 - [ ] Đổi bộ lọc → **số trang tự về trang 1** (không mắc ở trang 5 của kết quả cũ)
-- [ ] **TC-16** Tick từng trạng thái → danh sách khớp; "Đã hủy" ở mock sẽ **rỗng** (lỗi `DATA-01`)
+- [ ] **TC-16** Tick từng trạng thái → danh sách khớp; "Đã hủy" cũng phải có ca (lỗi `DATA-01` đã sửa)
 - [ ] Bật/tắt cột qua "Cột hiển thị" → cột xuất hiện/mất đúng
 - [ ] Bấm "Xóa bộ lọc" → về mặc định
 

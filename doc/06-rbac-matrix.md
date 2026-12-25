@@ -1,12 +1,12 @@
 # VR-RIS PACS — Ma trận phân quyền RBAC
 
-Tài liệu con của `README.md`, mục 6A: [//] Ma trận phân quyền RBAC (T48 trong sheet Công việc). Gom quyền đang nằm rải ở `README.md` Phần 5, `03-state-machine.md` mục 2.5, `04-his-ris-reconciliation.md`, `api/openapi.yaml` (`x-allowed-roles`) và `Frontend/src/lib/auth.ts` về **một chỗ**, để backend (IN-14) viết theo và Frontend sửa cho khớp.
+Tài liệu con của `README.md`, mục 6A: [//] Ma trận phân quyền RBAC (T48 trong sheet Công việc). Gom quyền đang nằm rải ở `README.md` Phần 5, `03-state-machine.md` mục 2.5, `04-his-ris-reconciliation.md`, `api/openapi.yaml` (`x-allowed-roles`) và `Frontend/src/shared/lib/auth.ts` về **một chỗ**, để backend (IN-14) viết theo và Frontend sửa cho khớp.
 
 | Phiên bản | 0.1 (nháp — chưa được nhóm xác nhận) |
 |---|---|
 | Ngày | 2026-11-05 |
 | Trạng thái tài liệu | Mọi điểm gắn [CHƯA CHỐT] là **đề xuất, chờ nhóm xác nhận**. Tài liệu này không đưa ra quyết định mới, chỉ gộp các đề xuất đã có |
-| Nguồn ưu tiên khi các nguồn lệch nhau | `03-state-machine.md` mục 2.5 (chuyển trạng thái) > `openapi.yaml` (endpoint) > `04-…` (đối chiếu HIS/RIS) > `Frontend/auth.ts` (chỉ để đối chiếu, không phải nguồn quyết định) |
+| Nguồn ưu tiên khi các nguồn lệch nhau | `03-state-machine.md` mục 2.5 (chuyển trạng thái) > `openapi.yaml` (endpoint) > `04-…` (đối chiếu HIS/RIS) > `Frontend/src/shared/lib/auth.ts` (chỉ để đối chiếu, không phải nguồn quyết định) |
 | Liên quan | IN-13, IN-14, IN-15; quyết định D15, D16, D22, D24, D34 (sheet Quyết định mở) |
 
 Quy ước: mã vai trò là `ADMIN / CLINICIAN / TECHNICIAN / RADIOLOGIST / APPROVER` (bảng `role`, migration V2). Đây là vai trò **người dùng trong hệ thống**, không phải vai A–D của nhóm làm đồ án.

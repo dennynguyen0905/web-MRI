@@ -1,6 +1,6 @@
 # VR-RIS PACS — Đặc tả state machine ca chụp
 
-Tài liệu con của `README.md`, mục 6A: [T1] Đặc tả state machine. Căn cứ: README Phần 4 và Phần 5, `02-erd.md` (mục 4.5, 4.10), `01-scope.md` (IN-06, IN-14), và — chỉ để đối chiếu, không phải nguồn quyết định — `Frontend/src/lib/stateMachine.ts`, `auth.ts`.
+Tài liệu con của `README.md`, mục 6A: [T1] Đặc tả state machine. Căn cứ: README Phần 4 và Phần 5, `02-erd.md` (mục 4.5, 4.10), `01-scope.md` (IN-06, IN-14), và — chỉ để đối chiếu, không phải nguồn quyết định — `Frontend/src/shared/lib/stateMachine.ts`, `auth.ts`.
 
 | Phiên bản | 0.9 (nháp — chưa được nhóm xác nhận) |
 |---|---|
@@ -92,9 +92,9 @@ Mọi cặp (từ, sang) **không** có trong bảng trên là **không hợp l�
 
 Đề xuất này **loại `ADMIN` khỏi việc đọc và duyệt báo cáo** (T3, T5, T6, T7, T8): README Phần 5 chỉ gán cho Admin việc cấu hình, người dùng, phân quyền, xem audit log. `ADMIN` chỉ giữ các thao tác ngoại lệ (T4, T9, T10) vì lý do vận hành.
 
-**Chỗ lệch với `Frontend/src/lib/auth.ts` (`PERMISSIONS`):**
+**Chỗ lệch với `Frontend/src/shared/lib/auth.ts` (`PERMISSIONS`)** — *lệch ở bản 2026-10-31; rà lại 2026-12-25: cả năm điểm đã xử lý. Ba điểm đầu ở `auth.ts`, hai điểm cuối do backend chốt (`TransitionPolicy`):*
 
-| Điểm | Đề xuất ở đây | Frontend hiện tại |
+| Điểm | Đề xuất ở đây | Frontend ngày 2026-10-31 |
 |---|---|---|
 | `ADMIN` đọc và duyệt | Không | Có `report.write` **và** `report.approve` → một `ADMIN` vừa viết vừa duyệt được cùng một báo cáo |
 | Mở lại ca đã duyệt (T9) | `ADMIN` hoặc `APPROVER` | Chỉ `study.reopen`, mà `study.reopen` chỉ có ở `ADMIN`; `APPROVER` không có |

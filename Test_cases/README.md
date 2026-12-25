@@ -29,6 +29,13 @@ LANG=C.UTF-8 mvn test
 Thiếu dòng này thì tiếng Việt **trong thông báo lỗi** in ra thành `Ch?a ??c`. Việc so khớp vẫn
 đúng — chỉ là đọc lỗi không nổi. CI đã đặt sẵn biến này.
 
+### Lần chạy gần nhất
+
+2026-12-25, trên bản đã merge `main` vào `Linh`: **140/140** (Windows, mock mode); job `test-cases` trên GitHub cũng xanh.
+Muốn chạy nhanh bằng cách chia nhiều phần song song thì mỗi phần cần cổng riêng (`-Dqa.port=`) và một bản sao riêng của thư mục
+này. Test đầu tiên của mỗi phần có thể hết giờ 10 giây vì Vite phải biên dịch lần đầu — chạy lại riêng test đó trước khi kết
+luận là lỗi.
+
 ### Trình duyệt
 
 `pom.xml` mặc định trỏ `qa.chromium` vào `/opt/pw-browsers/chromium` (ảnh container phát triển).
@@ -71,7 +78,7 @@ MySQL trước.
 | `02-uat-checklist.md` | Kịch bản test thủ công kiểu người dùng, in ra tick tay được | commit |
 | `pom.xml` | Khai báo Maven: Java 21, JUnit 5, Playwright for Java | commit |
 | `src/test/java/com/vrris/qa/support/` | Hạ tầng dùng chung (xem bảng dưới) | commit |
-| `src/test/java/com/vrris/qa/e2e/` | 14 lớp test, 140 test | commit |
+| `src/test/java/com/vrris/qa/e2e/` | 15 lớp test, 140 test | commit |
 | `target/` | Kết quả build + báo cáo surefire | gitignore |
 | `reports/` | **Báo cáo lỗi + ảnh chụp** | **gitignore** |
 
@@ -118,7 +125,7 @@ Ghi lại để người sau không mất thời gian lần nữa.
 
 ## Quan hệ với test của `Frontend/`
 
-`Frontend/` vẫn giữ bộ Vitest riêng (`cd Frontend && npm run test`, 80 test). Đó là **unit test
+`Frontend/` vẫn giữ bộ Vitest riêng (`cd Frontend && npm run test`). Đó là **unit test
 của chính mã nguồn frontend** — chúng gọi thẳng vào hàm TypeScript nên không thể viết bằng Java.
 Chúng thuộc về người viết frontend, không phải bộ kiểm thử chốt cuối ở đây.
 

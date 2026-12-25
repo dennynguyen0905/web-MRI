@@ -314,7 +314,7 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 | Trường | Giá trị |
 |---|---|
 | Mã IN | IN-23 (cửa vào b), IN-19 (phần người dùng) |
-| Endpoint | `GET /studies/{studyId}` (lấy `study_instance_uid` để ghép deep-link) — [CHƯA CHỐT] xem mục 6 điểm 2 (chưa có endpoint ghi riêng `VIEW_IMAGE`) |
+| Endpoint | `GET /studies/{studyId}/viewer-link` (ghi `VIEW_IMAGE`) |
 | Chuyển trạng thái | — |
 | Quyền | `ADMIN`, `CLINICIAN`, `TECHNICIAN`, `RADIOLOGIST`, `APPROVER` |
 | Tuần dự kiến | 6–7 |
@@ -630,40 +630,41 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 
 ## 5. Đối chiếu với Frontend đang có
 
-Đọc `Frontend/Frontend/README.md` (mục "Cấu trúc", "Chưa làm") và `01-scope.md` mục 9 (bảng thay đổi phạm vi) ngày 2026-11-05.
+Rà lại 2026-12-25 theo code hiện tại (bản đầu, 2026-11-05, viết khi Frontend còn là prototype dữ liệu giả).
 
-### 5.1. Story đã có giao diện prototype (dữ liệu giả, chưa nối API, chưa kiểm tra điều kiện ở backend)
+### 5.1. Story đã có giao diện, gọi API thật
 
-| Story | Màn hình prototype tương ứng |
+Backend kiểm lại vai trò và điều kiện ở mọi dòng; giao diện chỉ ẩn/khóa nút.
+
+| Story | Màn hình tương ứng |
 |---|---|
-| US-KTV-01, US-KTV-04, US-KTV-05, US-KTV-03 | `AddStudyModal`, `UpdateStudyModal` — **chỉ là giao diện tĩnh**, nút xác nhận hiện chỉ đóng modal, không gửi dữ liệu (`04-his-ris-reconciliation.md` mục 8) |
-| US-KTV-07, US-ADMIN-02, US-ADMIN-03 | `UpdateFromHisModal` có giao diện nhưng **chưa có** màn "Danh sách lệch dữ liệu" hay hộp thoại xử lý theo đúng ba lựa chọn `KEEP_RIS/TAKE_HIS/MANUAL_EDIT` |
-| US-KTV-06, US-BSCDHA-01, US-BSCDHA-03, US-BSCDHA-04, US-BSDUYET-01, US-BSDUYET-02, US-BSDUYET-03, US-ADMIN-01 | `ReportModal` — các nút chuyển trạng thái đã có, sinh từ `TRANSITIONS` trong `stateMachine.ts`, lọc theo quyền ở `auth.ts`. **Chưa kiểm** điều kiện bắt buộc (trường rỗng, khóa mềm, người duyệt ≠ người đọc) — `03-state-machine.md` mục 2.4 ghi rõ |
-| US-KTV-09 | `LoginPage` — có giao diện, 5 tài khoản demo nằm cứng trong `data/mock.ts`, chưa gọi API thật |
-| US-KTV-10, US-BSDUYET-04 | `WorklistPage`, `Sidebar` (cây máy, lọc trạng thái) — có giao diện nhưng **khoảng thời gian, loại thời gian lọc và cây máy chưa áp dụng vào lọc dữ liệu thật** (`01-scope.md` mục 9, dòng 2026-10-31) |
-| US-BSLS-02, US-BSLS-03 | `ClinicalModal` 5 tab — có giao diện; **tab 3 hiện đang hiển thị dữ liệu giả từ snapshot**, cần đổi sang lấy `service_item.name` + `report.conclusion` thật theo IN-11 đã đổi (`01-scope.md` mục 3.3) |
-| US-BSCDHA-05 | `PatientPanel`, `RelatedOrders` — có giao diện đầy đủ |
-| US-BSCDHA-06 | Số đếm trên tiêu đề (`DANH SÁCH MÁY - (66|3.397)` kiểu cũ) — có ý tưởng giao diện, chưa nối API đếm thật |
+| US-KTV-01, US-KTV-03, US-KTV-04, US-KTV-05 | `AddStudyModal`, `UpdateStudyModal` |
+| US-KTV-07, US-ADMIN-02, US-ADMIN-03 | `/conflicts` và `/admin` mục Lệch dữ liệu, đủ ba lựa chọn `KEEP_RIS`/`TAKE_HIS`/`MANUAL_EDIT`. `UpdateFromHisModal` chỉ tra cứu vì chưa có HIS thật (H-03) |
+| US-KTV-06, US-BSCDHA-01, US-BSCDHA-03, US-BSCDHA-04, US-BSDUYET-01, US-BSDUYET-02, US-BSDUYET-03, US-ADMIN-01 | `ReportModal` và `PatientPanel` + `StudyTransitionDialog`. Trường bắt buộc, khóa mềm và "người duyệt ≠ người đọc" do backend chốt (`TransitionPolicy`) |
+| US-KTV-08 | Nút "Hủy ca" (T10) ở `PatientPanel`, bắt nhập lý do |
+| US-KTV-09 | `LoginPage` gọi `POST /auth/login`, 7 tài khoản demo |
+| US-KTV-10, US-BSDUYET-04 | `WorklistPage`, `Sidebar` — lọc theo thời gian, máy, trạng thái do backend xử lý |
+| US-BSLS-02, US-BSLS-03 | `ClinicalModal` 5 tab; tab 3 lấy dịch vụ và kết luận từ báo cáo thật |
+| US-BSLS-04, US-BSCDHA-02 | Nút "Xem ảnh" ở worklist, tab 3 lâm sàng và lịch sử khám (`GET /studies/{id}/viewer-link`, ghi `VIEW_IMAGE`) |
+| US-BSCDHA-05 | `PatientPanel`, `RelatedOrders`, thêm `PatientTimelineModal` (IN-27) |
+| US-BSCDHA-06 | Số đếm theo trạng thái lấy từ `GET /studies/status-counts` |
+| US-ADMIN-04 | `/admin` mục Audit log (`GET /audit-logs`) |
+| US-ADMIN-06 | Nút giải phóng khóa (T4) ở `/admin` mục Vận hành, `PatientPanel`, `ReportModal` |
 
-### 5.2. Story chưa có giao diện prototype nào
+### 5.2. Story chưa khớp với code
 
 | Story | Lý do |
 |---|---|
-| US-BSLS-04, US-BSCDHA-02 (nút "Xem ảnh" + viewer) | README `Frontend/Frontend/README.md` mục "Chưa làm" ghi rõ: "Deep-link sang OHIF Viewer (IN-19, tuần 7)" — chưa làm |
-| US-ADMIN-04 (xem audit log) | `Frontend/Frontend/README.md` mục "Chưa làm": "Audit log (IN-15) — backend ghi, frontend chưa có màn xem" |
-| US-ADMIN-05 (sửa định danh bệnh nhân với ràng buộc quyền theo trường) | Chưa có màn quản trị người dùng/vai trò (`Frontend/Frontend/README.md` mục "Chưa làm"); sửa bệnh nhân hiện chỉ có form chung, chưa phân biệt trường định danh theo vai trò |
-| US-ADMIN-06 (giải phóng khóa mềm) | Frontend hiện **không có khóa mềm** (`03-state-machine.md` mục 2.5 "Chỗ lệch với Frontend") |
-| US-KTV-08, US-ADMIN-01 (hủy ca, mở lại ca ở Admin) | `03-state-machine.md` mục 2.5: Frontend chỉ có `study.reopen` (riêng `ADMIN`), chưa có quyền hủy (`study.cancel`) cho ai |
+| US-ADMIN-05 (ADMIN sửa định danh bệnh nhân) | Từ 2026-12-11 `ADMIN` **không còn** quyền `PATCH /patients` (`06-rbac-matrix.md` mục 3, 5), nên story này trái ma trận quyền hiện hành. [CHƯA CHỐT] nhóm cần bỏ story hoặc đổi vai trò sang `TECHNICIAN` |
 
 ### 5.3. Màn hình Frontend làm thừa so với IN — không viết story
 
 Lấy từ `01-scope.md` mục 9 (bảng thay đổi phạm vi, dòng 2026-10-31). Đây là phần Frontend **có nhưng không thuộc danh mục IN**, nên **không** được viết thành user story (story chỉ viết cho hạng mục IN theo đúng yêu cầu của tài liệu này):
 
-- Bộ lọc "Trạng thái đồng bộ HIS" và "Vi phạm BHYT" (thuộc nhóm HOÃN, `01-scope.md` mục 3.2).
-- Nút "Danh sách ca chụp quá hạn" (HOÃN — "quá hạn" chưa định nghĩa).
-- Nút "Duyệt toàn bộ danh sách" (H-05 — giữ nguyên HOÃN). *(Riêng nút "In danh sách" và "Tải danh sách" đã được đề xuất tách sang `IN-25` [CHƯA CHỐT] ngày 2026-11-07 và viết thành `US-KTV-11` — xem `01-scope.md` mục 9).*
+- *(Đã gỡ khỏi giao diện: bộ lọc "Trạng thái đồng bộ HIS", "Vi phạm BHYT", nút "Danh sách ca chụp quá hạn", nút "Duyệt toàn bộ danh sách".)*
+- *( nút "In danh sách" và "Tải danh sách" đã được đề xuất tách sang `IN-25` [CHƯA CHỐT] ngày 2026-11-07 và viết thành `US-KTV-11` — xem `01-scope.md` mục 9).*
 - Tab lâm sàng 3 và 4 hiển thị dữ liệu giả thay vì bảng rỗng + ghi chú "chờ tích hợp HIS" (riêng tab 3 đã được **đổi phạm vi** sang hiển thị dữ liệu RIS thật — xem US-BSLS-03, không còn là "thừa" sau khi đổi).
-- Cột mã đoàn khám, tên đoàn khám, mã hồ sơ, mã bệnh phẩm, mã lưu trữ trong tập cột mặc định (thuộc nhóm HOÃN "bảng phụ").
+- Cột mã đoàn khám, tên đoàn khám, mã hồ sơ, mã bệnh phẩm, mã lưu trữ — vẫn có trong danh sách cột nhưng **ẩn mặc định** (thuộc nhóm HOÃN "bảng phụ").
 - Popover "Cấu hình hệ thống" (README mục 3.5) — không thuộc danh mục IN nào.
 
 ---
@@ -682,7 +683,8 @@ Lấy từ `01-scope.md` mục 9 (bảng thay đổi phạm vi, dòng 2026-10-31
 3. US-BSLS-04, US-BSCDHA-02: chọn ẩn hay disable nút "Xem ảnh" khi chưa có `study_instance_uid` — `07-pacs-dicom.md` mục 6.2, việc Figma (README mục 6E).
 4. US-KTV-07, US-ADMIN-03: hành vi khi xử lý lại một `identity_conflict` đã có `resolution` — chưa định nghĩa ở `04-his-ris-reconciliation.md`.
 5. IN-07, IN-12: tiêu chí chấp nhận chi tiết cho phân trang/sắp xếp và lọc "Nội trú/Ngoại trú" — chưa viết riêng, bổ sung khi code (mục 2 quy ước viết tiếp).
-6. US-KTV-09: cách lưu kết quả đăng nhập thất bại vào `audit_log` (`LOGIN` không phân biệt thành/bại) — `09-bao-mat-toan-ven-du-lieu.md` mục 2.2, chưa chốt.
+6. ~~US-KTV-09: cách lưu đăng nhập thất bại vào `audit_log`~~ — code dùng `action = LOGIN_FAILED`; chờ nhóm xác nhận (S-06).
+7. US-ADMIN-05: story trái ma trận quyền hiện hành, xem mục 5.2.
 
 ## 8. Phát hiện mâu thuẫn và đã sửa
 

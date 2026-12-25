@@ -307,17 +307,17 @@ erDiagram
 
 **Không có cột nào lưu URL viewer.** URL mở OHIF được **ghép tại thời điểm hiển thị** từ (a) base URL OHIF lấy ở **ConfigMap** và (b) `study_instance_uid` của hàng đang xem — xem `01-scope.md` IN-19 điểm 2. Lưu URL đủ thành một cột sẽ nhân bản cấu hình hạ tầng vào dữ liệu nghiệp vụ: đổi host/port OHIF là phải chạy migration `UPDATE` toàn bảng. `study_instance_uid = NULL` nghĩa là **chưa có ảnh** → nút “Xem ảnh” ẩn/disable (IN-23), không phải “có ảnh nhưng thiếu URL”.
 
-4.5. Trạng thái lưu bằng VARCHAR(20), không dùng ENUM của MySQL. ENUM khó thêm giá trị bằng migration. Giá trị trong DB và trong API theo cột **DB / API** dưới đây là chuẩn; **Frontend phải đổi mã theo ERD**, không đổi ERD cho khớp Frontend.
+4.5. Trạng thái lưu bằng VARCHAR(20), không dùng ENUM của MySQL. ENUM khó thêm giá trị bằng migration. Giá trị trong DB và trong API theo cột **DB / API** dưới đây là chuẩn; Frontend dùng đúng mã này từ 2026-11-06.
 
-| DB / API (chuẩn) | UI (tiếng Việt) | Mã trong Frontend hiện tại (`Frontend/src/lib/types.ts`) |
-|---|---|---|
-| SCHEDULED | Chờ thực hiện | CHO_THUC_HIEN |
-| UNREAD | Chưa đọc | CHUA_DOC |
-| READING | Đang đọc | DANG_DOC |
-| READ | Đọc xong | DOC_XONG |
-| APPROVING | Đang duyệt | DANG_DUYET |
-| APPROVED | Duyệt xong | DUYET_XONG |
-| CANCELLED [CHƯA CHỐT] | Đã hủy | *(chưa có)* — đề xuất giữ, chờ xác nhận, README Phần 4 đang đánh dấu (?) |
+| DB / API (chuẩn) | UI (tiếng Việt) |
+|---|---|
+| SCHEDULED | Chờ thực hiện |
+| UNREAD | Chưa đọc |
+| READING | Đang đọc |
+| READ | Đọc xong |
+| APPROVING | Đang duyệt |
+| APPROVED | Duyệt xong |
+| CANCELLED [CHƯA CHỐT] | Đã hủy — đã có ở backend và Frontend; điều kiện hủy (T10) còn chờ nhóm xác nhận |
 
 4.6. Không xóa cứng dữ liệu nghiệp vụ. patient, imaging_order, study dùng is_deleted + deleted_at khi có nhu cầu; hiện chỉ cho phép hủy bằng trạng thái.
 
@@ -422,6 +422,8 @@ Các file này đã được viết thật ở `database/migrations/` (chạy b�
 | V11__room_bed_catalog.sql | room, bed, bed_assignment (mục 4.13) |
 | V12__seed_room_bed.sql | Dữ liệu giả: 10 buồng, 40 giường, đổi mã `room`/`bed` của 2 chỉ định nội trú cũ, 2 bản ghi nằm giường |
 | V13__reseed_vietnamese_demo_data.sql | Dữ liệu giả: xóa và nạp lại toàn bộ dữ liệu nghiệp vụ demo (33 bệnh nhân, 36 ca chụp…) — xem `12-seed-data-va-kich-ban-demo.md` mục 3.2.1 |
+| V17__seed_worklist_for_new_patients.sql | Dữ liệu giả: chỉ định + ca chụp cho 50 bệnh nhân V14 (50 chỉ định, 50 ca đủ 7 trạng thái, 28 báo cáo, 50 snapshot lâm sàng) — xem `12-seed-data-va-kich-ban-demo.md` mục 3.2.7. Không đổi schema |
+| V16__seed_exam_history.sql | Dữ liệu giả: lịch sử khám cũ cho 10 bệnh nhân (21 chỉ định, 23 ca APPROVED, 23 báo cáo, 21 snapshot lâm sàng) — xem `12-seed-data-va-kich-ban-demo.md` mục 3.2.6. Không đổi schema |
 | V15__clinical_snapshot_versioning.sql | `clinical_snapshot` thêm `version_no`/`row_version`/`updated_at`/`updated_by`, `source` nới thành `SEED\|HIS\|MANUAL`; bảng mới `clinical_snapshot_version`; ghi sẵn bản gốc = phiên bản 1 (mục 5) |
 | V14__seed_more_patients.sql | Dữ liệu giả: thêm 50 bệnh nhân (id 34-83), chỉ bảng `patient` — xem `12-seed-data-va-kich-ban-demo.md` mục 3.2.5 |
 
@@ -445,7 +447,9 @@ Cột "Đề xuất" là trả lời của tài liệu; cột "Trạng thái" ch
 
 ## 10. Cần Frontend sửa
 
-Đối chiếu `Frontend/src/lib/types.ts`, `status.ts`, `format.ts` và `data/mock.ts` (đọc ngày 2026-10-31) với ERD. Khi nối API thật, các điểm sau lệch. **Ghi nhận ở đây, chưa sửa code Frontend.**
+> **Rà lại 2026-12-25: các điểm dưới đây đã xử lý** khi Frontend chuyển sang gọi API thật (mã trạng thái, `hisOrderId`, `accession_number` theo ngày, tuổi xấp xỉ, bỏ cờ BHYT, báo cáo theo phiên bản). Danh sách giữ lại để biết lịch sử, **không còn là việc phải làm**.
+
+Đối chiếu Frontend ngày 2026-10-31 với ERD:
 
 - **Mã trạng thái**: Frontend dùng `CHO_THUC_HIEN / CHUA_DOC / DANG_DOC / DOC_XONG / DANG_DUYET / DUYET_XONG`; phải đổi theo bảng ở 4.5. Chưa có `CANCELLED`.
 - **`Study.technique`, `Study.conclusion`** không có trong ERD; nguồn duy nhất của hai nội dung này là bảng `report` (bản hiện hành, xem 4.10). Worklist lấy qua join, không nhân bản lên `study`.
