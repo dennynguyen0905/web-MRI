@@ -11,7 +11,7 @@
 # ---------- Stage 1: build (Maven + JDK 21) ----------
 # maven:3.9.9-eclipse-temurin-21 - ban chinh thuc cua Maven kem san JDK 21 (khop java.version=21 o
 # Backend/pom.xml). Da pull va xac nhan ton tai tren Docker Hub trong phien lam viec nay.
-FROM maven:3.9.9-eclipse-temurin-21 AS build
+FROM maven:3.10.2-eclipse-temurin-27 AS build
 WORKDIR /build
 
 # database/migrations truoc khi copy Backend/ de tang cache: migration doi it hon pom.xml/src.
