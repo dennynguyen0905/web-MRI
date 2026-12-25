@@ -6,6 +6,7 @@ import com.vrris.pacs.dto.request.TransitionRequest;
 import com.vrris.pacs.dto.request.WorklistFilterRequest;
 import com.vrris.pacs.dto.request.WorklistLocationParams;
 import com.vrris.pacs.dto.request.WorklistPageParams;
+import com.vrris.pacs.dto.request.WorklistServiceParams;
 import com.vrris.pacs.dto.response.ExportDocumentResponse;
 import com.vrris.pacs.dto.response.StatusCountsResponse;
 import com.vrris.pacs.dto.response.StatusHistoryEntry;
@@ -78,7 +79,7 @@ public class StudyController {
             @Parameter(description = "Lọc theo một hoặc nhiều trạng thái") @RequestParam(required = false) List<String> status,
             @Parameter(description = "Khoa hoặc nhóm, gồm cả nhánh con") @RequestParam(name = "department_id", required = false) List<Long> departmentId,
             @Parameter(description = "Lọc theo máy chụp") @RequestParam(name = "device_id", required = false) List<Long> deviceId,
-            @Parameter(description = "Lọc theo loại máy") @RequestParam(required = false) String modality,
+            @Parameter(description = "Lọc theo một hoặc nhiều loại máy") @RequestParam(required = false) List<String> modality,
             @Parameter(description = "Lọc theo loại bệnh nhân") @RequestParam(name = "patient_class", required = false) String patientClass,
             @Parameter(description = "SCHEDULED | ORDERED | COMPLETED") @RequestParam(name = "time_field", required = false) String timeField,
             @Parameter(description = "Từ ngày") @RequestParam(name = "date_from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
@@ -87,12 +88,14 @@ public class StudyController {
             @Parameter(description = "Tìm theo họ tên bệnh nhân") @RequestParam(name = "full_name", required = false) String fullName,
             @Parameter(description = "Tìm theo mã lần khám") @RequestParam(name = "visit_code", required = false) String visitCode,
             @Parameter(description = "Tìm theo mã phiếu chỉ định") @RequestParam(name = "order_code", required = false) String orderCode,
+            @ParameterObject @ModelAttribute WorklistServiceParams service,
             @ParameterObject @ModelAttribute WorklistLocationParams location,
             @ParameterObject @ModelAttribute WorklistPageParams paging
     ) {
         WorklistFilterRequest filter = new WorklistFilterRequest(tab, status, departmentId, deviceId, modality,
                 patientClass, timeField, dateFrom, dateTo, patientCode, fullName, visitCode, orderCode,
-                location.orderingDepartmentId(), location.room(), location.bed());
+                location.orderingDepartmentId(), location.room(), location.bed(),
+                service.serviceItemId(), service.bodyPart());
         return studyService.search(filter, paging.page(), paging.pageSize(), paging.sort());
     }
 
@@ -103,7 +106,7 @@ public class StudyController {
     public StatusCountsResponse getStatusCounts(
             @Parameter(description = "Khoa hoặc nhóm, gồm cả nhánh con") @RequestParam(name = "department_id", required = false) List<Long> departmentId,
             @Parameter(description = "Lọc theo máy chụp") @RequestParam(name = "device_id", required = false) List<Long> deviceId,
-            @Parameter(description = "Lọc theo loại máy") @RequestParam(required = false) String modality,
+            @Parameter(description = "Lọc theo một hoặc nhiều loại máy") @RequestParam(required = false) List<String> modality,
             @Parameter(description = "Lọc theo loại bệnh nhân") @RequestParam(name = "patient_class", required = false) String patientClass,
             @Parameter(description = "SCHEDULED | ORDERED | COMPLETED") @RequestParam(name = "time_field", required = false) String timeField,
             @Parameter(description = "Từ ngày") @RequestParam(name = "date_from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
@@ -112,12 +115,14 @@ public class StudyController {
             @Parameter(description = "Tìm theo họ tên bệnh nhân") @RequestParam(name = "full_name", required = false) String fullName,
             @Parameter(description = "Tìm theo mã lần khám") @RequestParam(name = "visit_code", required = false) String visitCode,
             @Parameter(description = "Tìm theo mã phiếu chỉ định") @RequestParam(name = "order_code", required = false) String orderCode,
+            @ParameterObject @ModelAttribute WorklistServiceParams service,
             @ParameterObject @ModelAttribute WorklistLocationParams location
     ) {
         // Endpoint này không nhận tab và trạng thái, nên truyền null.
         WorklistFilterRequest filter = new WorklistFilterRequest(null, null, departmentId, deviceId, modality,
                 patientClass, timeField, dateFrom, dateTo, patientCode, fullName, visitCode, orderCode,
-                location.orderingDepartmentId(), location.room(), location.bed());
+                location.orderingDepartmentId(), location.room(), location.bed(),
+                service.serviceItemId(), service.bodyPart());
         return studyService.getStatusCounts(filter);
     }
 

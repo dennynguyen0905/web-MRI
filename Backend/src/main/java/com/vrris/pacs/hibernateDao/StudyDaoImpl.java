@@ -170,8 +170,14 @@ public class StudyDaoImpl extends AbstractHibernateDao<Study, Long> implements S
         if (filter.deviceIds() != null && !filter.deviceIds().isEmpty()) {
             predicates.add(studyRoot.get("deviceId").in(filter.deviceIds()));
         }
-        if (filter.modality() != null) {
-            predicates.add(cb.equal(serviceItemRoot.get("modality"), filter.modality()));
+        if (filter.modalities() != null && !filter.modalities().isEmpty()) {
+            predicates.add(serviceItemRoot.get("modality").in(filter.modalities()));
+        }
+        if (filter.serviceItemIds() != null && !filter.serviceItemIds().isEmpty()) {
+            predicates.add(serviceItemRoot.get("id").in(filter.serviceItemIds()));
+        }
+        if (filter.bodyParts() != null && !filter.bodyParts().isEmpty()) {
+            predicates.add(serviceItemRoot.get("bodyPart").in(filter.bodyParts()));
         }
         if (filter.patientClass() != null) {
             predicates.add(cb.equal(orderRoot.get("patientClass"), filter.patientClass()));

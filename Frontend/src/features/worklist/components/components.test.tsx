@@ -1,10 +1,13 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { act, useState } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Department, Device, ServiceItem, StatusCounts, WorklistRow } from '@/shared/lib/types'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Department, Device, ServiceItem, WorklistRow } from '@/shared/lib/types'
 import { Pagination } from './Pagination'
 import { RelatedOrders } from './RelatedOrders'
-import { DEFAULT_SIDEBAR_FILTERS, Sidebar, type SidebarFilters } from './Sidebar'
+import {
+  DEFAULT_STUDY_FILTERS, activeFilterCount, imagingDepartmentName, modalitiesOf, type StudyFilters,
+} from '../lib/studyFilters'
+import { StudyFilterBar } from './StudyFilterBar'
 import { COLUMNS, OPTIONAL_COLUMNS, WorklistTable, useOptionalColumns, type ColumnKey } from './WorklistTable'
 
 /* ------------------------------------------------------------- Dữ liệu giả */
@@ -74,6 +77,7 @@ describe('WorklistTable', () => {
     expect(within(r1).getByText('PCD-1')).toBeTruthy()
     expect(within(r1).getByText('Nội tổng hợp')).toBeTruthy()
     expect(within(r1).getByText('Duyệt xong')).toBeTruthy()
+    expect(within(r1).getByText('Duyệt xong').querySelector('svg')).toBeNull() // cột Trạng thái không có icon
     // Hàng 2: tuổi xấp xỉ có tooltip, thiếu máy/khoa hiện gạch
     expect(within(r2).getByTitle('Tuổi xấp xỉ vì ngày sinh chỉ có năm hoặc tháng')).toBeTruthy()
     expect(within(r2).getAllByText('—').length).toBeGreaterThan(3)
@@ -89,6 +93,20 @@ describe('WorklistTable', () => {
     expect(headers).toContain('Họ tên')
     expect(headers).toContain('Chỉ định')
     expect(headers).not.toContain('Mã đoàn khám')
+  })
+
+  it('Chỉ định và Kết luận chia chỗ theo tỉ lệ; tab Chờ chưa có kết luận nên cột đó hẹp lại', () => {
+    const widths = (columns: ColumnKey[]) => {
+      render(
+        <WorklistTable rows={[makeRow({ conclusion: 'Không thấy bất thường' })]} loading={false} columns={columns}
+          selectedId={null} onSelect={() => {}} visibleOptional={allOptional} sort="" onSort={() => {}} />,
+      )
+      const w = ['Chỉ định', 'Kết luận'].map(n => screen.getByRole('columnheader', { name: n }).style.width)
+      cleanup()
+      return w
+    }
+    expect(widths(['index', 'status', 'service', 'conclusion'])).toEqual(['20%', '26%'])
+    expect(widths(['index', 'patientCode', 'service', 'conclusion'])).toEqual(['28%', '12%'])
   })
 
   it('bấm tiêu đề cột sắp xếp được thì gọi onSort đúng trường; cột không sắp xếp thì nút bị khóa', () => {
@@ -114,6 +132,9 @@ describe('WorklistTable', () => {
     const [r1, r2] = screen.getAllByRole('row').slice(1)
     expect(r1.getAttribute('aria-selected')).toBe('false')
     expect(r2.getAttribute('aria-selected')).toBe('true')
+    // Không có cột trống trước STT: số tiêu đề và số ô đúng bằng số cột yêu cầu.
+    expect(screen.getAllByRole('columnheader').map(h => h.textContent)).toEqual(['STT', 'Họ tên'])
+    expect(within(r2).getAllByRole('cell')).toHaveLength(2)
     fireEvent.click(r1)
     fireEvent.doubleClick(r1)
     expect(onSelect).toHaveBeenCalledWith(rows[0])
@@ -189,116 +210,106 @@ describe('Pagination', () => {
   })
 })
 
-/* ---------------------------------------------------------------- Sidebar */
+/* --------------------------------------------------------- StudyFilterBar */
 
 const DEPARTMENTS: Department[] = [
-  { id: 1, code: 'CDHA', name: 'Chẩn đoán hình ảnh', parentId: null, type: 'KHOA', sortOrder: 1 },
+  { id: 7, code: 'NOI', name: 'Nội tổng hợp', parentId: null, type: 'KHOA', sortOrder: 1 },
+  { id: 1, code: 'CDHA', name: 'Chẩn đoán hình ảnh', parentId: null, type: 'KHOA', sortOrder: 2 },
   { id: 2, code: 'XQ', name: 'X-quang', parentId: 1, type: 'NHOM', sortOrder: 1 },
-  { id: 3, code: 'CT', name: 'CT', parentId: 1, type: 'NHOM', sortOrder: 2 },
 ]
 const DEVICES: Device[] = [
   { id: 1, code: 'CR-01', name: 'Máy X-quang 01', modality: 'CR', departmentId: 2, aeTitle: null },
-  { id: 2, code: 'CT-01', name: 'Máy CT 01', modality: 'CT', departmentId: 3, aeTitle: null },
-  { id: 9, code: 'TRUC', name: 'Máy trực thuộc khoa', modality: 'US', departmentId: 1, aeTitle: null },
+  { id: 2, code: 'CT-01', name: 'Máy CT 01', modality: 'CT', departmentId: 2, aeTitle: null },
+  { id: 3, code: 'DX-01', name: 'Máy X-quang DX 02', modality: 'DX', departmentId: 2, aeTitle: null },
 ]
 const SERVICES: ServiceItem[] = [
   { id: 1, code: 'XQ-NGUC', name: 'X-quang ngực', modality: 'CR', bodyPart: 'Ngực' },
   { id: 4, code: 'CT-NGUC', name: 'CT ngực', modality: 'CT', bodyPart: 'Ngực' },
   { id: 3, code: 'CT-SN', name: 'CT sọ não', modality: 'CT', bodyPart: 'Sọ não' },
 ]
-const COUNTS = { total: 1234, byStatus: {} } as unknown as StatusCounts
 
-describe('Sidebar', () => {
-  beforeEach(() => { try { localStorage.clear() } catch { /* ignore */ } })
+describe('StudyFilterBar', () => {
   afterEach(() => cleanup())
 
-  function Controlled({ onChange }: { onChange?: (p: Partial<SidebarFilters>) => void }) {
-    const [filters, setFilters] = useState<SidebarFilters>(DEFAULT_SIDEBAR_FILTERS)
+  function Controlled({ mobileOpen }: { mobileOpen?: boolean }) {
+    const [filters, setFilters] = useState<StudyFilters>(DEFAULT_STUDY_FILTERS)
     return (
       <>
         <div data-testid="filters">{JSON.stringify(filters)}</div>
-        <Sidebar
-          filters={filters}
-          onChange={p => { onChange?.(p); setFilters(f => ({ ...f, ...p })) }}
-          departments={DEPARTMENTS} devices={DEVICES} serviceItems={SERVICES} counts={COUNTS} visibleCount={17}
+        <StudyFilterBar
+          filters={filters} onChange={p => setFilters(f => ({ ...f, ...p }))}
+          devices={DEVICES} serviceItems={SERVICES} mobileOpen={mobileOpen}
         />
       </>
     )
   }
-  const filters = () => JSON.parse(screen.getByTestId('filters').textContent!) as SidebarFilters
-  const deviceBox = (name: string) => screen.getByText(name).closest('label')!.querySelector('input')!
+  const filters = () => JSON.parse(screen.getByTestId('filters').textContent!) as StudyFilters
+  const select = (name: string) => screen.getByRole('combobox', { name }) as HTMLSelectElement
+  const options = (name: string) => within(select(name)).getAllByRole('option').map(o => o.textContent)
+  const pick = (name: string, value: string) => fireEvent.change(select(name), { target: { value } })
 
-  it('hiện số ca đang hiển thị / tổng, cây khoa → nhóm → máy', () => {
+  it('loại máy có đủ X-quang, CT, MRI, Siêu âm; chưa chọn loại thì chưa chọn được tên máy', () => {
     render(<Controlled />)
-    expect(screen.getByText('17')).toBeTruthy()
-    expect(screen.getByText('| 1.234')).toBeTruthy()
-    expect(screen.getByText('Chẩn đoán hình ảnh')).toBeTruthy()
-    expect(screen.getByText('Máy X-quang 01')).toBeTruthy()
-    expect(screen.getByText('Máy trực thuộc khoa')).toBeTruthy()
+    expect(options('Loại máy')).toEqual(['Loại máy', 'X-quang', 'CT', 'MRI', 'Siêu âm'])
+    expect(select('Tên máy').disabled).toBe(true)
+    expect(options('Tên máy')).toEqual(['Tên máy'])
   })
 
-  it('tick / bỏ tick máy chụp thì thêm / bớt deviceIds', () => {
+  it('chọn loại máy xong thì chỉ hiện máy của loại đó (X-quang gồm cả CR và DX)', () => {
     render(<Controlled />)
-    fireEvent.click(deviceBox('Máy CT 01'))
-    fireEvent.click(deviceBox('Máy X-quang 01'))
-    expect(filters().deviceIds).toEqual([2, 1])
-    fireEvent.click(deviceBox('Máy CT 01'))
-    expect(filters().deviceIds).toEqual([1])
+    pick('Loại máy', 'XRAY')
+    expect(select('Tên máy').disabled).toBe(false)
+    expect(options('Tên máy')).toEqual(['Tất cả máy', 'Máy X-quang 01', 'Máy X-quang DX 02'])
+    pick('Loại máy', 'CT')
+    expect(options('Tên máy')).toEqual(['Tất cả máy', 'Máy CT 01'])
   })
 
-  it('thu gọn nhóm/khoa thì ẩn máy bên trong, mở lại thì hiện', () => {
+  it('đổi hoặc bỏ loại máy thì bỏ luôn máy đang chọn', () => {
     render(<Controlled />)
-    fireEvent.click(screen.getByTitle('X-quang'))
-    expect(screen.queryByText('Máy X-quang 01')).toBeNull()
-    expect(screen.getByText('Máy CT 01')).toBeTruthy()
-    fireEvent.click(screen.getByTitle('X-quang'))
-    expect(screen.getByText('Máy X-quang 01')).toBeTruthy()
-    fireEvent.click(screen.getByTitle('Chẩn đoán hình ảnh'))
-    expect(screen.queryByText('Máy CT 01')).toBeNull()
-    expect(screen.queryByText('Máy trực thuộc khoa')).toBeNull()
+    pick('Loại máy', 'CT')
+    pick('Tên máy', '2')
+    expect(filters()).toMatchObject({ machineType: 'CT', deviceId: '2' })
+    pick('Loại máy', 'XRAY')
+    expect(filters()).toMatchObject({ machineType: 'XRAY', deviceId: '' })
+    pick('Tên máy', '3')
+    pick('Loại máy', '')
+    expect(filters()).toMatchObject({ machineType: '', deviceId: '' })
   })
 
-  it('đổi modality, loại bệnh nhân, chỉ định, bộ phận chụp (bộ phận không lặp)', () => {
+  it('đổi loại bệnh nhân, chỉ định, bộ phận chụp (bộ phận không lặp)', () => {
     render(<Controlled />)
-    const selects = screen.getAllByRole('combobox')
-    const [modality, patientClass, service, bodyPart] = selects
-    fireEvent.change(modality, { target: { value: 'CT' } })
-    fireEvent.change(patientClass, { target: { value: 'INPATIENT' } })
-    fireEvent.change(service, { target: { value: '4' } })
-    fireEvent.change(bodyPart, { target: { value: 'Ngực' } })
-    expect(filters()).toMatchObject({ modality: 'CT', patientClass: 'INPATIENT', serviceItemId: '4', bodyPart: 'Ngực' })
-    const bodyOptions = within(bodyPart).getAllByRole('option').map(o => o.textContent)
-    expect(bodyOptions).toEqual(['Bộ phận chụp', 'Ngực', 'Sọ não'])
+    expect(options('Loại bệnh nhân')).toEqual(['Loại bệnh nhân', 'Nội trú', 'Ngoại trú'])
+    expect(options('Bộ phận chụp')).toEqual(['Bộ phận chụp', 'Ngực', 'Sọ não'])
+    pick('Loại bệnh nhân', 'INPATIENT')
+    pick('Chỉ định', '4')
+    pick('Bộ phận chụp', 'Ngực')
+    expect(filters()).toMatchObject({ patientClass: 'INPATIENT', serviceItemId: '4', bodyPart: 'Ngực' })
   })
 
-  it('thu gọn panel thì nhớ vào localStorage; dựng lại vẫn thu gọn, mở rộng lại được', () => {
-    const { unmount } = render(<Controlled />)
-    // Thu gọn chỉ ẩn cột ở màn hình lớn (`lg:hidden`); panel vẫn ở trong DOM vì là ngăn kéo ở màn hình nhỏ.
-    const hiddenOnDesktop = () => screen.getByLabelText('Bộ lọc worklist').classList.contains('lg:hidden')
-    expect(hiddenOnDesktop()).toBe(false)
-    expect(screen.queryByTitle('Mở rộng danh sách máy')).toBeNull()
-    fireEvent.click(screen.getByTitle('Thu gọn panel'))
-    expect(hiddenOnDesktop()).toBe(true)
-    expect(localStorage.getItem('vr-ris.worklist.sidebarCollapsed')).toBe('1')
-    unmount()
-    render(<Controlled />)
-    expect(hiddenOnDesktop()).toBe(true)
-    fireEvent.click(screen.getByTitle('Mở rộng danh sách máy'))
-    expect(hiddenOnDesktop()).toBe(false)
-    expect(screen.queryByTitle('Mở rộng danh sách máy')).toBeNull()
-    expect(localStorage.getItem('vr-ris.worklist.sidebarCollapsed')).toBe('0')
+  it('màn hình nhỏ: ẩn khi chưa mở, hiện khi mở', () => {
+    const { rerender } = render(<Controlled />)
+    const bar = () => screen.getByRole('group', { name: 'Bộ lọc worklist' })
+    expect(bar().classList.contains('max-lg:hidden')).toBe(true)
+    rerender(<Controlled mobileOpen />)
+    expect(bar().classList.contains('max-lg:hidden')).toBe(false)
+  })
+})
+
+describe('studyFilters', () => {
+  it('đổi loại máy sang mã modality gửi API; chưa chọn thì không lọc', () => {
+    expect(modalitiesOf('XRAY')).toEqual(['CR', 'DX'])
+    expect(modalitiesOf('MRI')).toEqual(['MR'])
+    expect(modalitiesOf('')).toEqual([])
   })
 
-  it('localStorage bị chặn thì vẫn dựng panel mở rộng và thu gọn được', () => {
-    const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
-    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
-    render(<Sidebar filters={DEFAULT_SIDEBAR_FILTERS} onChange={() => {}} departments={[]} devices={[]} serviceItems={[]} counts={null} visibleCount={0} />)
-    expect(screen.getByText('Danh sách máy')).toBeTruthy()
-    expect(screen.getByText('| 0')).toBeTruthy()
-    fireEvent.click(screen.getByTitle('Thu gọn panel'))
-    expect(screen.getByTitle('Mở rộng danh sách máy')).toBeTruthy()
-    get.mockRestore()
-    set.mockRestore()
+  it('đếm số ô lọc đang bật, không tính trạng thái', () => {
+    expect(activeFilterCount({ ...DEFAULT_STUDY_FILTERS, statuses: ['READ'] })).toBe(0)
+    expect(activeFilterCount({ ...DEFAULT_STUDY_FILTERS, machineType: 'CT', deviceId: '2', bodyPart: 'Ngực' })).toBe(3)
+  })
+
+  it('tên khoa là khoa gốc có máy chụp, không phải khoa lâm sàng; chưa có danh mục thì rỗng', () => {
+    expect(imagingDepartmentName(DEPARTMENTS, DEVICES)).toBe('Chẩn đoán hình ảnh')
+    expect(imagingDepartmentName([], [])).toBe('')
   })
 })
 

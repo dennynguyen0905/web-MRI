@@ -17,6 +17,7 @@ import com.vrris.pacs.dto.response.StudyDetailResponse;
 import com.vrris.pacs.dto.response.StudyPageResponse;
 import com.vrris.pacs.dto.response.StudyResponse;
 import com.vrris.pacs.dto.response.ViewerLinkResponse;
+import com.vrris.pacs.enums.Modality;
 import com.vrris.pacs.enums.StudyStatus;
 import com.vrris.pacs.enums.WorklistTimeField;
 import com.vrris.pacs.exception.ApiException;
@@ -285,12 +286,13 @@ class StudyServiceImplBranchTest {
         when(studyDao.search(any())).thenReturn(new StudyDao.SearchResult(List.of(), 0));
         ArgumentCaptor<StudyDao.SearchCriteria> captor = ArgumentCaptor.forClass(StudyDao.SearchCriteria.class);
 
-        service.search(new WorklistFilterRequest(null, null, List.of(1L), null, "CT", "INPATIENT", null,
+        service.search(new WorklistFilterRequest(null, null, List.of(1L), null, List.of("CR", "", "DX"), "INPATIENT", null,
                 LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 8), " BN1 ", "", null, null), null, null, null);
 
         verify(studyDao).search(captor.capture());
         StudyDao.FilterCriteria f = captor.getValue().filter();
         assertThat(f.departmentIds()).containsExactlyInAnyOrder(1L, 2L);
+        assertThat(f.modalities()).containsExactly(Modality.CR, Modality.DX);
         assertThat(f.patientCode()).isEqualTo("BN1");
         assertThat(f.fullName()).isNull();
         assertThat(f.dateFrom()).isEqualTo(LocalDateTime.of(2026, 12, 1, 0, 0));

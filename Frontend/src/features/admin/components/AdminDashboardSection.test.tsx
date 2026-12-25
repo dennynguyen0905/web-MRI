@@ -21,7 +21,7 @@ async function loadSeedProps() {
     fetchStatusCounts(),
     fetchWorklist({
       tab: '', timeField: 'SCHEDULED', dateFrom: '', dateTo: '', statuses: [],
-      departmentIds: [], deviceIds: [], modality: '', patientClass: '',
+      departmentIds: [], deviceIds: [], modalities: [], serviceItemIds: [], bodyParts: [], patientClass: '',
       patientCode: '', fullName: '', visitCode: '', orderCode: '', page: 1, pageSize: 200, sort: '',
     }),
     fetchAdminUsers(),

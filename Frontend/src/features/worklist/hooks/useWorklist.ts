@@ -31,7 +31,7 @@ export interface ReferenceData {
   serviceItems: ServiceItem[]
 }
 
-/** Dữ liệu tham chiếu cho cây máy và các select của bộ lọc; tải một lần. */
+/** Dữ liệu tham chiếu cho các ô chọn của bộ lọc và tên khoa trên đầu trang; tải một lần. */
 export function useReferenceData() {
   return useAsync<ReferenceData>(
     async signal => {

@@ -3,6 +3,8 @@
  * để duyệt thư mục ảnh MRI trên máy local, khảo sát 4 chuỗi xung và nạp vào hồ sơ bệnh nhân RIS.
  */
 
+import { api } from '@/shared/api/client'
+import type { NeuroViewStatusDto } from '@/shared/api/dto'
 import { getSystemConfig, resolveUrlForActiveHost } from '@/shared/lib/systemConfig'
 
 export function getNeuroViewBaseUrl(): string {
@@ -119,6 +121,31 @@ export async function fetchNeuroViewStatus(): Promise<NeuroViewStatusResponse> {
     return await parseJson<NeuroViewStatusResponse>(res)
   } catch (err) {
     throw wrapNetworkError(err)
+  }
+}
+
+/**
+ * Trang mở bằng `https` thì trình duyệt chặn mọi lời gọi `http` tới máy khác (mixed content), dù NeuroView đang chạy.
+ * Địa chỉ loopback là ngoại lệ được trình duyệt cho phép.
+ */
+export function isNeuroViewBlockedByHttps(baseUrl = getNeuroViewBaseUrl(), pageProtocol = window.location.protocol): boolean {
+  if (pageProtocol !== 'https:' || !baseUrl.startsWith('http://')) return false
+  return !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i.test(baseUrl)
+}
+
+/**
+ * Tình trạng NeuroView cho trang quản trị (chỉ ADMIN). Khi trình duyệt không gọi thẳng được thì hỏi qua backend RIS:
+ * NeuroView không có đăng nhập nên không được mở ra Internet, backend chỉ chuyển lại tình trạng.
+ */
+export async function fetchNeuroViewHealth(): Promise<NeuroViewStatusResponse> {
+  if (!isNeuroViewBlockedByHttps()) return fetchNeuroViewStatus()
+  const d = await api.request<NeuroViewStatusDto>({ method: 'GET', path: '/admin/neuroview/status' })
+  return {
+    sanSang: d.ready,
+    dangChay: d.running_job ?? null,
+    thietBi: d.device === 'cuda' ? 'cuda' : 'cpu',
+    tenThietBi: d.device_name ?? undefined,
+    vramGb: d.vram_gb ?? undefined,
   }
 }
 

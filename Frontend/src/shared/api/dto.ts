@@ -325,7 +325,9 @@ export interface WorklistQueryDto {
   status?: StudyStatus[]
   department_id?: number[]
   device_id?: number[]
-  modality?: Modality
+  modality?: Modality[]
+  service_item_id?: number[]
+  body_part?: string[]
   patient_class?: PatientClass
   patient_code?: string
   full_name?: string
@@ -440,6 +442,15 @@ export interface AdminDepartmentDto extends DepartmentDto {
 export interface AdminDeviceDto extends DeviceDto {
   station_name?: string | null
   is_active: boolean
+}
+
+/** `GET /admin/neuroview/status`: backend bỏ hẳn trường null khỏi JSON. */
+export interface NeuroViewStatusDto {
+  ready: boolean
+  running_job?: string | null
+  device?: string | null
+  device_name?: string | null
+  vram_gb?: number | null
 }
 
 export interface AdminServiceItemDto extends ServiceItemDto {

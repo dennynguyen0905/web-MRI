@@ -17,6 +17,7 @@ import {
 import { DrugsEditor, LabsEditor, OverviewEditor, SurgeryEditor } from './ClinicalEditors'
 import { Card, DrugsView, LabsView, OverviewView, SOURCE_TONE, SurgeryView } from './ClinicalParts'
 import { SnapshotHistory } from './SnapshotHistory'
+import { GRID_CELL, GRID_HEAD, GRID_TABLE } from '../lib/gridTable'
 
 /** 5 tab lâm sàng. Thứ tự và tên đúng bản thiết kế. */
 export const CLINICAL_SECTIONS = [
@@ -292,27 +293,27 @@ export function ClinicalModal({ open, onClose, row }: {
 
                 {tab === 2 && (
                   <Card title="KẾT QUẢ CHẨN ĐOÁN CHỨC NĂNG CHÍNH">
-                    <div className="overflow-hidden rounded-md border border-line-soft">
-                      <table className="w-full border-collapse text-[11.5px]">
+                    <div className="overflow-x-auto">
+                      <table className={GRID_TABLE}>
                         <thead>
-                          <tr className="bg-[#e7eefb] text-left text-[11px] font-semibold text-[#1e3a6b]">
-                            <th className="border-b border-brand-100 px-3 py-2">Tên dịch vụ</th>
-                            <th className="border-b border-brand-100 px-3 py-2">Bộ phận</th>
-                            <th className="border-b border-brand-100 px-3 py-2">Kết luận</th>
-                            <th className="border-b border-brand-100 px-3 py-2 text-right">Xem ảnh</th>
+                          <tr>
+                            <th className={GRID_HEAD}>Tên dịch vụ</th>
+                            <th className={GRID_HEAD}>Bộ phận</th>
+                            <th className={GRID_HEAD}>Kết luận</th>
+                            <th className={cx(GRID_HEAD, 'text-right')}>Xem ảnh</th>
                           </tr>
                         </thead>
                         <tbody>
-                          <tr className="border-b border-line-soft last:border-0 hover:bg-[#f8fafd]">
-                            <td className="px-3 py-2.5 font-medium text-ink">
+                          <tr>
+                            <td className={cx(GRID_CELL, 'font-medium')}>
                               {row.service.name}
-                              <div className="text-[10.5px] text-ink-4">{row.service.modality} · {row.service.code}</div>
+                              <div className="text-[11px] font-normal">{row.service.modality} · {row.service.code}</div>
                             </td>
-                            <td className="px-3 py-2.5 text-ink-3">{row.service.bodyPart}</td>
-                            <td className="px-3 py-2.5 text-ink-2">
-                              {row.reportSummary?.conclusion || <span className="italic text-ink-4">Chưa có kết luận</span>}
+                            <td className={GRID_CELL}>{row.service.bodyPart}</td>
+                            <td className={GRID_CELL}>
+                              {row.reportSummary?.conclusion || <span className="italic">Chưa có kết luận</span>}
                             </td>
-                            <td className="px-3 py-2.5 text-right">
+                            <td className={cx(GRID_CELL, 'text-right')}>
                               {(() => {
                                 const hasUid = Boolean(row.study.studyInstanceUid)
                                 if (!hasUid) {
@@ -405,11 +406,11 @@ function PatientCard({ row }: { row: WorklistRow }) {
   ]
   return (
     <Card title="THÔNG TIN BỆNH NHÂN">
-      <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-[11.5px] sm:grid-cols-2">
+      <div className="grid grid-cols-1 border-l border-t border-[#94a3b8] bg-white text-[12px] text-ink sm:grid-cols-2">
         {items.map(([k, v]) => (
-          <div key={k} className="flex gap-2">
-            <span className="w-[112px] shrink-0 text-ink-4">{k}</span>
-            <span className="flex-1 text-ink-2">{v}</span>
+          <div key={k} className="flex border-b border-r border-[#94a3b8]">
+            <span className="w-[128px] shrink-0 border-r border-[#94a3b8] px-2.5 py-1.5 font-semibold">{k}</span>
+            <span className="min-w-0 flex-1 break-words px-2.5 py-1.5">{v}</span>
           </div>
         ))}
       </div>

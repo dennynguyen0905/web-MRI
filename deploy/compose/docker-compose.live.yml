@@ -47,10 +47,13 @@ services:
       SPRINGDOC_SWAGGER_UI_ENABLED: "false"
       APP_CORS_ALLOWED_ORIGINS: ${PUBLIC_ORIGIN:-https://mri.dtree.dev}
       APP_PACS_BASE_URL: "http://host.docker.internal:8042"
+      APP_NEUROVIEW_BASE_URL: "http://host.docker.internal:8899"
       # Link "Xem ảnh" mở OHIF ở localhost - chỉ chạy được trên chính máy này (doc/19 mục 4.4).
       APP_OHIF_BASE_URL: ${APP_OHIF_BASE_URL:-http://localhost:8043}
       APP_OHIF_VIEWER_PATH: ${APP_OHIF_VIEWER_PATH:-/viewer/}
-      TZ: UTC
+      # Database van luu UTC (Hibernate tu doi); mui gio cua JVM quyet dinh gio tra ra API (doc/02 muc 4.7).
+      # De UTC thi moi moc gio tren giao dien cham 7 tieng.
+      TZ: Asia/Ho_Chi_Minh
     extra_hosts:
       - "host.docker.internal:host-gateway"
     healthcheck:

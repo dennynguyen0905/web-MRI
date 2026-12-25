@@ -2,7 +2,8 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '@/shared/api/client'
 import { ApiError } from '@/shared/api/http'
-import { resetMockState } from '@/shared/api/mock/mockClient'
+import { mockDbForTests, resetMockState } from '@/shared/api/mock/mockClient'
+import { SERVICE_ITEMS } from '@/shared/api/mock/seed'
 import { resetSystemConfig, updateSystemConfig } from '@/shared/lib/systemConfig'
 import { renderWithProviders, type SeedUsername } from '@/test/renderWithProviders'
 import { seedCount, seedFirstPage } from '@/test/seed'
@@ -143,30 +144,51 @@ describe('WorklistPage: danh sách, bộ lọc, xuất/in', () => {
     expect(await screen.findAllByText('Không có ca chụp nào', {}, T)).toHaveLength(2)
   })
 
-  it('lọc phía client theo chỉ định và bộ phận chụp trên trang hiện tại', async () => {
+  it('lọc theo chỉ định và bộ phận chụp trên cả danh sách, không chỉ trang đang xem', async () => {
     renderPage('ktv')
     await waitRows(isPendingPage())
-    const [, , serviceSelect, bodyPartSelect] = screen.getAllByRole('combobox')
-    fireEvent.change(serviceSelect, { target: { value: '2' } })
-    await waitRows(t => t.length > 0 && t.every(x => x.includes('cột sống thắt lưng')))
-    fireEvent.change(serviceSelect, { target: { value: '' } })
+    fireEvent.click(tab(/Đã thực hiện/))
+    await waitRows(t => t.length === 20)
+    const total = () => Number(/trên (\d+)/.exec(screen.getByText(/^Hiển thị .* ca chụp$/).textContent!)![1])
+    const all = total()
+    const bodyPartSelect = screen.getByRole('combobox', { name: 'Bộ phận chụp' })
     fireEvent.change(bodyPartSelect, { target: { value: 'Bụng' } })
-    await waitRows(t => t.length > 0 && t.every(x => x.includes('Bụng')))
+    const expected = mockDbForTests.studies.filter(s => s.status !== 'SCHEDULED'
+      && SERVICE_ITEMS.find(i => i.id === s.service_item_id)?.body_part === 'Bụng').length
+    await waitFor(() => expect(total()).toBe(expected), T)
+    expect(expected).toBeLessThan(all)
+    await waitRows(t => t.length === Math.min(20, expected))
+    fireEvent.change(bodyPartSelect, { target: { value: '' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Chỉ định' }), { target: { value: '2' } })
+    await waitRows(t => t.length > 0 && t.every(x => x.includes('cột sống thắt lưng')))
   })
 
-  it('lọc theo máy chụp trong cây máy và theo modality', async () => {
+  it('lọc theo loại máy rồi tên máy; "Xóa bộ lọc" trả về đầy đủ', async () => {
     renderPage('ktv')
     await waitRows(isPendingPage())
-    // Tên máy cũng nằm trong thẻ của từng ca (màn hình nhỏ) nên phải tìm trong cây máy.
-    const tree = within(screen.getByLabelText('Bộ lọc worklist'))
-    const box = (await tree.findByText('Máy siêu âm 01', {}, T)).closest('label')!.querySelector('input')!
-    fireEvent.click(box)
+    const type = screen.getByRole('combobox', { name: 'Loại máy' }) as HTMLSelectElement
+    const device = screen.getByRole('combobox', { name: 'Tên máy' }) as HTMLSelectElement
+    expect(device.disabled).toBe(true)
+    fireEvent.change(type, { target: { value: 'US' } })
     await waitRows(t => t.length > 0 && t.length < seedCount('SCHEDULED') && t.every(x => x.includes('Siêu âm')))
-    fireEvent.click(box)
-    await waitRows(isPendingPage())
-    const modality = screen.getAllByRole('combobox')[0]
-    fireEvent.change(modality, { target: { value: 'MR' } })
+    await within(device).findByText('Máy siêu âm 01', {}, T)
+    const spy = vi.spyOn(api, 'request')
+    fireEvent.change(device, { target: { value: '4' } })
+    await waitFor(() => expect(spy.mock.calls.some(c => c[0].path === '/studies'
+      && JSON.stringify((c[0].query as Record<string, unknown>).device_id) === '[4]')).toBe(true), T)
+    fireEvent.change(type, { target: { value: 'MRI' } })
     await waitRows(t => t.length > 0 && t.every(x => x.includes('MRI')))
+    expect(device.value).toBe('')
+    expect(screen.getByRole('button', { name: 'Bộ lọc máy chụp và ca chụp' }).textContent).toBe('Bộ lọc (1)')
+    fireEvent.click(screen.getByTitle('Xóa bộ lọc'))
+    await waitRows(isPendingPage())
+    expect(type.value).toBe('')
+  })
+
+  it('không còn panel "Danh sách máy"; tên khoa nằm trên đầu trang', async () => {
+    renderPage('ktv')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Chẩn đoán hình ảnh' }, T)).toBeTruthy()
+    expect(screen.queryByText('Danh sách máy')).toBeNull()
   })
 
   it('bấm tiêu đề cột để sắp xếp tăng → giảm → bỏ sắp xếp', async () => {

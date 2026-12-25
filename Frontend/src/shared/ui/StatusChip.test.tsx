@@ -44,4 +44,11 @@ describe('StatusGlyph / StatusChip', () => {
     expect(container.textContent).toBe(STATUS_META[status].label)
     expect(container.querySelector('svg')?.getAttribute('width')).toBe('12')
   })
+
+  it('icon={false} thì chỉ còn chữ, vẫn giữ màu của trạng thái', () => {
+    const { container } = render(<StatusChip status="UNREAD" icon={false} />)
+    expect(container.querySelector('svg')).toBeNull()
+    expect(container.textContent).toBe(STATUS_META.UNREAD.label)
+    expect((container.firstElementChild as HTMLElement).style.color).toBe(STATUS_META.UNREAD.color)
+  })
 })

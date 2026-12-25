@@ -290,9 +290,10 @@ export function usePopover() {
 
 /* -------------------------------------------------------------- EmptyState */
 
-export function EmptyState({ title, hint, icon }: { title: string; hint?: string; icon?: ReactNode }) {
+export function EmptyState({ title, hint, icon, compact }: { title: string; hint?: string; icon?: ReactNode; compact?: boolean }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-2.5 px-6 py-10 text-center">
+    // `compact` cho khung thấp (bảng "ca liên quan" cao 150px): khoảng đệm thường làm mất dòng gợi ý.
+    <div className={cx('flex flex-1 flex-col items-center justify-center px-6 text-center', compact ? 'gap-1 py-2' : 'gap-2.5 py-10')}>
       <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-50 text-brand-500">
         {icon ?? <Search size={16} />}
       </div>
@@ -323,7 +324,9 @@ export function Modal({ open, onClose, title, icon, width = 520, children, foote
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
       // Đang có hộp xác nhận (ConfirmDialog) nổi lên trên: phím thuộc về nó, không phải hộp thoại này.
-      if (document.querySelector('[data-confirm-dialog]')) return
+      // `defaultPrevented`: hộp xác nhận vừa xử lý phím này và đã biến khỏi DOM trước khi tới lượt hàm này. Gặp khi trang
+      // vẽ lại lúc đang hỏi (worklist tự làm mới): Modal đăng ký nghe lại nên đứng sau, Esc làm câu hỏi bật lên lần nữa.
+      if (e.defaultPrevented || document.querySelector('[data-confirm-dialog]')) return
       if (e.key === 'Escape') { onClose(); return }
       // Bẫy focus: Tab không được đi ra ngoài hộp thoại (A11Y-01). Không có bước này, người dùng
       // bàn phím Tab ra sau lớp nền và không biết mình đang ở đâu.

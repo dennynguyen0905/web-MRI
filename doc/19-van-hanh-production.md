@@ -95,6 +95,7 @@ Sinh giá trị: `openssl rand -base64 36 | tr -d '/+='`. Không dùng dấu nh�
 
 Trong lúc chờ:
 - `smoke-test.sh` **cảnh báo** mỗi lần deploy nếu `admin/123456` còn đăng nhập được. Đặt `STRICT_DEMO=1` để biến cảnh báo thành lỗi.
+- `mri.dtree.dev` đã đổi mật khẩu cả 7 tài khoản ngày 2026-12-26 (mục 13.4). Các máy và môi trường khác vẫn là `123456` sau khi seed.
 - Ngay sau lần deploy đầu, ADMIN đặt lại mật khẩu (`POST /admin/users/{id}/reset-password`) cho cả 7 tài khoản, hoặc khoá chúng (`PATCH /admin/users/{id}`) qua màn quản lý người dùng. Tài khoản `admin` cũng phải đổi mật khẩu.
 
 Cũng vì lý do này, **dữ liệu bệnh nhân giả** (`V7`, `V13`, `V14`, `V16`, `V17`) có mặt ở production. Tách "migration schema" khỏi "seed demo" là **[CHƯA CHỐT]** (Q19-02, cùng câu đang mở ở `application-k8s.yml`).
@@ -337,6 +338,8 @@ kubectl -n vr-ris port-forward svc/orthanc 8042:8042   # trình duyệt sẽ h�
 
 Dành cho bản demo công khai chạy trên máy một thành viên qua Cloudflare Tunnel (ví dụ `mri.dtree.dev`). Đây **không** phải staging/production: không có cụm, không HA, máy tắt là site tắt.
 
+> **Hiện trạng (2026-12-26): `mri.dtree.dev` chưa dùng stack tự cập nhật của mục 13.1–13.3**, mà chạy theo mục 13.4 và phải cập nhật bằng tay. Merge vào `main` **không** tự lên trang này.
+
 ### 13.1 Cách hoạt động
 
 ```
@@ -377,3 +380,25 @@ Giới hạn đã biết:
 - Bản lỗi được nhớ trong bộ nhớ của updater; khởi động lại updater thì nó thử lại bản lỗi một lần (rồi lại tự quay về).
 - Link "Xem ảnh" trỏ OHIF ở `localhost`, chỉ mở được trên chính máy chạy stack (Orthanc/OHIF không được mở ra Internet, AGENTS.md mục 3).
 
+### 13.4 Cách `mri.dtree.dev` đang chạy
+
+```
+cloudflared → 127.0.0.1:5373 (`vite preview`, phục vụ Frontend/dist) → /api → 127.0.0.1:8091
+            (container vr-ris-full-backend-1, docker-compose.full.yml) → MySQL 3308 / Orthanc 8042 trên máy
+```
+
+**Cập nhật bằng tay** (chạy ở gốc repo, sau khi test hai bên xanh):
+
+1. Giữ bản cũ để quay lại: `docker tag vr-ris-full-backend:latest vr-ris-full-backend:truoc`, chép `Frontend/dist` ra chỗ khác.
+2. `docker compose -f deploy/compose/docker-compose.full.yml build backend`
+3. `docker compose -f deploy/compose/docker-compose.full.yml up -d --no-deps --no-build backend` — `--no-deps` để không đụng MySQL; API gián đoạn khoảng 8 giây. Backend tự chạy Flyway nếu có migration mới.
+4. `cd Frontend && npm install && npm run build` — `vite preview` đọc thẳng `dist` từ ổ đĩa, không cần khởi động lại. Thay backend trước, giao diện sau: giao diện mới có thể gọi tham số API mà backend cũ chưa có.
+5. Mở trang, đăng nhập, thử một bộ lọc.
+
+**Khóa ký JWT riêng.** `deploy/compose/.env.full` (không commit, mẫu `.env.full.example`) chứa `APP_SECURITY_JWT_SECRET`; service `backend` tự đọc nếu có file. Máy phục vụ ra Internet **bắt buộc** có file này: khóa mặc định trong `application.yml` nằm trong repo công khai, ai đọc được cũng ký được token `ADMIN`. Đổi khóa là mọi phiên đăng nhập hết hiệu lực.
+
+**Mật khẩu tài khoản.** 7 tài khoản seed đã đổi mật khẩu ngày 2026-12-26 qua `POST /admin/users/{id}/reset-password`; mật khẩu mới do người giữ máy quản lý, không ghi vào repo. Database này dùng chung với môi trường dev trên cùng máy, nên đăng nhập ở `localhost:5173`/`8090` của máy đó cũng dùng mật khẩu mới. Dựng lại database từ migration thì mật khẩu trở về `123456`: phải đổi lại trước khi mở trang.
+
+**NeuroView (thẻ "Sức khỏe hệ thống" ở `/admin`).** Chạy riêng trên máy, bật bằng `neuroview\run.bat`, chỉ lắng nghe `127.0.0.1:8899`; khởi động lại máy thì phải bật lại, không bật thì thẻ báo OFFLINE. Trang mở bằng `https` nên trình duyệt chặn gọi thẳng `http://…:8899`; giao diện hỏi `GET /admin/neuroview/status`, backend hỏi hộ qua `APP_NEUROVIEW_BASE_URL`. **Không** đưa cổng 8899 vào tunnel: dịch vụ không có đăng nhập và cho duyệt thư mục trên máy. Vì vậy nạp ảnh từ thư mục máy chủ qua NeuroView chỉ dùng được khi mở RIS ngay trên máy đó.
+
+**Còn mở:** Swagger UI và OpenAPI JSON vẫn truy cập được qua trang công khai (stack 13.1 thì tắt).

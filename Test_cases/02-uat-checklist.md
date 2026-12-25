@@ -147,7 +147,7 @@ kiểm tay khi đổi bảng quyền trong `auth.ts`.
 
 ## Phần C — Lọc và tìm kiếm *(chưa có test tự động, cần kiểm tay)*
 
-- [ ] **TC-17** Lọc Modality: `CT` / `MR` / `CR` / `US` → mỗi loại ra đúng số ca
+- [ ] **TC-17** Lọc loại máy: X-quang / CT / MRI / Siêu âm → mỗi loại ra đúng số ca; chọn loại xong mới chọn được tên máy
 - [ ] **TC-19** Lọc loại bệnh nhân: "Nội trú" / "Ngoại trú" ra đúng
 - [ ] **TC-18** Lọc khoảng thời gian: chọn khoảng **29/10–05/11/2026** → có dữ liệu
 - [ ] **TC-18** Chọn "Hôm nay" → **rỗng là ĐÚNG** (rủi ro `D12-02`, không phải lỗi)

@@ -29,7 +29,7 @@ function renderBar(user: AppUser, withAll = true) {
           path="*"
           element={(
             <>
-              <TopBar state={STATE} user={user} {...h}
+              <TopBar departmentName="Chẩn đoán hình ảnh" state={STATE} user={user} {...h}
                 onExportAll={withAll ? h.onExportAll : undefined} onPrintAll={withAll ? h.onPrintAll : undefined} />
               <Where />
             </>
@@ -46,6 +46,19 @@ const btnByTitle = (t: string) => screen.getByTitle(t) as HTMLButtonElement
 describe('TopBar', () => {
   beforeEach(() => resetSystemConfig())
   afterEach(() => { cleanup(); resetSystemConfig() })
+
+  it('hàng trên cùng: logo góc trái, tên khoa ở giữa, tài khoản góc phải', () => {
+    renderBar(mkUser('TECHNICIAN'))
+    const brand = screen.getByTestId('brand')
+    const title = screen.getByRole('heading', { level: 1, name: 'Chẩn đoán hình ảnh' })
+    const row = brand.parentElement!
+    expect(row).toBe(screen.getByRole('banner').firstElementChild)
+    expect(Array.from(row.children).slice(0, 2)).toEqual([brand, title])
+    expect(row.children[2].textContent).toContain('user-technician')
+    // Logo từng nhảy sang góc phải vì còn `order-*` ở màn hình rộng.
+    expect(brand.className).not.toMatch(/\border-/)
+    expect(title.classList.contains('lg:order-none')).toBe(true)
+  })
 
   it('gõ ô tìm nhanh và chọn ngày thì báo thay đổi đúng trường', () => {
     const h = renderBar(mkUser('TECHNICIAN'))

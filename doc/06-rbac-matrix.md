@@ -68,6 +68,7 @@ Lấy từ `x-allowed-roles` trong `openapi.yaml` v0.1. Ô ghi "Có" = được 
 | `GET /audit-logs` | Có | — | — | — | — |
 | `GET/POST /admin/users`, `PATCH /admin/users/{id}`, `POST /admin/users/{id}/reset-password` (mục 3.1) | Có | — | — | — | — |
 | `GET/POST/PATCH /admin/departments`, `/admin/devices`, `/admin/service-items`, `/admin/rooms`; `POST /admin/rooms/{roomId}/beds`, `PATCH /admin/beds/{id}` (mục 3.1) | Có | — | — | — | — |
+| `GET /admin/neuroview/status` (tình trạng dịch vụ AI, không có dữ liệu bệnh nhân) | Có | — | — | — | — |
 | `GET /departments`, `/devices`, `/service-items` | Có | Có | Có | Có | Có |
 | `POST /integration/his/orders`, `POST /integration/pacs/study-notifications` | chỉ tài khoản hệ thống (`system`), không dùng JWT của người dùng | | | | |
 

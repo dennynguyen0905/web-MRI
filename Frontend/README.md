@@ -32,8 +32,12 @@ VITE_API_MODE=mock npm run dev
 
 ## Đăng nhập
 
-Cả hai chế độ dùng 7 tài khoản seed của `database/migrations/V7` + `V8`, mật khẩu chung `123456`:
+Cả hai chế độ dùng 7 tài khoản seed của `database/migrations/V7` + `V8`, mật khẩu chung `123456`
+(riêng máy phục vụ `mri.dtree.dev` đã đổi mật khẩu, `doc/19` mục 13.4):
 `admin`, `bslamsang`, `ktv`, `bscdha`, `bscdha2`, `bsduyet`, `bsduyet2`.
+
+Ở trang đăng nhập, bấm một tài khoản demo: chế độ `mock` điền sẵn cả tên lẫn mật khẩu; chế độ `live` chỉ điền
+tên (và không hiện mật khẩu chung), vì backend thật có thể đã đổi mật khẩu.
 
 Ba route cần đăng nhập:
 
@@ -77,7 +81,7 @@ src/
   features/
     auth/                      api, useAuth, RequireAuth, LoginPage
     admin/                     api, AdminPage và 7 mục: Dashboard, Users, Catalogs, Operations, Conflicts, Audit, Settings
-    worklist/                  api, hooks, Sidebar/TopBar/WorklistTable/PatientPanel/RelatedOrders/Pagination, WorklistPage
+    worklist/                  api, hooks, TopBar/StudyFilterBar/WorklistTable/PatientPanel/RelatedOrders/Pagination, WorklistPage
     clinical/                  api + ClinicalModal (5 tab)
     history/                   api, hook, lib (sắp xếp/gom tháng), EncounterCard, PatientTimelineModal — "Lịch sử khám" (IN-27)
     conflicts/                 api, hook, lib (nhãn trường + mã lỗi), ConflictTable,
@@ -99,7 +103,8 @@ src/
 - **Kỹ thuật và kết luận** lấy từ báo cáo hiện hành, không lấy từ `study` (`doc/02-erd.md` mục 10).
 - **Lọc theo thời gian**: chỉ hai ô chọn ngày, đúng tham số `date_from`/`date_to` của `GET /studies`.
   Năm nút khoảng thời gian nhanh đã bỏ theo yêu cầu của nhóm.
-- **Màn hình nhỏ**: dưới 1440px (mốc `desktop:` trong `index.css`), thanh bên và panel bệnh nhân thành ngăn kéo, bảng worklist thành thẻ.
+- **Bộ lọc worklist**: không còn panel trái. Hàng `StudyFilterBar` ngay trên bảng gồm loại máy (X-quang gộp `CR` + `DX`, CT, MRI, Siêu âm) → tên máy thuộc loại đó, rồi loại bệnh nhân, chỉ định, bộ phận chụp. Tên khoa có máy chụp hiện chính giữa hàng trên cùng (`TopBar`). Mọi ô đều do backend lọc trên cả danh sách (`modality`, `device_id`, `patient_class`, `service_item_id`, `body_part` của `GET /studies`), nên số ca, phân trang và "Tải danh sách" luôn khớp với bộ lọc.
+- **Màn hình nhỏ**: panel bệnh nhân thành ngăn kéo, bảng worklist thành thẻ; dưới 1024px (`lg`) hàng lọc ẩn, mở bằng nút "Bộ lọc".
 - **Bộ lọc đã [HOÃN]** (đồng bộ HIS, BHYT, ca quá hạn) không dựng, vì backend không có tham số
   tương ứng — dựng ra sẽ là nút bấm không làm gì.
 
@@ -307,8 +312,6 @@ npm run test
   2026-12-12, đẩy sang Orthanc bằng REST `POST /instances`). Tag lệch ca chụp thì ảnh **không gắn
   vào ca** và ghi `identity_conflict` (P-18, người dùng chọn); mock server chưa mô phỏng nhánh lệch
   này. `doc/07-pacs-dicom.md` mục 5.3.
-- Lọc theo **Chỉ định** và **Bộ phận chụp** hiện lọc phía client trên trang đang xem, vì
-  `GET /studies` chưa có tham số tương ứng trong `openapi.yaml`.
 - **Chọn quá 50 file DICOM lẻ trong một lần tải** ở chế độ `live` nhiều khả năng bị máy chủ từ chối: Tomcat giới hạn 50 phần
   mỗi request multipart, còn giao diện cho chọn tới 5000. Tạm thời nén thành một file `.zip`. Phát hiện khi review
   2026-12-25, chưa sửa.

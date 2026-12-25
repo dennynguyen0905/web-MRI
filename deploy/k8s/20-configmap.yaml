@@ -21,7 +21,8 @@ data:
   # sslMode=REQUIRED: MySQL bat require_secure_transport (deploy/k8s/10-mysql.yaml, doc/09 muc 5.3).
   SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/vr_ris?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&sslMode=REQUIRED"
   SPRING_DATASOURCE_USERNAME: ris
-  TZ: UTC
+  # Database van luu UTC; mui gio cua JVM quyet dinh gio tra ra API (doc/02 muc 4.7). Khong de UTC.
+  TZ: Asia/Ho_Chi_Minh
   # ❓ CHUA CO CODE DOC BIEN NAY (app.ohif.base-url khong ton tai trong application.yml nao hien
   # tai) - dat truoc trong ConfigMap de khi code IN-19/IN-23 (doc/01-scope.md, tuan 6-7) khong phai
   # sua lai manifest, chi can doc @ConfigurationProperties. Gia tri la URL trinh duyet (localhost)

@@ -14,6 +14,8 @@ export interface Column {
   key: ColumnKey
   label: string
   width?: string
+  /** Bề rộng ở tab "Chờ" (chưa chụp nên chưa có kết luận); không đặt thì dùng `width`. */
+  pendingWidth?: string
   align?: 'left' | 'center'
   /** Khóa sắp xếp gửi lên API (`sort=<field>,<asc|desc>`); không có thì cột không sắp xếp được. */
   sortField?: string
@@ -40,6 +42,17 @@ export const OPTIONAL_COLUMNS: { key: ColumnKey; label: string; defaultOn: boole
 
 const cellMuted = 'text-ink-3'
 
+/** Cột hẹp thì xuống dòng giữa ngày và giờ, không ngắt giữa ngày ("29-10-" / "2026"). */
+function DateAndTime({ value }: { value: string }) {
+  const [date, time] = value.split(' ')
+  return (
+    <div>
+      <span className="whitespace-nowrap">{date}</span>
+      {time && <> <span className="whitespace-nowrap">{time}</span></>}
+    </div>
+  )
+}
+
 export const COLUMNS: Record<ColumnKey, Column> = {
   index: {
     key: 'index', label: 'STT', width: '36px', align: 'center',
@@ -49,8 +62,8 @@ export const COLUMNS: Record<ColumnKey, Column> = {
     key: 'status', label: 'Trạng thái', width: '128px', sortField: 'status',
     render: r => (
       <div className="leading-tight">
-        <StatusChip status={r.study.status} />
-        <div className="mt-0.5 pl-[18px] text-[10.5px] text-ink-4">{r.device?.name ?? '—'}</div>
+        <StatusChip status={r.study.status} icon={false} />
+        <div className="mt-0.5 text-[10.5px] text-ink-4">{r.device?.name ?? '—'}</div>
       </div>
     ),
   },
@@ -94,8 +107,11 @@ export const COLUMNS: Record<ColumnKey, Column> = {
     render: r => genderLabel(r.patient.gender),
   },
   service: {
-    key: 'service', label: 'Chỉ định',
-    render: r => <span className="line-clamp-2 text-ink-2">{r.service.name}</span>,
+    // Hai cột chữ dài (Chỉ định, Kết luận) chia nhau chỗ trống theo tỉ lệ. Trước đây Chỉ định không có `width` nên
+    // lấy hết chỗ trống, còn Kết luận bị cắt chữ.
+    key: 'service', label: 'Chỉ định', width: '20%', pendingWidth: '28%',
+    // `min-w`: khi mở khung thông tin bệnh nhân cột này từng bị bóp còn "Chụp X-…".
+    render: r => <span className="line-clamp-2 min-w-[180px] text-ink-2">{r.service.name}</span>,
   },
   orderingDoctor: {
     key: 'orderingDoctor', label: 'Bác sĩ chỉ định', width: '176px',
@@ -111,14 +127,21 @@ export const COLUMNS: Record<ColumnKey, Column> = {
     render: r => <span className={cellMuted}>{r.service.bodyPart}</span>,
   },
   conclusion: {
-    key: 'conclusion', label: 'Kết luận', width: '150px',
-    render: r => <span className={cx(cellMuted, 'line-clamp-2')}>{dash(r.reportSummary?.conclusion)}</span>,
+    key: 'conclusion', label: 'Kết luận', width: '26%', pendingWidth: '12%',
+    render: r => (
+      <span
+        className={cx(cellMuted, 'line-clamp-2', r.reportSummary?.conclusion && 'min-w-[180px]')}
+        title={r.reportSummary?.conclusion ?? undefined}
+      >
+        {dash(r.reportSummary?.conclusion)}
+      </span>
+    ),
   },
   scannedAt: {
     key: 'scannedAt', label: 'Thời gian chụp', width: '124px', sortField: 'scheduled_at',
     render: r => (
       <div className="leading-tight tabular-nums">
-        <div>{formatTimeShort(r.study.scheduledAt)}</div>
+        <DateAndTime value={formatTimeShort(r.study.scheduledAt)} />
         <div className="mt-0.5 text-[10.5px] text-ink-4">{r.service.modality} · {r.service.code}</div>
       </div>
     ),
@@ -171,13 +194,16 @@ export function WorklistTable({
     .filter(k => !OPTIONAL_COLUMNS.some(o => o.key === k) || visibleOptional.has(k))
     .map(k => COLUMNS[k])
 
+  // Chỉ tab "Đã thực hiện" có cột trạng thái.
+  const isPendingTab = !columns.includes('status')
+
   const [sortField] = sort.split(',')
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       {/* < md (điện thoại): mỗi ca một thẻ — bảng 920px+ không đọc được trên màn hình hẹp. */}
       <div className="min-h-0 flex-1 overflow-auto md:hidden">
-        <ul className="divide-y divide-line-soft" aria-label="Danh sách ca chụp">
+        <ul className="divide-y divide-[#cbd5e1]" aria-label="Danh sách ca chụp">
           {rows.map(row => {
             const selected = row.study.id === selectedId
             return (
@@ -221,12 +247,10 @@ export function WorklistTable({
         <table className="w-full min-w-[920px] border-collapse text-[12px] desktop:text-[13px]">
           <thead className="sticky top-0 z-20">
             <tr className="bg-[#e7eefb]">
-              <th className="w-[46px] border-b border-brand-100 px-1.5 py-0" />
-
               {cols.map(c => (
                 <th
                   key={c.key}
-                  style={{ width: c.width }}
+                  style={{ width: (isPendingTab && c.pendingWidth) || c.width }}
                   className={cx(
                     'border-b border-brand-100 px-2 py-0 text-[11.5px] font-semibold text-[#1e3a6b] desktop:text-[12px]',
                     c.align === 'center' ? 'text-center' : 'text-left',
@@ -268,18 +292,17 @@ export function WorklistTable({
                   onClick={() => onSelect(row)}
                   onDoubleClick={() => onOpen?.(row)}
                   className={cx(
-                    'cursor-pointer border-b border-line-soft transition-colors',
+                    'cursor-pointer border-b border-[#cbd5e1] transition-colors',
                     selected ? 'bg-[#e8f0fe]' : 'hover:bg-[#f6f9ff]',
                   )}
                 >
-                  <td className="relative px-1.5 py-1.5 align-top">
-                    {selected && <span className="absolute inset-y-0 left-0 w-[3px] bg-brand-600" />}
-                  </td>
-                  {cols.map(c => (
+                  {cols.map((c, col) => (
                     <td
                       key={c.key}
-                      className={cx('px-2 py-1.5 align-top desktop:py-2', c.align === 'center' && 'text-center')}
+                      className={cx('relative px-2 py-1.5 align-top desktop:py-2', c.align === 'center' && 'text-center')}
                     >
+                      {/* Vạch đánh dấu hàng đang chọn nằm ngay trong ô đầu, không tốn một cột trống riêng. */}
+                      {selected && col === 0 && <span className="absolute inset-y-0 left-0 w-[3px] bg-brand-600" />}
                       {c.render(row, i)}
                     </td>
                   ))}

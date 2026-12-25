@@ -38,7 +38,7 @@ Lần đầu mất vài phút (build backend Maven + frontend). Khi xong:
 | Orthanc (PACS) | http://localhost:8042 |
 | Dịch vụ AI (bước 5) | http://127.0.0.1:8050 |
 
-Đăng nhập RIS: tài khoản `bscdha` (bác sĩ CĐHA), mật khẩu `123456`. Các tài khoản demo khác (`admin`, `bsduyet`, …) cùng mật khẩu.
+Đăng nhập RIS: tài khoản `bscdha` (bác sĩ CĐHA), mật khẩu `123456`. Các tài khoản demo khác (`admin`, `bsduyet`, …) cùng mật khẩu. Riêng máy đang phục vụ `mri.dtree.dev` đã đổi mật khẩu (`doc/19` mục 13.4) — hỏi người giữ máy.
 
 > Bản RIS trong Docker gọi **backend thật** (`VITE_API_MODE=live` trong `deploy/docker/frontend.Dockerfile`), dữ liệu nằm trong MySQL và được Flyway nạp sẵn lúc khởi động (`database/migrations`). Mọi bệnh nhân đều là dữ liệu giả. Muốn xem giao diện mà không cần backend: `cd Frontend && VITE_API_MODE=mock npm run dev`.
 

@@ -77,18 +77,19 @@ Chỉ ghi lệnh đã chạy thử được trong phiên làm việc gần nhấ
 |---|---|---|
 | Bật database (MySQL + Flyway) | `cd database && docker compose up -d` | [OK] (chạy thật trên MySQL 8.4.9, `database/README.md`) |
 | Xem Flyway đã chạy gì | `docker compose logs flyway` (trong `database/`) | [OK] |
-| Build + test backend (ArchUnit + Testcontainers) | `cd Backend && mvn verify` | [OK] (**885/885 test, BUILD SUCCESS**, 2026-12-25, Spring Boot 3.5.16 — **phải bật Docker Desktop trước**, nếu không mọi test DAO/controller đỏ với "Could not find a valid Docker environment") |
+| Build + test backend (ArchUnit + Testcontainers) | `cd Backend && mvn verify` | [OK] (**894/894 test, BUILD SUCCESS**, 2026-12-26, Spring Boot 3.5.16 — **phải bật Docker Desktop trước**, nếu không mọi test DAO/controller đỏ với "Could not find a valid Docker environment") |
 | Chạy backend (cần database đã bật) | `cd Backend && mvn spring-boot:run` | Chưa kiểm chứng trong phiên này — theo `Backend/README.md` |
 | Chạy frontend (dev) | `cd Frontend && npm install && npm run dev` | [OK] — mặc định gọi backend thật ở `localhost:8081`; không có backend thì thêm `VITE_API_MODE=mock` |
 | Build frontend | `cd Frontend && npm run build` | [OK] (2026-12-25: `tsc -b` và `vite build` không lỗi). [LƯU Ý] `Frontend/dist` có thể đang được `vite preview` phục vụ bản demo — chỉ cần kiểm biên dịch thì dùng `npx tsc -b` |
 | Lint frontend | `cd Frontend && npx eslint src` | [OK] (2026-12-25, 0 lỗi, 40 cảnh báo) |
-| Test frontend (vitest) | `cd Frontend && npm run test` | [OK] (2026-12-25, **1196/1196**) |
+| Test frontend (vitest) | `cd Frontend && npm run test` | [OK] (2026-12-26, **1207/1207**) |
 | Chạy giao diện không cần backend | `cd Frontend && VITE_API_MODE=mock npm run dev` | [OK] — dữ liệu nằm trong trình duyệt, chép theo seed |
 | Bật cả hệ thống bằng Docker (RIS + Orthanc + OHIF) | `docker compose -f deploy/compose/docker-compose.full.yml up -d --build` | [OK] — RIS ở `localhost:8090`; hướng dẫn đầy đủ: `HUONG_DAN_CHAY_TOAN_BO.md` |
-| Kiểm thử giao diện E2E (Playwright, cần hệ thống đang chạy) | xem `Test_cases/README.md` | Chưa chạy lại trong phiên 2026-12-25 |
+| Kiểm thử giao diện E2E (Playwright, cần hệ thống đang chạy) | xem `Test_cases/README.md` | [OK] (2026-12-26, **140/140**, mock mode — tự bật dev server, không cần backend) |
 | Kiểm workflow GitHub Actions trước khi push | `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest` | [OK] (2026-12-25, không phát hiện lỗi) |
 | Dựng + kiểm manifest staging/prod (không cần cụm) | `kubectl kustomize deploy/overlays/prod` (cần `deploy/overlays/prod/secrets/*.env`, tạo từ `.example`) | [OK] (2026-12-25, kubeconform strict 86/86 — `doc/19` mục 10) |
 | Deploy staging/prod | `IMAGE_REGISTRY=ghcr.io/<owner> deploy/scripts/deploy.sh staging <tag>` | Chưa kiểm chứng trên cụm thật — `doc/19` mục 8.3 |
+| Cập nhật trang demo `mri.dtree.dev` (cập nhật tay, merge `main` không tự lên) | `doc/19` mục 13.4 | [OK] (2026-12-26) |
 | Xuất sơ đồ Mermaid (`.mmd` → `.png`) | `npx --yes @mermaid-js/mermaid-cli -i "doc/diagrams/<ten>.mmd" -o "doc/diagrams/<ten>.png" -b white -s 2` | [OK] (chạy được trong phiên tạo `doc/08-hl7-message-spec.md` và `doc/10-lien-ket-he-thong.md`, 2026-11-05 — môi trường trước đó từng báo không chạy được, xem `doc/02-erd.md` mục 0; **3 ảnh cũ (`02-erd`, `01-ranh-gioi-he-thong`, `05-state-machine`) vẫn chưa được xuất lại dù lệnh đã chạy được — cần ai đó làm, không tự ý xuất lại ảnh người khác chưa nhờ** |
 
 ## 6. Quy ước tài liệu

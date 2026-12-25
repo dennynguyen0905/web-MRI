@@ -643,7 +643,7 @@ Backend kiểm lại vai trò và điều kiện ở mọi dòng; giao diện ch
 | US-KTV-06, US-BSCDHA-01, US-BSCDHA-03, US-BSCDHA-04, US-BSDUYET-01, US-BSDUYET-02, US-BSDUYET-03, US-ADMIN-01 | `ReportModal` và `PatientPanel` + `StudyTransitionDialog`. Trường bắt buộc, khóa mềm và "người duyệt ≠ người đọc" do backend chốt (`TransitionPolicy`) |
 | US-KTV-08 | Nút "Hủy ca" (T10) ở `PatientPanel`, bắt nhập lý do |
 | US-KTV-09 | `LoginPage` gọi `POST /auth/login`, 7 tài khoản demo |
-| US-KTV-10, US-BSDUYET-04 | `WorklistPage`, `Sidebar` — lọc theo thời gian, máy, trạng thái do backend xử lý |
+| US-KTV-10, US-BSDUYET-04 | `WorklistPage`, `StudyFilterBar` — lọc theo thời gian, máy, trạng thái do backend xử lý |
 | US-BSLS-02, US-BSLS-03 | `ClinicalModal` 5 tab; tab 3 lấy dịch vụ và kết luận từ báo cáo thật |
 | US-BSLS-04, US-BSCDHA-02 | Nút "Xem ảnh" ở worklist, tab 3 lâm sàng và lịch sử khám (`GET /studies/{id}/viewer-link`, ghi `VIEW_IMAGE`) |
 | US-BSCDHA-05 | `PatientPanel`, `RelatedOrders`, thêm `PatientTimelineModal` (IN-27) |

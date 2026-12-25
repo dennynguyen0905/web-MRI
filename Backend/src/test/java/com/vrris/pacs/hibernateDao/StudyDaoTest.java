@@ -210,7 +210,7 @@ class StudyDaoTest extends AbstractIntegrationTest {
 
     private StudyDao.FilterCriteria filterCriteria(Set<Long> departmentIds, List<Long> deviceIds, Modality modality,
                                                    PatientClass patientClass, String patientCode, String fullName) {
-        return new StudyDao.FilterCriteria(departmentIds, deviceIds, modality, patientClass,
+        return new StudyDao.FilterCriteria(departmentIds, deviceIds, modality == null ? null : List.of(modality), patientClass,
                 patientCode, fullName, null, null, WorklistTimeField.SCHEDULED, null, null);
     }
 
