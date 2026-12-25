@@ -12,7 +12,7 @@
 # dung ban vit 20.19 rat moi, con 22 thi moi LTS nao cung >=22.12). Khong dung Node 24 du may dev
 # dang cai ban do (node -v = v24.16.0): 24 LTS hay khong tai thoi diem build anh huong kha nang tai
 # ve lau dai cua image, 22 la lua chon an toan hon cho mot do an. Doi lai neu nhom xac nhan khac ❓.
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /build
 
 COPY Frontend/package.json Frontend/package-lock.json ./
