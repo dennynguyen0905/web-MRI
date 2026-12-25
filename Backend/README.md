@@ -46,7 +46,7 @@ Lần chạy đầy đủ gần nhất: **885/885 test xanh** (2026-12-25). Tron
 | `APP_SECURITY_JWT_SECRET` | khóa dev trong `application.yml` | Khóa ký JWT, dài từ 32 byte. **Ngoài môi trường dev phải truyền từ Kubernetes Secret**, không để lại trong file commit vào git |
 | `APP_SECURITY_JWT_EXPIRATION_MINUTES` | `15` | Thời hạn access token. Hai file compose demo đặt `480` |
 | `APP_CORS_ALLOWED_ORIGINS` | các origin `localhost` / `127.0.0.1` | Chỉ cần khi trình duyệt gọi thẳng backend; bản có nginx thì cùng origin |
-| `APP_OHIF_BASE_URL` | `http://127.0.0.1:8899` | Base URL của OHIF Viewer, dùng dựng deep-link xem ảnh (Compose và k8s đặt `8043`) |
+| `APP_OHIF_BASE_URL` | `http://127.0.0.1:8899` | Base URL của OHIF Viewer, dùng dựng deep-link xem ảnh (Compose đặt `/api/xem-anh`, k8s đặt `http://localhost:8043`) |
 | `APP_PACS_BASE_URL` | `http://localhost:8042` | REST của Orthanc, dùng khi tải ảnh lên |
 | `APP_PACS_USERNAME` / `APP_PACS_PASSWORD` | rỗng | Basic auth tới Orthanc; bắt buộc ở profile `prod` |
 

@@ -129,7 +129,7 @@ Mặc định chặn hết, cả chiều vào lẫn chiều ra. Chỉ mở đún
 
 - Orthanc: Service `ClusterIP`, **bật xác thực**. Tài khoản lấy từ `backend-secret`; biến `ORTHANC__*` ghi đè `orthanc.json` (đã kiểm: không xác thực → 401, có xác thực → 200). Probe đổi sang `tcpSocket` vì `/system` đòi xác thực.
 - OHIF: Service `ClusterIP`.
-- **Hệ quả:** nút "Xem ảnh" (IN-19/IN-23) **không dùng được** cho người dùng production. OHIF là SPA gọi DICOMweb thẳng từ trình duyệt, mà nguyên tắc bất biến chỉ cho mở OHIF/Orthanc "sau khi đã đăng nhập RIS". RIS lại giữ JWT trong `sessionStorage`, không phải cookie, nên không dùng được `auth-url` của Ingress để bảo vệ OHIF bằng phiên RIS. Cần quyết định kiến trúc, ví dụ proxy DICOMweb qua backend có kiểm JWT, hoặc chuyển phiên sang cookie (Q19-03, liên quan P-09/S-15). Trong lúc chờ, nhân viên nội bộ xem ảnh qua port-forward (mục 8.4).
+- **Hệ quả:** nút "Xem ảnh" (IN-19/IN-23) **không dùng được** cho người dùng production. OHIF là SPA gọi DICOMweb thẳng từ trình duyệt, mà nguyên tắc bất biến chỉ cho mở OHIF/Orthanc "sau khi đã đăng nhập RIS". Backend nay đã cấp cookie xem ảnh riêng và có `GET /viewer-access` để proxy hỏi; Docker Compose và `mri.dtree.dev` đang chạy bằng cách đó (`07-pacs-dicom.md` mục 6.5). Overlay staging/prod **chưa** có thành phần tương đương `viewer-gateway.conf`: cần thêm một Deployment nginx sau Ingress (Q19-03). Trong lúc chờ, nhân viên nội bộ xem ảnh qua port-forward (mục 8.4).
 - Cổng DICOM 4242 cho máy chụp thật: chưa mở ra ngoài cụm. Cần một Service nội bộ riêng (LoadBalancer internal/NodePort sau firewall VLAN máy chụp) và thay `DicomAlwaysAllowStore` bằng danh sách AE Title được phép (Q19-05, liên quan P-02).
 
 ### 4.5. Runtime container
@@ -277,7 +277,7 @@ kubectl -n vr-ris port-forward svc/orthanc 8042:8042   # trình duyệt sẽ h�
 - **Spring Boot 3.3.4 → 3.5.16** (springdoc 2.5.0 → 2.8.17): 3.3.x đã hết hỗ trợ OSS; Trivy báo 13 CVE CRITICAL trong image backend, trong đó có Tomcat CVE-2025-24813 (RCE). Sau khi nâng, `mvn verify` vẫn xanh 639/639.
 - **Tomcat ghi đè lên 10.1.63** (`tomcat.version` trong `pom.xml`): Boot 3.5.16 quản lý Tomcat 10.1.55, bản này còn 6 CVE CRITICAL đã có bản vá trong cùng nhánh 10.1.
 - **[CHẶN] 3 CVE CRITICAL còn lại của `spring-webmvc` 6.2.19** (CVE-2026-47884 RCE, -47890, -59313): bản vá chỉ có ở Spring Framework 7.0.9, tức **Spring Boot 4**, là đổi major của stack đã chốt (Q19-10). Đã đưa vào `.trivyignore` kèm **hạn 2027-02-28**: quá hạn mà nhóm chưa quyết thì Trivy làm build đỏ trở lại. Giảm thiểu trong lúc chờ: backend chỉ nhận request qua nginx/Ingress + JWT, NetworkPolicy chặn các đường khác.
-- **nginx 1.27 → 1.30** (frontend, `orthanc-cors-proxy` của Compose): 1.27 còn 3 CVE CRITICAL.
+- **nginx 1.27 → 1.30** (frontend, `gateway` của Compose): 1.27 còn 3 CVE CRITICAL.
 - **Image migrations:** bỏ driver và Netty không dùng (CVE-2026-75595); migration vẫn chạy đủ 17 file.
 - `.gitleaks.toml`: chỉ allowlist đúng chuỗi ví dụ công khai `curl -u orthanc:orthanc`. Quét toàn bộ lịch sử git: không còn phát hiện nào.
 
@@ -325,7 +325,7 @@ kubectl -n vr-ris port-forward svc/orthanc 8042:8042   # trình duyệt sẽ h�
 |---|---|---|
 | Q19-01 | Xử lý 7 tài khoản demo `123456` ở production thế nào: migration riêng cho prod, script sau deploy, hay bắt đổi mật khẩu lần đầu? (mục 3.3) | **Chặn** go-live |
 | Q19-02 | Tách seed dữ liệu giả khỏi migration schema cho production? (mục 3.3; câu mở ở `application-k8s.yml`) | Không chặn kỹ thuật |
-| Q19-03 | Kiến trúc xem ảnh ở production: proxy DICOMweb qua backend có kiểm JWT, chuyển phiên sang cookie, hay chấp nhận chỉ xem nội bộ? (mục 4.4; P-09/S-15) | **Chặn** "Xem ảnh" |
+| Q19-03 | Đưa cổng xem ảnh của Compose (`07` mục 6.5) lên overlay staging/prod, hay chấp nhận chỉ xem nội bộ? (mục 4.4; P-09/S-15) | **Chặn** "Xem ảnh" trên k8s |
 | Q19-04 | Nâng quản lý secret lên Sealed Secrets / External Secrets? (mục 3.2) | Không |
 | Q19-05 | Mở cổng DICOM 4242 cho máy chụp: Service nội bộ nào, AE Title nào được phép? (mục 4.4; P-02) | Nhận ảnh từ máy chụp thật |
 | Q19-06 | Gom log/metrics bằng gì, cảnh báo gửi về đâu? (mục 6) | Không |
@@ -378,20 +378,22 @@ cloudflared → 127.0.0.1:5374 (nginx frontend, có CSP/HSTS…) → backend →
 Giới hạn đã biết:
 - Lúc thay backend, site gián đoạn vài giây (chỉ 1 container). Bản hỏng làm site gián đoạn khoảng 10 giây trước khi quay về.
 - Bản lỗi được nhớ trong bộ nhớ của updater; khởi động lại updater thì nó thử lại bản lỗi một lần (rồi lại tự quay về).
-- Link "Xem ảnh" trỏ OHIF ở `localhost`, chỉ mở được trên chính máy chạy stack (Orthanc/OHIF không được mở ra Internet, AGENTS.md mục 3).
+- Stack này chưa có cổng xem ảnh (`07` mục 6.5): link "Xem ảnh" trỏ OHIF ở `localhost`, chỉ mở được trên chính máy chạy stack. Chuyển `mri.dtree.dev` sang đây thì mất xem ảnh từ xa cho tới khi thêm service `gateway`.
 
 ### 13.4 Cách `mri.dtree.dev` đang chạy
 
 ```
-cloudflared → 127.0.0.1:5373 (`vite preview`, phục vụ Frontend/dist) → /api → 127.0.0.1:8091
-            (container vr-ris-full-backend-1, docker-compose.full.yml) → MySQL 3308 / Orthanc 8042 trên máy
+cloudflared → 127.0.0.1:5373 (`vite preview`, phục vụ Frontend/dist) → /api → 127.0.0.1:8091 (service gateway)
+  /api/v1       → service backend → MySQL 3308 / Orthanc
+  /api/xem-anh  → OHIF, Orthanc, dịch vụ AI 127.0.0.1:8050 — chỉ khi đã đăng nhập và mở ca từ RIS
+Tất cả service nằm trong docker-compose.full.yml.
 ```
 
 **Cập nhật bằng tay** (chạy ở gốc repo, sau khi test hai bên xanh):
 
 1. Giữ bản cũ để quay lại: `docker tag vr-ris-full-backend:latest vr-ris-full-backend:truoc`, chép `Frontend/dist` ra chỗ khác.
 2. `docker compose -f deploy/compose/docker-compose.full.yml build backend`
-3. `docker compose -f deploy/compose/docker-compose.full.yml up -d --no-deps --no-build backend` — `--no-deps` để không đụng MySQL; API gián đoạn khoảng 8 giây. Backend tự chạy Flyway nếu có migration mới.
+3. `docker compose -f deploy/compose/docker-compose.full.yml up -d --no-deps --no-build backend` — `--no-deps` để không đụng MySQL; API gián đoạn khoảng 8 giây. Sửa cổng xem ảnh hoặc cấu hình OHIF thì thêm `gateway ohif-viewer` và `--force-recreate`, rồi chạy `deploy/scripts/kiem-tra-cong-anh.py https://mri.dtree.dev`. Backend tự chạy Flyway nếu có migration mới.
 4. `cd Frontend && npm install && npm run build` — `vite preview` đọc thẳng `dist` từ ổ đĩa, không cần khởi động lại. Thay backend trước, giao diện sau: giao diện mới có thể gọi tham số API mà backend cũ chưa có.
 5. Mở trang, đăng nhập, thử một bộ lọc.
 
@@ -400,5 +402,7 @@ cloudflared → 127.0.0.1:5373 (`vite preview`, phục vụ Frontend/dist) → /
 **Mật khẩu tài khoản.** 7 tài khoản seed đã đổi mật khẩu ngày 2026-12-26 qua `POST /admin/users/{id}/reset-password`; mật khẩu mới do người giữ máy quản lý, không ghi vào repo. Database này dùng chung với môi trường dev trên cùng máy, nên đăng nhập ở `localhost:5173`/`8090` của máy đó cũng dùng mật khẩu mới. Dựng lại database từ migration thì mật khẩu trở về `123456`: phải đổi lại trước khi mở trang.
 
 **NeuroView (thẻ "Sức khỏe hệ thống" ở `/admin`).** Chạy riêng trên máy, bật bằng `neuroview\run.bat`, chỉ lắng nghe `127.0.0.1:8899`; khởi động lại máy thì phải bật lại, không bật thì thẻ báo OFFLINE. Trang mở bằng `https` nên trình duyệt chặn gọi thẳng `http://…:8899`; giao diện hỏi `GET /admin/neuroview/status`, backend hỏi hộ qua `APP_NEUROVIEW_BASE_URL`. **Không** đưa cổng 8899 vào tunnel: dịch vụ không có đăng nhập và cho duyệt thư mục trên máy. Vì vậy nạp ảnh từ thư mục máy chủ qua NeuroView chỉ dùng được khi mở RIS ngay trên máy đó.
+
+**Dịch vụ AI (tab AI trong trình xem ảnh).** Chạy riêng trên máy, bật bằng `ai-panel\inference-server\run.ps1`, chỉ lắng nghe `127.0.0.1:8050`. Khởi động lại máy thì phải bật lại; không bật thì tab AI báo dịch vụ chưa chạy, phần xem ảnh vẫn dùng bình thường. Tên miền ngoài gọi qua `/api/xem-anh/ai`, chỉ ba đường `analysis`, `mask`, `eligibility` của ca đã mở.
 
 **Còn mở:** Swagger UI và OpenAPI JSON vẫn truy cập được qua trang công khai (stack 13.1 thì tắt).

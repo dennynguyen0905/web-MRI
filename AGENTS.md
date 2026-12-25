@@ -1,16 +1,18 @@
 # AGENTS.md — VR-RIS PACS
 
-Hướng dẫn ngắn cho mọi agent/AI làm việc trong repo này. Không chép lại `README.md` — chỉ trỏ sang đúng chỗ và nhắc lại ở dạng rút gọn.
+Hướng dẫn ngắn cho mọi agent/AI làm việc trong repo này.
+
+> **"README mục X" (mục 0–11)** ở các tài liệu khác là bản kế hoạch dự án đã gỡ khỏi `README.md` ngày 2026-12-26 theo yêu cầu người dùng. Cần tra lại thì xem bản cuối: `git show eecc94c:README.md`. Không thêm lại vào README.
 
 ## 1. Repo này là gì
 
-Đồ án môn học: RIS (Radiology Information System) tích hợp PACS + AI hỗ trợ đọc phim cho bệnh viện giả lập, không triển khai lâm sàng thật. Stack: React · Java Spring Boot · MySQL · Docker + Kubernetes (local). Chi tiết đầy đủ, bối cảnh, kiến trúc, lịch 8 tuần: **`README.md`** — đọc trước khi làm bất cứ việc gì.
+Đồ án môn học: RIS (Radiology Information System) tích hợp PACS + AI hỗ trợ đọc phim cho bệnh viện giả lập, không triển khai lâm sàng thật. Stack: React · Java Spring Boot · MySQL · Docker + Kubernetes (local). Giới thiệu, luồng chức năng, cách chạy: **`README.md`**.
 
 ## 2. Bắt buộc đọc trước khi làm
 
-Thứ tự bắt buộc, không bỏ bước: **`README.md` → `doc/01-scope.md` → `doc/02-erd.md`**. Ba file này là gốc; mọi file khác tham chiếu ngược về chúng. Phần đầu `README.md` là giới thiệu cho người ngoài; "README mục 0–11" nằm trong khối thu gọn ở cuối file đó.
+Thứ tự bắt buộc, không bỏ bước: **`README.md` → `doc/01-scope.md` → `doc/02-erd.md`**. Ba file này là gốc; mọi file khác tham chiếu ngược về chúng.
 
-Sau đó, chọn nhánh theo việc được giao (mục lục đầy đủ + sơ đồ phụ thuộc: **README mục 6.0**):
+Sau đó, chọn nhánh theo việc được giao:
 
 | Muốn làm X | Đọc |
 |---|---|
@@ -20,7 +22,7 @@ Sau đó, chọn nhánh theo việc được giao (mục lục đầy đủ + s�
 | Lệch dữ liệu HIS ↔ RIS, khóa đối chiếu | `doc/04-his-ris-reconciliation.md` |
 | Chụp lại / hủy / sai thông tin / mất kết nối HIS | `doc/05-luong-ngoai-le.md` |
 | Ai được gọi endpoint nào | `doc/06-rbac-matrix.md` |
-| DICOM, AE Title, MWL, C-STORE, deep-link OHIF | `doc/07-pacs-dicom.md` |
+| DICOM, AE Title, MWL, C-STORE, deep-link OHIF, cổng xem ảnh `/api/xem-anh` | `doc/07-pacs-dicom.md` |
 | HL7 v2 (`ORM`/`ORU`), `HisGateway`, idempotency | `doc/08-hl7-message-spec.md` |
 | Xác thực, audit log, transaction, secret | `doc/09-bao-mat-toan-ven-du-lieu.md` |
 | Mọi liên kết giữa các thành phần, khóa nối | `doc/10-lien-ket-he-thong.md` |
@@ -30,11 +32,11 @@ Sau đó, chọn nhánh theo việc được giao (mục lục đầy đủ + s�
 | API contract | `doc/api/openapi.yaml` |
 | Quy ước UI, cấu trúc Frontend | `Frontend/README.md` |
 
-**Hạng mục gắn nhãn `[HOÃN]` thì không làm**, trừ khi người dùng yêu cầu rõ. Thiếu thông tin cần thiết (ô [CHƯA CHỐT] chưa có câu trả lời ở README mục 9) → **hỏi người dùng, không tự giả định**.
+**Hạng mục gắn nhãn `[HOÃN]` thì không làm**, trừ khi người dùng yêu cầu rõ. Thiếu thông tin cần thiết (ô [CHƯA CHỐT] chưa có câu trả lời) → **hỏi người dùng, không tự giả định**.
 
 ## 3. Nguyên tắc bất biến
 
-Nguồn đầy đủ: **README mục 0**. Danh sách không được phá nếu không có quyết định rõ ràng của người dùng:
+Danh sách không được phá nếu không có quyết định rõ ràng của người dùng:
 
 - RIS **không** lưu/xử lý ảnh DICOM — PACS là nguồn ảnh duy nhất.
 - Máy chụp gửi ảnh **thẳng vào PACS**, không qua RIS.
@@ -42,8 +44,8 @@ Nguồn đầy đủ: **README mục 0**. Danh sách không được phá nếu 
 - Mọi hành vi đọc/sửa/duyệt dữ liệu bệnh nhân phải ghi `audit_log`.
 - Tích hợp dùng chuẩn mở (DICOM / HL7 / FHIR), không tự chế protocol riêng.
 - **Không dùng dữ liệu bệnh nhân thật** ở bất kỳ đâu (seed, test, ảnh demo, slide). Ảnh chụp màn hình tham chiếu phải che tên/mã bệnh nhân/LSVV/`StudyInstanceUID` **trước khi** commit/upload.
-- OHIF và Orthanc **không được mở công khai** — chỉ trong cụm Kubernetes local hoặc sau khi đã đăng nhập RIS.
-- Stack đã chốt (README mục 8.1) không đổi nếu không có yêu cầu từ người dùng.
+- OHIF và Orthanc **không được mở công khai** — chỉ trong cụm Kubernetes local hoặc sau khi đã đăng nhập RIS. Qua Internet chỉ có một đường: cổng `/api/xem-anh`, hỏi backend ở từng request và chặn theo từng ca (`doc/07` mục 6.5).
+- Stack đã chốt (React, Spring Boot, MySQL, Docker + K8s local, OHIF) không đổi nếu không có yêu cầu từ người dùng.
 - **R-05 — Backend kiến trúc phân tầng** (package-by-layer, hướng phụ thuộc một chiều, kiểm bằng ArchUnit; vi phạm làm build đỏ). Mỗi tính năng làm theo **lát dọc** (rest → service → dao → model → DB), không làm "toàn bộ entity trước, toàn bộ controller sau".
 
 ## 4. Quy ước code
@@ -60,9 +62,9 @@ Nguồn đầy đủ: **README mục 0**. Danh sách không được phá nếu 
 - Audit log ghi bằng AOP (`audit/Audited` + `audit/AuditLogAspect`), **đồng bộ**, không rải lệnh ghi log trong `service/impl`.
 - Quy ước đặt tên lớp theo tầng: xem `doc/15-kien-truc-backend.md` mục 6.
 
-**Frontend** (nguồn đầy đủ: `Frontend/README.md`, README mục 8.3):
+**Frontend** (nguồn đầy đủ: `Frontend/README.md`):
 
-- React 19 + TypeScript + Vite 7 + Tailwind CSS 4. **Không dùng thư viện UI ngoài** — mọi control (nút, input, select, modal, popover…) tự viết, không thêm Ant Design/TanStack Query/Axios dù README mục 8.2 từng gợi ý vậy (đã ghi nhận lệch ở mục 8.3, giữ nguyên code thực tế, không ép về gợi ý cũ).
+- React 19 + TypeScript + Vite 7 + Tailwind CSS 4. **Không dùng thư viện UI ngoài** — mọi control (nút, input, select, modal, popover…) tự viết, không thêm Ant Design/TanStack Query/Axios.
 - Cấu trúc: `features/<tên>/{api,hooks,components,pages}` + `shared/{api,lib,ui,hooks}` (`doc/15` mục 7). Component **không** gọi thẳng `fetch`/Axios — chỉ qua hook → tầng `api` của feature → `shared/api`. Alias `@/` trỏ tới `src/`.
 - Kiểu dữ liệu (`src/shared/lib/types.ts`) dùng mã trạng thái **DB/API** ở `doc/02-erd.md` mục 4.5, đủ **7 giá trị kể cả `CANCELLED`** (khớp `enums.StudyStatus` backend, từ 2026-11-12). Điều kiện của T10 vẫn còn [CHƯA CHỐT] ở `doc/03` mục 2.2 — Frontend chỉ ẩn/khóa nút.
 - Quyền hiển thị nút: `src/shared/lib/auth.ts` là nguồn duy nhất, **được `src/shared/lib/auth.test.ts` khóa vào `doc/06b-ui-permission-spec.md` mục 1** — sửa một bên mà quên bên kia là test đỏ.
@@ -77,13 +79,14 @@ Chỉ ghi lệnh đã chạy thử được trong phiên làm việc gần nhấ
 |---|---|---|
 | Bật database (MySQL + Flyway) | `cd database && docker compose up -d` | [OK] (chạy thật trên MySQL 8.4.9, `database/README.md`) |
 | Xem Flyway đã chạy gì | `docker compose logs flyway` (trong `database/`) | [OK] |
-| Build + test backend (ArchUnit + Testcontainers) | `cd Backend && mvn verify` | [OK] (**894/894 test, BUILD SUCCESS**, 2026-12-26, Spring Boot 3.5.16 — **phải bật Docker Desktop trước**, nếu không mọi test DAO/controller đỏ với "Could not find a valid Docker environment") |
+| Build + test backend (ArchUnit + Testcontainers) | `cd Backend && mvn verify` | [OK] (**907/907 test, BUILD SUCCESS**, 2026-12-26, Spring Boot 3.5.16 — **phải bật Docker Desktop trước**, nếu không mọi test DAO/controller đỏ với "Could not find a valid Docker environment") |
 | Chạy backend (cần database đã bật) | `cd Backend && mvn spring-boot:run` | Chưa kiểm chứng trong phiên này — theo `Backend/README.md` |
 | Chạy frontend (dev) | `cd Frontend && npm install && npm run dev` | [OK] — mặc định gọi backend thật ở `localhost:8081`; không có backend thì thêm `VITE_API_MODE=mock` |
 | Build frontend | `cd Frontend && npm run build` | [OK] (2026-12-25: `tsc -b` và `vite build` không lỗi). [LƯU Ý] `Frontend/dist` có thể đang được `vite preview` phục vụ bản demo — chỉ cần kiểm biên dịch thì dùng `npx tsc -b` |
-| Lint frontend | `cd Frontend && npx eslint src` | [OK] (2026-12-25, 0 lỗi, 40 cảnh báo) |
-| Test frontend (vitest) | `cd Frontend && npm run test` | [OK] (2026-12-26, **1207/1207**) |
+| Lint frontend | `cd Frontend && npx eslint src` | [OK] (2026-12-26, 0 lỗi, 38 cảnh báo) |
+| Test frontend (vitest) | `cd Frontend && npm run test` | [OK] (2026-12-26, **1220/1220**) |
 | Chạy giao diện không cần backend | `cd Frontend && VITE_API_MODE=mock npm run dev` | [OK] — dữ liệu nằm trong trình duyệt, chép theo seed |
+| Thử phá cổng xem ảnh (sau khi sửa `viewer-gateway.conf`) | `RIS_USER=… RIS_PASSWORD=… python deploy/scripts/kiem-tra-cong-anh.py http://127.0.0.1:8091` | [OK] (2026-12-26, đúng hết ở máy và ở `mri.dtree.dev`) |
 | Bật cả hệ thống bằng Docker (RIS + Orthanc + OHIF) | `docker compose -f deploy/compose/docker-compose.full.yml up -d --build` | [OK] — RIS ở `localhost:8090`; hướng dẫn đầy đủ: `HUONG_DAN_CHAY_TOAN_BO.md` |
 | Kiểm thử giao diện E2E (Playwright, cần hệ thống đang chạy) | xem `Test_cases/README.md` | [OK] (2026-12-26, **140/140**, mock mode — tự bật dev server, không cần backend) |
 | Kiểm workflow GitHub Actions trước khi push | `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest` | [OK] (2026-12-25, không phát hiện lỗi) |
@@ -96,27 +99,27 @@ Chỉ ghi lệnh đã chạy thử được trong phiên làm việc gần nhấ
 
 - Viết tiếng Việt, giữ nguyên thuật ngữ gốc (`ORM^O01`, MLLP, AE Title, Accession Number…).
 - Trạng thái tài liệu: [NHÁP] nháp chưa xác nhận · [OK] nhóm đã xác nhận · [CHƯA] chưa viết. Đánh **[CHƯA CHỐT]** tại chỗ chưa chốt thay vì tự giả định, gom vào mục "Câu hỏi còn mở" cuối file.
-- **Một thông tin một nguồn** (README mục 6.0): phạm vi → `01`; bảng/cột → `02`; trạng thái → `03`; quyền → `06`; DICOM tag → `07`; HL7 field → `08`; liên kết hệ thống → `10`; kiến trúc backend → `15`; buồng/giường → `17`; vận hành staging/production → `19`. File khác **tham chiếu**, không chép lại.
-- Thêm hoặc sửa một file `doc/*.md` thì cập nhật **README mục 6.0** (bảng trạng thái) và thêm một dòng ở **README mục 11** (lịch sử thay đổi).
-- Sơ đồ: nguồn `.mmd` trong `doc/diagrams/`, xuất `.png` **cùng tên**. Riêng `00-readme-*` (sơ đồ ở đầu README) có nguồn là `.svg`. **Luôn bọc nhãn cạnh trong dấu ngoặc kép** (`"L-01"`, không phải `L-01` trần) — dự án đã gặp lỗi hiển thị vì thiếu bước này (README mục 11, 2026-11-05).
+- **Một thông tin một nguồn**: phạm vi → `01`; bảng/cột → `02`; trạng thái → `03`; quyền → `06`; DICOM tag → `07`; HL7 field → `08`; liên kết hệ thống → `10`; kiến trúc backend → `15`; buồng/giường → `17`; vận hành staging/production → `19`. File khác **tham chiếu**, không chép lại.
+- Thêm một file `doc/*.md` thì thêm vào bảng ở mục 2. Lịch sử thay đổi nằm trong `git log`, không chép vào README.
+- Sơ đồ: nguồn `.mmd` trong `doc/diagrams/`, xuất `.png` **cùng tên**. Riêng `00-readme-*` (sơ đồ ở đầu README) có nguồn là `.svg`. **Luôn bọc nhãn cạnh trong dấu ngoặc kép** (`"L-01"`, không phải `L-01` trần) — dự án đã gặp lỗi hiển thị vì thiếu bước này.
 - Không dùng tên, mã bệnh nhân hay mã LSVV/`StudyInstanceUID` thật trong ví dụ — kể cả ví dụ minh họa trong tài liệu kỹ thuật.
 
 ## 7. Việc không được tự làm
 
-- Trả lời thay nhóm các câu hỏi ở **README mục 9** (Câu hỏi còn mở) — kể cả khi có vẻ "hợp lý". Gặp câu chưa trả lời: hỏi người dùng.
-- Đổi stack đã chốt ở **README mục 8.1** (React, Spring Boot, MySQL, Docker+K8s local, OHIF).
+- Trả lời thay nhóm các câu hỏi [CHƯA CHỐT] trong `doc/` — kể cả khi có vẻ "hợp lý". Gặp câu chưa trả lời: hỏi người dùng.
+- Đổi stack đã chốt (React, Spring Boot, MySQL, Docker+K8s local, OHIF).
 - Đưa dữ liệu bệnh nhân thật vào repo dưới bất kỳ hình thức nào.
-- Mở Orthanc/OHIF ra Internet, kể cả tạm thời để demo.
+- Mở thẳng Orthanc, OHIF hoặc dịch vụ AI ra Internet, kể cả tạm thời để demo: cả ba không có đăng nhập. Người dùng yêu cầu xem ảnh được trên web (2026-12-26) và việc đó đi qua cổng `/api/xem-anh`; sửa `deploy/docker/viewer-gateway.conf` thì phải chạy lại `deploy/scripts/kiem-tra-cong-anh.py`.
 - Sửa bất kỳ file migration nào đã có trong `database/migrations/` (hiện tới `V17`) — Flyway so checksum, sửa là hỏng máy của người khác. Đổi schema thì thêm file số kế tiếp (`database/README.md`).
 
 ## 8. Trạng thái hiện tại
 
-Rút gọn từ **README mục 7.2** (cập nhật 2026-12-25). Số endpoint, số test đổi liên tục — đếm lại từ code khi cần con số chính xác.
+Cập nhật 2026-12-26. Số endpoint, số test đổi liên tục — đếm lại từ code khi cần con số chính xác.
 
 | Có rồi | Chưa có |
 |---|---|
 | **Frontend:** nối API thật, đăng nhập, bốn route `/login`, `/worklist`, `/conflicts`, `/admin`; tạo/sửa ca, T2–T10, báo cáo, lâm sàng có phiên bản, lịch sử khám, tải ảnh lên PACS, in phiếu, dùng được trên màn hình nhỏ. Cổng quản trị `/admin`: audit log, tài khoản, danh mục, buồng/giường, giải phóng khóa ca | Giao diện cho một số tham số lọc; xem `Frontend/README.md` mục "Chưa làm" |
-| **Backend:** toàn bộ RIS core, `/admin/**`, tải ảnh qua PACS, đối chiếu định danh, khóa lạc quan, ghi audit cả lần bị từ chối (403) và đăng nhập sai | Refresh token, thu hồi token ngay khi khóa tài khoản; các lỗi còn mở sau review 2026-12-25 (README mục 11) |
+| **Backend:** toàn bộ RIS core, `/admin/**`, tải ảnh qua PACS, đối chiếu định danh, khóa lạc quan, ghi audit cả lần bị từ chối (403) và đăng nhập sai | Refresh token, thu hồi token ngay khi khóa tài khoản; các lỗi còn mở sau review 2026-12-25 |
 | **`database/`:** MySQL 8.4 + Flyway `V1`–`V17`, 19 bảng, mã hóa at rest + bắt buộc TLS | — |
 | **Deploy:** Docker Compose đầy đủ, `deploy/k8s` (cụm demo), `deploy/overlays/{staging,prod}`, `deploy/scripts` (`doc/19`) | `kubectl apply` trên cụm thật; chưa có cụm staging/production |
 | **CI/CD:** 6 workflow, đã chạy trên GitHub | Bản workflow sửa ngày 2026-12-25 cần push lên mới chạy; `Deploy` cần cụm và secret |

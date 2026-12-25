@@ -34,15 +34,15 @@ Lần đầu mất vài phút (build backend Maven + frontend). Khi xong:
 | Gì | Địa chỉ |
 |---|---|
 | RIS (giao diện chính) | http://localhost:8090 |
-| OHIF Viewer (xem ảnh) | http://localhost:8043 |
-| Orthanc (PACS) | http://localhost:8042 |
+| Xem ảnh (OHIF) | Bấm **Xem ảnh** trong RIS; không có địa chỉ mở thẳng |
+| Orthanc (PACS) | http://localhost:8042 (chỉ mở được trên chính máy này) |
 | Dịch vụ AI (bước 5) | http://127.0.0.1:8050 |
 
 Đăng nhập RIS: tài khoản `bscdha` (bác sĩ CĐHA), mật khẩu `123456`. Các tài khoản demo khác (`admin`, `bsduyet`, …) cùng mật khẩu. Riêng máy đang phục vụ `mri.dtree.dev` đã đổi mật khẩu (`doc/19` mục 13.4) — hỏi người giữ máy.
 
 > Bản RIS trong Docker gọi **backend thật** (`VITE_API_MODE=live` trong `deploy/docker/frontend.Dockerfile`), dữ liệu nằm trong MySQL và được Flyway nạp sẵn lúc khởi động (`database/migrations`). Mọi bệnh nhân đều là dữ liệu giả. Muốn xem giao diện mà không cần backend: `cd Frontend && VITE_API_MODE=mock npm run dev`.
 
-Nếu cổng 8090/8091/8043/8042/8044/4242 bị chương trình khác chiếm, sửa phần `ports:` trong `deploy/compose/docker-compose.full.yml`. Cổng MySQL (mặc định **3308**) đổi bằng biến `MYSQL_PORT` trong `database/.env`.
+Nếu cổng 8090/8091/8042/4242 bị chương trình khác chiếm, sửa phần `ports:` trong `deploy/compose/docker-compose.full.yml`. Cổng MySQL (mặc định **3308**) đổi bằng biến `MYSQL_PORT` trong `database/.env`.
 
 ## 3. Dựng dịch vụ AI (một lần)
 
@@ -92,7 +92,7 @@ Phải thấy `"cuda_available":true`, `"model_loaded":true`, `"pacs_reachable":
 3. Tab **AI** bên phải → **▶ Chạy phân tích AI** (khoảng 10 giây trên GPU).
 4. Xong, panel hiện nhãn đề xuất, thể tích (mL) và nội dung nháp cho báo cáo. Bật công tắc **"Hiện vùng AI đánh dấu"** để tô lên ảnh: đỏ = bắt thuốc, xanh dương = hoại tử, xanh lá = phù. Thanh trượt chỉnh độ trong suốt.
 
-Mở thẳng không qua RIS: http://localhost:8043/viewer/1.2.826.0.1.3680043.8.498.10000007 (BN2608650) hoặc `…10000008` (BN2608680).
+Trình xem ảnh chỉ mở được ca đã bấm **Xem ảnh** từ RIS (`doc/07-pacs-dicom.md` mục 6.5). Dán link của ca khác thì trang đưa về RIS.
 
 ## 7. Sự cố thường gặp
 

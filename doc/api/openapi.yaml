@@ -1211,6 +1211,30 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /viewer-access:
+    get:
+      tags: [studies]
+      operationId: checkViewerAccess
+      summary: Cổng xem ảnh hỏi trình duyệt này có được xem ca chụp không
+      description: |
+        Do nginx của cổng xem ảnh gọi (`auth_request`) trước mỗi request tới OHIF, Orthanc và AI; giao diện không gọi.
+        Xác thực **chỉ** bằng cookie `vrris_viewer`, không nhận Bearer token (`07-pacs-dicom.md` mục 6.5).
+      security: []
+      x-allowed-roles: [ADMIN, CLINICIAN, TECHNICIAN, RADIOLOGIST, APPROVER]
+      parameters:
+        - name: X-Viewer-Study
+          in: header
+          required: false
+          description: StudyInstanceUID nginx lấy từ đường dẫn. Bỏ trống khi chỉ tải file tĩnh của trình xem.
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Được xem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Đã đăng nhập nhưng chưa mở ca này từ RIS
   /studies/{studyId}/viewer-link:
     parameters:
       - $ref: '#/components/parameters/StudyId'
@@ -1221,6 +1245,9 @@ paths:
       description: |
         Kiểm tra ca chụp đã có `study_instance_uid` chưa, ghép base URL OHIF từ cấu hình hệ thống
         (ConfigMap APP_OHIF_BASE_URL) và sinh deep-link. Ghi `audit_log` (`VIEW_IMAGE`) trước khi trả URL.
+
+        Kèm cookie `vrris_viewer` (HttpOnly, SameSite=Strict): cho phép trình duyệt này xem ảnh ca đó qua cổng
+        `/api/xem-anh` tới hết phiên đăng nhập (`07-pacs-dicom.md` mục 6.5).
       x-allowed-roles: [ADMIN, CLINICIAN, TECHNICIAN, RADIOLOGIST, APPROVER]
       x-audit: VIEW_IMAGE
       responses:
@@ -3387,7 +3414,8 @@ components:
           example: '1.2.826.0.1.3680043.8.498.10000001'
         viewer_url:
           type: string
-          example: 'http://localhost:8043/viewer/1.2.826.0.1.3680043.8.498.10000001'
+          description: Có thể là đường dẫn cùng địa chỉ với RIS (Docker Compose) hoặc URL đầy đủ, tùy `APP_OHIF_BASE_URL`.
+          example: '/api/xem-anh/viewer/1.2.826.0.1.3680043.8.498.10000001'
     StudyImageUploadResult:
       type: object
       description: |
@@ -3412,6 +3440,11 @@ components:
           type: integer
           description: Số chuỗi ảnh (series) phân biệt được.
           example: 3
+        pacs_series_ids:
+          type: array
+          description: Mã chuỗi trong PACS. Giao diện chia một lần tải thành nhiều đợt nên cần mã để không đếm trùng chuỗi.
+          items:
+            type: string
         rejected:
           type: array
           description: File PACS từ chối, kèm lý do — không làm đổ cả lần tải.
