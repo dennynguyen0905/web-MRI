@@ -221,7 +221,7 @@ Nguồn nguyên tắc: `doc/09-bao-mat-toan-ven-du-lieu.md` mục 5.1 (ConfigMap
 | `.github/workflows/backend-ci.yml` | `mvn verify`: mọi PR; push thì chỉ khi đụng `Backend/**`, `database/**` | [OK] Đang chạy |
 | `.github/workflows/frontend-ci.yml` | `eslint` → Vitest kèm độ phủ → `npm run build`, và job E2E `Test_cases/` | [OK] Đang chạy |
 | `.github/workflows/build-images.yml` | Build 3 image (`ris-backend`, `ris-frontend`, `ris-migrations`), Trivy chặn CVE CRITICAL đã có bản vá, push GHCR chỉ khi ở `main`/tag `v*` — chi tiết `doc/19` mục 8.1. Cụm demo vẫn build image local như mục 8.2, không cần registry | [OK] Đang chạy |
-| `.github/workflows/deploy.yml`, `deploy-validate.yml`, `security.yml`, `.github/dependabot.yml` | CD staging/prod, kiểm manifest, quét bí mật/lỗ hổng — `doc/19` mục 8, 9 | [OK] Đang chạy, trừ `deploy.yml` (tắt cho tới khi có cụm) |
+| `.github/workflows/deploy.yml`, `deploy-validate.yml`, `security.yml` | CD staging/prod, kiểm manifest, quét bí mật/lỗ hổng — `doc/19` mục 8, 9 | [OK] Đang chạy, trừ `deploy.yml` (tắt cho tới khi có cụm) |
 
 ### 7.1. ESLint — thêm mới cho Frontend (chưa từng có trước 2026-11-05)
 
