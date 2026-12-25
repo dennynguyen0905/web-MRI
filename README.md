@@ -43,16 +43,16 @@ Bấm vào ảnh để xem cỡ lớn.
 
 <table>
   <tr>
-    <td width="50%"><a href="doc/anh-giao-dien/02-thong-tin-lam-sang.png"><img src="doc/anh-giao-dien/02-thong-tin-lam-sang.png" alt="Cửa sổ thông tin lâm sàng"></a><br><b>Thông tin lâm sàng</b><br>Bệnh sử, xét nghiệm, đơn thuốc, phẫu thuật. Mỗi lần sửa lưu một phiên bản.</td>
-    <td width="50%"><a href="doc/anh-giao-dien/03-xem-anh-mri.png"><img src="doc/anh-giao-dien/03-xem-anh-mri.png" alt="Trình xem ảnh MRI não"></a><br><b>Xem ảnh</b><br>Phóng to, đo kích thước, chỉnh độ sáng, xem theo ba mặt cắt.</td>
+    <td width="50%" valign="top"><a href="doc/anh-giao-dien/02-thong-tin-lam-sang.png"><img src="doc/anh-giao-dien/02-thong-tin-lam-sang.png" alt="Cửa sổ thông tin lâm sàng"></a><br><b>Thông tin lâm sàng</b><br>Bệnh sử, xét nghiệm, đơn thuốc, phẫu thuật. Mỗi lần sửa lưu một phiên bản.</td>
+    <td width="50%" valign="top"><a href="doc/anh-giao-dien/03-xem-anh-mri.png"><img src="doc/anh-giao-dien/03-xem-anh-mri.png" alt="Trình xem ảnh MRI não"></a><br><b>Xem ảnh</b><br>Phóng to, đo kích thước, chỉnh độ sáng, xem theo ba mặt cắt.</td>
   </tr>
   <tr>
-    <td><a href="doc/anh-giao-dien/04-bao-cao-ket-qua.png"><img src="doc/anh-giao-dien/04-bao-cao-ket-qua.png" alt="Cửa sổ báo cáo kết quả"></a><br><b>Báo cáo kết quả</b><br>Nội dung báo cáo, cùng lịch sử ai đã chuyển ca lúc nào.</td>
-    <td><a href="doc/anh-giao-dien/05-lich-su-kham.png"><img src="doc/anh-giao-dien/05-lich-su-kham.png" alt="Lịch sử khám của bệnh nhân"></a><br><b>Lịch sử khám</b><br>Mọi lần khám, ca chụp và kết luận của một bệnh nhân theo thời gian.</td>
+    <td valign="top"><a href="doc/anh-giao-dien/04-bao-cao-ket-qua.png"><img src="doc/anh-giao-dien/04-bao-cao-ket-qua.png" alt="Cửa sổ báo cáo kết quả"></a><br><b>Báo cáo kết quả</b><br>Nội dung báo cáo, cùng lịch sử ai đã chuyển ca lúc nào.</td>
+    <td valign="top"><a href="doc/anh-giao-dien/05-lich-su-kham.png"><img src="doc/anh-giao-dien/05-lich-su-kham.png" alt="Lịch sử khám của bệnh nhân"></a><br><b>Lịch sử khám</b><br>Mọi lần khám, ca chụp và kết luận của một bệnh nhân theo thời gian.</td>
   </tr>
   <tr>
-    <td><a href="doc/anh-giao-dien/06-trang-quan-tri.png"><img src="doc/anh-giao-dien/06-trang-quan-tri.png" alt="Trang quản trị"></a><br><b>Trang quản trị</b><br>Tài khoản, danh mục, buồng giường, ca đang bị giữ, nhật ký.</td>
-    <td><a href="doc/anh-giao-dien/07-phieu-ket-qua.png"><img src="doc/anh-giao-dien/07-phieu-ket-qua.png" alt="Phiếu kết quả dạng PDF"></a><br><b>Phiếu kết quả</b><br>Bản PDF in cho bệnh nhân, chỉ in được khi báo cáo đã duyệt.</td>
+    <td valign="top"><a href="doc/anh-giao-dien/06-trang-quan-tri.png"><img src="doc/anh-giao-dien/06-trang-quan-tri.png" alt="Trang quản trị"></a><br><b>Trang quản trị</b><br>Tài khoản, danh mục, buồng giường, ca đang bị giữ, nhật ký.</td>
+    <td valign="top"><a href="doc/anh-giao-dien/07-phieu-ket-qua.png"><img src="doc/anh-giao-dien/07-phieu-ket-qua-nho.png" alt="Phiếu kết quả dạng PDF"></a><br><b>Phiếu kết quả</b><br>Bản PDF in cho bệnh nhân, chỉ in được khi báo cáo đã duyệt.</td>
   </tr>
 </table>
 
@@ -106,9 +106,10 @@ Chỉ muốn xem giao diện, không cần Docker (Node.js 22, dữ liệu giả
 ```bash
 cd Frontend
 npm install
-VITE_API_MODE=mock npm run dev                       # macOS, Linux, Git Bash
-$env:VITE_API_MODE = "mock"; npm run dev             # Windows PowerShell
+VITE_API_MODE=mock npm run dev
 ```
+
+Trên Windows PowerShell, thay dòng cuối bằng `$env:VITE_API_MODE = "mock"; npm run dev`.
 
 ## Những phần chưa có
 
