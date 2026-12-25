@@ -294,9 +294,9 @@ README 2.6 đã chốt: cấu hình qua **ConfigMap + Secret**, **không hard-co
 
 ### 5.2. OHIF và Orthanc không mở công khai
 
-**Nguyên tắc bất biến (README mục 0).** Cơ chế và ba phương án chặn: **`07-pacs-dicom.md` mục 6.3** — không chép lại ở đây.
+**Nguyên tắc bất biến (README mục 0).** Cơ chế đã cài: **`07-pacs-dicom.md` mục 6.5** — không chép lại ở đây.
 
-Điểm cần nhớ: deep-link `…/viewer?StudyInstanceUIDs=<uid>` **không chứa thông tin xác thực**. Ai có UID và tới được OHIF là xem được ảnh; và mở URL dán tay (không qua RIS) thì **không để lại dòng `VIEW_IMAGE` nào**. [CHƯA CHỐT] Cách chặn **chưa chốt** (P-09).
+Điểm cần nhớ: deep-link `…/viewer/<uid>` **không chứa thông tin xác thực**, nên có link chưa đủ để xem. Từ 2026-12-26 cổng `/api/xem-anh` chỉ cho xem ca mà chính phiên đăng nhập đó đã mở từ RIS, tức là đã có dòng `VIEW_IMAGE`; dán link vào trình duyệt chưa mở ca thì bị đưa về RIS. Overlay k8s chưa có cổng này (P-09).
 
 ### 5.3. Mã hóa truyền tải (TLS) [CHƯA CHỐT]
 
@@ -388,7 +388,7 @@ Nguyên tắc bất biến (README mục 0) yêu cầu che **trước** khi đư
 | Không bao giờ ra "Tuổi 0" | Không có cột `age`, `age` read-only | 3.5 | `01-scope.md` mục 6 **bước 10** |
 | Chặn quyền ở API, không chỉ ẩn nút | `06-rbac-matrix.md` | 4 | `06-rbac-matrix.md` mục 8 |
 | Không hard-code mật khẩu | ConfigMap + Secret | 5.1 | SEC-14 |
-| OHIF không truy cập được từ ngoài | [CHƯA CHỐT] chưa chốt | 5.2, `07` 6.3 | SEC-15 |
+| OHIF, Orthanc không truy cập được khi chưa đăng nhập RIS | [NHÁP] Đã cài ở Compose và `mri.dtree.dev`; k8s chưa | 5.2, `07` 6.5 | SEC-15 |
 | Lấy được file dữ liệu MySQL không đọc được dữ liệu bệnh nhân | InnoDB tablespace encryption + keyring [NHÁP] | 5.4 | SEC-16 |
 | Kết nối tới MySQL không đi dạng thô | `require_secure_transport=ON` [NHÁP] | 5.3 | SEC-17 |
 
@@ -411,7 +411,7 @@ Quyền (`403`) đã có bộ riêng ở `06-rbac-matrix.md` mục 8 — **khôn
 | SEC-11 | Hai phiên cùng mở một báo cáo, cùng sửa, lần lượt lưu | Người thứ hai nhận `409`, bản của người thứ nhất **không** bị ghi đè [CHƯA CHỐT] |
 | SEC-12 | Hai bác sĩ CĐHA cùng mở một ca `UNREAD` | Chỉ người đầu giữ ca; người thứ hai nhận `409` [CHƯA CHỐT] |
 | SEC-14 | `grep` toàn repo tìm mật khẩu / JWT secret | Không có giá trị thật nào trong image, Dockerfile, hay file cấu hình đã commit |
-| SEC-15 | Gọi OHIF và Orthanc từ ngoài cụm | Không truy cập được [CHƯA CHỐT] (phụ thuộc cách chặn được chọn) |
+| SEC-15 | Gọi OHIF và Orthanc từ ngoài cụm | Không truy cập được. Compose: `deploy/scripts/kiem-tra-cong-anh.py` đạt (2026-12-26) |
 | SEC-16 | `SELECT table_name, create_options FROM information_schema.tables WHERE table_schema='vr_ris'`; rồi `grep -a '<một số điện thoại seed>' /var/lib/mysql/vr_ris/patient.ibd` trong container | Mọi bảng có `ENCRYPTION='Y'`; `grep` không tìm thấy (đã chạy 2026-12-12: 20/20 bảng, `grep` = 0) |
 | SEC-17 | `mysql -h127.0.0.1 --ssl-mode=DISABLED` vào MySQL; xem `Ssl_version` của các kết nối `ris` từ backend | Kết nối không TLS bị từ chối; kết nối backend là `TLSv1.3` (đã chạy 2026-12-12) |
 
@@ -430,10 +430,10 @@ Quyền (`403`) đã có bộ riêng ở `06-rbac-matrix.md` mục 8 — **khôn
 | Tích hợp dùng **chuẩn mở** (DICOM/HL7/FHIR) | DICOM ở `07`, HL7 v2 ở `08` (nháp v0.1) | — | [OK] |
 | **Không** dữ liệu bệnh nhân thật ở bất kỳ đâu | R-03; TCIA cho ảnh; quy trình che ảnh tham chiếu | 6 | [LƯU Ý] **Chưa kiểm tra git history** (6.2) |
 | Ảnh chụp màn hình phải che danh tính trước khi vào repo | Quy trình 5 bước | 6.2 | [LƯU Ý] Như trên |
-| OHIF/Orthanc **không** mở công khai | 3 phương án, chưa chọn | 5.2, `07` 6.3 | [CHƯA CHỐT] **Chưa chốt** |
+| OHIF/Orthanc **không** mở công khai | Cổng kiểm đăng nhập theo từng ca | 5.2, `07` 6.5 | [NHÁP] Đã cài ở Compose; k8s chưa |
 | Stack đã chốt không đổi | — | — | [OK] (ngoài phạm vi file này) |
 
-**Kết luận mục 8:** trong 9 nguyên tắc bất biến, **4 nguyên tắc chưa được bảo đảm đầy đủ** bởi thiết kế hiện tại — audit log (3 lỗ hổng), không-dữ-liệu-thật (git history), OHIF không công khai (chưa chọn cơ chế), và AI human-in-the-loop (tài liệu chưa viết). Đây là danh sách phải xử lý, không phải ghi chú.
+**Kết luận mục 8:** trong 9 nguyên tắc bất biến, **3 nguyên tắc chưa được bảo đảm đầy đủ** bởi thiết kế hiện tại — audit log (3 lỗ hổng), không-dữ-liệu-thật (git history), và AI human-in-the-loop (tài liệu chưa viết). Đây là danh sách phải xử lý, không phải ghi chú.
 
 ---
 

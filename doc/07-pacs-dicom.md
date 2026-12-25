@@ -340,15 +340,11 @@ Orthanc còn gán **ID nội bộ riêng** (chuỗi hash) cho mỗi mức. [CHƯ
 - Code đã sửa theo dạng path ở cả hai nơi sinh URL: `Backend/src/main/java/com/vrris/pacs/service/impl/StudyServiceImpl.java` (`getViewerLink`) và `Frontend/src/shared/api/mock/mockClient.ts` (mock `/studies/:id/viewer-link`).
 - [CHƯA CHỐT] **Vẫn chưa chốt theo chính sách nhóm:** nếu sau này đổi sang image OHIF khác (bản chính thức mới hơn, dùng kiến trúc "Modes") thì định dạng URL có thể đổi lại. Phần tìm hiểu này chỉ đúng cho **đúng bản image đang khoá** (`deploy/compose/docker-compose.full.yml`, `deploy/k8s/41-ohif.yaml`).
 
-### 6.1.1. [OK] CORS — bắt buộc phải có proxy trước Orthanc
+### 6.1.1. [OK] Không cần CORS: trình xem ảnh cùng địa chỉ với RIS
 
-Orthanc (kể cả plugin `dicom-web`) **không tự thêm header CORS** (xác nhận từ tài liệu chính thức: `book.orthanc-server.com/plugins/dicomweb.html`, mục "properly setup CORS in your reverse proxy" — đã kiểm tra thêm bằng container cô lập, thử cả config `HttpHeaders`/`ORTHANC_JSON` và xác nhận **không có tác dụng** với Orthanc 1.13.0 trong image `orthancteam/orthanc:26.9.1`).
+Orthanc không tự thêm header CORS (`HttpHeaders`/`ORTHANC_JSON` không có tác dụng, đã thử với Orthanc 1.13.0). Đến 2026-12-26 dự án dùng một nginx riêng (`orthanc-cors-proxy`, cổng `8044`) để thêm header; proxy đó đã gỡ. Nay OHIF, DICOMweb và AI đều nằm dưới `/api/xem-anh/` của chính RIS (mục 6.5), cùng origin nên không còn CORS.
 
-Hệ quả: OHIF (origin `http://localhost:8043`) gọi QIDO-RS/WADO-RS thẳng tới Orthanc (origin `http://localhost:8042`, khác port = khác origin) sẽ bị trình duyệt chặn CORS.
-
-**Cách đã làm:** thêm một service nginx nhỏ (`orthanc-cors-proxy`, cổng `8044`) đứng trước Orthanc, chỉ thêm 3 header CORS + trả `OPTIONS` preflight, rồi forward nguyên vẹn vào Orthanc. OHIF trỏ `qidoRoot`/`wadoRoot`/`wadoUriRoot` vào `:8044` thay vì `:8042` thẳng. Chi tiết: `deploy/docker/orthanc-cors-proxy.conf`, service `orthanc-cors-proxy` trong `deploy/compose/docker-compose.full.yml`.
-
-[LƯU Ý] `deploy/k8s/41-ohif.yaml` (bản k8s) **CHƯA có proxy này** — manifest đó ghi từ 2026-11-05, trước khi phát hiện vấn đề CORS. Khi nào dùng thật trên k8s phải thêm một Service/nginx tương đương, nếu không sẽ gặp lại đúng lỗi "No URL was specified" dù URL đã đúng định dạng.
+[LƯU Ý] `deploy/k8s/41-ohif.yaml` (bản k8s) **chưa có cổng này**, nên trên k8s OHIF vẫn gặp lỗi CORS như cũ.
 
 ### 6.2. Hai cửa vào
 
@@ -374,7 +370,7 @@ Ca chưa có `study_instance_uid` → nút **ẩn hoặc disable** ([CHƯA CHỐ
 - Nếu OHIF mở ra Internet → `StudyInstanceUID` trở thành mật khẩu duy nhất bảo vệ ảnh bệnh nhân. Đây là kiểu lỗ hổng PACS thật hay gặp.
 - Và người dùng mở URL dán tay (không qua RIS) sẽ **không để lại dòng audit nào** — RIS không biết việc đó xảy ra.
 
-[CHƯA CHỐT] **Chưa chốt cách chặn.** Ba hướng:
+**Cách chặn đã cài (2026-12-26, người dùng yêu cầu xem ảnh được trên web): hướng 2**, chi tiết ở mục 6.5. Ba hướng từng cân nhắc:
 
 | Hướng | Ưu | Nhược |
 |---|---|---|
@@ -400,6 +396,39 @@ OHIF chạy trong hệ này là **image Docker đóng gói sẵn** (`ohif/viewer
 **Cập nhật 2026-11-10 — đã lên AI Panel thật (tab "AI", dữ liệu mock):** gói `vr-ris-demo-panel` (tên thư mục giữ nguyên, nội dung đã đổi) giờ chứa AI Panel port từ `ai-panel.html` (bản tham chiếu ở gốc repo, nguồn Figma `oJSeSp3IhgjtJuByPALM9d` trang "AI Panel — OHIF Mockup") — đủ 5 trạng thái, dữ liệu qua `MockAiPanelDataSource` (chọn trạng thái bằng `?aiStatus=`). UI là DOM thuần (`aiPanelCore.js`), **không dùng React hook** — nên không bị lỗi "Invalid hook call" như cách làm panel React thường sẽ gặp khi hai bản React (OHIF và extension) khác nhau. 15 test (`vitest`) phủ render theo status, cộng tắc overlay, thu gọn/mở rộng, phát sự kiện. Overlay DICOM SEG chỉ là **minh hoạ** (2 hình elip, đúng như bản tham chiếu ghi chú), chưa gọi segmentation service thật của OHIF — các ca test hiện chưa có SEG object. Chi tiết đầy đủ: báo cáo trong phiên làm việc tạo ra nó.
 
 **Cập nhật 2026-11-10 (phiên sau) — đã nối kênh OHIF↔RIS bằng `window.postMessage`:** nút "Dùng gợi ý này"/"Sửa trước khi dùng" không còn là stub — gửi `AI_DRAFT_APPLY` (`v:1`, `mode:'use'|'edit'`, `studyInstanceUID`, `fields` theo 5 khoá `technique|findings|diagnosis|conclusion|recommendation`, lấy từ `key` của từng mục nháp trong `aiPanelDataSource.js`, không theo tiêu đề hiển thị) tới `window.opener` (`deploy/ohif-extensions/vr-ris-demo-panel/src/risBridge.js`); "Bỏ qua gợi ý" gửi `AI_DRAFT_DISMISS`. Điều kiện bắt buộc để kênh hoạt động: **(a)** RIS phải mở OHIF bằng `window.open` **không** `noopener`/`noreferrer` (đã sửa ở `Frontend/src/features/studies/api/viewerApi.ts` — khác mọi link khác trong RIS, chỗ này cố ý bỏ hai thuộc tính đó để `window.opener` còn dùng được); **(b)** OHIF phải biết `RIS_ORIGIN` qua `window.VR_RIS_CONFIG.risOrigin` đặt trong `app-config.js` của từng môi trường (đã thêm ở `deploy/docker/ohif-app-config.js` = `http://localhost:8080`; **`deploy/k8s/41-ohif.yaml` CHƯA có** — ConfigMap `ohif-config` ở đó còn dùng schema cũ, **chưa nạp cả chính extension này**, nên kênh này hiện chỉ chạy được qua `docker-compose.full.yml`, không phải k8s). Phía RIS nhận message trong `Frontend/src/features/reports/integration/aiDraftBridge.ts` (gắn trong `ReportModal`): kiểm `event.origin` (suy từ `VITE_OHIF_BASE_URL` có sẵn, không thêm biến mới) và `event.source` (đúng cửa sổ do chính RIS mở, đăng ký ở `ohifWindowRegistry.ts`) trước khi tin bất kỳ nội dung nào; khớp `studyInstanceUID` với ca đang mở trong `ReportModal`; hỏi xác nhận (`window.confirm`) nếu trường đã có nội dung bác sĩ gõ trước khi ghi đè; trả `AI_DRAFT_ACK` (`ok`, `reason` khi `false`). Test mới: `risBridge.test.js` (OHIF, 15 test) + `aiDraftBridge.test.ts` (RIS, 13 test) — phủ cả việc từ chối message sai origin/source/schema. Chi tiết đầy đủ, quyết định cần nhóm duyệt và rủi ro còn lại: báo cáo của phiên làm việc nối kênh này.
+
+### 6.5. [OK] Cổng xem ảnh `/api/xem-anh`
+
+Orthanc, OHIF và dịch vụ AI đều không có đăng nhập. Trình duyệt chỉ tới được chúng qua một nginx (`deploy/docker/viewer-gateway.conf`, service `gateway` trong `docker-compose.full.yml`), nginx này hỏi backend trước mỗi request.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant TD as Trình duyệt
+    participant CG as Cổng nginx
+    participant BE as Backend
+    participant KA as OHIF, Orthanc, AI
+    TD->>BE: GET /api/v1/studies/{id}/viewer-link (đã đăng nhập)
+    BE->>BE: kiểm quyền, ghi audit VIEW_IMAGE
+    BE-->>TD: viewer_url + cookie vrris_viewer
+    TD->>CG: GET /api/xem-anh/... (kèm cookie)
+    CG->>BE: GET /api/v1/viewer-access (cookie + UID lấy từ đường dẫn)
+    BE-->>CG: 204 được xem, 401 chưa đăng nhập, 403 ca khác
+    CG->>KA: chuyển tiếp nếu 204
+    KA-->>TD: ảnh
+```
+
+| Điểm | Quy định |
+|---|---|
+| Cookie `vrris_viewer` | JWT riêng (`token_use = viewer`), `HttpOnly`, `SameSite=Strict`, `Secure` khi chạy https. Hết hạn cùng phiên đăng nhập; xóa khi đăng nhập và đăng xuất. Không dùng gọi API được, và token API cũng không dùng thay cookie được |
+| Phạm vi | Chỉ những ca đã bấm "Xem ảnh" (tối đa 20 ca gần nhất), nên ca nào được xem cũng đã có dòng `VIEW_IMAGE` |
+| UID được kiểm | Lấy từ đường dẫn đã chuẩn hóa của nginx, không lấy từ tham số hay header của trình duyệt |
+| Đường dẫn ảnh | Danh sách cho phép: đúng các dạng WADO-RS, chỉ `GET`/`HEAD`. Tìm kiếm ca, liệt kê, REST của Orthanc đều 404 |
+| Lưu bản sao | Ảnh trả về `private, no-store`; service worker của OHIF bị tắt |
+| Mã từ ngoài | CSP chặn. `index.html` gốc của OHIF nạp `polyfill.io` (tên miền đã bị chiếm để phát mã độc), cổng gỡ dòng này |
+| Tải ảnh lên | Trình duyệt chia thành nhiều đợt không quá 80 MB và 200 file, vì Cloudflare giới hạn 100 MB một request; .zip lớn được giải nén ngay trong trình duyệt |
+
+[LƯU Ý] **Đừng nới luật đường dẫn ảnh thành `(/.*)?`.** Orthanc hiểu `\` là dấu ngăn thư mục còn nginx thì không, nên `…/<ca A>/..%5C<ca B>/series` từng lấy được ảnh của ca B (phát hiện khi thử phá, trước khi đưa lên mạng). Sửa file cổng thì chạy lại `deploy/scripts/kiem-tra-cong-anh.py`.
 
 ---
 
@@ -521,7 +550,7 @@ Khác với mục 9 ở trên (vẫn [CHƯA CHỐT] chưa tải TCIA chính th�
 **Hai lỗi đã gặp và sửa khi test ca này — ghi lại để không lặp lại:**
 
 1. **URL sai định dạng** (`?StudyInstanceUIDs=` thay vì `/viewer/<uid>`) — xem mục 6.1. Đây là nguyên nhân gốc của lỗi "No URL was specified" gặp lần đầu.
-2. **CORS** — xem mục 6.1.1. Cần có `orthanc-cors-proxy` thì ảnh mới tải được (401/bị chặn CORS nếu gọi Orthanc thẳng).
+2. **CORS** — xem mục 6.1.1. Từ 2026-12-26 không còn vấn đề này vì mọi thứ cùng origin.
 
 [LƯU Ý] Đây **không phải** câu trả lời cho [CHƯA CHỐT] ở mục 9 (modality/nguồn dữ liệu demo chính thức của đồ án vẫn chưa chốt — CR+CT từ TCIA là đề xuất chưa xác nhận). Ca Linh/Khánh chỉ để tự kiểm tra kỹ thuật, dùng seed `mock` mode, **không có trong migration DB** (`database/migrations/`) — nếu cần ở chế độ `live` phải seed thêm riêng.
 
@@ -541,7 +570,7 @@ Tổng hợp mọi [CHƯA CHỐT] ở trên. Không có ô nào được nhóm x
 | P-06 | Danh sách đầy đủ tag trong `ScheduledProcedureStepSequence` | 4 | H-01 |
 | P-07 | Nhập `study_instance_uid` ở đâu trên giao diện trong 8 tuần | 2.1 | IN-03 / IN-04 (tuần 4) |
 | P-08 | [OK] **Đã kiểm chứng 2026-11-09**: Đường dẫn và tên tham số deep-link của bản OHIF thực dùng | 6.1 | IN-23 (tuần 6–7) |
-| P-09 | Cách chặn truy cập OHIF: mạng nội bộ / Ingress auth / token ngắn hạn | 6.3 | IN-19 điểm 3; điểm bảo mật trong báo cáo |
+| P-09 | [OK] **Đã cài 2026-12-26** cho Docker Compose và `mri.dtree.dev`: cổng kiểm đăng nhập theo từng ca (mục 6.5). Overlay k8s chưa có. Cách chặn truy cập OHIF | 6.3, 6.5 | IN-19 điểm 3; điểm bảo mật trong báo cáo |
 | P-10 | Nút “Xem ảnh” khi chưa có ảnh: ẩn hay disable | 6.2 | Figma (README 6E), IN-23 |
 | P-11 | Khi header DICOM lệch RIS: bên nào thắng, có sửa header không | 8.2 | Quy tắc đối chiếu (README 2.5) ở cạnh thứ ba |
 | P-12 | Thêm `DICOM` vào `identity_conflict.source` — **cần migration V8+** | 8.2 | Schema; phải xác nhận trước khi viết migration |

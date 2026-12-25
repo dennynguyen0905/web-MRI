@@ -353,6 +353,8 @@ export interface StudyImageUploadResultDto {
   instances_received: number
   /** Số chuỗi ảnh (series) phân biệt được. */
   series_received: number
+  /** Mã chuỗi của PACS, để cộng dồn khi một ca được gửi thành nhiều đợt. */
+  pacs_series_ids?: string[]
   /** File không được gắn vào ca (PACS từ chối, hoặc lệch định danh với ca), kèm lý do. */
   rejected: { filename: string; reason: string }[]
   /** Trạng thái ca sau khi nhận ảnh (backend có thể tự chuyển T2 hoặc để người dùng bấm). */

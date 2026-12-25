@@ -103,7 +103,8 @@ class ExportServiceUnitTest {
         patientController = new PatientController(proxiedPatientService,
                 mock(com.vrris.pacs.service.PatientTimelineService.class));
         studyController = new StudyController(mock(StudyService.class), mock(StudyTransitionService.class),
-                proxiedStudyExportService, mock(com.vrris.pacs.service.StudyImageService.class));
+                proxiedStudyExportService, mock(com.vrris.pacs.service.StudyImageService.class),
+                mock(com.vrris.pacs.security.ViewerAccessCookie.class));
 
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("ktv_test", null, List.of()));

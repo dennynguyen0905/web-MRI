@@ -46,7 +46,7 @@ không phải CR+CT như đề xuất ở mục 1.3 — [CHƯA CHỐT] câu hỏ
 thêm `progress`, `measurements`, `warnings` ngoài schema mục 3.2. Khi không nối được dịch vụ, panel hiện
 "Dịch vụ AI trên máy này chưa chạy" (không giả vờ là "chưa có kết quả").
 
-### Trong OHIF thật (http://localhost:8043/viewer/<StudyInstanceUID>)
+### Trong OHIF thật (bấm "Xem ảnh" trong RIS)
 
 Từ 2026-11-30 tab **AI** của extension `deploy/ohif-extensions/vr-ris-demo-panel/` dùng dịch vụ GPU thật (không còn dữ
 liệu mẫu): ca đủ 4 chuỗi hiện **"▶ Chạy phân tích AI"** → thanh tiến độ → nhãn + bảng thể tích + nháp báo cáo; bật
@@ -61,7 +61,7 @@ chưa bật hiện "Dịch vụ AI trên máy này chưa chạy".
   "không vẽ được". Tắt overlay = xóa labelmap của mình và trả lại độ trong suốt cũ (không đụng nét tô tay của bác sĩ).
 - Overlay **mặc định TẮT** (chống automation bias, doc/11 mục 7) và khối gợi ý ở trạng thái thu gọn khi mở ca.
 - Địa chỉ dịch vụ: `window.VR_RIS_CONFIG.aiApiUrl` trong `deploy/docker/ohif-app-config.js` (mặc định
-  `http://127.0.0.1:8050`; `'mock'` = 5 trạng thái mẫu). Dev: `localStorage.vrRisAiApiUrl = 'http://127.0.0.1:8051'` ghi đè.
+  `/api/xem-anh/ai`, cổng chuyển tiếp tới `127.0.0.1:8050`; `'mock'` = 5 trạng thái mẫu). Dev: `localStorage.vrRisAiApiUrl = 'http://127.0.0.1:8051'` ghi đè.
 - Sửa extension: `cd deploy/ohif-extensions/vr-ris-demo-panel && npm run build`, rồi **chép** `dist/vr-ris-demo-panel.bundle.js`
   sang `deploy/docker/ohif-extensions/` (thư mục mount vào container) và tải lại trang bằng Ctrl+F5.
   `npm test` ở đó: 50 test (render, `aiApi`, `aiOverlay` với cornerstone giả).

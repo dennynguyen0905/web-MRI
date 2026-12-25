@@ -15,7 +15,8 @@ Orthanc (PACS) ──REST: tải 4 chuỗi──▶ inference-server ──GPU�
   RIS không thấy ảnh. Bản ghi `ai_analysis` chỉ chứa `StudyInstanceUID` và số đo — **không có tên/mã bệnh nhân**.
 - Thư mục tạm chứa DICOM bệnh nhân **bị xóa sau mỗi lần chạy** (`AI_KEEP_TEMP=1` để giữ khi gỡ lỗi).
 - Chỉ lắng nghe `127.0.0.1:8050`, CORS chỉ cho origin AI Panel dev (`:5174`) và OHIF (`:8043`).
-  **Không có xác thực** — đừng mở cổng này ra mạng (AGENTS.md mục 3).
+  **Không có xác thực** — đừng mở cổng này ra mạng (AGENTS.md mục 3). Trình xem ảnh gọi qua `/api/xem-anh/ai`,
+  cổng đó đã kiểm đăng nhập và quyền xem ca (`doc/07-pacs-dicom.md` mục 6.5).
 
 ## Cài đặt (Windows, đã thử: Python 3.11, RTX 2000 Ada 16 GB)
 

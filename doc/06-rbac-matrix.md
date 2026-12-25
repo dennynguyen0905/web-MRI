@@ -41,6 +41,7 @@ Lấy từ `x-allowed-roles` trong `openapi.yaml` v0.1. Ô ghi "Có" = được 
 |---|---|---|---|---|---|
 | `POST /auth/login` | công khai | công khai | công khai | công khai | công khai |
 | `POST /auth/logout`, `GET /auth/me` | Có | Có | Có | Có | Có |
+| `GET /viewer-access` (cổng xem ảnh gọi, không phải giao diện; xác thực bằng cookie `vrris_viewer`, `07` mục 6.5) | Có | Có | Có | Có | Có |
 | `GET /patients`, `GET /patients/{id}` | Có | Có * | Có | Có | Có |
 | `GET /patients/{id}/timeline` (lịch sử khám theo bệnh nhân, IN-27, 2026-12-12) | Có | Có (D34 áp cho phần lâm sàng: chỉ định của bác sĩ khác → `clinical = null`, `clinical_restricted = true`, **không** 403) | Có | Có | Có |
 | `POST /patients` | — | Có | Có | — | — |

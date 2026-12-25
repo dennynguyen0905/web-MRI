@@ -4,6 +4,9 @@ import { deniedReason } from '@/shared/lib/auth'
 import type { AppUser, Report, RoleCode, StudyStatus, UserRef, WorklistRow } from '@/shared/lib/types'
 import { PatientPanel } from './PatientPanel'
 
+const neuroview = vi.hoisted(() => ({ blocked: false }))
+vi.mock('@/features/studies/api/neuroviewApi', () => ({ isNeuroViewBlockedByHttps: () => neuroview.blocked }))
+
 const mkUser = (id: number, role: RoleCode, fullName: string): AppUser => ({
   id, username: `u${id}`, fullName, email: '', departmentId: 1, roles: [role],
 })
@@ -172,6 +175,21 @@ describe('PatientPanel', () => {
   })
 
   describe('luồng đọc', () => {
+    it('mở RIS từ xa: ẩn nút nạp từ thư mục máy chủ, vẫn tải được ảnh từ máy người dùng', () => {
+      neuroview.blocked = true
+      try {
+        renderPanel(makeRow('SCHEDULED'), KTV)
+        expect(maybeBtn('Nạp ảnh chụp')).toBeNull()
+        expect((btn('Tải ảnh lên') as HTMLButtonElement).disabled).toBe(false)
+        cleanup()
+        renderPanel(makeRow('UNREAD'), KTV)
+        expect(maybeBtn('Nạp lại ảnh')).toBeNull()
+        expect((btn('Tải thêm ảnh') as HTMLButtonElement).disabled).toBe(false)
+      } finally {
+        neuroview.blocked = false
+      }
+    })
+
     it('UNREAD + KTV: có Nạp lại ảnh, không có Mở ca để đọc; Xem ảnh chụp mở', () => {
       const h = renderPanel(makeRow('UNREAD'), KTV)
       fireEvent.click(btn('Nạp lại ảnh'))
