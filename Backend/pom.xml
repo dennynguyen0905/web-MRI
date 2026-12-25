@@ -36,7 +36,7 @@
              Backend/) - xem plugin maven-resources-plugin o duoi va doc/14-devops-trien-khai.md muc 5. -->
         <skipMigrationCopy>false</skipMigrationCopy>
         <spotless.version>2.43.0</spotless.version>
-        <checkstyle.plugin.version>3.5.0</checkstyle.plugin.version>
+        <checkstyle.plugin.version>3.6.0</checkstyle.plugin.version>
         <checkstyle.version>10.18.1</checkstyle.version>
         <jacoco.version>0.8.12</jacoco.version>
         <sonar.plugin.version>4.0.0.4121</sonar.plugin.version>
