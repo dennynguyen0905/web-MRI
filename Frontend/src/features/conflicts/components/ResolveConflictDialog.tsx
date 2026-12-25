@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { fetchPatient } from '@/features/studies/api/studiesApi'
 import { ApiError } from '@/shared/api/http'
 import { useAsync } from '@/shared/hooks/useAsync'
@@ -14,11 +14,10 @@ import {
 
 type Choice = Exclude<ConflictResolution, 'PENDING'>
 
+/** Sửa tay giới tính: chỉ Nam / Nữ (quyết định của nhóm, 2026-12-23; backend cũng chỉ nhận M/F). */
 const GENDER_OPTIONS = [
   { value: 'M', label: 'Nam' },
   { value: 'F', label: 'Nữ' },
-  { value: 'O', label: 'Khác' },
-  { value: 'U', label: 'Không rõ' },
 ]
 
 /**
@@ -37,6 +36,7 @@ export function ResolveConflictDialog({ open, conflict, canResolve, onClose, onR
   onClose: () => void
   onResolved: (updated: IdentityConflict) => void
 }) {
+  const choiceIdPrefix = useId()
   const [choice, setChoice] = useState<Choice>('KEEP_RIS')
   const [manualValue, setManualValue] = useState('')
   const [note, setNote] = useState('')
@@ -169,8 +169,8 @@ export function ResolveConflictDialog({ open, conflict, canResolve, onClose, onR
               return (
                 <label
                   key={c}
+                  htmlFor={`${choiceIdPrefix}-${c}`}
                   title={reason ?? undefined}
-                  onClick={() => { if (!reason) setChoice(c) }}
                   className={cx(
                     'flex items-start gap-2.5 rounded-md border px-2.5 py-2 transition-colors',
                     reason ? 'cursor-not-allowed border-line bg-line-soft opacity-60'
@@ -179,7 +179,12 @@ export function ResolveConflictDialog({ open, conflict, canResolve, onClose, onR
                   )}
                 >
                   <span className="pt-0.5">
-                    <Radio checked={choice === c} onChange={() => { if (!reason) setChoice(c) }} label="" />
+                    <Radio
+                      id={`${choiceIdPrefix}-${c}`}
+                      checked={choice === c}
+                      disabled={!!reason}
+                      onChange={() => { if (!reason) setChoice(c) }}
+                    />
                   </span>
                   <span className="min-w-0 leading-snug">
                     <span className="block text-[12px] font-medium text-ink">{RESOLUTION_META[c].label}</span>

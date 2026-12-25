@@ -9,6 +9,11 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   test: {
     environment: 'jsdom',
+    setupFiles: ['./src/test/setup.ts'],
+    // Hạn mỗi test phải lớn hơn hạn chờ của waitFor/findBy (5 s, src/test/setup.ts): test giao diện có vài
+    // bước chờ nối tiếp qua mock server (trễ 120 ms mỗi lời gọi); cả bộ chạy song song trên máy tải nặng thì
+    // 5 s mặc định không đủ dù ứng dụng đúng. Test đạt vẫn xong ngay, chỉ test thật sự treo mới chờ hết hạn.
+    testTimeout: 15_000,
     /*
      * Độ phủ test của Frontend. JaCoCo là công cụ của Java nên chỉ dùng được cho `Backend/`;
      * bên này dùng provider `v8` của Vitest.
@@ -29,6 +34,8 @@ export default defineConfig({
         'src/**/*.test.{ts,tsx}',
         // Mock server chỉ phục vụ dev/test, không phải mã chạy thật khi deploy.
         'src/shared/api/mock/**',
+        // Hàm dựng giao diện dùng chung cho test, không phải mã ứng dụng.
+        'src/test/**',
       ],
     },
   },

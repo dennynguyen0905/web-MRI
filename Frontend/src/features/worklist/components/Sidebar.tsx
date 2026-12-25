@@ -236,6 +236,9 @@ function DeviceTree({ filters, onChange, departments, devices, total, visibleCou
           const groups = departments.filter(d => d.parentId === khoa.id)
           const open = !collapsedNodes.has(khoa.id)
           const direct = devices.filter(d => d.departmentId === khoa.id)
+          // Khoa không có nhóm máy và không có máy (Cấp cứu, Nội, Ngoại…) không có gì để lọc ở cây máy:
+          // không hiện, để không còn mục bấm vào mà không ra gì (quyết định của nhóm, 2026-12-23).
+          if (groups.length === 0 && direct.length === 0) return null
           return (
             <div key={khoa.id}>
               <button

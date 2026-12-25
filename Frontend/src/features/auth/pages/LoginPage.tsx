@@ -33,7 +33,7 @@ export function LoginPage() {
 
   // Đã đăng nhập mà mở lại /login thì quay về cổng làm việc đúng theo vai trò.
   useEffect(() => {
-    if (user) navigate(targetAfterLogin(user), { replace: true })
+    if (user) void navigate(targetAfterLogin(user), { replace: true })
   }, [user, requestedFrom, navigate])
 
   const submit = async (e: FormEvent) => {
@@ -42,7 +42,7 @@ export function LoginPage() {
     setError(null)
     try {
       const signedIn = await signIn(username, password)
-      navigate(targetAfterLogin(signedIn), { replace: true })
+      void navigate(targetAfterLogin(signedIn), { replace: true })
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -78,12 +78,13 @@ export function LoginPage() {
             <h1 className="mb-0.5 text-[14px] font-semibold text-ink">Đăng nhập</h1>
             <p className="mb-4 text-[11.5px] text-ink-4">Dùng tài khoản được cấp trong hệ thống.</p>
 
-            <label className="mb-2.5 block">
+            <label htmlFor="login-username" className="mb-2.5 block">
               <div className="mb-1 text-[11.5px] text-ink-3">Tên đăng nhập</div>
               <div className="relative">
                 <User size={13} className="pointer-events-none absolute left-2.5 top-1/2 z-10 -translate-y-1/2 text-ink-4" />
                 <Input
                   autoFocus
+                  id="login-username"
                   name="username"
                   autoComplete="username"
                   placeholder="Nhập tên đăng nhập"
@@ -94,12 +95,13 @@ export function LoginPage() {
               </div>
             </label>
 
-            <label className="mb-3 block">
+            <label htmlFor="login-password" className="mb-3 block">
               <div className="mb-1 text-[11.5px] text-ink-3">Mật khẩu</div>
               <div className="relative">
                 <Lock size={13} className="pointer-events-none absolute left-2.5 top-1/2 z-10 -translate-y-1/2 text-ink-4" />
                 <Input
                   type="password"
+                  id="login-password"
                   name="password"
                   autoComplete="current-password"
                   placeholder="Nhập mật khẩu"

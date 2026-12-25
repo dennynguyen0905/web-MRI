@@ -424,7 +424,7 @@ function UserEditorModal({
               <Input
                 type="password"
                 value={password}
-                placeholder="Tối thiểu 6 ký tự"
+                placeholder="Tối thiểu 8 ký tự"
                 onChange={e => setPassword(e.target.value)}
               />
             </label>
@@ -552,7 +552,7 @@ function ResetPasswordModal({
             type="password"
             autoFocus
             value={newPassword}
-            placeholder="Nhập tối thiểu 6 ký tự"
+            placeholder="Nhập tối thiểu 8 ký tự"
             onChange={e => setNewPassword(e.target.value)}
           />
         </label>

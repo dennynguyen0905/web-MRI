@@ -31,7 +31,7 @@ Thiếu dòng này thì tiếng Việt **trong thông báo lỗi** in ra thành 
 
 ### Lần chạy gần nhất
 
-2026-12-25, trên bản đã merge `main` vào `Linh`: **140/140** (Windows, mock mode); job `test-cases` trên GitHub cũng xanh.
+2026-12-25, trên bản gộp hai nhánh `Linh` (máy và GitHub): **140/140** (Windows, mock mode); job `test-cases` trên GitHub cũng xanh.
 Muốn chạy nhanh bằng cách chia nhiều phần song song thì mỗi phần cần cổng riêng (`-Dqa.port=`) và một bản sao riêng của thư mục
 này. Test đầu tiên của mỗi phần có thể hết giờ 10 giây vì Vite phải biên dịch lần đầu — chạy lại riêng test đó trước khi kết
 luận là lỗi.

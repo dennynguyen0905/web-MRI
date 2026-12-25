@@ -13,12 +13,14 @@ import com.vrris.pacs.dto.response.PatientResponse;
 import com.vrris.pacs.enums.AuditAction;
 import com.vrris.pacs.enums.AuditEntityType;
 import com.vrris.pacs.enums.DobPrecision;
+import com.vrris.pacs.enums.Gender;
 import com.vrris.pacs.enums.UserRole;
 import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.mapper.PatientMapper;
 import com.vrris.pacs.model.Patient;
 import com.vrris.pacs.rule.PatientCodeGenerator;
 import com.vrris.pacs.rule.PatientDuplicateRule;
+import com.vrris.pacs.rule.PatientIdentityRule;
 import com.vrris.pacs.rule.PatientListCsvExporter;
 import com.vrris.pacs.service.PatientService;
 import org.springframework.http.HttpStatus;
@@ -113,6 +115,7 @@ public class PatientServiceImpl implements PatientService {
     @Audited(action = AuditAction.CREATE, entityType = AuditEntityType.PATIENT)
     public PatientResponse create(PatientCreateRequest request) {
         LocalDate today = LocalDate.now(clock);
+        requireAcceptedGender(request.gender());
         String requestedCode = blankToNull(request.patientCode());
         if (requestedCode != null && patientDao.findByPatientCode(requestedCode).isPresent()) {
             throw new ApiException(HttpStatus.CONFLICT, "PATIENT_DUPLICATE_CODE",
@@ -131,6 +134,14 @@ public class PatientServiceImpl implements PatientService {
         Patient saved = patientDao.save(entity);
         AuditContext.recordPatientId(saved.getId());
         return toPatientResponseWithAge(saved, patientMapper, today);
+    }
+
+    /** Giới tính chỉ nhận Nam (M) hoặc Nữ (F) khi tạo / sửa hồ sơ ({@link PatientIdentityRule}). */
+    private static void requireAcceptedGender(Gender gender) {
+        if (!PatientIdentityRule.isAcceptedGender(gender)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR",
+                    "Gioi tinh chi nhan Nam (M) hoac Nu (F)");
+        }
     }
 
     /**
@@ -168,6 +179,13 @@ public class PatientServiceImpl implements PatientService {
                     "CLINICIAN khong duoc sua cac truong dinh danh benh nhan (D24)");
         }
 
+        if (request.gender() != null) {
+            requireAcceptedGender(request.gender());
+        }
+        if (request.socialInsuranceNo() != null && !PatientIdentityRule.hasSocialInsuranceNo(request.socialInsuranceNo())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR",
+                    "Ma BHXH la truong bat buoc, khong duoc de trong");
+        }
         rejectSuspectedDuplicateBhxh(request.socialInsuranceNo(), id);
 
         // Chỉ kiểm khi sửa đúng một trong ba trường tạo nên "nghi trùng người". Sửa địa chỉ của một hồ sơ

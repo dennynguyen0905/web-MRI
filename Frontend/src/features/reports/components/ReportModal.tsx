@@ -162,7 +162,10 @@ export function ReportModal({ open, onClose, row, user, onChanged }: {
             // Khóa mềm: cùng luật với `PatientPanel`, xem `shared/lib/transitionHolder.ts`.
             // Thiếu dòng này thì nút "Duyệt" ở đây sáng trên mọi ca đang duyệt và bấm vào chỉ
             // nhận về thông báo 403 "Chỉ người đã mở duyệt được duyệt ca chụp này."
-            const holderDenied = releasingAsAdmin
+            // Chốt đọc thẳng từ UNREAD: ca chưa có người giữ, `performTransition` chạy T3 trước
+            // nên chính người bấm sẽ thành người giữ ca — không áp khóa mềm của T5 ở đây.
+            const t5FromUnread = t.code === 'T5' && status === 'UNREAD'
+            const holderDenied = releasingAsAdmin || t5FromUnread
               ? undefined
               : holderBlockReason(t.code, { user, study: row.study, reportAuthor: report?.createdBy ?? null })
             return (

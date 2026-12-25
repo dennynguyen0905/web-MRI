@@ -34,8 +34,9 @@ import { TopBar, type TopBarState } from '../components/TopBar'
 import {
   WorklistTable, useOptionalColumns, type ColumnFilters, type ColumnKey,
 } from '../components/WorklistTable'
-import { downloadStudiesCsv, logListExportEvent } from '../api/exportApi'
-import { fetchStudy, fetchWorklist, type WorklistFilters } from '../api/worklistApi'
+import { logListExportEvent } from '../api/exportApi'
+import { DOCX_MIME, buildWorklistDocx, worklistDocxFileName } from '../lib/listDocx'
+import { fetchAllWorklistRows, fetchStudy, fetchWorklist, type WorklistFilters } from '../api/worklistApi'
 import { useReferenceData, useStatusCounts, useWorklist } from '../hooks/useWorklist'
 import { buildWorklistPrintHtml } from '../lib/listPrintSheet'
 
@@ -189,14 +190,22 @@ export function WorklistPage() {
   // vẫn tải chi tiết ca đó qua `GET /studies/{id}` để PatientPanel cập nhật ngay mà không cần ép nhảy tab hay bật filter.
   const selectedFallback = useAsync<WorklistRow>(
     signal => fetchStudy(selectedId!, signal),
-    [selectedId, refreshKey],
-    { enabled: selectedId != null && rowInCurrentPage == null },
+    [selectedId],
+    { enabled: selectedId != null && rowInCurrentPage == null, reloadKey: refreshKey },
   )
 
-  const selected = useMemo(
+  const loadedSelected = useMemo(
     () => rowInCurrentPage ?? (selectedFallback.data?.study.id === selectedId ? selectedFallback.data : null),
     [rowInCurrentPage, selectedFallback.data, selectedId],
   )
+
+  // Đổi bộ lọc thì danh sách về rỗng trong lúc tải. Giữ hàng đã tải của CHÍNH ca đang chọn tới khi có dữ
+  // liệu mới, nếu không hộp thoại đang mở (Báo cáo…) bị đóng rồi mở lại và mất phần đang nhập — kể cả khi
+  // `ensureStatusVisible` tự bật thêm trạng thái vào bộ lọc sau khi chuyển trạng thái.
+  const [lastSelected, setLastSelected] = useState<WorklistRow | null>(null)
+  if (loadedSelected && loadedSelected !== lastSelected) setLastSelected(loadedSelected)
+  const keepLast = (worklist.loading || selectedFallback.loading) && lastSelected?.study.id === selectedId
+  const selected = loadedSelected ?? (keepLast ? lastSelected : null)
 
   /* --------------------------------- Các ca khác của cùng bệnh nhân (IN-08) */
 
@@ -222,8 +231,8 @@ export function WorklistPage() {
       }, signal)
       return page.items
     },
-    [relatedCode, refreshKey],
-    { enabled: relatedCode != null },
+    [relatedCode],
+    { enabled: relatedCode != null, reloadKey: refreshKey },
   )
 
   /* ------------------------------ Báo cáo hiện hành của ca đang chọn (panel) */
@@ -231,8 +240,8 @@ export function WorklistPage() {
   const selectedStudyId = selected?.study.id ?? null
   const selectedReport = useAsync(
     signal => fetchCurrentReport(selectedStudyId!, signal),
-    [selectedStudyId, refreshKey],
-    { enabled: selectedStudyId != null },
+    [selectedStudyId],
+    { enabled: selectedStudyId != null, reloadKey: refreshKey },
   )
 
   /* ---------------------------------------------------------- Thao tác */
@@ -303,6 +312,10 @@ export function WorklistPage() {
     }
   }
 
+  /**
+   * "Tải danh sách": file Word (.docx) dựng ngay trong trình duyệt từ MỌI dòng khớp bộ lọc hiện tại (hoặc
+   * toàn bộ), cùng cột với bản in. Ghi audit_log action EXPORT qua `POST /patients/export-events`.
+   */
   const handleExportList = async (all = false) => {
     if (!can(user, 'list.print')) {
       reportForbidden(`Không đủ quyền. ${deniedReason('list.print')}.`)
@@ -312,10 +325,20 @@ export function WorklistPage() {
     setActionError(null)
     setBusyExport(true)
     try {
-      const targetFilters = all ? EXPORT_ALL_FILTERS : worklistFilters
-      const { blob, filename } = await downloadStudiesCsv(targetFilters)
-      saveBlob(blob, filename)
-      toast.success('Đã tải danh sách ca chụp', [filename])
+      const targetRows = await fetchAllWorklistRows(all ? EXPORT_ALL_FILTERS : worklistFilters)
+      const uniquePatientIds = Array.from(new Set(targetRows.map(r => r.patient.id)))
+      await logListExportEvent({
+        target: 'STUDIES',
+        mode: 'EXPORT',
+        rowCount: targetRows.length,
+        patientId: uniquePatientIds.length === 1 ? uniquePatientIds[0] : null,
+      })
+      const scope = all ? 'ALL' : tab
+      const now = new Date()
+      const filename = worklistDocxFileName(scope, now)
+      const bytes = buildWorklistDocx({ rows: targetRows, tab: scope, exportedBy: user.fullName, now })
+      saveBlob(new Blob([bytes], { type: DOCX_MIME }), filename)
+      toast.success('Đã tải danh sách ca chụp', [filename, `${targetRows.length} ca chụp`])
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Không tải được danh sách.'
       setActionError(msg)
@@ -334,11 +357,8 @@ export function WorklistPage() {
     setActionError(null)
     setBusyExport(true)
     try {
-      let targetRows = visibleRows
-      if (all) {
-        const fullPage = await fetchWorklist(EXPORT_ALL_FILTERS)
-        targetRows = fullPage.items
-      }
+      // "In toàn bộ" gom đủ mọi trang (backend cắt mỗi trang 200 dòng).
+      const targetRows = all ? await fetchAllWorklistRows(EXPORT_ALL_FILTERS) : visibleRows
       const uniquePatientIds = Array.from(new Set(targetRows.map(r => r.patient.id)))
       const singlePatientId = uniquePatientIds.length === 1 ? uniquePatientIds[0] : null
       await logListExportEvent({
@@ -496,7 +516,7 @@ export function WorklistPage() {
                 <Button
                   variant="ghost" icon={<Download size={12} />}
                   disabled={!can(user, 'list.print') || busyExport}
-                  title={can(user, 'list.print') ? undefined : deniedReason('list.print')}
+                  title={can(user, 'list.print') ? 'Tải file Word (.docx) gồm mọi ca khớp bộ lọc hiện tại' : deniedReason('list.print')}
                   onClick={() => void handleExportList(false)}
                 >
                   Tải danh sách

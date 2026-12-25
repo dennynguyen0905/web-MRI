@@ -284,7 +284,7 @@ kubectl -n vr-ris port-forward svc/orthanc 8042:8042   # trình duyệt sẽ h�
 
 | Việc | Trạng thái |
 |---|---|
-| `mvn verify` sau mọi thay đổi backend (kể cả Spring Boot 3.5.16) | [OK] 639/639, BUILD SUCCESS (2026-12-25) |
+| `mvn verify` sau mọi thay đổi backend (kể cả Spring Boot 3.5.16) | [OK] 885/885, BUILD SUCCESS (2026-12-25) |
 | `kubectl kustomize` base + staging + prod; kubeconform `-strict` (k8s 1.30) | [OK] 86/86 resource hợp lệ |
 | Không còn secret dev trong manifest staging/prod | [OK] |
 | nginx: header, CSP, cache, gzip, `/healthz`, chặn actuator, HSTS theo `X-Forwarded-Proto`; `nginx -t` trên 1.30 | [OK] chạy container thật |

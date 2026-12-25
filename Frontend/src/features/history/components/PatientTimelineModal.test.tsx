@@ -97,7 +97,7 @@ describe('PatientTimelineModal', () => {
     // Sau V17 mọi bệnh nhân seed đều có chỉ định, nên tạo bệnh nhân mới (chưa có chỉ định nào).
     const created = await api.request<{ id: number }>({
       method: 'POST', path: '/patients',
-      body: { full_name: 'Bệnh Nhân Mới Tạo', dob_precision: 'DAY', date_of_birth: '1990-01-01', gender: 'M' },
+      body: { full_name: 'Bệnh Nhân Mới Tạo', dob_precision: 'DAY', date_of_birth: '1990-01-01', gender: 'M', social_insurance_no: 'GD4010199009999' },
     })
     await render({ patientId: created.id })
     await settle()

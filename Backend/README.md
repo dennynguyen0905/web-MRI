@@ -1,6 +1,6 @@
 # Backend VR-RIS PACS
 
-Spring Boot 3.5 (Java 21, Maven). **63 endpoint trên 16 controller** (đếm ngày 2026-12-25, khớp
+Spring Boot 3.5 (Java 21, Maven). **64 endpoint trên 17 controller** (đếm ngày 2026-12-25, khớp
 `doc/api/openapi.yaml` v0.3), có JWT + phân quyền bằng `@PreAuthorize`, audit log ghi bằng AOP, DAO
 Hibernate tự viết (không dùng Spring Data JPA).
 
@@ -35,7 +35,7 @@ Swagger UI: `http://localhost:8081/api/v1/swagger-ui.html`.
 mvn verify      # cần bật Docker Desktop: test tầng DAO dùng Testcontainers (MySQL 8)
 ```
 
-Lần chạy đầy đủ gần nhất: **639/639 test xanh** (2026-12-25). Trong đó có 12 `@ArchTest`
+Lần chạy đầy đủ gần nhất: **885/885 test xanh** (2026-12-25). Trong đó có 13 test ArchUnit
 (`LayeredArchitectureTest`) kiểm hướng phụ thuộc giữa các tầng — **ArchUnit đỏ là build đỏ**.
 `mvn verify` còn chạy Spotless, Checkstyle và JaCoCo (`doc/18`).
 

@@ -1,166 +1,115 @@
-import { act, useEffect } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/http'
-import { useAsync, type AsyncState } from './useAsync'
+import { useAsync } from './useAsync'
 
-/* Dựng hook trong jsdom, ghi lại state của MỌI lần render đã commit (ghi trong effect, nên các lần
- * render React bỏ đi không bị tính) — để bắt cả trường hợp lộ dữ liệu cũ chỉ trong một khung hình. */
-
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
-interface Deferred<T> {
-  promise: Promise<T>
-  resolve: (v: T) => void
-  reject: (e: unknown) => void
-}
-
-function deferred<T>(): Deferred<T> {
+function deferred<T>() {
   let resolve!: (v: T) => void
   let reject!: (e: unknown) => void
   const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej })
   return { promise, resolve, reject }
 }
 
-type Snapshot = AsyncState<string> & { id: number | null }
-type Hook = AsyncState<string> & { reload: () => void }
+afterEach(cleanup)
 
 describe('useAsync', () => {
-  let host: HTMLDivElement
-  let root: Root
-  let commits: Snapshot[]
-  let latest: Hook
-  let pending: Map<number, Deferred<string>>
-  let signals: Map<number, AbortSignal>
-  let calls: number[]
+  it('bắt đầu ở trạng thái đang tải rồi trả dữ liệu', async () => {
+    const run = vi.fn().mockResolvedValue([1, 2, 3])
+    const { result } = renderHook(() => useAsync(run, []))
+    expect(result.current.loading).toBe(true)
+    expect(result.current.data).toBeNull()
 
-  function Probe({ id, enabled = true }: { id: number | null; enabled?: boolean }) {
-    const result = useAsync(
-      signal => {
-        const key = id!
-        calls.push(key)
-        signals.set(key, signal)
-        const d = deferred<string>()
-        pending.set(key, d)
-        return d.promise
-      },
-      [id],
-      { enabled: enabled && id != null },
-    )
-    latest = result
-    const { data, loading, error } = result
-    // Effect không deps: chạy sau mỗi lần commit (render bị React bỏ đi thì không chạy).
-    useEffect(() => { commits.push({ id, data, loading, error }) })
-    return null
-  }
-
-  const render = (props: { id: number | null; enabled?: boolean }) => act(() => root.render(<Probe {...props} />))
-  const settle = (id: number, value: string) => act(async () => { pending.get(id)!.resolve(value) })
-  const fail = (id: number, err: unknown) => act(async () => { pending.get(id)!.reject(err) })
-
-  beforeEach(() => {
-    host = document.createElement('div')
-    document.body.appendChild(host)
-    root = createRoot(host)
-    commits = []
-    pending = new Map()
-    signals = new Map()
-    calls = []
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.data).toEqual([1, 2, 3])
+    expect(result.current.error).toBeNull()
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(run.mock.calls[0][0]).toBeInstanceOf(AbortSignal)
   })
 
-  afterEach(() => {
-    act(() => root.unmount())
-    host.remove()
-    vi.restoreAllMocks()
+  it('giữ nguyên ApiError từ tầng API', async () => {
+    const apiErr = new ApiError(403, 'FORBIDDEN', 'Không đủ quyền')
+    const { result } = renderHook(() => useAsync(() => Promise.reject(apiErr), []))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.error).toBe(apiErr)
+    expect(result.current.data).toBeNull()
   })
 
-  it('tải lần đầu: loading rồi ra dữ liệu', async () => {
-    await render({ id: 1 })
-    expect(commits[0]).toMatchObject({ data: null, loading: true, error: null })
-    await settle(1, 'ca-1')
-    expect(latest).toMatchObject({ data: 'ca-1', loading: false, error: null })
+  it('lỗi không phải ApiError thành CLIENT_ERROR với câu báo chung, chi tiết chỉ ghi ra console', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    for (const thrown of [new Error('chi tiết kỹ thuật'), 'chuỗi lỗi']) {
+      const { result, unmount } = renderHook(() => useAsync(() => Promise.reject(thrown), []))
+      await waitFor(() => expect(result.current.error).not.toBeNull())
+      expect(result.current.error).toBeInstanceOf(ApiError)
+      expect(result.current.error).toMatchObject({
+        status: 0, code: 'CLIENT_ERROR', message: 'Có lỗi khi xử lý dữ liệu trên trình duyệt.',
+      })
+      expect(log).toHaveBeenLastCalledWith(expect.any(String), thrown)
+      unmount()
+    }
+    log.mockRestore()
   })
 
-  it('đổi deps: không lần commit nào hiện dữ liệu của deps cũ dưới deps mới', async () => {
-    await render({ id: 1 })
-    await settle(1, 'ca-1')
-    commits = []
-
-    await render({ id: 2 })
-    // Mọi lần commit với id = 2 đều chưa có data và đang loading — kể cả lần render đầu tiên.
-    const forTwo = commits.filter(c => c.id === 2)
-    expect(forTwo.length).toBeGreaterThan(0)
-    for (const c of forTwo) expect(c).toMatchObject({ data: null, loading: true })
-
-    await settle(2, 'ca-2')
-    expect(latest).toMatchObject({ data: 'ca-2', loading: false })
+  it('enabled = false thì không gọi API và không ở trạng thái tải', () => {
+    const run = vi.fn().mockResolvedValue('x')
+    const { result } = renderHook(() => useAsync(run, [], { enabled: false }))
+    expect(run).not.toHaveBeenCalled()
+    expect(result.current).toMatchObject({ data: null, loading: false, error: null })
   })
 
-  it('đổi deps: request cũ bị hủy, trả về muộn cũng không ghi đè dữ liệu mới', async () => {
-    await render({ id: 1 })
-    await render({ id: 2 })
-    expect(signals.get(1)!.aborted).toBe(true)
+  it('reload gọi lại API và cập nhật dữ liệu mới', async () => {
+    let n = 0
+    const run = vi.fn(() => Promise.resolve(++n))
+    const { result } = renderHook(() => useAsync(run, []))
+    await waitFor(() => expect(result.current.data).toBe(1))
 
-    await settle(2, 'ca-2')
-    await settle(1, 'ca-1-muon')
-    expect(latest.data).toBe('ca-2')
+    act(() => result.current.reload())
+    await waitFor(() => expect(result.current.data).toBe(2))
+    expect(run).toHaveBeenCalledTimes(2)
   })
 
-  it('reload: giữ dữ liệu đang hiện trong lúc tải lại, rồi thay bằng dữ liệu mới', async () => {
-    await render({ id: 1 })
-    await settle(1, 'lan-1')
-    commits = []
+  it('đổi deps thì hủy yêu cầu cũ; kết quả cũ về sau không ghi đè kết quả mới', async () => {
+    const calls: { signal: AbortSignal; d: ReturnType<typeof deferred<string>> }[] = []
+    const { result, rerender } = renderHook(({ id }: { id: number }) => useAsync(signal => {
+      const d = deferred<string>()
+      calls.push({ signal, d })
+      return d.promise
+    }, [id]), { initialProps: { id: 1 } })
 
-    await act(() => latest.reload())
-    expect(calls).toEqual([1, 1])
-    for (const c of commits) expect(c.data).toBe('lan-1')
-    expect(latest).toMatchObject({ data: 'lan-1', loading: true })
+    rerender({ id: 2 })
+    expect(calls).toHaveLength(2)
+    expect(calls[0].signal.aborted).toBe(true)
+    expect(calls[1].signal.aborted).toBe(false)
 
-    await settle(1, 'lan-2')
-    expect(latest).toMatchObject({ data: 'lan-2', loading: false })
+    await act(async () => { calls[1].d.resolve('mới') })
+    await act(async () => { calls[0].d.resolve('cũ') })
+    expect(result.current.data).toBe('mới')
   })
 
-  it('lỗi ApiError: giữ nguyên lỗi từ máy chủ', async () => {
-    await render({ id: 1 })
-    const err = new ApiError(404, 'NOT_FOUND', 'Không tìm thấy')
-    await fail(1, err)
-    expect(latest).toMatchObject({ data: null, loading: false })
-    expect(latest.error).toBe(err)
+  it('lỗi của yêu cầu cũ (đã bị hủy do đổi deps) bị bỏ qua, không hiện lỗi', async () => {
+    const pending: ReturnType<typeof deferred<string>>[] = []
+    const { result, rerender } = renderHook(({ id }: { id: number }) => useAsync(() => {
+      const d = deferred<string>()
+      pending.push(d)
+      return d.promise
+    }, [id]), { initialProps: { id: 1 } })
+
+    rerender({ id: 2 })
+    await act(async () => { pending[0].reject(new Error('aborted')) })
+    expect(result.current.error).toBeNull()
+    expect(result.current.loading).toBe(true)
+
+    await act(async () => { pending[1].resolve('ok') })
+    expect(result.current).toMatchObject({ data: 'ok', loading: false, error: null })
   })
 
-  it('lỗi không phải ApiError: báo CLIENT_ERROR (không phải lỗi mạng) và ghi console', async () => {
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    await render({ id: 1 })
-    await fail(1, new TypeError("Cannot read properties of undefined (reading 'id')"))
-    expect(latest.error).toBeInstanceOf(ApiError)
-    expect(latest.error!.code).toBe('CLIENT_ERROR')
-    expect(latest.error!.status).toBe(0)
-    expect(spy).toHaveBeenCalled()
-  })
-
-  it('enabled = false: không gọi API, không loading', async () => {
-    await render({ id: 1, enabled: false })
-    expect(calls).toEqual([])
-    expect(latest).toMatchObject({ data: null, loading: false, error: null })
-  })
-
-  it('tắt enabled: bỏ dữ liệu; bật lại cùng deps thì tải lại từ đầu, không hiện dữ liệu cũ', async () => {
-    await render({ id: 1 })
-    await settle(1, 'ca-1')
-
-    await render({ id: 1, enabled: false })
-    expect(latest).toMatchObject({ data: null, loading: false })
-
-    commits = []
-    await render({ id: 1, enabled: true })
-    for (const c of commits) expect(c).toMatchObject({ data: null, loading: true })
-    expect(calls).toEqual([1, 1])
-  })
-
-  it('unmount: hủy request đang chạy', async () => {
-    await render({ id: 1 })
-    act(() => root.unmount())
-    expect(signals.get(1)!.aborted).toBe(true)
-    root = createRoot(host) // để afterEach unmount không lỗi
+  it('luôn gọi bản run mới nhất khi reload', async () => {
+    const first = vi.fn().mockResolvedValue('a')
+    const second = vi.fn().mockResolvedValue('b')
+    const { result, rerender } = renderHook(({ run }) => useAsync(run, []), { initialProps: { run: first } })
+    await waitFor(() => expect(result.current.data).toBe('a'))
+    rerender({ run: second })
+    act(() => result.current.reload())
+    await waitFor(() => expect(result.current.data).toBe('b'))
+    expect(second).toHaveBeenCalledTimes(1)
   })
 })

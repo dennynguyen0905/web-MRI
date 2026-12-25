@@ -7,11 +7,12 @@ export interface AsyncState<T> {
   error: ApiError | null
 }
 
-/** Mốc của lần tải đang hiển thị: `deps` + `enabled` + số lần `reload`. */
+/** Mốc của lần tải đang hiển thị: `deps` + `enabled` + số lần `reload` + `reloadKey` của nơi gọi. */
 interface Seen {
   deps: unknown[]
   enabled: boolean
   nonce: number
+  reloadKey: number
 }
 
 function sameDeps(a: unknown[], b: unknown[]): boolean {
@@ -42,26 +43,31 @@ function toApiError(err: unknown): ApiError {
  *
  * **Không trả dữ liệu cũ khi `deps` đổi:** ngay trong lần render `deps` (hoặc `enabled`) đổi, `data`
  * về `null` và `loading = true` — không bao giờ hiện kết quả của ca/bệnh nhân trước dưới ca mới.
- * Riêng `reload()` (cùng `deps`) giữ nguyên `data` đang hiện trong lúc tải lại để khỏi nháy.
+ * Riêng `reload()` và `reloadKey` (cùng `deps`) giữ nguyên `data` đang hiện trong lúc tải lại.
+ *
+ * **Số đếm "làm mới" thì truyền qua `reloadKey`, đừng nhét vào `deps`:** nằm trong `deps` thì mỗi lần
+ * làm mới danh sách `data` về `null`, ca đang chọn mất theo, hộp thoại Báo cáo bị dựng lại và chữ bác sĩ
+ * đang gõ mà chưa lưu bị xóa.
  *
  * `run` không cần nằm trong `deps`: hook luôn gọi bản `run` mới nhất.
  */
 export function useAsync<T>(
   run: (signal: AbortSignal) => Promise<T>,
   deps: unknown[],
-  options: { enabled?: boolean } = {},
+  options: { enabled?: boolean; reloadKey?: number } = {},
 ): AsyncState<T> & { reload: () => void } {
   const enabled = options.enabled ?? true
+  const reloadKey = options.reloadKey ?? 0
   const [state, setState] = useState<AsyncState<T>>({ data: null, loading: enabled, error: null })
   const [nonce, setNonce] = useState(0)
 
-  // Phát hiện `deps`/`enabled`/`reload` đổi **ngay lúc render** (mẫu "điều chỉnh state khi prop đổi"
+  // Phát hiện `deps`/`enabled`/lần tải lại đổi **ngay lúc render** (mẫu "điều chỉnh state khi prop đổi"
   // của React), không đợi tới effect: nếu đợi effect thì có một lần render hiện `data` của `deps`
   // cũ với `loading = false`. React bỏ kết quả render này và render lại ngay với state mới.
-  const [seen, setSeen] = useState<Seen>({ deps, enabled, nonce })
-  if (seen.enabled !== enabled || seen.nonce !== nonce || !sameDeps(seen.deps, deps)) {
+  const [seen, setSeen] = useState<Seen>({ deps, enabled, nonce, reloadKey })
+  if (seen.enabled !== enabled || seen.nonce !== nonce || seen.reloadKey !== reloadKey || !sameDeps(seen.deps, deps)) {
     const reloadOnly = enabled && seen.enabled && sameDeps(seen.deps, deps)
-    setSeen({ deps, enabled, nonce })
+    setSeen({ deps, enabled, nonce, reloadKey })
     setState(s => ({ data: reloadOnly ? s.data : null, loading: enabled, error: null }))
   }
 
@@ -92,7 +98,7 @@ export function useAsync<T>(
       controller.abort()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, enabled, nonce])
+  }, [...deps, enabled, nonce, reloadKey])
 
   const reload = useCallback(() => setNonce(n => n + 1), [])
   return { ...state, reload }

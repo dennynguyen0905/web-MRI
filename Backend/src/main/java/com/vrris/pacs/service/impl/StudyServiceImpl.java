@@ -29,12 +29,8 @@ import com.vrris.pacs.dto.response.UserRef;
 import com.vrris.pacs.dto.response.ViewerLinkResponse;
 import com.vrris.pacs.enums.AuditAction;
 import com.vrris.pacs.enums.AuditEntityType;
-import com.vrris.pacs.enums.Modality;
-import com.vrris.pacs.enums.PatientClass;
 import com.vrris.pacs.enums.StudyStatus;
 import com.vrris.pacs.enums.UserRole;
-import com.vrris.pacs.enums.WorklistTab;
-import com.vrris.pacs.enums.WorklistTimeField;
 import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.mapper.DepartmentMapper;
 import com.vrris.pacs.mapper.DeviceMapper;
@@ -52,7 +48,6 @@ import com.vrris.pacs.model.Report;
 import com.vrris.pacs.model.ServiceItem;
 import com.vrris.pacs.model.Study;
 import com.vrris.pacs.rule.AccessionNumberGenerator;
-import com.vrris.pacs.rule.DepartmentTreeExpander;
 import com.vrris.pacs.service.StudyService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -64,7 +59,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -73,9 +67,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static com.vrris.pacs.service.impl.ServiceSupport.SortSpec;
-import static com.vrris.pacs.service.impl.ServiceSupport.blankToNull;
 import static com.vrris.pacs.service.impl.ServiceSupport.currentAuth;
-import static com.vrris.pacs.service.impl.ServiceSupport.parseEnumOrNull;
 import static com.vrris.pacs.service.impl.ServiceSupport.parseSort;
 import static com.vrris.pacs.service.impl.ServiceSupport.safePage;
 import static com.vrris.pacs.service.impl.ServiceSupport.safePageSize;
@@ -104,7 +96,6 @@ public class StudyServiceImpl implements StudyService {
             Map.entry("order_code", "orderCode"),
             Map.entry("ordered_at", "orderedAt")
     );
-    private static final WorklistTimeField DEFAULT_TIME_FIELD = WorklistTimeField.SCHEDULED;
     /** Trạng thái không cho sửa. Danh sách này CHƯA được nhóm chốt; tạm chặn hai trạng thái cuối. */
     private static final Set<StudyStatus> NON_EDITABLE_STATUSES = Set.of(StudyStatus.APPROVED, StudyStatus.CANCELLED);
     private static final String DEFAULT_OHIF_BASE_URL = "http://127.0.0.1:8899";
@@ -172,8 +163,7 @@ public class StudyServiceImpl implements StudyService {
         int resolvedPageSize = safePageSize(pageSize);
         SortSpec sortSpec = parseSort(sort, SORTABLE_FIELDS, "scheduledAt", true);
 
-        List<StudyStatus> statuses = resolveStatuses(
-                parseEnumOrNull(filter.tab(), WorklistTab.class, "tab"), parseStatuses(filter.status()));
+        List<StudyStatus> statuses = WorklistFilterSupport.resolveStatuses(filter);
         if (statuses != null && statuses.isEmpty()) {
             // Tab và status giao nhau rỗng (ví dụ tab=PENDING với status=READ): không ca nào khớp.
             return new StudyPageResponse(resolvedPage, resolvedPageSize, 0, List.of());
@@ -411,27 +401,9 @@ public class StudyServiceImpl implements StudyService {
         }
     }
 
-    /**
-     * Chuẩn hóa bộ lọc từ tầng REST sang điều kiện của DAO: mở rộng cây khoa, parse enum (sai thì 400),
-     * đổi ngày thành khoảng thời gian, bỏ chuỗi rỗng.
-     *
-     * Dùng chung cho worklist và đếm theo trạng thái, nên hai endpoint không thể chuẩn hóa lệch nhau.
-     */
+    /** Chuẩn hóa bộ lọc — một nhánh code với status-counts và cây khoa, xem {@link WorklistFilterSupport}. */
     private StudyDao.FilterCriteria toFilterCriteria(WorklistFilterRequest filter) {
-        return new StudyDao.FilterCriteria(
-                expandDepartmentIds(filter.departmentId()),
-                filter.deviceId(),
-                parseEnumOrNull(filter.modality(), Modality.class, "modality"),
-                parseEnumOrNull(filter.patientClass(), PatientClass.class, "patient_class"),
-                blankToNull(filter.patientCode()),
-                blankToNull(filter.fullName()),
-                blankToNull(filter.visitCode()),
-                blankToNull(filter.orderCode()),
-                filter.timeField() == null || filter.timeField().isBlank()
-                        ? DEFAULT_TIME_FIELD
-                        : parseEnumOrNull(filter.timeField(), WorklistTimeField.class, "time_field"),
-                filter.dateFrom() == null ? null : filter.dateFrom().atStartOfDay(),
-                filter.dateTo() == null ? null : filter.dateTo().atTime(23, 59, 59));
+        return WorklistFilterSupport.toFilterCriteria(filter, departmentDao, true);
     }
 
     /** Kiểm dịch vụ và máy chụp có tồn tại; không có thì trả 422. */
@@ -445,51 +417,4 @@ public class StudyServiceImpl implements StudyService {
                     "Khong tim thay may id=" + deviceId);
         }
     }
-
-
-    /** Parse danh sách trạng thái dạng chuỗi thành enum; giá trị sai thì trả 400. */
-    private List<StudyStatus> parseStatuses(List<String> rawStatuses) {
-        if (rawStatuses == null || rawStatuses.isEmpty()) return List.of();
-        List<StudyStatus> parsed = new ArrayList<>();
-        for (String raw : rawStatuses) {
-            if (raw != null && !raw.isBlank()) {
-                parsed.add(parseEnumOrNull(raw, StudyStatus.class, "status"));
-            }
-        }
-        return parsed;
-    }
-
-    /**
-     * Giao bộ trạng thái của tab với danh sách trạng thái người dùng chọn.
-     *
-     * Trả null nghĩa là không lọc theo trạng thái; trả danh sách rỗng nghĩa là không trạng thái nào khớp.
-     */
-    private List<StudyStatus> resolveStatuses(WorklistTab tab, List<StudyStatus> requestedStatuses) {
-        Set<StudyStatus> tabStatuses = null;
-        if (tab == WorklistTab.PENDING) {
-            tabStatuses = EnumSet.of(StudyStatus.SCHEDULED);
-        } else if (tab == WorklistTab.DONE) {
-            tabStatuses = EnumSet.complementOf(EnumSet.of(StudyStatus.SCHEDULED));
-        }
-
-        if (requestedStatuses.isEmpty()) {
-            return tabStatuses == null ? null : List.copyOf(tabStatuses);
-        }
-        if (tabStatuses == null) {
-            return requestedStatuses;
-        }
-        List<StudyStatus> intersection = new ArrayList<>(requestedStatuses);
-        intersection.retainAll(tabStatuses);
-        return intersection;
-    }
-
-    /** Mở rộng danh sách khoa được chọn thành toàn bộ nhánh con, để lọc gồm cả khoa cha và khoa con. */
-    private Set<Long> expandDepartmentIds(List<Long> departmentId) {
-        if (departmentId == null || departmentId.isEmpty()) return Set.of();
-        List<DepartmentTreeExpander.Node> nodes = departmentDao.findAll().stream()
-                .map((Department d) -> new DepartmentTreeExpander.Node(d.getId(), d.getParentId()))
-                .toList();
-        return DepartmentTreeExpander.expand(nodes, departmentId);
-    }
-
 }

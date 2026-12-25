@@ -1,6 +1,5 @@
-import { formatAge, formatDateTime, formatDob, genderLabel } from '@/shared/lib/format'
-import { STATUS_META } from '@/shared/lib/status'
 import type { WorklistRow, WorklistTab } from '@/shared/lib/types'
+import { LIST_COLUMNS, listScopeLabel } from './listColumns'
 
 function esc(value: string | number | null | undefined): string {
   const s = value == null || value === '' ? '—' : String(value)
@@ -22,30 +21,16 @@ export function buildWorklistPrintHtml(opts: {
 }): string {
   const { rows, tab, printedBy } = opts
   const stamp = new Date().toLocaleString('vi-VN')
-  const tabLabel =
-    tab === 'PENDING' ? 'Tab Chờ thực hiện'
-      : tab === 'DONE' ? 'Tab Đã thực hiện'
-        : 'Toàn bộ danh sách'
+  const tabLabel = listScopeLabel(tab)
 
   const bodyRows = rows.length
     ? rows.map((r, i) => `
-      <tr>
-        <td style="text-align:center">${i + 1}</td>
-        <td>${esc(r.patient.patientCode)}</td>
-        <td><strong>${esc(r.patient.fullName)}</strong></td>
-        <td>${esc(formatDob(r.patient.dateOfBirth, r.patient.dobPrecision))}</td>
-        <td style="text-align:center">${esc(formatAge(r.patient))}</td>
-        <td style="text-align:center">${esc(genderLabel(r.patient.gender))}</td>
-        <td>${esc(r.order.orderCode)}</td>
-        <td>${esc(r.service.name)}</td>
-        <td>${esc(r.service.bodyPart)}</td>
-        <td>${esc(r.order.orderingDoctorName)}</td>
-        <td>${esc(r.reportSummary?.conclusion ?? r.order.clinicalDiagnosis)}</td>
-        <td>${esc(STATUS_META[r.study.status]?.label ?? r.study.status)}</td>
-        <td>${esc(formatDateTime(r.study.scheduledAt))}</td>
-      </tr>
+      <tr>${LIST_COLUMNS.map(c => {
+        const v = esc(c.value(r, i))
+        return `<td${c.center ? ' style="text-align:center"' : ''}>${c.bold ? `<strong>${v}</strong>` : v}</td>`
+      }).join('')}</tr>
     `).join('')
-    : `<tr><td colspan="13" style="text-align:center;color:#64748b;padding:14px">Không có ca chụp nào khớp bộ lọc hiện tại.</td></tr>`
+    : `<tr><td colspan="${LIST_COLUMNS.length}" style="text-align:center;color:#64748b;padding:14px">Không có ca chụp nào khớp bộ lọc hiện tại.</td></tr>`
 
   return `<!doctype html>
 <html lang="vi">
@@ -80,21 +65,7 @@ export function buildWorklistPrintHtml(opts: {
   <h1>Danh sách bệnh nhân / ca chụp</h1>
   <table>
     <thead>
-      <tr>
-        <th style="width:32px;text-align:center">STT</th>
-        <th>Mã BN</th>
-        <th>Họ tên</th>
-        <th>Ngày sinh</th>
-        <th style="text-align:center">Tuổi</th>
-        <th style="text-align:center">Giới</th>
-        <th>Mã phiếu</th>
-        <th>Chỉ định</th>
-        <th>Bộ phận chụp</th>
-        <th>Bác sĩ chỉ định</th>
-        <th>Chẩn đoán / Kết luận</th>
-        <th>Trạng thái</th>
-        <th>TG lên lịch</th>
-      </tr>
+      <tr>${LIST_COLUMNS.map(c => `<th${c.center ? ' style="text-align:center"' : ''}>${esc(c.header)}</th>`).join('')}</tr>
     </thead>
     <tbody>${bodyRows}</tbody>
   </table>

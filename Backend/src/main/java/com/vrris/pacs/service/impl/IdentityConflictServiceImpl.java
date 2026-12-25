@@ -20,6 +20,7 @@ import com.vrris.pacs.mapper.IdentityConflictMapper;
 import com.vrris.pacs.model.AppUser;
 import com.vrris.pacs.model.IdentityConflict;
 import com.vrris.pacs.model.Patient;
+import com.vrris.pacs.rule.PatientIdentityRule;
 import com.vrris.pacs.service.IdentityConflictService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -236,12 +237,18 @@ public class IdentityConflictServiceImpl implements IdentityConflictService {
 
     // Parse chuỗi giới tính thành giá trị enum Gender hợp lệ, báo lỗi 422 nếu không parse được.
     private Gender parseGender(String rawValue) {
+        Gender gender;
         try {
-            return Gender.valueOf(rawValue.toUpperCase(Locale.ROOT));
+            gender = Gender.valueOf(rawValue.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
-            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "IDENTITY_CONFLICT_VALUE_INVALID",
-                    "Gia tri gioi tinh '" + rawValue + "' khong hop le (M/F/O/U)");
+            gender = null;
         }
+        // Chỉ ghi Nam / Nữ vào hồ sơ (PatientIdentityRule), kể cả khi giá trị lấy từ HIS.
+        if (!PatientIdentityRule.isAcceptedGender(gender)) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "IDENTITY_CONFLICT_VALUE_INVALID",
+                    "Gia tri gioi tinh '" + rawValue + "' khong hop le (chi nhan M hoac F)");
+        }
+        return gender;
     }
 
     // Parse chuỗi ngày sinh (hỗ trợ YYYY, YYYY-MM, YYYY-MM-DD) và gán vào bệnh nhân kèm độ chính xác tương ứng.

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { ApiError } from '@/shared/api/http'
 import { can, deniedReason } from '@/shared/lib/auth'
 import { formatDateTime, formatDob } from '@/shared/lib/format'
@@ -174,16 +174,17 @@ function ResultRow({ picked, onPick, title, subtitle }: {
   title: string
   subtitle: string
 }) {
+  const radioId = useId()
   return (
     <label
-      onClick={onPick}
+      htmlFor={radioId}
       className={cx(
         'flex cursor-pointer items-start gap-2.5 rounded-md border px-2.5 py-2 transition-colors',
         picked ? 'border-brand-200 bg-brand-50' : 'border-line bg-white hover:bg-line-soft',
       )}
     >
       <span className="pt-0.5">
-        <Radio checked={picked} onChange={onPick} label="" />
+        <Radio id={radioId} checked={picked} onChange={onPick} />
       </span>
       <span className="min-w-0 leading-snug">
         <span className="block truncate text-[12px] font-medium text-brand-700">{title}</span>

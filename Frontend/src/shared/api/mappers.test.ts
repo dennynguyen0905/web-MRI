@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   toAppUser, toBed, toDepartment, toDevice, toIdentityConflict, toImagingOrder, toPage, toPatient, toReport,
-  toReportSummary, toRoom, toServiceItem, toStatusCounts, toStatusHistoryEntry, toStudy, toUserRef, toWorklistRow,
+  toPatientTimeline, toReportSummary, toRoom, toServiceItem, toStatusCounts, toStatusHistoryEntry, toStudy, toUserRef, toWorklistRow,
 } from '@/shared/api/mappers'
 import type {
-  ImagingOrderDto, PatientDto, ServiceItemDto, StudyDto, UserRefDto, WorklistRowDto,
+  ImagingOrderDto, PatientDto, PatientTimelineDto, ServiceItemDto, StudyDto, UserRefDto, WorklistRowDto,
 } from '@/shared/api/dto'
 import { STATUS_ORDER } from '@/shared/lib/status'
 
@@ -425,5 +425,123 @@ describe('lệch dữ liệu HIS ↔ RIS', () => {
     expect(theoId.risValue).toBeNull()
     expect(theoId.hisValue).toBeNull()
     expect(theoId.resolvedAt).toBeNull()
+  })
+})
+
+describe('toPatientTimeline', () => {
+  const timelineDto: PatientTimelineDto = {
+    patient: patientDto,
+    encounters: [
+      {
+        order_id: 31,
+        order_code: 'CD-TEST-31',
+        visit_code: 'LK-TEST-31',
+        ordered_at: '2026-12-01T08:00:00Z',
+        patient_class: 'INPATIENT',
+        ordering_department_name: 'Khoa Thần kinh (demo)',
+        ordering_doctor_name: 'BS. Lâm sàng (demo)',
+        clinical_diagnosis: 'Đau đầu',
+        room: '103',
+        bed: '103.2',
+        studies: [
+          {
+            study_id: 77,
+            accession_number: 'ACC-TEST-77',
+            modality: 'MR',
+            service_name: 'MRI sọ não',
+            status: 'APPROVED',
+            scheduled_at: '2026-12-01T09:00:00Z',
+            completed_at: '2026-12-01T10:00:00Z',
+            report: {
+              version: 2,
+              status: 'APPROVED',
+              technique: 'T1, T2',
+              findings: 'Không thấy bất thường',
+              conclusion: 'Bình thường',
+              created_at: '2026-12-01T11:00:00Z',
+              approved_at: '2026-12-01T12:00:00Z',
+            },
+          },
+          {
+            study_id: 78,
+            accession_number: 'ACC-TEST-78',
+            modality: 'CT',
+            service_name: 'CT sọ',
+            status: 'SCHEDULED',
+          },
+        ],
+        clinical: {
+          version_no: 3,
+          source: 'MANUAL',
+          updated_at: '2026-12-01T08:30:00Z',
+          updated_by: 'bslamsang',
+          payload: { reason: 'Đau đầu' },
+        },
+      },
+      {
+        order_id: 32,
+        order_code: 'CD-TEST-32',
+        ordered_at: '2026-11-01T08:00:00Z',
+        patient_class: 'OUTPATIENT',
+        studies: [],
+        // D34: bị ẩn thì kể cả backend lỡ trả dữ liệu cũng không hiện.
+        clinical: { version_no: 1, source: 'HIS', payload: { secret: true } },
+        clinical_restricted: true,
+      },
+    ],
+  }
+
+  it('đổi đủ các tầng lần khám → ca chụp → kết quả, trường thiếu thành null', () => {
+    const t = toPatientTimeline(timelineDto)
+    expect(t.patient.patientCode).toBe('BN0000001')
+    expect(t.encounters).toHaveLength(2)
+
+    const [e1, e2] = t.encounters
+    expect(e1).toMatchObject({
+      orderId: 31,
+      orderCode: 'CD-TEST-31',
+      visitCode: 'LK-TEST-31',
+      patientClass: 'INPATIENT',
+      orderingDepartmentName: 'Khoa Thần kinh (demo)',
+      orderingDoctorName: 'BS. Lâm sàng (demo)',
+      clinicalDiagnosis: 'Đau đầu',
+      room: '103',
+      bed: '103.2',
+      clinicalRestricted: false,
+    })
+    expect(e1.clinical).toEqual({
+      versionNo: 3, source: 'MANUAL', updatedAt: '2026-12-01T08:30:00Z', updatedBy: 'bslamsang',
+      payload: { reason: 'Đau đầu' },
+    })
+    expect(e1.studies[0]).toMatchObject({
+      studyId: 77, accessionNumber: 'ACC-TEST-77', modality: 'MR', serviceName: 'MRI sọ não',
+      status: 'APPROVED', scheduledAt: '2026-12-01T09:00:00Z', completedAt: '2026-12-01T10:00:00Z',
+    })
+    expect(e1.studies[0].report).toEqual({
+      version: 2, status: 'APPROVED', technique: 'T1, T2', findings: 'Không thấy bất thường',
+      diagnosis: null, conclusion: 'Bình thường', recommendation: null,
+      createdAt: '2026-12-01T11:00:00Z', approvedAt: '2026-12-01T12:00:00Z',
+    })
+    expect(e1.studies[1]).toMatchObject({ scheduledAt: null, completedAt: null, report: null })
+
+    expect(e2).toMatchObject({
+      visitCode: null, orderingDepartmentName: '', orderingDoctorName: null, room: null, bed: null,
+      studies: [], clinical: null, clinicalRestricted: true,
+    })
+  })
+
+  it('encounters / studies thiếu thì thành mảng rỗng; payload thiếu thành object rỗng', () => {
+    const t = toPatientTimeline({
+      patient: patientDto,
+      encounters: [{
+        order_id: 1, order_code: 'X', ordered_at: '2026-01-01', patient_class: 'OUTPATIENT',
+        studies: undefined as unknown as [],
+        clinical: { version_no: 1, source: 'SEED', payload: undefined as unknown as Record<string, unknown> },
+      }],
+    })
+    expect(t.encounters[0].studies).toEqual([])
+    expect(t.encounters[0].clinical?.payload).toEqual({})
+    expect(t.encounters[0].clinical?.updatedAt).toBeNull()
+    expect(toPatientTimeline({ patient: patientDto, encounters: undefined as unknown as [] }).encounters).toEqual([])
   })
 })

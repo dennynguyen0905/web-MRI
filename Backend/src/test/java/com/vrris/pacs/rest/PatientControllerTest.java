@@ -112,6 +112,7 @@ class PatientControllerTest extends AbstractIntegrationTest {
         body.put("date_of_birth", "1990-05-20");
         body.put("dob_precision", "DAY");
         body.put("gender", "M");
+        body.put("social_insurance_no", nextBhxh());
 
         mockMvc.perform(post("/patients")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
@@ -133,6 +134,7 @@ class PatientControllerTest extends AbstractIntegrationTest {
         body.put("full_name", "Benh Nhan Khong Ma");
         body.put("dob_precision", "DAY");
         body.put("gender", "F");
+        body.put("social_insurance_no", nextBhxh());
         body.put("phone", "0912345678");
 
         String first = mockMvc.perform(post("/patients")
@@ -145,6 +147,7 @@ class PatientControllerTest extends AbstractIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
 
         body.put("full_name", "Benh Nhan Khong Ma Hai");
+        body.put("social_insurance_no", nextBhxh());
         String second = mockMvc.perform(post("/patients")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -170,6 +173,7 @@ class PatientControllerTest extends AbstractIntegrationTest {
         body.put("full_name", "Ten Khac");
         body.put("dob_precision", "YEAR");
         body.put("gender", "F");
+        body.put("social_insurance_no", nextBhxh());
 
         mockMvc.perform(post("/patients")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
@@ -206,6 +210,7 @@ class PatientControllerTest extends AbstractIntegrationTest {
         body.put("patient_code", "TEST0013");
         body.put("dob_precision", "YEAR");
         body.put("gender", "F");
+        body.put("social_insurance_no", nextBhxh());
 
         mockMvc.perform(post("/patients")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
@@ -222,6 +227,7 @@ class PatientControllerTest extends AbstractIntegrationTest {
         body.put("full_name", "Benh Nhan Khac");
         body.put("dob_precision", "YEAR");
         body.put("gender", "M");
+        body.put("social_insurance_no", nextBhxh());
 
         mockMvc.perform(post("/patients")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + radiologistToken)
@@ -229,6 +235,70 @@ class PatientControllerTest extends AbstractIntegrationTest {
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"O", "U"})
+    void create_tra_400_khi_gioi_tinh_khong_phai_nam_hoac_nu(String gender) throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("full_name", "Benh Nhan Gioi Tinh");
+        body.put("dob_precision", "DAY");
+        body.put("gender", gender);
+        body.put("social_insurance_no", nextBhxh());
+
+        mockMvc.perform(post("/patients")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"", "   ", "-"})
+    void create_tra_400_khi_thieu_ma_bhxh(String bhxh) throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("full_name", "Benh Nhan Thieu BHXH");
+        body.put("dob_precision", "DAY");
+        body.put("gender", "F");
+        if (!"-".equals(bhxh)) {
+            body.put("social_insurance_no", bhxh);
+        }
+
+        mockMvc.perform(post("/patients")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        org.assertj.core.api.Assertions.assertThat(patientDao.findByPatientCode("TEST9999")).isEmpty();
+    }
+
+    @Test
+    void update_chi_nhan_nam_nu_va_khong_cho_xoa_trang_ma_bhxh() throws Exception {
+        Long id = patientDao.findByPatientCode("TEST0002").orElseThrow().getId();
+
+        mockMvc.perform(patch("/patients/" + id)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"gender\":\"U\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        mockMvc.perform(patch("/patients/" + id)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"social_insurance_no\":\"  \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        mockMvc.perform(patch("/patients/" + id)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"gender\":\"F\",\"social_insurance_no\":\"BHXHMOI0002\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.gender").value("F"))
+                .andExpect(jsonPath("$.social_insurance_no").value("BHXHMOI0002"));
     }
 
     @Test
@@ -428,12 +498,20 @@ class PatientControllerTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk());
     }
 
+    private int bhxhSeq;
+
+    /** Mã BHXH khác nhau cho mỗi lần tạo (BHXH là trường bắt buộc và không được trùng giữa hai người). */
+    private String nextBhxh() {
+        return "TESTBHXH" + String.format("%05d", ++bhxhSeq);
+    }
+
     private String createBody(String fullName, String dateOfBirth, String phone) throws Exception {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("full_name", fullName);
         body.put("date_of_birth", dateOfBirth);
         body.put("dob_precision", "DAY");
         body.put("gender", "M");
+        body.put("social_insurance_no", nextBhxh());
         body.put("phone", phone);
         return objectMapper.writeValueAsString(body);
     }

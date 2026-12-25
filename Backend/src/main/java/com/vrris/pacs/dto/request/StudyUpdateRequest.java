@@ -18,7 +18,10 @@ public record StudyUpdateRequest(
         LocalDateTime startedAt,
         LocalDateTime completedAt,
         @Size(max = 64, message = "study_instance_uid toi da 64 ky tu")
-        @Pattern(regexp = "^[0-9]+(\\.[0-9]+)*$",
+        // Viết không lặp nhóm (khác `^[0-9]+(\\.[0-9]+)*$`): bộ máy regex của Java đệ quy theo mỗi lần lặp
+        // nhóm nên chuỗi dài có thể tràn stack (Sonar S5998). Ba điều kiện tương đương: bắt đầu bằng chữ
+        // số, chỉ gồm chữ số và dấu chấm, không có hai dấu chấm liền nhau, không kết thúc bằng dấu chấm.
+        @Pattern(regexp = "^(?!.*\\.\\.)[0-9][0-9.]*(?<!\\.)$",
                 message = "study_instance_uid phai la DICOM UID (chi gom chu so va dau cham, vi du 1.2.840.10008.1)")
         String studyInstanceUid
 ) {

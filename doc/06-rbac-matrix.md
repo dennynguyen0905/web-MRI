@@ -55,6 +55,7 @@ Lấy từ `x-allowed-roles` trong `openapi.yaml` v0.1. Ô ghi "Có" = được 
 | `GET /imaging-orders/{id}/clinical-snapshot/versions`, `GET .../versions/{versionNo}` (lịch sử phiên bản, V15) | Có | Có * | Có | Có | Có |
 | `PUT /imaging-orders/{id}/clinical-snapshot` (sửa thông tin lâm sàng, ghi phiên bản mới, V15) | Có | Có * | — | — | — |
 | `GET /studies`, `GET /studies/status-counts`, `GET /studies/{id}` | Có | Có * | Có | Có | Có |
+| `GET /wards` (cây khoa lâm sàng Khoa → Buồng → Giường kèm số ca; chỉ số đếm, không có dữ liệu định danh — `doc/17` mục 8; cùng bộ lọc và cùng điều kiện với `GET /studies`) | Có | Có * | Có | Có | Có |
 | `PATCH /studies/{id}` | — | Có * | Có | — | — |
 | `POST /studies/{id}/transitions` | Có * | — | Có * | Có * | Có * |
 | `GET /studies/{id}/status-history` | Có | Có * | Có | Có | Có |

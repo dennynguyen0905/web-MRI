@@ -95,7 +95,7 @@ describe('GET /patients/{id}/timeline (mock server)', () => {
     await loginAs(client, 'ktv')
     const created = await client.request<{ id: number }>({
       method: 'POST', path: '/patients',
-      body: { full_name: 'Bệnh Nhân Mới Tạo', dob_precision: 'DAY', date_of_birth: '1990-01-01', gender: 'M' },
+      body: { full_name: 'Bệnh Nhân Mới Tạo', dob_precision: 'DAY', date_of_birth: '1990-01-01', gender: 'M', social_insurance_no: 'GD4010199009999' },
     })
     const t = await getTimeline(client, created.id)
     expect(t.patient.id).toBe(created.id)

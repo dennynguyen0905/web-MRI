@@ -173,13 +173,12 @@ export function ClinicalModal({ open, onClose, row }: {
   if (!open || !row) return null
 
   return (
-    <div className="fixed inset-0 z-50 bg-[rgba(16,24,40,.45)] p-0 sm:p-5" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 bg-[rgba(16,24,40,.45)] p-0 sm:p-5" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        onMouseDown={e => e.stopPropagation()}
         className="mx-auto flex h-full max-w-[1180px] flex-col overflow-hidden bg-white sm:rounded-lg shadow-[0_20px_60px_rgba(16,24,40,.3)] desktop:max-w-[1320px]"
       >
         <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-4">

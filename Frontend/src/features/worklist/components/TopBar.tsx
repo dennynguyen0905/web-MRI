@@ -138,8 +138,8 @@ export function TopBar({
             onAddPatient={onAddPatient}
             onExportAll={onExportAll}
             onPrintAll={onPrintAll}
-            onOpenAdmin={() => { config.close(); navigate('/admin') }}
-            onOpenSettings={() => { config.close(); navigate('/admin?section=settings') }}
+            onOpenAdmin={() => { config.close(); void navigate('/admin') }}
+            onOpenSettings={() => { config.close(); void navigate('/admin?section=settings') }}
             user={user}
           />
         </div>
