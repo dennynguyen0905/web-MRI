@@ -28,6 +28,20 @@ function makeClient(overrides: Partial<HttpClientOptions> = {}) {
   return { client, onUnauthenticated }
 }
 
+/**
+ * Đọc nội dung blob ở mọi phiên bản Node. `Response.blob()` trả Blob của Node ở Node 22 (CI): có `text()`,
+ * nhưng `FileReader` của jsdom từ chối. Ở Node 24 nó trả Blob của jsdom: ngược lại, chỉ `FileReader` đọc được.
+ */
+function readBlobText(blob: Blob): Promise<string> {
+  if (typeof blob.text === 'function') return blob.text()
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsText(blob)
+  })
+}
+
 /** Chờ promise bị từ chối và trả lỗi dạng `ApiError` để kiểm từng trường. */
 async function caught(p: Promise<unknown>): Promise<ApiError> {
   try {
@@ -274,13 +288,7 @@ describe('createHttpClient — requestBlob', () => {
     const { blob, filename } = await client.requestBlob({ method: 'GET', path: '/studies/1/print' })
 
     expect(filename).toBe('phieu-123.pdf')
-    const text = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onload = () => resolve(String(reader.result))
-      reader.onerror = () => reject(reader.error)
-      reader.readAsText(blob)
-    })
-    expect(text).toBe('%PDF-1.4')
+    expect(await readBlobText(blob)).toBe('%PDF-1.4')
     const [, init] = lastFetchCall(fetchMock)
     expect((init.headers as Record<string, string>).Accept).toBe('application/pdf, application/octet-stream')
   })

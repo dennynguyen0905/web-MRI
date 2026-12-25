@@ -17,14 +17,16 @@ on:
       - "Frontend/**"
       - "database/migrations/**"
       - "deploy/docker/**"
+      # Manifest/script deploy doi cung phai co image mang dung sha cua commit do: deploy.yml lay manifest va
+      # image tu CUNG mot commit. Thieu cac dong nay thi merge chi sua overlay khong bao gio len staging.
+      - "deploy/k8s/**"
+      - "deploy/overlays/**"
+      - "deploy/scripts/**"
+      - ".trivyignore"
       - ".github/workflows/build-images.yml"
+  # pull_request KHONG loc "paths": check bat buoc cua branch protection (doc/19 muc 8.2) ma workflow bi loc
+  # duong dan bo qua thi treo "Expected - Waiting" mai, PR chi sua tai lieu se khong merge duoc.
   pull_request:
-    paths:
-      - "Backend/**"
-      - "Frontend/**"
-      - "database/migrations/**"
-      - "deploy/docker/**"
-      - ".github/workflows/build-images.yml"
 
 permissions:
   contents: read
@@ -36,6 +38,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: read
       packages: write
@@ -52,7 +55,7 @@ jobs:
     env:
       PUSH: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Ten image GHCR phai viet thuong; github.repository_owner co the co chu hoa.
       - name: Ten image
@@ -61,7 +64,7 @@ jobs:
 
       - name: Tag image
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ steps.img.outputs.name }}
           tags: |
@@ -71,12 +74,12 @@ jobs:
           labels: |
             org.opencontainers.image.title=${{ matrix.name }}
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
       # Build context PHAI la goc repo (".") - xem chu thich dau moi Dockerfile o deploy/docker/.
       # Build lan 1: nap vao docker local de Trivy quet TRUOC khi day di.
       - name: Build ${{ matrix.name }}
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ${{ matrix.dockerfile }}
@@ -91,19 +94,23 @@ jobs:
 
       # Chan image co lo hong CRITICAL DA CO BAN VA (ignore-unfixed) - lo hong chua co ban va khong lam do
       # build vi nhom khong tu sua duoc. Bang day du (ca HIGH) in ra log de theo doi.
+      # Ghim trivy-action theo SHA, khong theo tag: thang 3/2026 cac tag cua action nay bi chiem quyen va ghi de
+      # bang ma doc (GHSA-69fq-xp46-6x23), tag "0.28.0" dung truoc day da bi go nen workflow khong chay duoc.
       - name: Trivy - bao cao CRITICAL + HIGH
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ matrix.name }}:scan
           format: table
+          scanners: vuln
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "0"
       - name: Trivy - chan CRITICAL da co ban va
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ matrix.name }}:scan
           format: table
+          scanners: vuln
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: "1"
@@ -111,7 +118,7 @@ jobs:
 
       - name: Dang nhap GHCR
         if: env.PUSH == 'true'
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -120,7 +127,7 @@ jobs:
       # Build lan 2 dung lai cache cua lan 1 (gan nhu tuc thi), kem SBOM + provenance.
       - name: Day ${{ matrix.name }} len GHCR
         if: env.PUSH == 'true'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ${{ matrix.dockerfile }}
@@ -138,10 +145,11 @@ jobs:
     needs: build
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Tao GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

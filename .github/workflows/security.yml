@@ -18,8 +18,9 @@ permissions:
 jobs:
   gitleaks:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # quet toan bo lich su, khong chi commit cuoi
       # Dung anh CLI thay cho gitleaks-action (action can license khi repo thuoc organization).
@@ -30,10 +31,11 @@ jobs:
 
   trivy-fs:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Lo hong phu thuoc (CRITICAL/HIGH, co ban va)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -44,7 +46,7 @@ jobs:
           exit-code: "0"
           skip-dirs: "neuroview,ai-panel,deploy/ohif-extensions/vr-ris-demo-panel/node_modules"
       - name: Cau hinh sai (Dockerfile, Kubernetes)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: config
           scan-ref: deploy

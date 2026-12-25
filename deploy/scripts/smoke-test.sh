@@ -71,12 +71,16 @@ if [[ "$EXPECT_PROD" == 1 ]]; then
   # Tai khoan demo cong khai trong repo (doc/12: mat khau 123456).
   c="$(code -X POST -H 'Content-Type: application/json' \
         -d '{"username":"admin","password":"123456"}' "$BASE/api/v1/auth/login")"
-  if [[ "$c" == 200 ]]; then
-    if [[ "$STRICT_DEMO" == 1 ]]; then bad "tai khoan demo admin/123456 VAN dang nhap duoc"
-    else warn "tai khoan demo admin/123456 VAN dang nhap duoc - xu ly theo doc/19 muc 3.3"; fi
-  else
-    pass "tai khoan demo admin/123456 khong dang nhap duoc ($c)"
-  fi
+  case "$c" in
+    200)
+      if [[ "$STRICT_DEMO" == 1 ]]; then bad "tai khoan demo admin/123456 VAN dang nhap duoc"
+      else warn "tai khoan demo admin/123456 VAN dang nhap duoc - xu ly theo doc/19 muc 3.3"; fi ;;
+    401|403) pass "tai khoan demo admin/123456 khong dang nhap duoc ($c)" ;;
+    # 429 (gioi han tan suat/khoa tam), 5xx, 000: chua biet tai khoan con dung duoc hay khong - khong duoc bao dat.
+    *)
+      if [[ "$STRICT_DEMO" == 1 ]]; then bad "khong kiem duoc tai khoan demo (ma $c)"
+      else warn "khong kiem duoc tai khoan demo (ma $c)"; fi ;;
+  esac
 fi
 
 if [[ "$fail" == 0 ]]; then echo "KET QUA: DAT"; else echo "KET QUA: KHONG DAT"; fi

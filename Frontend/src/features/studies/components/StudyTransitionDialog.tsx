@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { ApiError } from '@/shared/api/http'
 import { formatDateTime } from '@/shared/lib/format'
 import { STATUS_META } from '@/shared/lib/status'
@@ -40,7 +40,9 @@ export function StudyTransitionDialog({ open, onClose, row, transition, onDone }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
+  // Phải là layout effect: `useEffect` chạy sau khi hộp thoại đã hiện, nên trên máy chậm nó có thể xóa cờ
+  // `busy` của cú bấm vừa xong — nút không khóa và gửi được hai lần.
+  useLayoutEffect(() => {
     if (!open) return
     setReason('')
     setError(null)

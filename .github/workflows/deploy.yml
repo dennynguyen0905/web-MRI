@@ -34,37 +34,60 @@ permissions:
 
 # Khong bao gio chay 2 lan deploy cung mot moi truong song song.
 concurrency:
-  group: deploy-${{ github.event.inputs.environment || 'staging' }}
+  group: deploy-${{ inputs.environment || 'staging' }}
   cancel-in-progress: false
 
 jobs:
   deploy:
+    # workflow_run: "branches: [main]" o tren loc theo TEN nhanh cua lan chay goc, ma PR tu fork co nhanh cung
+    # ten "main" van lot qua. Phai kiem them event la push VA dung repo nay, neu khong ma cua nguoi la se chay
+    # voi KUBE_CONFIG va mat khau that.
     if: >-
       vars.DEPLOY_ENABLED == 'true' &&
-      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
-    environment: ${{ github.event.inputs.environment == 'prod' && 'production' || 'staging' }}
+    timeout-minutes: 60
+    environment: ${{ inputs.environment == 'prod' && 'production' || 'staging' }}
     env:
-      ENV_NAME: ${{ github.event.inputs.environment || 'staging' }}
+      ENV_NAME: ${{ inputs.environment || 'staging' }}
     steps:
+      # Lay ca lich su + tag de doi "sha-abc1234"/"v1.2.0" ra dung commit.
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Manifest va image phai cung mot phien ban: checkout dung commit da build image. Gia tri tu ben ngoai di
+      # qua "env", KHONG chen thang ${{ }} vao script (chen thang = nguoi go tag chay duoc lenh tuy y).
       - name: Chon commit + tag
         id: ref
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_run" ]; then
-            SHA="${{ github.event.workflow_run.head_sha }}"
-            echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-            echo "tag=sha-${SHA:0:7}" >> "$GITHUB_OUTPUT"
+          if [[ "$EVENT" == workflow_run ]]; then
+            TAG="sha-${HEAD_SHA:0:7}"; REV="$HEAD_SHA"
           else
-            echo "sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"
-            echo "tag=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
+            TAG="$INPUT_TAG"
+            if [[ "$TAG" =~ ^sha-([0-9a-f]{7})$ ]]; then REV="${BASH_REMATCH[1]}"
+            elif [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then REV="refs/tags/$TAG"
+            else echo "::error::Tag khong hop le: can sha-<7 ky tu> hoac vX.Y.Z"; exit 1; fi
           fi
+          SHA="$(git rev-parse --verify --quiet "$REV^{commit}")" \
+            || { echo "::error::Khong tim thay commit cua tag $TAG"; exit 1; }
+          git merge-base --is-ancestor "$SHA" origin/main \
+            || { echo "::error::Commit $SHA khong nam tren main - khong deploy"; exit 1; }
+          git checkout --quiet --detach "$SHA"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Deploy $TAG (commit $SHA)" >> "$GITHUB_STEP_SUMMARY"
 
-      # Checkout dung commit da build image (manifest va image cung mot phien ban).
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ steps.ref.outputs.sha }}
-
-      - uses: azure/setup-kubectl@v4
+      # Ghim SHA: buoc nay chay ngay truoc khi kubeconfig duoc ghi ra dia.
+      - uses: azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e # v5.2.0
 
       - name: Kubeconfig + secret
         env:
@@ -81,9 +104,10 @@ jobs:
       - name: deploy.sh ${{ env.ENV_NAME }} ${{ steps.ref.outputs.tag }}
         env:
           SMOKE_URL: ${{ vars.SMOKE_URL }}
+          TAG: ${{ steps.ref.outputs.tag }}
         run: |
           export IMAGE_REGISTRY="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
-          bash deploy/scripts/deploy.sh "$ENV_NAME" "${{ steps.ref.outputs.tag }}" --yes
+          bash deploy/scripts/deploy.sh "$ENV_NAME" "$TAG" --yes
 
       - name: Don secret
         if: always()
