@@ -232,7 +232,7 @@ tag vX.Y.Z: push image :vX.Y.Z + GitHub Release
 tay     : Deploy (prod, tag cụ thể) → chờ người duyệt (Environment "production") → smoke test → rollback nếu hỏng
 ```
 
-Image bị chặn nếu Trivy thấy CVE **CRITICAL đã có bản vá**, trừ các mục ghi trong `.trivyignore` (có hạn). Các action của bên thứ ba có quyền cao (`trivy-action`, `setup-kubectl`) **ghim theo SHA**, không theo tag: tháng 3/2026 tag của `trivy-action` từng bị chiếm để cài mã độc (GHSA-69fq-xp46-6x23), và sau đó tag cũ bị gỡ làm CI đỏ. Dependabot mở PR nâng phụ thuộc mỗi tuần; bản major của Spring Boot/React/Vite bị bỏ qua vì đó là đổi stack.
+Image bị chặn nếu Trivy thấy CVE **CRITICAL đã có bản vá**, trừ các mục ghi trong `.trivyignore` (có hạn). Các action của bên thứ ba có quyền cao (`trivy-action`, `setup-kubectl`) **ghim theo SHA**, không theo tag: tháng 3/2026 tag của `trivy-action` từng bị chiếm để cài mã độc (GHSA-69fq-xp46-6x23), và sau đó tag cũ bị gỡ làm CI đỏ. Dependabot (`.github/dependabot.yml`, chỉ có hiệu lực trên `main`) mở PR nâng phụ thuộc theo tuần hoặc tháng, không tự merge. Bản nhỏ (minor/patch) của mỗi mục gom vào một PR. Bản major của Spring Boot/React/Vite và của mọi image Docker bị chặn vì đó là đổi stack (Java, Node…); image build `maven` bị chặn hẳn vì tag kép của nó kéo theo cả phiên bản JDK. Hai phụ thuộc đi PR riêng: `jjwt` (0.x, bản minor có đổi API) và Playwright (phải nâng cùng bản trình duyệt ghim trong `frontend-ci.yml`).
 
 Quy tắc của pipeline (từ 2026-12-25):
 - **Mọi PR đều chạy đủ check**, không lọc theo thư mục. Check bắt buộc mà workflow bị lọc thì GitHub treo mãi ở "Expected — Waiting for status to be reported".
