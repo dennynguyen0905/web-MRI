@@ -28,7 +28,7 @@ RUN npm run build
 
 # ---------- Stage 2: runtime (nginx phuc vu file tinh) ----------
 # nginx 1.30 (nhanh stable): 1.27-alpine da het ho tro va con 3 CVE CRITICAL theo Trivy (2026-12-25).
-FROM nginx:1.30-alpine
+FROM nginx:1.31-alpine
 COPY --from=build /build/dist /usr/share/nginx/html
 # Dung co che "template" co san cua image nginx chinh thuc (tu ban 1.19): moi file *.template trong
 # /etc/nginx/templates/ duoc entrypoint goc chay envsubst roi ghi ra /etc/nginx/conf.d/ truoc khi
