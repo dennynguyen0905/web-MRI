@@ -1,6 +1,142 @@
-# VR-RIS PACS — Tài liệu kế hoạch dự án
+# VR-RIS PACS
+
+[![Backend CI](https://github.com/dennynguyen0905/web-MRI/actions/workflows/backend-ci.yml/badge.svg?branch=main)](https://github.com/dennynguyen0905/web-MRI/actions/workflows/backend-ci.yml)
+[![Frontend CI](https://github.com/dennynguyen0905/web-MRI/actions/workflows/frontend-ci.yml/badge.svg?branch=main)](https://github.com/dennynguyen0905/web-MRI/actions/workflows/frontend-ci.yml)
+
+Phần mềm web quản lý ca chụp X-quang, CT, MRI và siêu âm trong bệnh viện: từ lúc bác sĩ chỉ định chụp, kỹ thuật viên đưa ảnh lên, bác sĩ đọc phim và viết báo cáo, đến khi kết quả được duyệt và in phiếu.
+
+**Xem bản đang chạy: [mri.dtree.dev](https://mri.dtree.dev)** (cần tài khoản, hãy hỏi nhóm phát triển)
+
+[![Màn hình danh sách ca chụp, bên phải là thông tin bệnh nhân đang chọn](doc/anh-giao-dien/01-danh-sach-ca-chup.png)](https://mri.dtree.dev)
+
+> Đây là đồ án môn học, không dùng để khám chữa bệnh. Mọi bệnh nhân trong hệ thống và trong ảnh đều là giả.
+
+**Mục lục:** [Dự án làm gì](#dự-án-làm-gì) · [Luồng chức năng](#luồng-chức-năng) · [Giao diện](#giao-diện) · [Ai làm được gì](#ai-làm-được-gì) · [Kiến trúc](#kiến-trúc) · [Chạy trên máy](#chạy-trên-máy) · [Những phần chưa có](#những-phần-chưa-có) · [Tài liệu](#tài-liệu)
+
+## Dự án làm gì
+
+Khoa chẩn đoán hình ảnh thường cần hai hệ thống đi cùng nhau. **RIS** quản lý công việc: ai cần chụp gì, ca đang ở bước nào, kết quả ra sao. **PACS** là kho lưu ảnh chụp. Dự án này xây phần RIS và nối nó với một PACS mã nguồn mở, để cả quy trình làm trên một trang web.
+
+- **Một danh sách chung** cho mọi ca chụp, lọc theo trạng thái, loại máy, thời gian, chỉ định.
+- **Xem ảnh ngay trên trình duyệt**, không phải tải về máy.
+- **Người đọc và người duyệt là hai người khác nhau.** Ca đang có người mở thì người khác không sửa chồng lên được.
+- **Mỗi lần xem, sửa, duyệt đều được ghi lại**, kể cả lần bị từ chối vì không đủ quyền.
+- **Báo cáo có phiên bản.** Mở lại ca đã duyệt sẽ tạo bản mới, bản cũ vẫn còn.
+
+## Luồng chức năng
+
+![Sơ đồ: bác sĩ lâm sàng tạo chỉ định, kỹ thuật viên đưa ảnh vào PACS, bác sĩ chẩn đoán hình ảnh đọc và viết báo cáo, bác sĩ duyệt chốt kết quả](doc/diagrams/00-readme-luong-ca-chup.png)
+
+1. **Bác sĩ lâm sàng** tạo chỉ định chụp cho bệnh nhân, ghi bệnh sử, xét nghiệm và thuốc đang dùng.
+2. **Kỹ thuật viên** chụp, đưa ảnh vào PACS rồi xác nhận đã đủ ảnh. Ca chuyển sang chờ đọc.
+3. **Bác sĩ chẩn đoán hình ảnh (CĐHA)** mở ca, xem ảnh và viết báo cáo. Khi báo cáo được lưu chính thức, ca chuyển sang chờ duyệt.
+4. **Bác sĩ duyệt** kiểm tra lại, rồi duyệt hoặc trả về cho người đọc sửa.
+5. Kết quả đã duyệt được in thành phiếu và nằm trong lịch sử khám của bệnh nhân.
+
+Mỗi ca luôn ở đúng một trạng thái. Màu dưới đây cũng là màu chữ trên giao diện:
+
+![Sơ đồ: chờ thực hiện, chưa đọc, đang đọc, đọc xong, đang duyệt, duyệt xong, và các bước quay lui](doc/diagrams/00-readme-trang-thai.png)
+
+## Giao diện
+
+Bấm vào ảnh để xem cỡ lớn.
+
+<table>
+  <tr>
+    <td width="50%"><a href="doc/anh-giao-dien/02-thong-tin-lam-sang.png"><img src="doc/anh-giao-dien/02-thong-tin-lam-sang.png" alt="Cửa sổ thông tin lâm sàng"></a><br><b>Thông tin lâm sàng</b><br>Bệnh sử, xét nghiệm, đơn thuốc, phẫu thuật. Mỗi lần sửa lưu một phiên bản.</td>
+    <td width="50%"><a href="doc/anh-giao-dien/03-xem-anh-mri.png"><img src="doc/anh-giao-dien/03-xem-anh-mri.png" alt="Trình xem ảnh MRI não"></a><br><b>Xem ảnh</b><br>Phóng to, đo kích thước, chỉnh độ sáng, xem theo ba mặt cắt.</td>
+  </tr>
+  <tr>
+    <td><a href="doc/anh-giao-dien/04-bao-cao-ket-qua.png"><img src="doc/anh-giao-dien/04-bao-cao-ket-qua.png" alt="Cửa sổ báo cáo kết quả"></a><br><b>Báo cáo kết quả</b><br>Nội dung báo cáo, cùng lịch sử ai đã chuyển ca lúc nào.</td>
+    <td><a href="doc/anh-giao-dien/05-lich-su-kham.png"><img src="doc/anh-giao-dien/05-lich-su-kham.png" alt="Lịch sử khám của bệnh nhân"></a><br><b>Lịch sử khám</b><br>Mọi lần khám, ca chụp và kết luận của một bệnh nhân theo thời gian.</td>
+  </tr>
+  <tr>
+    <td><a href="doc/anh-giao-dien/06-trang-quan-tri.png"><img src="doc/anh-giao-dien/06-trang-quan-tri.png" alt="Trang quản trị"></a><br><b>Trang quản trị</b><br>Tài khoản, danh mục, buồng giường, ca đang bị giữ, nhật ký.</td>
+    <td><a href="doc/anh-giao-dien/07-phieu-ket-qua.png"><img src="doc/anh-giao-dien/07-phieu-ket-qua.png" alt="Phiếu kết quả dạng PDF"></a><br><b>Phiếu kết quả</b><br>Bản PDF in cho bệnh nhân, chỉ in được khi báo cáo đã duyệt.</td>
+  </tr>
+</table>
+
+<sub>Ảnh MRI: bộ công khai Medical Segmentation Decathlon, Task01 BrainTumour (CC BY-SA 4.0), đã khử danh tính. Tên và mã trên ảnh là giả.</sub>
+
+## Ai làm được gì
+
+| Việc | Bác sĩ lâm sàng | Kỹ thuật viên | Bác sĩ CĐHA | Bác sĩ duyệt | Quản trị |
+|---|:---:|:---:|:---:|:---:|:---:|
+| Tạo, sửa chỉ định | Có | Có | | | |
+| Sửa thông tin lâm sàng | Có | | | | |
+| Đưa ảnh lên, xác nhận đủ ảnh | | Có | | | |
+| Viết báo cáo | | | Có | | |
+| Duyệt hoặc trả lại báo cáo | | | | Có | |
+| Mở lại ca đã duyệt | | | | Có | Có |
+| Hủy ca chưa có ảnh | | Có | | | Có |
+| Xem ảnh, lịch sử khám, in phiếu | Có | Có | Có | Có | Có |
+| Quản lý tài khoản, danh mục, xem nhật ký | | | | | Có |
+
+Quản trị viên không đọc và không duyệt ca. Quyền được kiểm tra ở máy chủ, không chỉ ẩn nút trên giao diện. Bản đầy đủ: [doc/06-rbac-matrix.md](doc/06-rbac-matrix.md).
+
+## Kiến trúc
+
+![Sơ đồ: trình duyệt, web RIS và trình xem OHIF, backend Spring Boot, MySQL, kho ảnh Orthanc, HIS và máy chụp giả lập, phần AI nghiên cứu](doc/diagrams/00-readme-kien-truc.png)
+
+RIS không giữ ảnh; toàn bộ ảnh nằm trong PACS. **HIS** là phần mềm quản lý chung của bệnh viện, trong đồ án được thay bằng bản giả lập.
+
+| Phần | Công nghệ | Thư mục |
+|---|---|---|
+| Giao diện | React 19, TypeScript, Vite, Tailwind CSS | [`Frontend/`](Frontend/README.md) |
+| Backend | Java 21, Spring Boot, Hibernate | [`Backend/`](Backend/README.md) |
+| Dữ liệu | MySQL 8.4, Flyway | [`database/`](database/README.md) |
+| Ảnh y tế | Orthanc (PACS), OHIF Viewer | [`deploy/`](deploy) |
+| Kiểm thử giao diện | JUnit 5, Playwright | [`Test_cases/`](Test_cases/README.md) |
+| AI phân vùng u não (nghiên cứu) | PyTorch, MONAI | [`ai-panel/`](ai-panel/README.md), [`neuroview/`](neuroview/README.md) |
+
+## Chạy trên máy
+
+Cần Docker Desktop (Compose 2.20 trở lên). Lần đầu mất vài phút để build.
+
+```bash
+git clone https://github.com/dennynguyen0905/web-MRI.git
+cd web-MRI
+docker compose -f deploy/compose/docker-compose.full.yml up -d --build
+```
+
+Mở <http://localhost:8090>. Tài khoản thử, cách nạp ảnh mẫu và cách bật AI: [HUONG_DAN_CHAY_TOAN_BO.md](HUONG_DAN_CHAY_TOAN_BO.md).
+
+Chỉ muốn xem giao diện, không cần Docker (Node.js 22, dữ liệu giả nằm trong trình duyệt):
+
+```bash
+cd Frontend
+npm install
+VITE_API_MODE=mock npm run dev                       # macOS, Linux, Git Bash
+$env:VITE_API_MODE = "mock"; npm run dev             # Windows PowerShell
+```
+
+## Những phần chưa có
+
+- Kết nối với HIS thật và gửi kết quả trả về HIS.
+- Tự gửi danh sách ca sang máy chụp; hiện kỹ thuật viên xác nhận bằng tay.
+- AI trong quy trình chính thức. Phần AI hiện chỉ để nghiên cứu, bác sĩ luôn là người kết luận.
+- Trên mri.dtree.dev, nút "Xem ảnh" chỉ mở được ở máy chủ, vì kho ảnh không mở ra Internet. Chạy trên máy của bạn thì xem được bình thường.
+
+## Tài liệu
+
+| Muốn tìm hiểu | Đọc |
+|---|---|
+| Phạm vi dự án | [doc/01-scope.md](doc/01-scope.md) |
+| Cơ sở dữ liệu | [doc/02-erd.md](doc/02-erd.md) |
+| Quy tắc chuyển trạng thái | [doc/03-state-machine.md](doc/03-state-machine.md) |
+| API | [doc/api/openapi.yaml](doc/api/openapi.yaml) |
+| Kiến trúc backend | [doc/15-kien-truc-backend.md](doc/15-kien-truc-backend.md) |
+| Triển khai và vận hành | [doc/19-van-hanh-production.md](doc/19-van-hanh-production.md) |
+
+## Tài liệu kế hoạch dự án
+
+Phần dưới dành cho thành viên nhóm: bối cảnh, lịch làm việc, quyết định kỹ thuật, câu hỏi còn mở, lịch sử thay đổi. Khi tài liệu khác ghi "README mục 9", đó là mục 9 trong phần này.
+
+<details>
+<summary><b>Mở tài liệu kế hoạch (mục 0 đến mục 11)</b></summary>
+
  
-> **Đọc file này trước khi làm bất cứ việc gì.**
+> **Thành viên nhóm và agent: đọc phần này trước khi làm bất cứ việc gì.**
 > Đây là tài liệu gốc (single source of truth) mô tả bối cảnh, kiến trúc, phạm vi và kế hoạch của dự án.
 > Mọi agent/thành viên mới tham gia đều bắt đầu từ đây.
  
@@ -14,7 +150,7 @@
 | **Thời gian** | **4 tuần** (xem lịch chi tiết ở Phần 7) |
 | **Mục tiêu hết 4 tuần** | RIS core chạy được với dữ liệu nhập tay + thiết kế xong (chưa code) phần tích hợp PACS |
 | **Ngôn ngữ tài liệu** | Tiếng Việt |
-| **Cập nhật lần cuối** | 2026-12-25 |
+| **Cập nhật lần cuối** | 2026-12-26 |
  
 ### Cấu trúc repo
 
@@ -47,7 +183,8 @@
 │   ├── 19-van-hanh-production.md    #   vận hành staging/production, CI/CD
 │   ├── api/openapi.yaml   #   API contract RIS core, nháp v0.3 (README 6B)
 │   ├── mau-in/            #   mẫu phiếu in kết quả
-│   ├── diagrams/          #   nguồn Mermaid (.mmd) + ảnh xuất (.png) cùng tên
+│   ├── diagrams/          #   nguồn Mermaid (.mmd) + ảnh xuất (.png) cùng tên; riêng 00-readme-* có nguồn là .svg
+│   ├── anh-giao-dien/     #   ảnh chụp giao diện dùng ở đầu README (dữ liệu giả)
 │   └── archive/           #   .docx CŨ của 01-scope/02-erd — chỉ để đối chiếu, KHÔNG cập nhật nữa; bản sống là .md ở trên
 ├── database/              # MySQL 8.4 + Flyway dùng chung: `cd database && docker compose up -d` (xem database/README.md)
 ├── process/               # theo dõi tiến độ đồ án (bảng tính nội bộ)
@@ -786,3 +923,6 @@ Mục 8.1 ("Frontend [OK] React") vẫn đúng. **Giữ hay đổi** (React 18 h
 | 2026-12-26 | **Lọc "Chỉ định"/"Bộ phận chụp" trên cả danh sách, khóa ký và mật khẩu riêng cho `mri.dtree.dev`.** Theo yêu cầu người dùng. (1) `GET /studies`, `/studies/status-counts`, `/wards` thêm `service_item_id`, `body_part`; giao diện bỏ phần lọc trong trang đang xem. (2) Cột "Chỉ định" có bề rộng tối thiểu, không còn bị bóp khi mở khung bệnh nhân. (3) `docker-compose.full.yml` đọc khóa JWT riêng từ `deploy/compose/.env.full` (ngoài git); 7 tài khoản demo trên trang công khai đã đổi mật khẩu. (4) `doc/19` thêm mục 13.4: cách trang đang chạy và cập nhật tay. Test: backend 887/887, giao diện 1200/1200, E2E 140/140 | Claude/LinhHai |
 | 2026-12-26 | **Sửa lỗi phím Esc bật lại hộp "Thoát mà không lưu?".** Frontend CI của `8411df3` đỏ ở `ConfirmExitAndToastTest.dirtyAsksBeforeExit`. Nguyên nhân là lỗi giao diện có từ trước: worklist vẽ lại (tự làm mới, tải xong dữ liệu) đúng lúc hộp xác nhận đang mở thì `Modal` đăng ký nghe phím lại và đứng sau `ConfirmDialog`, nên Esc tắt hộp xong lại bật lên. `Modal` nay bỏ qua phím đã được hộp xác nhận xử lý (`defaultPrevented`). Thêm test hồi quy ở `ConfirmDialog.test.tsx`. Test: giao diện 1201/1201, E2E 140/140 | Claude/LinhHai |
 | 2026-12-26 | **Sửa giờ chậm 7 tiếng, NeuroView báo OFFLINE, độ rộng cột worklist, trang đăng nhập.** Theo yêu cầu người dùng. (1) Backend chạy `TZ=Asia/Ho_Chi_Minh` ở Compose và k8s, database vẫn UTC (`doc/02` 4.7, đóng `doc/09` S-16); không sửa dữ liệu. (2) Thêm `GET /admin/neuroview/status` (ADMIN): backend hỏi hộ tình trạng NeuroView khi trang mở bằng https; `neuroview/run.bat` dùng lại môi trường AI của `ai-panel/inference-server` (`doc/19` 13.4). (3) "Chỉ định" và "Kết luận" chia chỗ trống theo tỉ lệ 20%/26%, kết luận không còn bị cắt chữ. (4) Trang đăng nhập chế độ `live` không còn ghi và điền sẵn `123456`; sửa ô bị cắt chữ và khung ca liên quan bị che. (5) Yêu cầu tiếp cùng ngày: chữ trạng thái theo màu nhóm (đỏ: chờ đọc, chờ duyệt; xanh dương: đang có người làm; đen: hoàn tất; vàng sẫm: chờ thực hiện, đã hủy), bỏ icon ở cột Trạng thái, dòng kẻ giữa các ca đậm hơn, bảng thông tin lâm sàng kẻ đủ viền, chữ đen nền trắng | Claude/LinhHai |
+| 2026-12-26 | **Viết lại phần đầu README cho người mới xem repo.** Theo yêu cầu người dùng: giới thiệu dự án, luồng chức năng, ảnh giao diện (`doc/anh-giao-dien/`), link `mri.dtree.dev`, ba sơ đồ mới `doc/diagrams/00-readme-*` (nguồn `.svg`, xuất `.png` cùng tên). Tài liệu kế hoạch cũ giữ nguyên nội dung và số mục 0–11, chuyển vào khối thu gọn ở cuối file | Claude/LinhHai |
+
+</details>
