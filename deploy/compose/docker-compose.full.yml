@@ -27,6 +27,12 @@ services:
     depends_on:
       flyway:
         condition: service_completed_successfully
+    # Secret rieng cua tung may (APP_SECURITY_JWT_SECRET), KHONG commit. May chi chay noi bo thi khong can file nay
+    # (dung secret dev trong application.yml). May phuc vu ra Internet (mri.dtree.dev) thi BAT BUOC co: secret dev
+    # nam trong repo cong khai, ai doc duoc cung ky duoc token ADMIN. Mau: .env.full.example, doc/19 muc 13.4.
+    env_file:
+      - path: .env.full
+        required: false
     environment:
       # Giống hệt gia tri dev local trong Backend/src/main/resources/application.yml, NHUNG
       # SPRING_DATASOURCE_URL doi host "localhost" (dung khi backend chay tren may host, noi voi

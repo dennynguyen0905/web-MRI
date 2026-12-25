@@ -29,6 +29,8 @@ deploy/overlays/.render-*/
 
 # Bien moi truong cua stack tu cap nhat (deploy/compose/docker-compose.live.yml) - chua JWT secret.
 deploy/compose/.env.live
+# Secret rieng cua may chay docker-compose.full.yml ra Internet - chua JWT secret.
+deploy/compose/.env.full
 
 # Bộ nhớ đệm của SonarQube scanner (mvn sonar:sonar / sonar-scanner), không phải mã nguồn.
 .sonar/
