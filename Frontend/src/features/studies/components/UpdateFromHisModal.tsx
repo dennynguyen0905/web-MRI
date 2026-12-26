@@ -13,7 +13,7 @@ type Mode = 'ORDER' | 'PATIENT'
  * "Cập nhật chỉ định từ HIS" — tra cứu theo mã chỉ định hoặc mã bệnh nhân.
  *
  * ⚠️ Giới hạn đã biết: **chưa có endpoint đồng bộ HIS**. `doc/06-rbac-matrix.md` mục 6 ghi
- * `order.sync` là "chưa có endpoint tương ứng trong OpenAPI ❓", và Mock HIS theo HL7 v2 vẫn là
+ * `order.sync` là "Chưa có endpoint tương ứng trong OpenAPI [CHƯA CHỐT]", và Mock HIS theo HL7 v2 vẫn là
  * `H-03` [HOÃN] (`doc/01-scope.md` mục 4). Vì vậy phần **tra cứu** gọi API thật
  * (`GET /imaging-orders`, `GET /patients`) còn nút "Cập nhật" bị khóa kèm lý do, thay vì giả vờ
  * đồng bộ rồi không làm gì.

@@ -1,12 +1,12 @@
-﻿"""Mot lan chay AI cho mot study — doc/11-ai-design.md muc 2, sau 6 buoc cua tai lieu:
+﻿"""Một lần chạy AI cho một study — doc/11-ai-design.md mục 2 (tài liệu chia 6 bước; ở đây là phần từ lấy ảnh tới ghi SEG):
 
-  1 lay anh tu PACS -> 2 chon 4 chuoi -> 3 tien xu ly -> 4 suy luan (GPU) -> 5 ghi SEG vao PACS -> ket qua
+  1 lấy ảnh từ PACS -> 2 chọn 4 chuỗi -> 3 tiền xử lý -> 4 suy luận (GPU) -> 5 ghi SEG vào PACS -> kết quả
 
-Moi loi duoc gan `reason` theo bang loi cua doc/11 (KHONG_LAY_DUOC_ANH / TIEN_XU_LY_LOI / SUY_LUAN_LOI /
-LUU_PACS_LOI) — bac si khong bao gio thay ma nay, chi de log va audit.
+Mọi lỗi được gắn `reason` theo bảng lỗi của doc/11 (KHONG_LAY_DUOC_ANH / TIEN_XU_LY_LOI / SUY_LUAN_LOI /
+LUU_PACS_LOI) — bác sĩ không bao giờ thấy mã này, chỉ để log và audit.
 
-Toan bo toa do di qua khong gian VAT LY (SimpleITK), khong tu tinh ma tran affine nhu ban Electron:
-chuoi DICOM -> NIfTI (sitk) -> model (nibabel) -> mask NIfTI -> resample ve luoi T1c goc (sitk) -> SEG.
+Toàn bộ tọa độ đi qua không gian VẬT LÝ (SimpleITK), không tự tính ma trận affine như bản Electron:
+chuỗi DICOM -> NIfTI (sitk; khi phải tiền xử lý thì dcm2niix) -> model (nibabel) -> mask NIfTI -> resample về lưới T1c gốc (sitk) -> SEG.
 """
 from __future__ import annotations
 
@@ -31,11 +31,11 @@ from .series_select import CHUOI, SeriesInfo, select_four, thieu_thong_bao
 
 Progress = Callable[[str, float, str], None]
 
-# Nguong de coi 4 chuoi "da xu ly xong" (da dong luoi, ~1 mm, da tach so) — xem `needs_preprocess`.
+# Ngưỡng để coi 4 chuỗi "đã xử lý xong" (đã đồng lưới, ~1 mm, đã tách sọ) — xem `needs_preprocess`.
 ISO_RANGE_MM = (0.75, 1.3)
-BRAIN_ML_RANGE = (300.0, 2200.0)       # the tich voxel khac 0 cua nao da tach so; dau + so la > 3000 mL
-ROI_SMALL = (160, 160, 128)            # do tren GPU 4 GB (NeuroView): 2,5 GB
-ROI_TRAIN = (224, 224, 144)            # bang luc train, ~5 GB, chinh xac hon — dung khi VRAM >= 8 GB
+BRAIN_ML_RANGE = (300.0, 2200.0)       # thể tích voxel khác 0 của não đã tách sọ; đầu + sọ là > 3000 mL
+ROI_SMALL = (160, 160, 128)            # đo trên GPU 4 GB (NeuroView): 2,5 GB
+ROI_TRAIN = (224, 224, 144)            # bằng lúc train, ~5 GB, chính xác hơn — dùng khi VRAM >= 8 GB
 
 
 class PipelineError(Exception):
@@ -45,11 +45,11 @@ class PipelineError(Exception):
 
 
 class AnalysisTimeout(Exception):
-    """Qua timeout_seconds -> ai_status = TIMEOUT (tach rieng khoi FAILED, doc/11 muc 2 buoc 4)."""
+    """Quá timeout_seconds -> ai_status = TIMEOUT (tách riêng khỏi FAILED, doc/11 mục 2 bước 4)."""
 
 
 # ---------------------------------------------------------------------------
-# Tien ich nho
+# Tiện ích nhỏ
 # ---------------------------------------------------------------------------
 def resolve_device(setting: str) -> str:
     import torch
@@ -59,7 +59,7 @@ def resolve_device(setting: str) -> str:
     if torch.cuda.is_available():
         return "cuda"
     if setting == "cuda":
-        # Nguoi dung doi GPU ma khong co -> bao loi ro rang, KHONG am tham roi sang CPU.
+        # Người dùng đòi GPU mà không có -> báo lỗi rõ ràng, KHÔNG âm thầm rơi sang CPU.
         raise PipelineError("SUY_LUAN_LOI", "AI_DEVICE=cuda nhưng PyTorch không thấy GPU (cài bản torch +cuXXX).")
     return "cpu"
 
@@ -81,7 +81,7 @@ def preprocess_available() -> bool:
 
 
 def read_series(folder: Path) -> tuple[sitk.Image, list[Path]]:
-    """Doc mot chuoi DICOM -> (anh float32, danh sach tep THEO THU TU LAT cua anh)."""
+    """Đọc một chuỗi DICOM -> (ảnh float32, danh sách tệp THEO THỨ TỰ LÁT của ảnh)."""
     reader = sitk.ImageSeriesReader()
     ids = reader.GetGDCMSeriesIDs(str(folder))
     if not ids:
@@ -90,7 +90,7 @@ def read_series(folder: Path) -> tuple[sitk.Image, list[Path]]:
     reader.SetFileNames(names)
     try:
         img = reader.Execute()
-    except RuntimeError as e:       # vd. nen JPEG-LS ma ban GDCM trong SimpleITK khong giai duoc
+    except RuntimeError as e:       # vd. nén JPEG-LS mà bản GDCM trong SimpleITK không giải được
         raise PipelineError("TIEN_XU_LY_LOI", f"Không giải mã được ảnh {folder.name}: {e}") from e
     return sitk.Cast(img, sitk.sitkFloat32), [Path(n) for n in names]
 
@@ -110,7 +110,7 @@ def looks_skull_stripped(img: sitk.Image) -> bool:
 
 
 def needs_preprocess(images: dict[str, sitk.Image]) -> str | None:
-    """Tra ve LY DO can tien xu ly, hoac None neu 4 chuoi da san sang cho model."""
+    """Trả về LÝ DO cần tiền xử lý, hoặc None nếu 4 chuỗi đã sẵn sàng cho model."""
     ref = images["t1c"]
     if not all(same_grid(ref, images[m]) for m in CHUOI):
         return "bốn chuỗi chưa cùng một lưới ảnh"
@@ -122,7 +122,7 @@ def needs_preprocess(images: dict[str, sitk.Image]) -> str | None:
 
 
 # ---------------------------------------------------------------------------
-# Model — nap MOT lan, giu tren GPU giua cac lan chay
+# Model — nạp MỘT lần, giữ trên GPU giữa các lần chạy
 # ---------------------------------------------------------------------------
 class ModelCache:
     def __init__(self) -> None:
@@ -146,7 +146,7 @@ class ModelCache:
 
 
 class _DeadlineNet:
-    """Boc model de moi cua so truot kiem tra han chot — model khong tu dung duoc giua chung."""
+    """Bọc model để mỗi cửa sổ trượt kiểm tra hạn chót — model không tự dừng được giữa chừng."""
 
     def __init__(self, net, check: Callable[[], None]):
         self.net, self.check = net, check
@@ -157,7 +157,7 @@ class _DeadlineNet:
 
 
 # ---------------------------------------------------------------------------
-# Chay
+# Chạy
 # ---------------------------------------------------------------------------
 @dataclass
 class PipelineResult:
@@ -165,8 +165,8 @@ class PipelineResult:
     measurements: dict
     seg_series_uid: str | None
     warnings: list[str]
-    # Mask nhan 0..3 tren luoi T1c goc cua PACS cho vien xem ve (None neu khong co vung nao):
-    # (meta, mang uint8 [lat, hang, cot]). Xem service.save_mask / GET .../mask.
+    # Mask nhãn 0..3 trên lưới T1c gốc của PACS cho trình xem vẽ (None nếu không tạo SEG):
+    # (meta, mảng uint8 [lát, hàng, cột]). Xem service._save_mask / GET .../mask.
     mask: tuple[dict, np.ndarray] | None = None
 
 
@@ -190,7 +190,7 @@ def run(study_uid: str, settings: Settings, orthanc: OrthancClient, models: Mode
         return _run(study_uid, settings, orthanc, models, step, check, job_dir, t0, warnings,
                     previous_seg_series_uid)
     finally:
-        if not settings.keep_temp:           # thu muc nay chua DICOM benh nhan — khong de lai
+        if not settings.keep_temp:           # thư mục này chứa DICOM bệnh nhân — không để lại
             shutil.rmtree(job_dir, ignore_errors=True)
 
 
@@ -198,7 +198,7 @@ def _run(study_uid, settings, orthanc, models, step, check, job_dir, t0, warning
     import torch
     from neuroview.infer_brats import load_case, predict, to_brats_labels
 
-    # ---- 1-2. lay anh + chon chuoi -------------------------------------------------------
+    # ---- 1-2. lấy ảnh + chọn chuỗi -------------------------------------------------------
     step("lay_anh", 0.03, "Đang lấy ảnh từ PACS…")
     try:
         study_id = orthanc.find_study(study_uid)
@@ -219,7 +219,7 @@ def _run(study_uid, settings, orthanc, models, step, check, job_dir, t0, warning
     except OrthancError as e:
         raise PipelineError("KHONG_LAY_DUOC_ANH", str(e)) from e
 
-    # ---- 3. tien xu ly ------------------------------------------------------------------
+    # ---- 3. tiền xử lý ------------------------------------------------------------------
     step("doc_anh", 0.22, "Đang đọc ảnh DICOM…")
     images, files = {}, {}
     for mod in CHUOI:
@@ -245,14 +245,14 @@ def _run(study_uid, settings, orthanc, models, step, check, job_dir, t0, warning
             tien_xu_ly_chay(raw, nii_dir, "ca", device,
                             {m: str(raw / m) for m in CHUOI},
                             lambda b, r, m: step(b, 0.30 + 0.25 * r, m))
-        except Exception as e:                      # HD-BET/dcm2niix nem nhieu loai loi khac nhau
+        except Exception as e:                      # HD-BET/dcm2niix ném nhiều loại lỗi khác nhau
             raise PipelineError("TIEN_XU_LY_LOI", f"Tiền xử lý lỗi: {type(e).__name__}: {e}") from e
     else:
         nii_dir.mkdir(parents=True, exist_ok=True)
         for mod in CHUOI:
             sitk.WriteImage(images[mod], str(nii_dir / f"ca-{mod}.nii.gz"))
 
-    # ---- 4. suy luan tren GPU ---------------------------------------------------------------
+    # ---- 4. suy luận trên GPU ---------------------------------------------------------------
     ckpt = settings.model_path
     if ckpt is None or not ckpt.is_file():
         raise PipelineError("SUY_LUAN_LOI", "Không thấy file trọng số model (.pt) — đặt AI_MODEL_PATH.")
@@ -283,7 +283,7 @@ def _run(study_uid, settings, orthanc, models, step, check, job_dir, t0, warning
     stats.update({"device": device, "gpu": torch.cuda.get_device_name(0) if device == "cuda" else None,
                   "roi": list(roi)})
 
-    # ---- 5. ghi SEG vao PACS -------------------------------------------------------------------
+    # ---- 5. ghi SEG vào PACS -------------------------------------------------------------------
     seg_sop_uid, seg_series_uid, mask_out = None, None, None
     if stats["wt_ml"] >= MIN_REGION_ML:
         step("ghi_ket_qua", 0.90, "Đang ghi kết quả vào PACS…")
@@ -292,10 +292,10 @@ def _run(study_uid, settings, orthanc, models, step, check, job_dir, t0, warning
             img = nib.Nifti1Image(seg, affine)
             img.header.set_zooms(zooms)
             nib.save(img, str(mask_nii))
-            # mask nam tren luoi suy luan (co the la 1 mm sau tien xu ly) -> dua ve luoi T1c goc cua PACS
+            # mask nằm trên lưới suy luận (có thể là 1 mm sau tiền xử lý) -> đưa về lưới T1c gốc của PACS
             mask = sitk.ReadImage(str(mask_nii))
             mask = sitk.Resample(mask, native_t1c, sitk.Transform(), sitk.sitkNearestNeighbor, 0, sitk.sitkUInt8)
-            arr = sitk.GetArrayFromImage(mask).astype(np.uint8)           # (lat, hang, cot)
+            arr = sitk.GetArrayFromImage(mask).astype(np.uint8)           # (lát, hàng, cột)
             res = write_seg(arr, t1c_files, job_dir / "seg_ai.dcm",
                             description=f"Phân đoạn AI chạy lúc {time.strftime('%H:%M %d/%m')}",
                             model_name="SegResNetDS", model_version=settings.model_version)
@@ -305,7 +305,7 @@ def _run(study_uid, settings, orthanc, models, step, check, job_dir, t0, warning
             seg_sop_uid, seg_series_uid = res["sop_instance_uid"], res["series_instance_uid"]
             mask_out = (_mask_meta(t1c_files, arr), arr)
             if prev_seg:
-                orthanc.delete_series_if_seg(prev_seg)       # thay ban SEG cu cua chinh dich vu nay
+                orthanc.delete_series_if_seg(prev_seg)       # thay bản SEG cũ của chính dịch vụ này
         except OrthancError as e:
             raise PipelineError("LUU_PACS_LOI", str(e)) from e
         except (ValueError, RuntimeError) as e:
@@ -319,7 +319,7 @@ def _run(study_uid, settings, orthanc, models, step, check, job_dir, t0, warning
 
 # ---------------------------------------------------------------------------
 def _mask_meta(files: list[Path], arr: np.ndarray) -> dict:
-    """Hinh hoc tung lat de vien xem khop mask voi BAT KY chuoi nao cung luoi (T1/T2/FLAIR deu duoc)."""
+    """Hình học từng lát để trình xem khớp mask với BẤT KỲ chuỗi nào cùng lưới (T1/T2/FLAIR đều được)."""
     heads = [pydicom.dcmread(str(f), stop_before_pixels=True) for f in files]
     return {
         "frames": int(arr.shape[0]), "rows": int(arr.shape[1]), "cols": int(arr.shape[2]),
@@ -347,7 +347,7 @@ def _series_dict(orthanc: OrthancClient, info: SeriesInfo) -> dict:
 
 
 def check_eligibility(study_uid: str, orthanc: OrthancClient) -> dict:
-    """Kiem tra NHE (khong tai anh): study co du 4 chuoi khong. Dung truoc khi cho bam 'Chay AI'."""
+    """Kiểm tra NHẸ (không tải ảnh): study có đủ 4 chuỗi không. Dùng trước khi cho bấm 'Chạy AI'."""
     study_id = orthanc.find_study(study_uid)
     if study_id is None:
         return {"eligible": False, "reason": "PACS không có ca này."}

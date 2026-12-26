@@ -55,15 +55,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * /studies. listStudies (IN-07, worklist): xem Javadoc rest.StudyController/service.StudyService -
- * moi bo loc FE gui (tab, status[], department_id[] gom nhanh con, device_id[], modality,
- * patient_class, khoang thoi gian theo time_field, patient_code/full_name/visit_code/order_code,
- * phan trang, sap xep) co mot test tich hop rieng o day, tren MySQL thuc qua Testcontainers
- * (AbstractIntegrationTest) - khop tieu chi chap nhan cua phieu viec IN-07.
+ * /studies. listStudies (IN-07, worklist): xem Javadoc service.StudyService -
+ * mỗi bộ lọc (tab, status[], department_id[] gom nhánh con, device_id[], modality, service_item_id, body_part,
+ * patient_class, vị trí khoa/buồng/giường, khoảng thời gian theo time_field, patient_code/full_name/visit_code/order_code,
+ * phân trang, sắp xếp) có test tích hợp riêng ở đây, trên MySQL thực qua Testcontainers
+ * (AbstractIntegrationTest) - khớp tiêu chí chấp nhận của phiếu việc IN-07.
  *
- * getStatusCounts (IN-09): cac test statusCounts_* ben duoi - chi test lai dai dien mot vai bo loc
- * (device_id, department_id) vi logic chuan hoa/loc giong het listStudies (da test ky o tren); tap
- * trung vao phan rieng cua IN-09 la dien 0 cho nhom khong co ca va tong du 7 nhom (ke ca CANCELLED).
+ * getStatusCounts (IN-09): các test statusCounts_* bên dưới - chỉ test lại đại diện một vài bộ lọc
+ * (device_id, department_id, buồng) vì logic chuẩn hóa/lọc giống hệt listStudies (đã test kỹ ở trên); tập
+ * trung vào phần riêng của IN-09 là điền 0 cho nhóm không có ca và tổng đủ 7 nhóm (kể cả CANCELLED).
  */
 @Transactional
 class StudyControllerTest extends AbstractIntegrationTest {
@@ -234,7 +234,7 @@ class StudyControllerTest extends AbstractIntegrationTest {
         assertThat(csv).startsWith("\uFEFFSTT,Mã hồ sơ,Trạng thái,");
         assertThat(csv).contains("2026103100001,SCHEDULED,PH20261031001");
         assertThat(csv).contains("TEST0001,Benh nhan TEST0001");
-        // Chua co ngay sinh -> tuoi hien thi "—", khong phai "0"
+        // Chưa có ngày sinh -> tuổi hiển thị "—", không phải "0"
         assertThat(csv).contains(",—,U,");
 
         Integer auditCount = jdbcTemplate.queryForObject(
@@ -327,7 +327,7 @@ class StudyControllerTest extends AbstractIntegrationTest {
 
     @Test
     void list_va_status_counts_loc_theo_nhieu_modality_ke_ca_ca_chua_gan_may() throws Exception {
-        // "X-quang" tren giao dien gom ca CR va DX.
+        // "X-quang" trên giao diện gồm cả CR và DX.
         Long crId = saveServiceItem("XQ_NGUC_CR", Modality.CR).getId();
         Long dxId = saveServiceItem("XQ_NGUC_DX", Modality.DX).getId();
         saveStudy("2026103100011", orderId, crId, null, StudyStatus.SCHEDULED, null, null);
@@ -452,7 +452,7 @@ class StudyControllerTest extends AbstractIntegrationTest {
         Long orderDuoiNhomId = saveOrder("PH20261031005", patientId, nhomId, PatientClass.OUTPATIENT, null).getId();
         saveStudy("2026103100002", orderDuoiNhomId, serviceItemId, null, StudyStatus.SCHEDULED, null, null);
 
-        // Loc theo khoa cha (K01) phai lay luon ca chi dinh o nhom con (N01).
+        // Lọc theo khoa cha (K01) phải lấy luôn cả chỉ định ở nhóm con (N01).
         mockMvc.perform(get("/studies").param("department_id", departmentId.toString())
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isOk())
@@ -464,7 +464,7 @@ class StudyControllerTest extends AbstractIntegrationTest {
         Long khoaKhacId = saveDepartment("K02", null).getId();
         Long deviceKhacId = saveDevice("CT02", khoaKhacId, Modality.CT).getId();
         Long orderKhoaK01Id = saveOrder("PH20261031006", patientId, departmentId, PatientClass.OUTPATIENT, null).getId();
-        // Chi dinh o K01 nhung may thuc hien lai thuoc K02.
+        // Chỉ định ở K01 nhưng máy thực hiện lại thuộc K02.
         saveStudy("2026103100002", orderKhoaK01Id, serviceItemId, deviceKhacId, StudyStatus.SCHEDULED, null, null);
 
         mockMvc.perform(get("/studies").param("department_id", khoaKhacId.toString())
@@ -476,8 +476,8 @@ class StudyControllerTest extends AbstractIntegrationTest {
 
     @Test
     void list_loc_theo_khoang_thoi_gian_voi_time_field_mac_dinh_SCHEDULED() throws Exception {
-        // Dat scheduled_at cua ca da seed ve mot ngay co dinh trong khoang loc - khong dua vao
-        // LocalDateTime.now() (seed() dat scheduled_at = now) vi "hom nay" thay doi theo ngay chay test.
+        // Đặt scheduled_at của ca đã seed về một ngày cố định trong khoảng lọc - không dựa vào
+        // LocalDateTime.now() (seed() đặt scheduled_at = now) vì "hôm nay" thay đổi theo ngày chạy test.
         jdbcTemplate.update("UPDATE study SET scheduled_at = ? WHERE id = ?",
                 LocalDateTime.of(2026, 10, 15, 8, 0), studyId);
         saveStudy("2026103100002", orderId, serviceItemId, null, StudyStatus.SCHEDULED,
@@ -551,35 +551,35 @@ class StudyControllerTest extends AbstractIntegrationTest {
         saveStudy("2026103100102", orderBuong103, serviceItemId, null, StudyStatus.SCHEDULED, null, null);
         saveStudy("2026103100103", orderGiuong201, serviceItemId, null, StudyStatus.SCHEDULED, null, null);
 
-        // Chi khoa chi dinh: ca cua khoa Cap cuu.
+        // Chỉ khoa chỉ định: ca của khoa Cấp cứu.
         mockMvc.perform(get("/studies").param("ordering_department_id", khoaCapCuuId.toString())
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.items[0].accession_number").value("2026103100101"));
 
-        // Chi buong: dung benh nhan nam buong 103.
+        // Chỉ buồng: đúng bệnh nhân nằm buồng 103.
         mockMvc.perform(get("/studies").param("room", "103")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.items[0].accession_number").value("2026103100102"));
 
-        // Chi giuong.
+        // Chỉ giường.
         mockMvc.perform(get("/studies").param("bed", "201.1")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.items[0].accession_number").value("2026103100103"));
 
-        // Khoa Cap cuu + buong 103 (khoa Noi): gop OR, khong bi rong.
+        // Khoa Cấp cứu + buồng 103 (khoa Nội): gộp OR, không bị rỗng.
         mockMvc.perform(get("/studies").param("ordering_department_id", khoaCapCuuId.toString())
                         .param("room", "103")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(2));
 
-        // Ket hop voi bo loc khac bang AND: buong 103 nhung tim theo ma phieu khac thi rong.
+        // Kết hợp với bộ lọc khác bằng AND: buồng 103 nhưng tìm theo mã phiếu khác thì rỗng.
         mockMvc.perform(get("/studies").param("room", "103").param("order_code", "PH20261031103")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isOk())
@@ -592,13 +592,13 @@ class StudyControllerTest extends AbstractIntegrationTest {
         Long orderBuong103 = saveOrderAt("PH20261031102", khoaNoiId, "103", "103.2").getId();
         saveStudy("2026103100102", orderBuong103, serviceItemId, null, StudyStatus.SCHEDULED, null, null);
 
-        // Toan gia tri rong: khong loc vi tri, tra du 2 ca (ca seed + ca buong 103).
+        // Toàn giá trị rỗng: không lọc vị trí, trả đủ 2 ca (ca seed + ca buồng 103).
         mockMvc.perform(get("/studies").param("room", "", "  ").param("bed", " ")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(2));
 
-        // Ma co khoang trang hai dau van khop.
+        // Mã có khoảng trắng hai đầu vẫn khớp.
         mockMvc.perform(get("/studies").param("bed", " 103.2 ", "")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isOk())
@@ -663,14 +663,14 @@ class StudyControllerTest extends AbstractIntegrationTest {
     }
 
     /**
-     * Bat bien cua lan gop bo loc (2026-12-05): GET /studies va GET /studies/status-counts phai
-     * dong y nhau tren CUNG mot bo loc. Truoc do StudyDaoImpl co HAI nhanh dung predicate rieng
-     * (predicates(SearchCriteria) va predicates(StatusCountCriteria)) - them mot bo loc moi ma quen
-     * mot nhanh thi worklist va day so dem lech nhau im lang. Nay ca hai di qua
-     * commonPredicates(FilterCriteria) duy nhat; test nay la thu khoa dieu do lai.
+     * Bất biến của lần gộp bộ lọc (2026-12-05): GET /studies và GET /studies/status-counts phải
+     * đồng ý nhau trên CÙNG một bộ lọc. Trước đó StudyDaoImpl có HAI nhánh dựng predicate riêng
+     * (predicates(SearchCriteria) và predicates(StatusCountCriteria)) - thêm một bộ lọc mới mà quên
+     * một nhánh thì worklist và dãy số đếm lệch nhau im lặng. Nay cả hai đi qua
+     * commonPredicates(FilterCriteria) duy nhất; test này là thứ khóa điều đó lại.
      *
-     * Bo loc dung o day co y dung het cac nhanh: khoa (gom nhanh con) + may + modality +
-     * patient_class + khoang ngay theo time_field + 4 chuoi tim (ma BN, ho ten, ma LSVV, ma phieu).
+     * Bộ lọc dùng ở đây cố ý đụng hết các nhánh: khoa (gom nhánh con) + máy + modality +
+     * patient_class + khoảng ngày theo time_field + 4 chuỗi tìm (mã BN, họ tên, mã LSVV, mã phiếu).
      */
     @Test
     void listStudies_va_statusCounts_dong_y_nhau_tren_cung_mot_bo_loc_day_du() throws Exception {
@@ -680,13 +680,13 @@ class StudyControllerTest extends AbstractIntegrationTest {
                 LocalDateTime.of(2026, 10, 31, 9, 0), null);
         saveStudy("2026103100011", orderKhop, serviceItemId, deviceId, StudyStatus.READ,
                 LocalDateTime.of(2026, 10, 31, 10, 0), null);
-        // Ca nhieu 1: giong het ca khop, CHI khac may - de bo loc device_id la thu duy nhat loai no
-        // ra. Neu mot trong hai endpoint quen ap device_id thi so dem lech ngay (dung lo cu da co:
-        // hai nhanh predicate rieng trong StudyDaoImpl).
+        // Ca nhiễu 1: giống hệt ca khớp, CHỈ khác máy - để bộ lọc device_id là thứ duy nhất loại nó
+        // ra. Nếu một trong hai endpoint quên áp device_id thì số đếm lệch ngay (đúng lỗ cũ đã có:
+        // hai nhánh predicate riêng trong StudyDaoImpl).
         Long device2Id = saveDevice("CT09", departmentId, Modality.CT).getId();
         saveStudy("2026103100012", orderKhop, serviceItemId, device2Id, StudyStatus.APPROVED,
                 LocalDateTime.of(2026, 10, 31, 11, 0), null);
-        // Ca nhieu 2: ngoai khoang ngay, khac patient_class, khong gan may.
+        // Ca nhiễu 2: ngoài khoảng ngày, khác patient_class, không gán máy.
         Long orderKhongKhop = saveOrder("PH20261031011", patientId, departmentId, PatientClass.INPATIENT, "LSVV011").getId();
         saveStudy("2026103100013", orderKhongKhop, serviceItemId, null, StudyStatus.UNREAD,
                 LocalDateTime.of(2026, 11, 30, 9, 0), null);
@@ -726,11 +726,11 @@ class StudyControllerTest extends AbstractIntegrationTest {
         assertThat(tongTheoNhom).isEqualTo(worklistTotal);
         assertThat(countsNode.get("by_status").get("UNREAD").asLong()).isEqualTo(1);
         assertThat(countsNode.get("by_status").get("READ").asLong()).isEqualTo(1);
-        // Ca cua may khac phai bi loai o CA HAI endpoint.
+        // Ca của máy khác phải bị loại ở CẢ HAI endpoint.
         assertThat(countsNode.get("by_status").get("APPROVED").asLong()).isZero();
     }
 
-    /** Cung bat bien, phia con lai: bo loc khong khop gi thi ca hai endpoint deu tra 0. */
+    /** Cùng bất biến, phía còn lại: bộ lọc không khớp gì thì cả hai endpoint đều trả 0. */
     @Test
     void listStudies_va_statusCounts_deu_tra_0_khi_bo_loc_khong_khop_gi() throws Exception {
         MultiValueMap<String, String> filter = new LinkedMultiValueMap<>();
@@ -901,7 +901,7 @@ class StudyControllerTest extends AbstractIntegrationTest {
     @Test
     void them_ca_sinh_accession_tuan_tu_va_bo_qua_so_da_dung() throws Exception {
         String today = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
-        // Gia lap du lieu da co so 00001 cua hom nay (tao sau khi migration V9 khoi tao daily_sequence).
+        // Giả lập dữ liệu đã có số 00001 của hôm nay (tạo sau khi migration V9 khởi tạo daily_sequence).
         saveStudy(today + "00001", orderId, serviceItemId, deviceId, StudyStatus.SCHEDULED, null, null);
         String body = "{\"service_item_id\":" + serviceItemId + ",\"scheduled_at\":\"2026-11-20T08:00:00\"}";
 
@@ -951,7 +951,7 @@ class StudyControllerTest extends AbstractIntegrationTest {
         return studyDao.save(study);
     }
 
-    /** Phieu noi tru cua benh nhan seed, nam o buong/giuong da cho (null neu khong ghi). */
+    /** Phiếu nội trú của bệnh nhân seed, nằm ở buồng/giường đã cho (null nếu không ghi). */
     private ImagingOrder saveOrderAt(String orderCode, Long departmentId, String room, String bed) {
         ImagingOrder order = new ImagingOrder();
         order.setOrderCode(orderCode);
@@ -1033,9 +1033,9 @@ class StudyControllerTest extends AbstractIntegrationTest {
     }
 
     /**
-     * Flyway trong test chi chay toi V6 (xem src/test/resources/application.yml) nen bang app_user
-     * rong - phai tu them mot nguoi dung truoc khi insert report, vi report.created_by_user_id co
-     * khoa ngoai toi app_user (giong cach rest.PrintControllerTest.saveAppUser dang lam).
+     * Flyway trong test chỉ chạy tới V6 (xem src/test/resources/application.yml) nên bảng app_user
+     * rỗng - phải tự thêm một người dùng trước khi insert report, vì report.created_by_user_id có
+     * khóa ngoại tới app_user (giống cách rest.PrintControllerTest.saveAppUser đang làm).
      */
     private Long saveAppUser(String username) {
         jdbcTemplate.update(

@@ -15,19 +15,19 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * TC-09 ({@code doc/12} muc 3.1) + {@code doc/02-erd.md} muc 4.2 + {@code 01-scope.md} muc 6
- * buoc 10.
+ * TC-09 ({@code doc/12} mục 3.1) + {@code doc/02-erd.md} mục 4.2 + {@code 01-scope.md} mục 6
+ * bước 10.
  *
- * <p>Yeu cau: tuoi xap xi co tien to {@code ~}, chua co ngay sinh thi {@code —}, va KHONG BAO GIO
- * ra "0". Cot "Tuổi" chi ton tai o tab "Chờ".
+ * <p>Yêu cầu: tuổi xấp xỉ có tiền tố {@code ~}, chưa có ngày sinh thì {@code —}, và KHÔNG BAO GIỜ
+ * ra "0". Cột "Tuổi" chỉ tồn tại ở tab "Chờ".
  */
 @DisplayName("TC-09: cot Tuoi tren worklist")
 class AgeDisplayTest extends BaseE2ETest {
 
-    /** Chot TC-09: moi o Tuoi phai la so, "~" + so, hoac em dash. */
+    /** Chốt TC-09: mỗi ô Tuổi phải là số, "~" + số, hoặc em dash. */
     private static final Pattern AGE_CELL = Pattern.compile("^(~?\\d+|—)$");
 
-    /** Tooltip giai thich vi sao tuoi chi la xap xi ({@code formatAge}). */
+    /** Tooltip giải thích vì sao tuổi chỉ là xấp xỉ ({@code formatAge}). */
     private static final String APPROX_TITLE = "Xấp xỉ vì ngày sinh chỉ có năm hoặc tháng";
 
     @Test
@@ -36,7 +36,7 @@ class AgeDisplayTest extends BaseE2ETest {
         Worklist.login(page, Accounts.TECHNICIAN.username());
         assertThat(Worklist.column(page, "Tuổi")).isVisible();
 
-        // Cho bang nap xong: luc dau bang hien "Đang tải…" va chua co hang nao.
+        // Chờ bảng nạp xong: lúc đầu bảng hiện "Đang tải…" và chưa có hàng nào.
         assertThat(Worklist.rows(page).first()).isVisible();
 
         Object rawIndex = Worklist.mainTable(page).locator("thead th").evaluateAll(
@@ -51,7 +51,7 @@ class AgeDisplayTest extends BaseE2ETest {
 
         for (int i = 0; i < n; i++) {
             String txt = cells.nth(i).innerText().trim();
-            // Chot TC-09: moi o phai la so, "~" + so, hoac em dash. Tuyet doi khong phai "0".
+            // Chốt TC-09: mỗi ô phải là số, "~" + số, hoặc em dash. Tuyệt đối không phải "0".
             assertNotEquals("0", txt, "o Tuoi hang " + (i + 1) + " khong duoc la \"0\"");
             assertTrue(AGE_CELL.matcher(txt).matches(),
                     "o Tuoi hang " + (i + 1) + " co dang la: " + txt);
@@ -62,21 +62,21 @@ class AgeDisplayTest extends BaseE2ETest {
     @Test
     @DisplayName("tuoi xap xi co tien to ~ va tooltip giai thich (qua panel)")
     void approximateAgeHasTildeAndTooltip() {
-        // Cot "Tuổi" chi co o tab "Chờ", nhung 3 ca SCHEDULED cua seed deu thuoc benh nhan co ngay
-        // sinh DAY. Cac benh nhan xap xi (BN2608473/BN2608484 = YEAR/MONTH, BN2608618 = YEAR) nam o
-        // tab "Đã thực hiện". Panel ben phai cung dung `formatAge` nen kiem o day la kiem dung
-        // ham do.
+        // Cột "Tuổi" chỉ có ở tab "Chờ", nhưng mọi ca SCHEDULED của seed đều thuộc bệnh nhân có
+        // dob_precision = DAY. Các bệnh nhân xấp xỉ (BN2608473/BN2608484 = YEAR/MONTH,
+        // BN2608618 = YEAR) nằm ở tab "Đã thực hiện". Panel bên phải cũng dùng `formatAge` nên kiểm
+        // ở đây là kiểm đúng hàm đó.
         Worklist.login(page, Accounts.TECHNICIAN.username());
         page.getByRole(AriaRole.TAB,
                 new Page.GetByRoleOptions().setName("Đã thực hiện").setExact(true)).click();
 
-        // Tim benh nhan BN2608618 (dob_precision = YEAR) bang o tim kiem tren thanh tren.
+        // Tìm bệnh nhân BN2608618 (dob_precision = YEAR) bằng ô tìm kiếm trên thanh trên.
         page.getByPlaceholder("Mã bệnh nhân").first().fill("BN2608618");
         page.keyboard().press("Enter");
         assertThat(Worklist.rows(page).first()).isVisible();
         Worklist.rows(page).first().click();
 
-        // Panel hien Tuoi dang "~NN" kem tooltip giai thich vi sao xap xi.
+        // Panel hiện Tuổi dạng "~NN" kèm tooltip giải thích vì sao xấp xỉ.
         Locator approx = page.getByTitle(APPROX_TITLE).first();
         assertThat(approx).isVisible();
         assertTrue(Pattern.compile("^~\\d+$").matcher(approx.innerText().trim()).matches(),
@@ -94,7 +94,7 @@ class AgeDisplayTest extends BaseE2ETest {
         page.keyboard().press("Enter");
         assertThat(Worklist.rows(page).first()).isVisible();
         Worklist.rows(page).first().click();
-        // Khong duoc co tooltip xap xi cho benh nhan co ngay sinh day du.
+        // Không được có tooltip xấp xỉ cho bệnh nhân có ngày sinh đầy đủ.
         assertThat(page.getByTitle(APPROX_TITLE)).hasCount(0);
     }
 }

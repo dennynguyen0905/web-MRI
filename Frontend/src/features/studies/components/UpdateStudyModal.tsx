@@ -22,7 +22,7 @@ interface FieldDef {
   target: Target
   /** Trường định danh bệnh nhân — `CLINICIAN` chỉ xem (`doc/06-rbac-matrix.md` mục 5, D24). */
   identityField?: boolean
-  /** Chỉ ADMIN/TECHNICIAN sửa được (ví dụ `study_instance_uid`). */
+  /** Chỉ TECHNICIAN sửa được (ví dụ `study_instance_uid`). */
   techOnly?: boolean
   type?: 'text' | 'date' | 'select'
   options?: { value: string; label: string }[]
@@ -38,9 +38,9 @@ const STUDY_FIELD_TOOLTIP =
  * "Cập nhật ca chụp" (IN-04) — so sánh thông tin hiện tại ↔ thông tin cập nhật.
  *
  * Lưu thật (Task 7): trường của bệnh nhân đi `PATCH /patients/{id}`, trường của chỉ định đi
- * `PATCH /imaging-orders/{id}`. Trường của **ca chụp** (máy chụp, StudyInstanceUID) sửa được
- * trên giao diện để xem trước thay đổi (Task 11), nhưng **chưa lưu được** vì `openapi.yaml`
- * chưa có `PATCH /studies/{id}` — xem KAN-34.
+ * `PATCH /imaging-orders/{id}`. Trường của **ca chụp** (máy chụp, StudyInstanceUID) xem trước
+ * được thay đổi trên giao diện (Task 11) rồi lưu qua `PATCH /studies/{id}`; backend bản cũ chưa
+ * cài endpoint này (KAN-34) trả 404/405 thì màn hình báo "đã lưu một phần".
  */
 export function UpdateStudyModal({ open, onClose, row, user, onSaved }: {
   open: boolean
@@ -126,7 +126,7 @@ export function UpdateStudyModal({ open, onClose, row, user, onSaved }: {
       options: devices.map(d => ({ value: String(d.id), label: `${d.name} (${d.modality})` })),
       display: v => (v ? devices.find(d => String(d.id) === v)?.name ?? `Máy #${v}` : '—'),
     },
-    // Chỉ ADMIN/TECHNICIAN được đặt UID (backend StudyServiceImpl.update trả 403 cho vai trò khác).
+    // Chỉ TECHNICIAN được đặt UID (backend StudyServiceImpl.update trả 403 cho vai trò khác).
     { key: 'studyInstanceUid', label: 'StudyInstanceUID', target: 'study', techOnly: true },
   ], [devices])
 
@@ -186,7 +186,7 @@ export function UpdateStudyModal({ open, onClose, row, user, onSaved }: {
       toast.warning('Chưa lưu được', ['Đã đổi buồng nên phải chọn giường trong buồng mới.'])
       return
     }
-    // Trường bắt buộc của hồ sơ không được xóa trắng khi sửa (backend cũng chặn).
+    // Không cho xóa trắng họ tên và mã BHXH khi sửa (backend chỉ chặn BHXH rỗng, không chặn họ tên rỗng).
     const blank = [
       form.socialInsuranceNo !== initial.socialInsuranceNo && !form.socialInsuranceNo.trim() && 'Mã BHXH không được để trống.',
       form.fullName !== initial.fullName && !form.fullName.trim() && 'Họ tên không được để trống.',
@@ -211,8 +211,8 @@ export function UpdateStudyModal({ open, onClose, row, user, onSaved }: {
         try {
           await updateStudy(row.study.id, payloads.study)
         } catch (err) {
-          // `PATCH /studies/{id}` có trong openapi nhưng backend chưa cài (KAN-34): ở chế độ live
-          // sẽ 404/405. Nói rõ phần nào chưa lưu được thay vì im lặng bỏ qua.
+          // Backend bản cũ chưa cài `PATCH /studies/{id}` (KAN-34) sẽ trả 404/405.
+          // Nói rõ phần nào chưa lưu được thay vì im lặng bỏ qua.
           if (err instanceof ApiError && (err.status === 404 || err.status === 405)) {
             onSaved()
             const partial = `Chưa lưu được ${studyChanges.map(f => f.label).join(', ')} `

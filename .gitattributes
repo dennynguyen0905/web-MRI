@@ -2,8 +2,8 @@
 *.sql  text eol=lf
 *.yml  text eol=lf
 *.yaml text eol=lf
-# Java/pom: Spotless (mvn verify) so sanh tung ky tu xuong dong. Windows voi core.autocrlf=true se doi file
-# sang CRLF va lam build do o buoc spotless-check, nen ep LF tren moi may.
+# Java/pom: Spotless (mvn verify) so sánh từng ký tự xuống dòng. Windows với core.autocrlf=true sẽ đổi file
+# sang CRLF và làm build đỏ ở bước spotless-check, nên ép LF trên mọi máy.
 *.java text eol=lf
 pom.xml text eol=lf
 # Chạy trong container/runner Linux: CRLF làm bash báo "\r: command not found", và biến trong .env dính thêm \r.

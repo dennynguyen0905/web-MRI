@@ -10,7 +10,7 @@ import java.time.LocalDate;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Thuan Java, khong can Spring hay Docker - chay duoc ca khi may dev chua co Testcontainers.
+ * Thuần Java, không cần Spring hay Docker - chạy được cả khi máy dev chưa có Testcontainers.
  */
 class PrintDocumentNamingTest {
 
@@ -35,7 +35,7 @@ class PrintDocumentNamingTest {
         String a = PrintDocumentNaming.fileName("TEST0001", "2026102900001", PrintSection.LABS, day);
         String b = PrintDocumentNaming.fileName("TEST0001", "2026102900001", PrintSection.DRUGS, day);
 
-        // Moi phan la mot file rieng - tai ca hai cung luc khong duoc de len nhau.
+        // Mỗi phần là một file riêng - tải cả hai cùng lúc không được đè lên nhau.
         assertThat(a).isNotEqualTo(b);
     }
 
@@ -48,8 +48,8 @@ class PrintDocumentNamingTest {
 
     @Test
     void ma_chi_gom_ky_tu_dieu_khien_cung_tra_khong_ro() {
-        // Ky tu dieu khien khong phai khoang trang theo String.isBlank nen qua duoc cua kiem dau,
-        // nhung trim() xoa sach -> ten file khong duoc rong.
+        // Ký tự điều khiển không phải khoảng trắng theo String.isBlank nên qua được cửa kiểm đầu,
+        // nhưng trim() xóa sạch -> tên file không được rỗng.
         assertThat(PrintDocumentNaming.sanitize("\u0001")).isEqualTo("khong-ro");
         assertThat(PrintDocumentNaming.fileName("\u0001", "\u0000", PrintSection.OVERVIEW,
                 LocalDate.of(2026, 11, 6)))

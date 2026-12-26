@@ -199,7 +199,7 @@ export function Radio({ checked, onChange, label, id, disabled }: {
 
 /* ----------------------------------------------------------------- Toggle2 */
 
-/** Cặp nút hai trạng thái dùng trong popover "Cấu hình hệ thống". */
+/** Cặp nút hai trạng thái (hiện chưa màn hình nào dùng). */
 export function Toggle2({ value, options, onChange }: {
   value: string
   options: [string, string]

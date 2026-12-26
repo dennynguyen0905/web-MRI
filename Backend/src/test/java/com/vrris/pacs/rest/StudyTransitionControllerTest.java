@@ -50,9 +50,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * POST /studies/{id}/transitions - cac nhanh ngoai le (T4, T8, T9, T10) va cac ma loi, bo sung cho
- * RbacIntegrationTest (luong chinh T2 -> T7). Doi chieu doc/03-state-machine.md muc 2.2 va bang test
- * SM-xx muc 4.
+ * POST /studies/{id}/transitions - các nhánh ngoại lệ (T4, T8, T9, T10) và các mã lỗi, bổ sung cho
+ * RbacIntegrationTest (luồng chính T2 -> T7). Đối chiếu doc/03-state-machine.md mục 2.2 và bảng test
+ * SM-xx mục 3.
  */
 @Transactional
 class StudyTransitionControllerTest extends AbstractIntegrationTest {
@@ -316,7 +316,7 @@ class StudyTransitionControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.code").value("TRANSITION_REASON_REQUIRED"));
     }
 
-    /* ------------------------------------------------------------------ T10 + audit + lich su */
+    /* ------------------------------------------------------------------ T10 + audit + lịch sử */
 
     @Test
     void t10_huy_ca_ghi_audit_STATUS_CHANGE_va_lich_su_dung_noi_dung() throws Exception {
@@ -366,8 +366,8 @@ class StudyTransitionControllerTest extends AbstractIntegrationTest {
 
     @Test
     void trang_thai_luu_sai_trong_csdl_tra_loi_co_kiem_soat() throws Exception {
-        // Model map study.status sang enum (@Enumerated) nen ung dung khong ghi duoc gia tri la; chi du
-        // lieu sua tay trong CSDL moi lech. Ghi thang bang JDBC roi bo cache cap 1 de Hibernate doc lai.
+        // Model map study.status sang enum (@Enumerated) nên ứng dụng không ghi được giá trị lạ; chỉ dữ
+        // liệu sửa tay trong CSDL mới lệch. Ghi thẳng bằng JDBC rồi bỏ cache cấp 1 để Hibernate đọc lại.
         Study study = createStudy(StudyStatus.SCHEDULED, UID, null, null);
         jdbcTemplate.update("UPDATE study SET status = 'KHONG_HOP_LE' WHERE id = ?", study.getId());
         entityManager.flush();
@@ -395,7 +395,7 @@ class StudyTransitionControllerTest extends AbstractIntegrationTest {
                 .isZero();
     }
 
-    /* ------------------------------------------------------------------ Tien ich */
+    /* ------------------------------------------------------------------ Tiện ích */
 
     private ResultActions transition(Study study, AppUser user, StudyStatus to, String reason) throws Exception {
         return mockMvc.perform(post("/studies/" + study.getId() + "/transitions")

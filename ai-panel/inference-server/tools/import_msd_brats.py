@@ -1,21 +1,21 @@
-"""Nhap ca u nao CONG KHAI (Medical Segmentation Decathlon, Task01_BrainTumour) vao Orthanc de thu AI.
+"""Nhập ca u não CÔNG KHAI (Medical Segmentation Decathlon, Task01_BrainTumour) vào Orthanc để thử AI.
 
-Nguon: http://medicaldecathlon.com — du lieu BraTS 2016/2017 da khử danh tinh, giay phep CC-BY-SA 4.0
-(trich dan: Antonelli et al., Nature Communications 2022). Anh da dong luoi, tach so, 1 mm; moi file la
-mang 4D (240x240x155x4) theo thu tu kenh: 0 FLAIR, 1 T1w, 2 T1gd (sau tiem), 3 T2w.
+Nguồn: http://medicaldecathlon.com — dữ liệu BraTS 2016/2017 đã khử danh tính, giấy phép CC-BY-SA 4.0
+(trích dẫn: Antonelli et al., Nature Communications 2022). Ảnh đã đồng lưới, tách sọ, 1 mm; mỗi file là
+mảng 4D (240x240x155x4) theo thứ tự kênh: 0 FLAIR, 1 T1w, 2 T1gd (sau tiêm), 3 T2w.
 
-Moi ca thanh MOT study 4 chuoi (T1 / T1 sau tiem thuoc / T2 / T2 FLAIR) — dung mo ta ma luat chon chuoi nhan ra.
-Ten benh nhan la MA CA (MSD^BRATS001), khong co thong tin ca nhan. KHONG commit du lieu vao repo
-(AGENTS.md muc 3) — de ngoai repo, vd. C:\\Denny\\mri\\public_data.
+Mỗi ca thành MỘT study 4 chuỗi (T1 / T1 sau tiêm thuốc / T2 / T2 FLAIR) — đúng mô tả mà luật chọn chuỗi nhận ra.
+Tên bệnh nhân là MÃ CA (MSD^BRATS001), không có thông tin cá nhân. KHÔNG commit dữ liệu vào repo
+(AGENTS.md mục 3) — để ngoài repo, vd. C:\\Denny\\mri\\public_data.
 
     python tools/import_msd_brats.py --images <imagesTr> --case BRATS_001 --orthanc http://localhost:8042
-    python tools/import_msd_brats.py --orthanc http://localhost:8042 --delete     # xoa cac ca MSD da nhap
+    python tools/import_msd_brats.py --orthanc http://localhost:8042 --delete     # xóa các ca MSD đã nhập
 
-Gan anh u nao vao MOT CA CO SAN cua RIS (de bam "Xem anh" tu RIS sang OHIF la co AI Panel chay duoc). Them 4 chuoi vao
-CHINH study do (giu nguyen ma/ten benh nhan, ngay chup, chuoi co san; khong xoa gi):
+Gắn ảnh u não vào MỘT CA CÓ SẴN của RIS (để bấm "Xem ảnh" từ RIS sang OHIF là có AI Panel chạy được). Thêm 4 chuỗi vào
+CHÍNH study đó (giữ nguyên mã/tên bệnh nhân, ngày chụp, chuỗi có sẵn; không xóa gì):
 
     python tools/import_msd_brats.py --images <imagesTr> --case BRATS_001 --orthanc http://localhost:8042         --into-study 1.2.826.0.1.3680043.8.498.10000007
-    python tools/import_msd_brats.py --orthanc http://localhost:8042 --remove-from-study <uid>   # go lai 4 chuoi da them
+    python tools/import_msd_brats.py --orthanc http://localhost:8042 --remove-from-study <uid>   # gỡ lại 4 chuỗi đã thêm
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from neuroview.nifti_to_dicom import convert_series  # noqa: E402
 
 STUDY_DESC = "MSD BrainTumour (du lieu cong khai CC-BY-SA, khong phai benh nhan cua he thong)"
-# (kenh trong file MSD, mo ta chuoi, so chuoi)
+# (kênh trong file MSD, mô tả chuỗi, số chuỗi)
 CHANNELS = [(1, "T1", 1), (2, "T1 sau tiêm thuốc", 2), (3, "T2", 3), (0, "T2 FLAIR", 4)]
 
 
@@ -93,7 +93,7 @@ def main() -> None:
     assert data.ndim == 4 and data.shape[3] == 4, f"khong phai mang 4D 4 kenh: {data.shape}"
     first_no = 1
     if a.into_study:
-        # Lay dinh danh tu CHINH study cua RIS: ma/ten benh nhan va gio chup phai khop de OHIF gom chung mot ca.
+        # Lấy định danh từ CHÍNH study của RIS: mã/tên bệnh nhân và giờ chụp phải khớp để OHIF gom chung một ca.
         st = _find_study(base, a.into_study, required=False)
         study_uid = a.into_study
         if st is not None:
@@ -102,19 +102,19 @@ def main() -> None:
             tags = st["MainDicomTags"]
             when = dt.datetime.strptime(tags["StudyDate"] + (tags.get("StudyTime") or "090000")[:6], "%Y%m%d%H%M%S")
             study_desc = tags.get("StudyDescription", STUDY_DESC)
-            # Da gan roi thi dung (chay lai script khong lam nhan doi chuoi); muon doi anh: --remove-from-study truoc.
+            # Đã gắn rồi thì dừng (chạy lại script không làm nhân đôi chuỗi); muốn đổi ảnh: --remove-from-study trước.
             for sid in st["Series"]:
                 se = requests.get(f"{base}/series/{sid}", timeout=30).json()
                 first = requests.get(f"{base}/instances/{se['Instances'][0]}/simplified-tags", timeout=30).json()
                 if str(first.get("Manufacturer", "")).startswith(CONVERTED_MANUFACTURER):
                     sys.exit(f"Study {study_uid} da co anh u nao gan vao roi — bo qua. "
                              f"Muon thay anh: chay --remove-from-study {study_uid} truoc.")
-            # Noi tiep so chuoi co san (tranh trung so chuoi trong cung study).
+            # Nối tiếp số chuỗi có sẵn (tránh trùng số chuỗi trong cùng study).
             used = [int(requests.get(f"{base}/series/{sid}", timeout=30).json()["MainDicomTags"].get("SeriesNumber") or 0)
                     for sid in st["Series"]]
             first_no = max(used + [0]) + 1
         else:
-            # Study chua co tren Orthanc (may moi): tao moi voi UID cua RIS + ma/ten BN GIA do ban dat.
+            # Study chưa có trên Orthanc (máy mới): tạo mới với UID của RIS + mã/tên BN GIẢ do bạn đặt.
             if not (a.patient_id and a.patient_name):
                 sys.exit(f"Study {study_uid} chua co tren Orthanc: can them --patient-id va --patient-name de tao moi.")
             pid, pname = a.patient_id, a.patient_name
@@ -126,7 +126,7 @@ def main() -> None:
         study_uid = generate_uid()
         pid = "MSD-" + a.case.replace("_", "")
         pname = "MSD^" + a.case.replace("_", "")
-        when = dt.datetime(2017, 1, 1, 9, 0, 0)        # ngay gia, khong phai ngay chup that
+        when = dt.datetime(2017, 1, 1, 9, 0, 0)        # ngày giả, không phải ngày chụp thật
         study_desc = STUDY_DESC
 
     with tempfile.TemporaryDirectory() as tmp:

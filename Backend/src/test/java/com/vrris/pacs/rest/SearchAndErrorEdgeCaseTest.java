@@ -24,14 +24,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Cac truong hop bien (review 2026-11-21) tren context Spring + MySQL thuc:
+ * Các trường hợp biên (review 2026-11-21) trên context Spring + MySQL thực:
  * <ul>
- *   <li>tab x status giao rong phai tra 0 dong (truoc day tra ca worklist);</li>
- *   <li>phan trang on dinh khi nhieu dong trung gia tri sap xep (co cot phu id);</li>
- *   <li>ky tu "_" / "%" trong o tim kiem la ky tu thuong, khong phai wildcard;</li>
- *   <li>loi request (JSON hong, enum sai, sai method, URL la) ra 4xx dung schema Error, khong 500.</li>
+ *   <li>tab x status giao rỗng phải trả 0 dòng (trước đây trả cả worklist);</li>
+ *   <li>phân trang ổn định khi nhiều dòng trùng giá trị sắp xếp (có cột phụ id);</li>
+ *   <li>ký tự "_" / "%" trong ô tìm kiếm là ký tự thường, không phải wildcard;</li>
+ *   <li>lỗi request (JSON hỏng, enum sai, sai method, URL lạ) ra 4xx đúng schema Error, không 500.</li>
  * </ul>
- * Seed bang JDBC (khong qua model/DAO) de khong phu thuoc thay doi entity cua lop khac.
+ * Seed bằng JDBC (không qua model/DAO) để không phụ thuộc thay đổi entity của lớp khác.
  */
 @Transactional
 class SearchAndErrorEdgeCaseTest extends AbstractIntegrationTest {
@@ -77,7 +77,7 @@ class SearchAndErrorEdgeCaseTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.items.length()").value(0));
     }
 
-    /* ------------------------------------------------------------ phan trang */
+    /* ------------------------------------------------------------ phân trang */
 
     @Test
     void phan_trang_on_dinh_khi_trung_gia_tri_sap_xep() throws Exception {
@@ -98,7 +98,7 @@ class SearchAndErrorEdgeCaseTest extends AbstractIntegrationTest {
             }
         }
 
-        // Moi dong xuat hien dung mot lan, theo thu tu id tang dan (cot phu cung chieu asc mac dinh).
+        // Mỗi dòng xuất hiện đúng một lần, theo thứ tự id tăng dần (cột phụ cùng chiều asc mặc định).
         assertThat(seen).containsExactlyElementsOf(inserted);
     }
 
@@ -130,7 +130,7 @@ class SearchAndErrorEdgeCaseTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.total").value(0));
     }
 
-    /* ------------------------------------------------------------ loi request -> 4xx */
+    /* ------------------------------------------------------------ lỗi request -> 4xx */
 
     @Test
     void json_hong_khi_chuyen_trang_thai_tra_400() throws Exception {

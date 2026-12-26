@@ -28,21 +28,21 @@ import java.util.stream.Stream;
 import javax.sql.DataSource;
 
 /**
- * Test chay Flyway tren database/migrations nhung DUNG o target (src/test/resources/application.yml,
- * hien la 6) de KHONG nap du lieu demo V7/V8 - test tu seed du lieu toi thieu. Cac migration SCHEMA
- * dat sau seed (V9+, vi du row_version/daily_sequence) van can cho model hien tai, nen sau
- * flyway.migrate() lop nay chay tiep cac file V&lt;n&gt;__*.sql co n &gt; target va KHONG thuoc
- * SEED_VERSIONS, doc thang tu database/migrations (khong chep migration sang thu muc test - van
- * mot nguon duy nhat).
+ * Test chạy Flyway trên database/migrations nhưng DỪNG ở target (src/test/resources/application.yml,
+ * hiện là 6) để KHÔNG nạp dữ liệu demo (các file trong SEED_VERSIONS) - test tự seed dữ liệu tối
+ * thiểu. Các migration SCHEMA đặt sau seed (V9+, ví dụ row_version/daily_sequence) vẫn cần cho model
+ * hiện tại, nên sau flyway.migrate() lớp này chạy tiếp các file V&lt;n&gt;__*.sql có n &gt; target và
+ * KHÔNG thuộc SEED_VERSIONS, đọc thẳng từ database/migrations (không chép migration sang thư mục
+ * test - vẫn một nguồn duy nhất).
  *
- * Them migration seed moi thi them so phien ban vao SEED_VERSIONS. Bang
- * test_extra_migration_history ghi lai file da chay de khong chay lai khi container MySQL dung
- * chung giua nhieu Spring context.
+ * Thêm migration seed mới thì thêm số phiên bản vào SEED_VERSIONS. Bảng
+ * test_extra_migration_history ghi lại file đã chạy để không chạy lại khi container MySQL dùng
+ * chung giữa nhiều Spring context.
  */
 @Configuration
 public class SchemaMigrationsAfterSeedConfig {
 
-    /** Migration chi chua du lieu demo - bo qua trong test. */
+    /** Migration chỉ chứa dữ liệu demo - bỏ qua trong test. */
     static final Set<Integer> SEED_VERSIONS = Set.of(7, 8, 12, 13, 14, 16, 17);
 
     private static final Pattern VERSIONED_FILE = Pattern.compile("^V(\\d+)__.+\\.sql$");

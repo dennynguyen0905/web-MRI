@@ -30,8 +30,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Lop goc cho test buong/giuong: dung san khoa, buong, giuong, benh nhan toi thieu (khong phu thuoc
- * seed V12 - test bo qua file do) va vai ham tien ich. Moi test chay trong 1 giao dich va tu rollback.
+ * Lớp gốc cho test buồng/giường: dựng sẵn khoa, buồng, giường, bệnh nhân tối thiểu (không phụ thuộc
+ * seed V12 - test bỏ qua file đó) và vài hàm tiện ích. Mỗi test chạy trong 1 giao dịch và tự rollback.
  */
 @Transactional
 public abstract class AbstractBedIntegrationTest extends AbstractIntegrationTest {
@@ -94,7 +94,7 @@ public abstract class AbstractBedIntegrationTest extends AbstractIntegrationTest
         return serviceItemDao.save(s);
     }
 
-    /** Tao buong {@code code} (dung quy tac dat ten) thuoc khoa, kem {@code bedCount} giuong code.1 .. code.N. */
+    /** Tạo buồng {@code code} (đúng quy tắc đặt tên) thuộc khoa, kèm {@code bedCount} giường code.1 .. code.N. */
     protected Room saveRoom(Long departmentId, String code, int bedCount) {
         Room r = new Room();
         r.setCode(code);
@@ -123,7 +123,7 @@ public abstract class AbstractBedIntegrationTest extends AbstractIntegrationTest
         return bedDao.findByCode(code).orElseThrow();
     }
 
-    /** Ghi xuong database va bo persistence context de lan doc sau phai di qua SQL that. */
+    /** Ghi xuống database và bỏ persistence context để lần đọc sau phải đi qua SQL thật. */
     protected void flushAndClear() {
         entityManager.flush();
         entityManager.clear();

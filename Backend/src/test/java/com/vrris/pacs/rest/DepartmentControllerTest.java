@@ -19,9 +19,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Lat doc mau Department (doc/15-kien-truc-backend.md muc 9) - thanh cong, 401 (khong token),
- * 403 (token khong co vai tro hop le). Moi test chay trong 1 transaction, Spring tu rollback sau
- * khi test xong nen khong can xoa du lieu bang tay.
+ * Lát dọc mẫu Department (doc/15-kien-truc-backend.md mục 9) - thành công, 401 (không token),
+ * 403 (token không có vai trò hợp lệ). Mỗi test chạy trong 1 transaction, Spring tự rollback sau
+ * khi test xong nên không cần xóa dữ liệu bằng tay.
  */
 @Transactional
 class DepartmentControllerTest extends AbstractIntegrationTest {

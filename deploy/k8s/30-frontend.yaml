@@ -1,4 +1,4 @@
-# ris-frontend. Xem doc/14-devops-trien-khai.md muc 4.
+# ris-frontend. Xem doc/14-devops-trien-khai.md mục 4.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -20,7 +20,7 @@ spec:
     spec:
       containers:
         - name: ris-frontend
-          image: vrris/ris-frontend:dev # cung quy uoc image local - xem chu thich o 22-backend.yaml.
+          image: vrris/ris-frontend:dev # cùng quy ước image local - xem chú thích ở 22-backend.yaml.
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 80
@@ -40,7 +40,7 @@ spec:
             initialDelaySeconds: 10
             periodSeconds: 10
           resources:
-            # nginx tinh + file static - rat nhe, chi can du cho vai trinh worker.
+            # nginx tĩnh + file static - rất nhẹ, chỉ cần đủ cho vài trình worker.
             requests:
               cpu: 50m
               memory: 64Mi
@@ -57,11 +57,11 @@ metadata:
     app.kubernetes.io/name: ris-frontend
     app.kubernetes.io/part-of: vr-ris-pacs
 spec:
-  # type: LoadBalancer - CHI vi day la Docker Desktop Kubernetes: Docker Desktop tu dua moi Service
-  # LoadBalancer ve "localhost:<port>" tren CHINH may dang chay (khong cap IP cong khai nhu
-  # LoadBalancer tren cloud thuc). Day la DUY NHAT dia chi nguoi dung mo trinh duyet vao
-  # (README muc 2.6: mot lenh deploy, mot dia chi vao). KHONG dung tren minikube/kind (can
-  # "minikube tunnel" hoac doi sang NodePort) - ❓ ghi chu neu nhom doi k8s local sau nay.
+  # type: LoadBalancer - CHỈ vì đây là Docker Desktop Kubernetes: Docker Desktop tự đưa mọi Service
+  # LoadBalancer về "localhost:<port>" trên CHÍNH máy đang chạy (không cấp IP công khai như
+  # LoadBalancer trên cloud thực). Đây là DUY NHẤT địa chỉ người dùng mở trình duyệt vào
+  # (README mục 2.6: một lệnh deploy, một địa chỉ vào). KHÔNG đúng trên minikube/kind (cần
+  # "minikube tunnel" hoặc đổi sang NodePort) - ❓ ghi chú nếu nhóm đổi k8s local sau này.
   type: LoadBalancer
   selector:
     app.kubernetes.io/name: ris-frontend

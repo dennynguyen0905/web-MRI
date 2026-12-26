@@ -41,8 +41,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * /imaging-orders (doc/api/openapi.yaml) - IN-02. Cung mau voi PatientControllerTest: MockMvc that
- * qua filter chain JWT thuc, MySQL thuc qua Testcontainers (AbstractIntegrationTest).
+ * /imaging-orders (doc/api/openapi.yaml) - IN-02. Cùng mẫu với PatientControllerTest: MockMvc thật
+ * qua filter chain JWT thực, MySQL thực qua Testcontainers (AbstractIntegrationTest).
  */
 @Transactional
 class ImagingOrderControllerTest extends AbstractIntegrationTest {
@@ -178,10 +178,10 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
     }
 
     /**
-     * Khoa nguon cua audit_log.patient_id cho chi dinh chup: tu 2026-12-05 AuditLogAspect khong con
-     * suy ra patient_id bang reflection tu DTO tra ve - service phai goi
-     * AuditContext.recordPatientId(...). Khong co test nay thi bo nhanh suy luan di se khong co gi
-     * bao do neu service quen goi.
+     * Khóa nguồn của audit_log.patient_id cho chỉ định chụp: từ 2026-12-05 AuditLogAspect không còn
+     * suy ra patient_id bằng reflection từ DTO trả về - service phải gọi
+     * AuditContext.recordPatientId(...). Không có test này thì bỏ nhánh suy luận đi sẽ không có gì
+     * báo đỏ nếu service quên gọi.
      */
     @Test
     void create_va_get_chi_dinh_deu_ghi_audit_log_kem_patient_id() throws Exception {
@@ -329,8 +329,8 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
     }
 
     /**
-     * Cung ly do voi create_va_get_...: tu 2026-12-05 patient_id cua audit_log phai do service khai
-     * bao, khong con duoc AuditLogAspect suy ra tu ImagingOrderResponse tra ve.
+     * Cùng lý do với create_va_get_...: từ 2026-12-05 patient_id của audit_log phải do service khai
+     * báo, không còn được AuditLogAspect suy ra từ ImagingOrderResponse trả về.
      */
     @Test
     void update_chi_dinh_ghi_audit_log_UPDATE_kem_patient_id() throws Exception {
@@ -367,9 +367,9 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.payload.overview.chieu_cao").value("170"))
                 .andExpect(jsonPath("$.payload.labs").isArray());
 
-        // patient_id: doc thong tin lam sang cua benh nhan thi audit_log phai co patient_id
-        // (nguyen tac bat bien). Truoc 2026-12-05 cot nay la NULL o duong nay - khong DTO nao trong
-        // chuoi mang truong "patientId" de AuditLogAspect bam vao bang reflection.
+        // patient_id: đọc thông tin lâm sàng của bệnh nhân thì audit_log phải có patient_id
+        // (nguyên tắc bất biến). Trước 2026-12-05 cột này là NULL ở đường này - không DTO nào trong
+        // chuỗi mang trường "patientId" để AuditLogAspect bám vào bằng reflection.
         boolean audited = auditLogDao.findAll().stream().anyMatch(log ->
                 AuditAction.READ == log.getAction()
                         && AuditEntityType.CLINICAL_SNAPSHOT == log.getEntityType()
@@ -399,7 +399,7 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
 
     @Test
     void getClinicalSnapshot_CLINICIAN_tra_200_khi_la_nguoi_chi_dinh() throws Exception {
-        // D34 (06-rbac-matrix.md muc 5): ordering_doctor_name khop full_name cua app_user goi API.
+        // D34 (06-rbac-matrix.md mục 5): ordering_doctor_name khớp full_name của app_user gọi API.
         saveAppUser("bslamsang.test", "BS. Lam Sang (test D34)");
         String clinicianToken = jwtService.generateToken("bslamsang.test", List.of("CLINICIAN"));
         Long orderId = createOrder(technicianToken, "BS. Lam Sang (test D34)");
@@ -453,7 +453,7 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
         clinicalSnapshotDao.save(snapshot);
     }
 
-    /** Chua co model.AppUser day du luc viet test nay nen them bang SQL - giong PrintControllerTest. */
+    /** Chưa có model.AppUser đầy đủ lúc viết test này nên thêm bằng SQL - giống PrintControllerTest. */
     private void saveAppUser(String username, String fullName) {
         jdbcTemplate.update(
                 "INSERT INTO app_user (username, password_hash, full_name, email) VALUES (?, ?, ?, ?)",

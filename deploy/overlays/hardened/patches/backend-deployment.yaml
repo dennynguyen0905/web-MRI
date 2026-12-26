@@ -1,4 +1,4 @@
-# ris-backend o production. Xem doc/19-van-hanh-production.md muc 4-5.
+# ris-backend ở production. Xem doc/19-van-hanh-production.md mục 4-5.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -10,8 +10,8 @@ spec:
   strategy:
     type: RollingUpdate
     rollingUpdate:
-      # Khong bao gio giam so pod san sang trong luc cap nhat: pod moi phai Ready roi pod cu moi tat.
-      # Ban moi hong (migration loi, ProductionConfigGuard chan, crash) -> rollout dung, ban cu van chay.
+      # Không bao giờ giảm số pod sẵn sàng trong lúc cập nhật: pod mới phải Ready rồi pod cũ mới tắt.
+      # Bản mới hỏng (migration lỗi, ProductionConfigGuard chặn, crash) -> rollout dừng, bản cũ vẫn chạy.
       maxSurge: 1
       maxUnavailable: 0
   template:
@@ -21,9 +21,9 @@ spec:
         prometheus.io/port: "9091"
         prometheus.io/path: /actuator/prometheus
     spec:
-      # Lon hon spring.lifecycle.timeout-per-shutdown-phase (45s) + preStop (10s).
+      # Lớn hơn spring.lifecycle.timeout-per-shutdown-phase (45s) + preStop (10s).
       terminationGracePeriodSeconds: 60
-      # Backend khong goi Kubernetes API - khong gan token ServiceAccount vao pod.
+      # Backend không gọi Kubernetes API - không gắn token ServiceAccount vào pod.
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -34,7 +34,7 @@ spec:
           type: RuntimeDefault
       affinity:
         podAntiAffinity:
-          # Uu tien rai 2 replica tren 2 node khac nhau (cum 1 node van chay duoc).
+          # Ưu tiên rải 2 replica trên 2 node khác nhau (cụm 1 node vẫn chạy được).
           preferredDuringSchedulingIgnoredDuringExecution:
             - weight: 100
               podAffinityTerm:
@@ -43,16 +43,16 @@ spec:
                   matchLabels:
                     app.kubernetes.io/name: ris-backend
       initContainers:
-        # Flyway migrate bang user "ris" (quyen DDL) TRUOC khi backend len. Hai replica cung chay thi Flyway
-        # tu khoa bang (GET_LOCK cua MySQL) - replica sau cho replica truoc xong, khong migrate trung.
-        # Migration loi -> initContainer loi -> pod khong bao gio Ready -> rollout dung lai.
+        # Flyway migrate bằng user "ris" (quyền DDL) TRƯỚC khi backend lên. Hai replica cùng chạy thì Flyway
+        # tự khóa bảng (GET_LOCK của MySQL) - replica sau chờ replica trước xong, không migrate trùng.
+        # Migration lỗi -> initContainer lỗi -> pod không bao giờ Ready -> rollout dừng lại.
         - name: db-migrate
           image: vrris/ris-migrations:dev
           imagePullPolicy: IfNotPresent
           args: ["migrate"]
           env:
-            # Driver MariaDB trong anh flyway: useSsl/trustServerCertificate, KHONG phai sslMode (xem
-            # deploy/docker/migrations.Dockerfile). MySQL bat require_secure_transport.
+            # Driver MariaDB trong ảnh flyway: useSsl/trustServerCertificate, KHÔNG phải sslMode (xem
+            # deploy/docker/migrations.Dockerfile). MySQL bật require_secure_transport.
             - name: FLYWAY_URL
               value: "jdbc:mysql://mysql:3306/vr_ris?useSsl=true&trustServerCertificate=true"
             - name: FLYWAY_USER
@@ -82,21 +82,21 @@ spec:
             - name: management
               containerPort: 9091
           env:
-            # Mat khau cua ris_app lay thang tu mysql-secret - mot nguon duy nhat, khong chep sang backend-secret.
-            # "env" thang "envFrom" khi trung ten.
+            # Mật khẩu của ris_app lấy thẳng từ mysql-secret - một nguồn duy nhất, không chép sang backend-secret.
+            # "env" thắng "envFrom" khi trùng tên.
             - name: SPRING_DATASOURCE_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: mysql-secret
                   key: MYSQL_APP_PASSWORD
-          # Probe chuyen sang cong quan tri 9091 (application-prod.yml): /api/v1/actuator khong con ton tai
-          # o cong 8080 va con bi nginx chan.
+          # Probe chuyển sang cổng quản trị 9091 (application-prod.yml): /api/v1/actuator không còn tồn tại
+          # ở cổng 8080 và còn bị nginx chặn.
           startupProbe:
             httpGet:
               path: /actuator/health/liveness
               port: management
             periodSeconds: 5
-            failureThreshold: 36 # toi da 3 phut cho JVM + Hibernate khoi dong tren node cham.
+            failureThreshold: 36 # tối đa 3 phút cho JVM + Hibernate khởi động trên node chậm.
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness
@@ -113,7 +113,7 @@ spec:
             failureThreshold: 6
           lifecycle:
             preStop:
-              # Cho Endpoint/kube-proxy/Ingress kip bo pod khoi danh sach truoc khi Spring dung nhan request.
+              # Chờ Endpoint/kube-proxy/Ingress kịp bỏ pod khỏi danh sách trước khi Spring dừng nhận request.
               exec:
                 command: ["sh", "-c", "sleep 10"]
           securityContext:
@@ -122,7 +122,7 @@ spec:
             capabilities:
               drop: ["ALL"]
           volumeMounts:
-            # Tomcat ghi file multipart (tai anh DICOM toi 2 GB/request) va thu muc lam viec vao /tmp.
+            # Tomcat ghi file multipart (tải ảnh DICOM tới 2 GB/request) và thư mục làm việc vào /tmp.
             - name: tmp
               mountPath: /tmp
             - name: logs

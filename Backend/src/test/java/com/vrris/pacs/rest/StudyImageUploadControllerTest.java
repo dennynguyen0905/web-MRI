@@ -55,8 +55,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * POST /studies/{id}/images: tai anh DICOM len PACS qua RIS (doc/07 muc 5.3). PACS (Orthanc) duoc thay
- * bang PacsGateway gia; MySQL la that qua Testcontainers.
+ * POST /studies/{id}/images: tải ảnh DICOM lên PACS qua RIS (doc/07 mục 5.3). PACS (Orthanc) được thay
+ * bằng PacsGateway giả; MySQL là thật qua Testcontainers.
  */
 @Transactional
 class StudyImageUploadControllerTest extends AbstractIntegrationTest {
@@ -146,7 +146,7 @@ class StudyImageUploadControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.rejected.length()").value(0))
                 .andExpect(jsonPath("$.study_status").value("SCHEDULED"));
 
-        // Tai anh KHONG tu chuyen trang thai (T2 la buoc nguoi dung bam), chi gan UID.
+        // Tải ảnh KHÔNG tự chuyển trạng thái (T2 là bước người dùng bấm), chỉ gắn UID.
         Study saved = studyDao.findById(studyId).orElseThrow();
         assertThat(saved.getStudyInstanceUid()).isEqualTo(UID);
         assertThat(saved.getStatus()).isEqualTo(StudyStatus.SCHEDULED);
@@ -173,7 +173,7 @@ class StudyImageUploadControllerTest extends AbstractIntegrationTest {
                 .containsEntry("his_value", "KHAC-ACC")
                 .containsEntry("resolution", "PENDING");
 
-        // Tai lai cung file: da co dong PENDING giong het thi khong ghi trung (doc/04 muc 5).
+        // Tải lại cùng file: đã có dòng PENDING giống hệt thì không ghi trùng (doc/04 mục 4).
         mockMvc.perform(upload(studyId, dicom("a.dcm"))).andExpect(status().isOk());
         assertThat(count("identity_conflict")).isEqualTo(1);
     }

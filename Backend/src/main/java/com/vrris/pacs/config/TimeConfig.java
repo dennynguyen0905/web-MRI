@@ -13,7 +13,8 @@ import java.time.Clock;
  * đặt "hôm nay là ngày X" mà không đổi giờ hệ thống; tiêm Clock thì test thay bằng một đồng hồ cố định.
  *
  * Hai cột created_at và updated_at KHÔNG dùng đồng hồ này: entity tự điền qua @PrePersist và
- * @PreUpdate, vì entity không phải bean Spring.
+ * @PreUpdate, vì entity không phải bean Spring (ngoại lệ: AdminUserServiceImpl đặt created_at của app_user
+ * bằng đồng hồ này).
  */
 @Configuration
 public class TimeConfig {

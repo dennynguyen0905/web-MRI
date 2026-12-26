@@ -28,13 +28,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-/** Unit test (khong can Docker) cho AuditLogAspect + AuditContext: pham vi long nhau, ro ThreadLocal, ghi that bai. */
+/** Unit test (không cần Docker) cho AuditLogAspect + AuditContext: phạm vi lồng nhau, rò ThreadLocal, ghi thất bại. */
 class AuditLogAspectTest {
 
     private AuditLogDao auditLogDao;
     private FakeService service;
 
-    /** Service gia - public, khong final de CGLIB proxy duoc. */
+    /** Service giả - public, không final để CGLIB proxy được. */
     public static class FakeService {
 
         FakeService self;
@@ -52,7 +52,7 @@ class AuditLogAspectTest {
             return "ok";
         }
 
-        /** Lay patient_id tu tham so NHUNG van ghi them vao AuditContext - truoc day key nay bi ro. */
+        /** Lấy patient_id từ tham số NHƯNG vẫn ghi thêm vào AuditContext - trước đây key này bị rò. */
         @Audited(action = AuditAction.READ, entityType = AuditEntityType.PATIENT, patientIdArg = 0)
         public String readWithArg(Long patientId) {
             AuditContext.recordPatientId(999L);
@@ -79,7 +79,7 @@ class AuditLogAspectTest {
         }
     }
 
-    /** Moc thoi gian co dinh - audit_log.occurred_at khong con phu thuoc gio chay test. */
+    /** Mốc thời gian cố định - audit_log.occurred_at không còn phụ thuộc giờ chạy test. */
     private static final Clock FIXED_CLOCK =
             Clock.fixed(java.time.Instant.parse("2026-12-05T08:30:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"));
 

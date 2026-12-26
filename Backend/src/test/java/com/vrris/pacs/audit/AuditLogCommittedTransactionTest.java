@@ -23,23 +23,23 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Test audit KHONG dung @Transactional (khac moi test controller khac): moi request chay transaction
- * that cua service va COMMIT that, giong production. Muc dich:
+ * Test audit KHÔNG dùng @Transactional (khác mọi test controller khác): mỗi request chạy transaction
+ * thật của service và COMMIT thật, giống production. Mục đích:
  * <ul>
- *   <li>kiem audit_log van ghi duoc khi method @Audited dat @Transactional(readOnly = true)
- *       (MySQL + Connector/J dat connection read-only -> INSERT co the bi tu choi) - test
- *       @Transactional cua lop khac khong phat hien duoc vi transaction ngoai cua test la read-write;</li>
- *   <li>kiem dang nhap sai / bi tu choi quyen o tang service van de lai dong audit (transaction rieng,
- *       khong bi rollback cung exception).</li>
+ *   <li>kiểm audit_log vẫn ghi được khi method @Audited đặt @Transactional(readOnly = true)
+ *       (MySQL + Connector/J đặt connection read-only -> INSERT có thể bị từ chối) - test
+ *       @Transactional của lớp khác không phát hiện được vì transaction ngoài của test là read-write;</li>
+ *   <li>kiểm đăng nhập sai / bị từ chối quyền ở tầng service vẫn để lại dòng audit (transaction riêng,
+ *       không bị rollback cùng exception).</li>
  * </ul>
- * Du lieu duoc commit that nen @AfterEach tu xoa, de khong lam ban cac lop test khac dung chung container.
+ * Dữ liệu được commit thật nên @AfterEach tự xóa, để không làm bẩn các lớp test khác dùng chung container.
  */
 class AuditLogCommittedTransactionTest extends AbstractIntegrationTest {
 
     private static final String USERNAME = "audit_tx_user";
     private static final String PASSWORD = "Audit@123";
     private static final String PATIENT_CODE = "AUDITTX0001";
-    /** Tai khoan dung rieng cho nhanh bi @PreAuthorize chan o controller (RBAC-14). */
+    /** Tài khoản dùng riêng cho nhánh bị @PreAuthorize chặn ở controller (RBAC-14). */
     private static final String PREAUTHORIZE_USERNAME = "preauth_audit_tx";
 
     @Autowired
@@ -124,8 +124,8 @@ class AuditLogCommittedTransactionTest extends AbstractIntegrationTest {
     }
 
     /**
-     * Service tu choi 403 (CLINICIAN sua truong dinh danh): transaction nghiep vu rollback, nhung dong
-     * ACCESS_DENIED van con (ghi REQUIRES_NEW) - va du lieu benh nhan khong bi sua.
+     * Service từ chối 403 (CLINICIAN sửa trường định danh): transaction nghiệp vụ rollback, nhưng dòng
+     * ACCESS_DENIED vẫn còn (ghi REQUIRES_NEW) - và dữ liệu bệnh nhân không bị sửa.
      */
     @Test
     void service_tu_choi_403_van_de_lai_audit_ACCESS_DENIED_va_khong_sua_du_lieu() throws Exception {
@@ -145,7 +145,7 @@ class AuditLogCommittedTransactionTest extends AbstractIntegrationTest {
         assertThat(fullName).isEqualTo("Benh nhan audit tx");
     }
 
-    /** Form FE gui lai ho ten KHONG doi kem SDT moi - CLINICIAN khong duoc bi chan 403 (chi chan khi doi that). */
+    /** Form FE gửi lại họ tên KHÔNG đổi kèm SĐT mới - CLINICIAN không được bị chặn 403 (chỉ chặn khi đổi thật). */
     @Test
     void clinician_gui_lai_ho_ten_khong_doi_kem_sdt_moi_thanh_cong_va_ghi_audit_UPDATE_kem_patient_id() throws Exception {
         String token = jwtService.generateToken("clinician_audit_tx", List.of("CLINICIAN"));
@@ -176,16 +176,16 @@ class AuditLogCommittedTransactionTest extends AbstractIntegrationTest {
     }
 
     /**
-     * RBAC-14 / IN-15: 403 do @PreAuthorize chan ngay o CONTROLLER cung phai de lai audit_log.
+     * RBAC-14 / IN-15: 403 do @PreAuthorize chặn ngay ở CONTROLLER cũng phải để lại audit_log.
      *
-     * Khac voi test o tren (403 nem tu tang service, di qua AuditLogAspect), truong hop nay dung
-     * truoc khi vao service nen aspect khong thay. Truoc 2026-12-07 no khong ghi gi ca - chinh
-     * javadoc cua AuditLogAspect goi day la "no ky thuat da biet". Nay
-     * GlobalExceptionHandler phat AccessDeniedAuditEvent va AccessDeniedAuditListener ghi dong
-     * audit_log, nen test nay phai thay dung mot dong.
+     * Khác với test ở trên (403 ném từ tầng service, đi qua AuditLogAspect), trường hợp này dừng
+     * trước khi vào service nên aspect không thấy. Trước 2026-12-07 nó không ghi gì cả - chính
+     * javadoc của AuditLogAspect từng gọi đây là "nợ kỹ thuật đã biết". Nay
+     * GlobalExceptionHandler phát AccessDeniedAuditEvent và AccessDeniedAuditListener ghi dòng
+     * audit_log, nên test này phải thấy đúng một dòng.
      *
-     * Chon GET /audit-logs vi no la endpoint chi ADMIN goi duoc (@PreAuthorize(ADMIN_ROLE)),
-     * giong het kich ban RBAC-07 trong doc/06 muc 8.
+     * Chọn GET /audit-logs vì nó là endpoint chỉ ADMIN gọi được (@PreAuthorize(ADMIN_ROLE)),
+     * giống hệt kịch bản RBAC-07 trong doc/06 mục 8.
      */
     @Test
     void preauthorize_tu_choi_403_o_controller_van_de_lai_audit_ACCESS_DENIED() throws Exception {
@@ -198,7 +198,7 @@ class AuditLogCommittedTransactionTest extends AbstractIntegrationTest {
                 Integer.class, PREAUTHORIZE_USERNAME);
         assertThat(count).isEqualTo(1);
 
-        // Dong audit phai noi ro endpoint nao bi tu choi, khong chi ghi "co ai do bi tu choi".
+        // Dòng audit phải nói rõ endpoint nào bị từ chối, không chỉ ghi "có ai đó bị từ chối".
         String detail = jdbcTemplate.queryForObject(
                 "SELECT after_value FROM audit_log WHERE action = 'ACCESS_DENIED' AND actor_username = ?",
                 String.class, PREAUTHORIZE_USERNAME);

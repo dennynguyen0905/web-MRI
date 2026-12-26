@@ -7,10 +7,10 @@
  * Trả về DTO snake_case y như backend để đường đi dto → mapper → kiểu miền được chạy thật,
  * đổi sang API thật thì không còn gì phải sửa.
  *
- * Từ V13 mock và DB dùng **cùng id** (trước đây ca hủy là `study.id = 10` ở DB nhưng `12` ở mock): ca 10, 11
- * gắn ảnh thật trong Orthanc, ca 12 và 25 là ca `CANCELLED`.
+ * Từ V13 mock và DB dùng **cùng id** (trước đây ca hủy là `study.id = 10` ở DB nhưng `12` ở mock): các ca MRI đã chụp
+ * (4, 10, 11, 26, 27, 57, 95, 107, 109) gắn ảnh thật trong Orthanc, ca 12, 25, 71, 85 là ca `CANCELLED`.
  * Từ 2026-12-11 `PATIENTS` có thêm 50 bệnh nhân id 34-83 chép đúng `V14__seed_more_patients.sql` (sinh bởi
- * `database/tools/gen_seed_patients.py`; chỉ có bệnh nhân, chưa có chỉ định/ca chụp nên chưa hiện ở worklist).
+ * `database/tools/gen_seed_patients.py`; V14 chỉ thêm bệnh nhân, chỉ định/ca chụp của họ do V17 thêm — xem dưới).
  * Từ 2026-12-12 `V16__seed_exam_history.sql` (sinh bởi `database/tools/gen_seed_history.py`) thêm lịch sử khám cũ cho 10 bệnh nhân
  * (id 1, 2, 3, 4, 5, 6, 12, 15, 19, 21): 21 chỉ định (id 34-54), 23 ca APPROVED (id 37-59), 23 báo cáo (id 20-42), lịch sử trạng thái
  * (id 123-260) và snapshot lâm sàng — mock chép đúng V16 để màn "Lịch sử khám" (IN-27) giống DB thật. BN 1 và BN 4 có lần khám do
@@ -271,9 +271,10 @@ export const IMAGING_ORDERS: ImagingOrderDto[] = [
 ]
 
 /**
- * Ca 10 và 11: `study_instance_uid` + `accession_number` trỏ tới ảnh DICOM thật đã nạp vào Orthanc cục bộ.
+ * Các ca MRI đã chụp (4, 10, 11, 26, 27, 57, 95, 107, 109): `study_instance_uid` + `accession_number` trỏ tới
+ * ảnh DICOM thật trong Orthanc cục bộ (danh sách: `deploy/pacs/mri_demo_cases.json`).
  * Ca 12 (`CANCELLED`, T10): `study_instance_uid` phải NULL — chỉ hủy được ca chưa có ảnh trong PACS
- * (RBAC-12, `doc/03-state-machine.md` mục 2.3). Ca 25 cũng là ca hủy.
+ * (RBAC-12, `doc/03-state-machine.md` mục 2.3). Ca 25, 71, 85 cũng là ca hủy.
  */
 export const STUDIES: StudyDto[] = [
   { id: 1, accession_number: '2026102900001', order_id: 1, service_item_id: 3, device_id: 2, status: 'APPROVED', study_instance_uid: '1.2.826.0.1.3680043.8.498.10000001', scheduled_at: '2026-10-29T02:30:00', started_at: '2026-10-29T02:45:00', completed_at: '2026-10-29T03:00:00', due_at: null, performed_by: userRef(3), reading_user: userRef(4), approving_user: userRef(5) },
@@ -312,7 +313,7 @@ export const STUDIES: StudyDto[] = [
   { id: 34, accession_number: '2026120300003', order_id: 31, service_item_id: 1, device_id: 1, status: 'UNREAD', study_instance_uid: '1.2.826.0.1.3680043.8.498.10000025', scheduled_at: '2026-12-03T07:10:00', started_at: '2026-12-03T07:20:00', completed_at: '2026-12-03T07:30:00', due_at: null, performed_by: userRef(3), reading_user: null, approving_user: null },
   { id: 35, accession_number: '2026120300004', order_id: 32, service_item_id: 6, device_id: 4, status: 'APPROVED', study_instance_uid: '1.2.826.0.1.3680043.8.498.10000026', scheduled_at: '2026-12-03T09:25:00', started_at: '2026-12-03T09:35:00', completed_at: '2026-12-03T09:55:00', due_at: null, performed_by: userRef(3), reading_user: userRef(4), approving_user: userRef(5) },
   { id: 36, accession_number: '2026120500003', order_id: 33, service_item_id: 2, device_id: 1, status: 'SCHEDULED', study_instance_uid: null, scheduled_at: '2026-12-05T08:00:00', started_at: null, completed_at: null, due_at: null, performed_by: null, reading_user: null, approving_user: null },
-  // Ca của các lần khám cũ (V16, `database/tools/gen_seed_history.py`). `study_instance_uid` giả, không trỏ tới ảnh thật trong Orthanc.
+  // Ca của các lần khám cũ (V16, `database/tools/gen_seed_history.py`). `study_instance_uid` giả, không trỏ tới ảnh thật trong Orthanc (trừ ca MRI 57).
   { id: 37, accession_number: '2026030400001', order_id: 34, service_item_id: 1, device_id: 1, status: 'APPROVED', study_instance_uid: '1.2.826.0.1.3680043.8.498.10000100', scheduled_at: '2026-03-04T01:50:00', started_at: '2026-03-04T02:00:00', completed_at: '2026-03-04T02:15:00', due_at: null, performed_by: userRef(3), reading_user: userRef(4), approving_user: userRef(5) },
   { id: 38, accession_number: '2026081200001', order_id: 35, service_item_id: 3, device_id: 2, status: 'APPROVED', study_instance_uid: '1.2.826.0.1.3680043.8.498.10000101', scheduled_at: '2026-08-12T01:40:00', started_at: '2026-08-12T01:50:00', completed_at: '2026-08-12T02:05:00', due_at: null, performed_by: userRef(3), reading_user: userRef(6), approving_user: userRef(7) },
   { id: 39, accession_number: '2026081200002', order_id: 35, service_item_id: 1, device_id: 1, status: 'APPROVED', study_instance_uid: '1.2.826.0.1.3680043.8.498.10000102', scheduled_at: '2026-08-12T02:15:00', started_at: '2026-08-12T02:25:00', completed_at: '2026-08-12T02:40:00', due_at: null, performed_by: userRef(3), reading_user: userRef(6), approving_user: userRef(7) },
@@ -336,7 +337,7 @@ export const STUDIES: StudyDto[] = [
   { id: 57, accession_number: '2026020900001', order_id: 52, service_item_id: 5, device_id: 3, status: 'APPROVED', study_instance_uid: '1.2.826.0.1.3680043.8.498.10000120', scheduled_at: '2026-02-09T02:20:00', started_at: '2026-02-09T02:30:00', completed_at: '2026-02-09T02:45:00', due_at: null, performed_by: userRef(3), reading_user: userRef(4), approving_user: userRef(5) },
   { id: 58, accession_number: '2026063000001', order_id: 53, service_item_id: 1, device_id: 1, status: 'APPROVED', study_instance_uid: '1.2.826.0.1.3680043.8.498.10000121', scheduled_at: '2026-06-30T01:40:00', started_at: '2026-06-30T01:50:00', completed_at: '2026-06-30T02:05:00', due_at: null, performed_by: userRef(3), reading_user: userRef(6), approving_user: userRef(7) },
   { id: 59, accession_number: '2026092200001', order_id: 54, service_item_id: 3, device_id: 2, status: 'APPROVED', study_instance_uid: '1.2.826.0.1.3680043.8.498.10000122', scheduled_at: '2026-09-22T02:50:00', started_at: '2026-09-22T03:00:00', completed_at: '2026-09-22T03:15:00', due_at: null, performed_by: userRef(3), reading_user: userRef(4), approving_user: userRef(5) },
-  // V17 (`database/tools/gen_seed_worklist.py`): 50 bệnh nhân V14 mỗi người một chỉ định + một ca chụp (UID giả, không có ảnh trong Orthanc)
+  // V17 (`database/tools/gen_seed_worklist.py`): 50 bệnh nhân V14 mỗi người một chỉ định + một ca chụp (UID giả, không có ảnh trong Orthanc, trừ các ca MRI 95, 107, 109)
   { id: 60, accession_number: '2026120600001', order_id: 55, service_item_id: 6, device_id: 4, status: 'APPROVING', study_instance_uid: '1.2.826.0.1.3680043.8.498.10000300', scheduled_at: '2026-12-06T10:19:00', started_at: '2026-12-06T10:29:00', completed_at: '2026-12-06T10:44:00', due_at: null, performed_by: userRef(3), reading_user: userRef(6), approving_user: userRef(7) },
   { id: 61, accession_number: '2026120600002', order_id: 56, service_item_id: 4, device_id: 2, status: 'READING', study_instance_uid: '1.2.826.0.1.3680043.8.498.10000301', scheduled_at: '2026-12-06T10:10:00', started_at: '2026-12-06T10:20:00', completed_at: '2026-12-06T10:35:00', due_at: null, performed_by: userRef(3), reading_user: userRef(4), approving_user: null },
   { id: 62, accession_number: '2026120600003', order_id: 57, service_item_id: 3, device_id: 2, status: 'SCHEDULED', study_instance_uid: null, scheduled_at: '2026-12-06T14:15:00', started_at: null, completed_at: null, due_at: null, performed_by: null, reading_user: null, approving_user: null },
@@ -911,7 +912,7 @@ export const IDENTITY_CONFLICTS: IdentityConflictDto[] = [
 
 /**
  * `clinical_snapshot.payload` — 5 tab lâm sàng. Mọi đơn đều có snapshot (tab 1 và 2 đầy đủ, tab 4 có đơn thuốc nếu có).
- * Tab 3 lấy từ báo cáo, tab 5 là mảng rỗng, đúng `01-scope.md` mục 3.3 "chờ tích hợp HIS".
+ * Tab 3 lấy từ báo cáo; tab 5 (phẫu thuật) rỗng trừ chỉ định 51, sửa được trong RIS từ 2026-12-11 (`01-scope.md` mục 3.3).
  */
 export interface ClinicalPayload {
   overview: Record<string, string>
@@ -1928,8 +1929,7 @@ export const CLINICAL_SNAPSHOTS: Record<number, ClinicalPayload> = {
     ],
     surgery: [],
   },
-  // Lâm sàng của các lần khám cũ (chỉ có ở mock, cùng khuôn với các bản trên).
-  // Dữ liệu lâm sàng của các lần khám cũ (V16, `database/tools/gen_seed_history.py`)
+  // Lâm sàng của các lần khám cũ (V16, `database/tools/gen_seed_history.py`), cùng khuôn với các bản trên.
   34: {
     overview: {
       'Lý do khám': 'Đau tức ngực nhẹ, kiểm tra huyết áp',
@@ -5025,7 +5025,7 @@ export const BEDS: MockBed[] = ROOMS.flatMap((room, roomIndex) =>
     is_active: true,
   })))
 
-/** Mười bệnh nhân nội trú seed (chỉ định có `patient_class = INPATIENT`) đang nằm đúng giường ghi trong chỉ định. */
+/** Mười bệnh nhân nội trú của V13 đang nằm đúng giường ghi trong chỉ định (lần khám nội trú cũ của V16 không xếp giường). */
 export const BED_ASSIGNMENTS: BedAssignmentDto[] = [
   { id: 1, bed_id: BEDS.find(b => b.code === '201.3')!.id, bed_code: '201.3', room_code: '201', patient_id: 2, visit_code: 'VV261030001', assigned_at: '2026-10-30T00:40:00', released_at: null },
   { id: 2, bed_id: BEDS.find(b => b.code === '202.1')!.id, bed_code: '202.1', room_code: '202', patient_id: 3, visit_code: 'VV261030002', assigned_at: '2026-10-30T01:30:00', released_at: null },

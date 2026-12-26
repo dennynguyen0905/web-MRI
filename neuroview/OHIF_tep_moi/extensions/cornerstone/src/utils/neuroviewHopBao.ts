@@ -2,28 +2,28 @@ import { cache } from '@cornerstonejs/core';
 import * as cornerstoneTools from '@cornerstonejs/tools';
 
 /**
- * Tinh hop bao (bounding box) that su cua tung khoi u.
+ * Tính hộp bao (bounding box) thật sự của từng khối u.
  *
- * **Vi sao phai tu tinh.** `getStatistics` cua Cornerstone tra ve `minLPS` va
- * `maxLPS`, nhung hai muc do la toa do cua diem anh **toi nhat** va **sang nhat**
- * trong khoi — khong phai bien cua khoi. Lay hieu hai so do ra mot vector vo
- * nghia, khong dung lam kich thuoc duoc.
+ * **Vì sao phải tự tính.** `getStatistics` của Cornerstone trả về `minLPS` và
+ * `maxLPS`, nhưng hai mục đó là tọa độ của điểm ảnh **tối nhất** và **sáng nhất**
+ * trong khối — không phải biên của khối. Lấy hiệu hai số đó ra một vector vô
+ * nghĩa, không dùng làm kích thước được.
  *
- * Ham nay duyet thang khoi nhan mot luot, lay bien theo chi so voxel, roi doi ra
- * mm. Chi doi 8 dinh cua hop sang he benh nhan chu khong doi tung diem anh — anh
- * xa index -> world la affine nen hop bao cua 8 dinh chinh la hop bao can tim.
+ * Hàm này duyệt thẳng khối nhãn một lượt, lấy biên theo chỉ số voxel, rồi đổi ra
+ * mm. Chỉ đổi 8 đỉnh của hộp sang hệ bệnh nhân chứ không đổi từng điểm ảnh — ánh
+ * xạ index -> world là affine nên hộp bao của 8 đỉnh chính là hộp bao cần tìm.
  */
 
 export interface HopBaoKhoiU {
-  /** Kich thuoc theo ba truc cua anh, don vi mm. */
+  /** Kích thước theo ba trục của ảnh, đơn vị mm. */
   kichThuoc: [number, number, number];
-  /** Goc nho nhat cua hop bao, he benh nhan LPS, don vi mm. */
+  /** Góc nhỏ nhất của hộp bao, hệ bệnh nhân LPS, đơn vị mm. */
   gocMin: [number, number, number];
-  /** Goc lon nhat cua hop bao, he benh nhan LPS, don vi mm. */
+  /** Góc lớn nhất của hộp bao, hệ bệnh nhân LPS, đơn vị mm. */
   gocMax: [number, number, number];
-  /** Duong cheo hop bao, mm — so lon nhat co the do duoc tren khoi. */
+  /** Đường chéo hộp bao, mm — số lớn nhất có thể đo được trên khối. */
   duongCheo: number;
-  /** So diem anh thuoc nhan nay. */
+  /** Số điểm ảnh thuộc nhãn này. */
   soDiemAnh: number;
 }
 
@@ -31,7 +31,7 @@ function _layKhoiNhan(segmentationId: string) {
   const cs = cornerstoneTools.segmentation.state.getSegmentation(segmentationId);
   const nhan = cs?.representationData?.Labelmap as { volumeId?: string };
   if (!nhan?.volumeId) {
-    // Segmentation dang o dang stack (tung anh roi) chu khong phai khoi 3D.
+    // Segmentation đang ở dạng stack (từng ảnh rời) chứ không phải khối 3D.
     return null;
   }
   return cache.getVolume(nhan.volumeId) ?? null;
@@ -56,7 +56,7 @@ export function tinhHopBao(
   const buoc = anh.getSpacing();
   const canTim = new Set(segmentIndices);
 
-  // Mot lan duyet cho tat ca cac nhan: so sanh so nguyen, khong doi toa do.
+  // Một lần duyệt cho tất cả các nhãn: so sánh số nguyên, không đổi tọa độ.
   const bien: Record<number, { lo: number[]; hi: number[]; dem: number }> = {};
   for (let k = 0; k < nz; k++) {
     for (let j = 0; j < ny; j++) {
@@ -81,20 +81,20 @@ export function tinhHopBao(
         if (k > o.hi[2]) {
           o.hi[2] = k;
         }
-        // k chay tang dan nen lo[2] luon la lan gap dau tien, khong can so sanh.
+        // k chạy tăng dần nên lo[2] luôn là lần gặp đầu tiên, không cần so sánh.
       }
     }
   }
 
   const ra: Record<number, HopBaoKhoiU> = {};
   for (const [khoa, o] of Object.entries(bien)) {
-    // Hop bao tinh theo **tam** diem anh, nen cong them mot buoc de phu het o
-    // ngoai cung ca hai dau.
+    // Hộp bao tính theo **tâm** điểm ảnh, nên cộng thêm một bước để phủ hết ô
+    // ngoài cùng cả hai đầu.
     const kichThuoc = [0, 1, 2].map(
       t => (o.hi[t] - o.lo[t] + 1) * Math.abs(buoc[t])
     ) as [number, number, number];
 
-    // Doi 8 dinh sang he benh nhan roi lay bien — dung ca khi khoi chup cheo.
+    // Đổi 8 đỉnh sang hệ bệnh nhân rồi lấy biên — đúng cả khi khối chụp chéo.
     const lo: [number, number, number] = [Infinity, Infinity, Infinity];
     const hi: [number, number, number] = [-Infinity, -Infinity, -Infinity];
     for (let d = 0; d < 8; d++) {

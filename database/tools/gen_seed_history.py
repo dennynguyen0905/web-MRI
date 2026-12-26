@@ -13,7 +13,7 @@ Cách dùng (từ thư mục gốc repo):
     python database/tools/gen_seed_history.py --check    # thoát 1 nếu V16 trong repo lệch với script
 
 Ba nơi phải khớp nhau (doc/12 mục 3.2.1): migration V16, Frontend/src/shared/api/mock/seed.ts (dán khối
-.ts sinh ra, xem hàm patch_seed_ts) — his-orders.json KHÔNG đổi vì đây là lần khám đã xong, không có phía HIS.
+.ts sinh ra, xem hàm ts_blocks) — his-orders.json KHÔNG đổi vì đây là lần khám đã xong, không có phía HIS.
 
 Quy ước id (nối tiếp V13/V14): imaging_order từ 34, study từ 37, report từ 20, study_status_history từ 123.
 Người thao tác: 2 = bslamsang (chỉ định), 3 = ktv, 4/6 = BS CĐHA, 5/7 = BS duyệt.

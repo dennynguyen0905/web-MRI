@@ -7,7 +7,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Quy tac dat ma buong / giuong (doc/17-quan-ly-buong-giuong.md muc 2). */
+/** Quy tắc đặt mã buồng / giường (doc/17-quan-ly-buong-giuong.md mục 2). */
 class RoomBedNamingRuleTest {
 
     @Test
@@ -21,7 +21,7 @@ class RoomBedNamingRuleTest {
 
     @Test
     void roomCode_khong_nham_giua_tang_1_phong_11_va_tang_11_phong_1() {
-        // Ly do bat buoc so phong viet du 2 chu so.
+        // Lý do bắt buộc số phòng viết đủ 2 chữ số.
         assertThat(RoomBedNamingRule.roomCode(1, 11)).isEqualTo("111");
         assertThat(RoomBedNamingRule.roomCode(11, 1)).isEqualTo("1101");
         assertThat(RoomBedNamingRule.floorOf("111")).isEqualTo(1);
@@ -44,7 +44,7 @@ class RoomBedNamingRuleTest {
     @ParameterizedTest
     @ValueSource(strings = {"", " ", "P101", "p101", "100", "1", "10", "01", "0103", "103 ", " 103", "1.03", "103.2", "1000", "101a"})
     void isValidRoomCode_tu_choi_ma_sai_quy_tac(String code) {
-        // "100" / "1000": so phong 00 khong ton tai (phong 01..99). "1", "10": thieu tang hoac thieu so phong.
+        // "100" / "1000": số phòng 00 không tồn tại (phòng 01..99). "1", "10": thiếu tầng hoặc thiếu số phòng.
         assertThat(RoomBedNamingRule.isValidRoomCode(code)).isFalse();
     }
 
@@ -91,7 +91,7 @@ class RoomBedNamingRuleTest {
     void bedBelongsToRoom_so_khop_theo_ma_buong() {
         assertThat(RoomBedNamingRule.bedBelongsToRoom("103.2", "103")).isTrue();
         assertThat(RoomBedNamingRule.bedBelongsToRoom("103.2", "104")).isFalse();
-        // 11 va 1 khong duoc nham: giuong cua buong 1103 khong thuoc buong 103.
+        // 11 và 1 không được nhầm: giường của buồng 1103 không thuộc buồng 103.
         assertThat(RoomBedNamingRule.bedBelongsToRoom("1103.2", "103")).isFalse();
         assertThat(RoomBedNamingRule.bedBelongsToRoom("103.2", "P103")).isFalse();
     }

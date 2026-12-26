@@ -19,7 +19,7 @@ import nibabel as nib
 import requests
 
 URL = "https://msd-for-monai.s3-us-west-2.amazonaws.com/Task01_BrainTumour.tar"
-# ten ca -> (vi tri du lieu trong tar, so byte). Lay tu danh muc header cua chinh tep tar.
+# tên ca -> (vị trí dữ liệu trong tar, số byte). Lấy từ danh mục header của chính tệp tar.
 KNOWN = {
     "BRATS_001": (2163074560, 10641910),
     "BRATS_002": (4162230272, 11432262),
@@ -30,7 +30,7 @@ CHUNK = 8 * 2**20
 
 
 def _range(sess: requests.Session, a: int, b: int) -> bytes:
-    """Lay byte [a, b] (bao gom hai dau)."""
+    """Lấy byte [a, b] (bao gồm hai đầu)."""
     r = sess.get(URL, headers={"Range": f"bytes={a}-{b}"}, timeout=120)
     if r.status_code != 206:
         sys.exit(f"May chu khong tra 206 cho Range {a}-{b} (nhan {r.status_code}).")
@@ -43,7 +43,7 @@ def fetch_case(sess: requests.Session, case: str, out: Path) -> Path:
     if dest.exists() and dest.stat().st_size == size:
         print(f"{case}: da co, bo qua")
         return dest
-    header = _range(sess, off - 512, off - 1)                      # header tar nam ngay truoc du lieu
+    header = _range(sess, off - 512, off - 1)                      # header tar nằm ngay trước dữ liệu
     name = header[:100].split(b"\0")[0].decode(errors="replace")
     declared = int(header[124:136].split(b"\0")[0].strip() or b"0", 8)
     if f"{case}.nii.gz" not in name or declared != size:
@@ -55,7 +55,7 @@ def fetch_case(sess: requests.Session, case: str, out: Path) -> Path:
         pos += CHUNK
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(bytes(data))
-    shape = nib.load(str(dest)).shape                               # doc duoc + dung hinh dang moi coi la xong
+    shape = nib.load(str(dest)).shape                               # đọc được + đúng hình dạng mới coi là xong
     if shape != (240, 240, 155, 4):
         dest.unlink()
         sys.exit(f"{case}: hinh dang la {shape}, can (240, 240, 155, 4) — da xoa tep.")

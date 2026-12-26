@@ -1,5 +1,5 @@
-# Production khong cho trinh duyet goi NeuroView desktop cuc bo (127.0.0.1:8899) - CSP connect-src chi
-# con 'self'. Xem deploy/docker/frontend.security-headers.inc.template.
+# Production không cho trình duyệt gọi NeuroView desktop cục bộ (127.0.0.1:8899) - CSP connect-src chỉ
+# còn 'self'. Xem deploy/docker/frontend.security-headers.inc.template.
 apiVersion: v1
 kind: ConfigMap
 metadata:

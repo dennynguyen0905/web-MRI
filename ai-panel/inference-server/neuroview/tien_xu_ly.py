@@ -1,20 +1,20 @@
-﻿"""Tien xu ly thu muc DICOM THO cua may chup -> 4 chuoi dung dinh dang model can.
+﻿"""Tiền xử lý thư mục DICOM THÔ của máy chụp -> 4 chuỗi đúng định dạng model cần.
 
-Vi sao tach rieng khoi chay_ai.py: buoc nay keo theo SimpleITK, dcm2niix va
-HD-BET — nang hon han phan con lai. De rieng thi PyInstaller de goi, va khi go
-loi cung chay thu duoc mot minh.
+Vì sao tách riêng khỏi chay_ai.py: bước này kéo theo SimpleITK, dcm2niix và
+HD-BET — nặng hơn hẳn phần còn lại. Để riêng thì PyInstaller dễ gói, và khi gỡ
+lỗi cũng chạy thử được một mình.
 
-Nam buoc, giong het `inference/preprocess_dicom.py`:
+Năm bước, giống hệt `neuroview/preprocess_dicom.py`:
 
-  1. Chon dung 4 chuoi T1 / T1c / T2 / FLAIR trong hang chuc chuoi cua mot ca
+  1. Chọn đúng 4 chuỗi T1 / T1c / T2 / FLAIR trong hàng chục chuỗi của một ca
   2. DICOM -> NIfTI              (dcm2niix)
-  3. Dong dang ky 3 chuoi ve T1c (SimpleITK, rigid 6 bac tu do)
-  4. Resample 1mm dang huong
-  5. Tach so                     (HD-BET) — ap chung mot mask cho ca 4 chuoi
+  3. Đồng đăng ký 3 chuỗi về T1c (SimpleITK, rigid 6 bậc tự do)
+  4. Resample 1mm đẳng hướng
+  5. Tách sọ                     (HD-BET) — áp chung một mask cho cả 4 chuỗi
 
-Khac mot cho: HD-BET goi THANG bang API Python chu khong qua lenh `hd-bet`.
-Ban dong goi khong co lenh do, va goi thang thi khong phai bat mot tien trinh
-python thu hai.
+Khác một chỗ: HD-BET gọi THẲNG bằng API Python chứ không qua lệnh `hd-bet`.
+Bản đóng gói không có lệnh đó, và gọi thẳng thì không phải bật một tiến trình
+python thứ hai.
 """
 from __future__ import annotations
 
@@ -23,8 +23,8 @@ from typing import Callable
 
 import SimpleITK as sitk
 
-# Cac ham chon chuoi / doi dinh dang dung chung voi ban chay tay, khong chep lai:
-# sua mot cho thi ca hai duong deu doi theo.
+# Các hàm chọn chuỗi / đổi định dạng dùng chung với bản chạy tay, không chép lại:
+# sửa một chỗ thì cả hai đường đều đổi theo.
 from neuroview.preprocess_dicom import (
     dcm_to_nifti,
     normalize,
@@ -35,7 +35,7 @@ from neuroview.preprocess_dicom import (
 
 CHUOI = ["t2f", "t1n", "t1c", "t2w"]
 
-# Ten tieng Viet de hien len man hinh cho bac si doc.
+# Tên tiếng Việt để hiện lên màn hình cho bác sĩ đọc.
 TEN_VIET = {
     "t1n": "T1",
     "t1c": "T1 sau tiêm thuốc",
@@ -45,11 +45,11 @@ TEN_VIET = {
 
 
 def khao_sat(thu_muc: Path) -> dict:
-    """Quet mot thu muc tho, tra ve 4 chuoi may dinh dung va cac chuoi thay the.
+    """Quét một thư mục thô, trả về 4 chuỗi máy định dùng và các chuỗi thay thế.
 
-    Tra ve dang thuan JSON de Electron day thang ra man hinh cho bac si xac nhan.
-    Buoc chon chuoi la cho duy nhat co the sai am tham: ca nao khong co T1 thuong
-    thi may vo lay mot chuoi T1 khac, chay den cuoi moi biet ket qua hong.
+    Trả về dạng thuần JSON để Electron đẩy thẳng ra màn hình cho bác sĩ xác nhận.
+    Bước chọn chuỗi là chỗ duy nhất có thể sai âm thầm: ca nào không có T1 thường
+    thì máy vớ lấy một chuỗi T1 khác, chạy đến cuối mới biết kết quả hỏng.
     """
     chon = survey(thu_muc)
     ra: dict = {"thu_muc": str(thu_muc), "chon": {}, "thieu": [], "tat_ca": []}
@@ -78,10 +78,10 @@ def khao_sat(thu_muc: Path) -> dict:
 
 
 def _thu_muc_trong_so() -> Path | None:
-    """Thu muc chua trong so cua HD-BET kem trong ban cai.
+    """Thư mục chứa trọng số của HD-BET kèm trong bản cài.
 
-    Tra ve None khi chay tu ma nguon — luc do dung thu muc mac dinh cua HD-BET
-    trong thu muc nguoi dung, khong can dong goi gi.
+    Trả về None khi chạy từ mã nguồn — lúc đó dùng thư mục mặc định của HD-BET
+    trong thư mục người dùng, không cần đóng gói gì.
     """
     import sys
 
@@ -93,18 +93,18 @@ def _thu_muc_trong_so() -> Path | None:
 
 
 def _tach_so(t1c: sitk.Image, tam: Path, thiet_bi: str) -> sitk.Image:
-    """HD-BET tren T1c -> mask nao 0/1, goi thang bang API Python.
+    """HD-BET trên T1c -> mask não 0/1, gọi thẳng bằng API Python.
 
-    Chay CPU thi tat TTA: HD-BET khuyen nghi vay, no bo 8 lan suy luan lap lai
-    nen nhanh hon han ma mask gan nhu khong doi (da do: lech 0,0% the tich).
+    Chạy CPU thì tắt TTA: HD-BET khuyến nghị vậy, nó bỏ 8 lần suy luận lặp lại
+    nên nhanh hơn hẳn mà mask gần như không đổi (đã đo: lệch 0,0% thể tích).
     """
     import torch
 
-    # PHAI tro duong dan trong so TRUOC khi nap hd_bet_prediction: module do lam
-    # `from HD_BET.paths import folder_with_parameter_files`, tuc la chep gia tri
-    # ngay luc nap. Sua sau thi khong con tac dung.
-    # Mac dinh HD-BET tim trong so o ~/hd-bet_params va tu tai ve neu thieu —
-    # may benh vien khong co mang, phai kem san trong ban cai.
+    # PHẢI trỏ đường dẫn trọng số TRƯỚC khi nạp hd_bet_prediction: module đó làm
+    # `from HD_BET.paths import folder_with_parameter_files`, tức là chép giá trị
+    # ngay lúc nạp. Sửa sau thì không còn tác dụng.
+    # Mặc định HD-BET tìm trọng số ở ~/hd-bet_params và tự tải về nếu thiếu —
+    # máy bệnh viện không có mạng, phải kèm sẵn trong bản cài.
     import HD_BET.paths as hd_bet_paths
 
     trong_so = _thu_muc_trong_so()
@@ -138,10 +138,10 @@ def _tach_so(t1c: sitk.Image, tam: Path, thiet_bi: str) -> sitk.Image:
 def chay(thu_muc: Path, ra: Path, ten_ca: str, thiet_bi: str = "cpu",
          chon_tay: dict[str, str] | None = None,
          bao: Callable[[str, float, str], None] | None = None) -> Path:
-    """Chay ca 5 buoc. Tra ve thu muc chua 4 file NIfTI da san sang cho model.
+    """Chạy cả 5 bước. Trả về thư mục chứa 4 file NIfTI đã sẵn sàng cho model.
 
-    `chon_tay` la cac chuoi bac si tu chon de de len tren lua chon cua may,
-    dang {'t1n': '<duong dan thu muc>'}.
+    `chon_tay` là các chuỗi bác sĩ tự chọn để đè lên trên lựa chọn của máy,
+    dạng {'t1n': '<duong dan thu muc>'}.
     """
     def _b(buoc: str, ty_le: float, tin: str) -> None:
         if bao is not None:
@@ -180,9 +180,9 @@ def chay(thu_muc: Path, ra: Path, ten_ca: str, thiet_bi: str = "cpu",
     _b("tach_so", 0.45, "Đang tách sọ… bước này lâu, xin chờ.")
     mask = _tach_so(anh["t1c"], tam, thiet_bi)
     mask = sitk.Cast(mask > 0, sitk.sitkFloat32)
-    # HD-BET ghi mask qua float32 nen ma tran huong lech ~1e-7 so voi anh goc,
-    # vuot dung sai 1e-6 cua SimpleITK -> "Inputs do not occupy the same physical
-    # space". Cung mot luoi diem nen chi can ap lai thong tin khong gian.
+    # HD-BET ghi mask qua float32 nên ma trận hướng lệch ~1e-7 so với ảnh gốc,
+    # vượt dung sai 1e-6 của SimpleITK -> "Inputs do not occupy the same physical
+    # space". Cùng một lưới điểm nên chỉ cần áp lại thông tin không gian.
     if mask.GetSize() == anh["t1c"].GetSize():
         mask.CopyInformation(anh["t1c"])
     else:

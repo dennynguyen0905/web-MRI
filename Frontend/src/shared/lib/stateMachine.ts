@@ -6,8 +6,8 @@ import type { StudyStatus } from './types'
  * Nguồn: `doc/03-state-machine.md` mục 2.2 và 2.5, đối chiếu `doc/06-rbac-matrix.md` mục 4 (T1–T10).
  * Backend luôn kiểm lại — Frontend chỉ ẩn/khóa nút (`doc/06` mục 1).
  *
- * T10 (`SCHEDULED → CANCELLED`) đã có từ 2026-11-12: `enu.StudyStatus` của backend nay có
- * `CANCELLED`. Điều kiện của T10 vẫn còn ❓ ở `doc/03-state-machine.md` mục 2.2 — Frontend chỉ
+ * T10 (`SCHEDULED → CANCELLED`) đã có từ 2026-11-12: `enums.StudyStatus` của backend nay có
+ * `CANCELLED`. Điều kiện của T10 vẫn [CHƯA CHỐT] ở `doc/03-state-machine.md` mục 2.2 — Frontend chỉ
  * ẩn/khóa nút và bắt nhập lý do, backend là nơi chốt (ví dụ từ chối khi ca đã có
  * `study_instance_uid`, RBAC-12).
  */

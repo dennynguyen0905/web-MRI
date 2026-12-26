@@ -1,7 +1,7 @@
-// eslint.config.js moi (2026-11-05, doc/14-devops-trien-khai.md muc 7) - Frontend/ truoc day CHUA
-// co ESLint. Dung flat config (ESLint 9+), day la mau tieu chuan cho du an React 19 + TypeScript +
-// Vite 7 (giong template "npm create vite@latest -- --template react-ts"), khop dung stack thuc
-// te cua Frontend/ (doc/01-scope.md muc 8.3) - khong doi them rule rieng nao.
+// eslint.config.js mới (2026-11-05, doc/14-devops-trien-khai.md mục 7) - Frontend/ trước đây CHƯA
+// có ESLint. Dùng flat config (ESLint 9+), đây là mẫu tiêu chuẩn cho dự án React 19 + TypeScript +
+// Vite 7 (giống template "npm create vite@latest -- --template react-ts"), khớp đúng stack thực
+// tế của Frontend/ (README mục 8.3) - không thêm rule riêng nào ngoài một ngoại lệ ghi bên dưới.
 import js from '@eslint/js'
 import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
@@ -27,12 +27,12 @@ export default tseslint.config(
         'warn',
         { allowConstantExport: true },
       ],
-      // Lan dau bat ESLint cho codebase da co san (2026-11-05, doc/14-devops-trien-khai.md muc 7) -
-      // ban eslint-plugin-react-hooks 7.x them luat moi nay va bao loi that o
-      // src/components/modals/ReportModal.tsx (goi setState truc tiep trong useEffect). Day la
-      // code nghiep vu Frontend co san, ngoai pham vi viec duoc giao (14-devops/12-seed-data) - ha
-      // xuong "warn" de CI (frontend-ci.yml) khong do vi mot phat hien moi chua ai yeu cau sua,
-      // nhung van hien thi de nhom biet va sua sau. KHONG ha cac luat react-hooks khac.
+      // Lần đầu bật ESLint cho codebase đã có sẵn (2026-11-05, doc/14-devops-trien-khai.md mục 7) -
+      // bản eslint-plugin-react-hooks 7.x thêm luật mới này và báo lỗi thật ở
+      // src/features/reports/components/ReportModal.tsx (gọi setState trực tiếp trong useEffect). Đây là
+      // code nghiệp vụ Frontend có sẵn, ngoài phạm vi việc được giao (14-devops/12-seed-data) - hạ
+      // xuống "warn" để CI (frontend-ci.yml) không đỏ vì một phát hiện mới chưa ai yêu cầu sửa,
+      // nhưng vẫn hiển thị để nhóm biết và sửa sau. KHÔNG hạ các luật react-hooks khác.
       'react-hooks/set-state-in-effect': 'warn',
     },
   },

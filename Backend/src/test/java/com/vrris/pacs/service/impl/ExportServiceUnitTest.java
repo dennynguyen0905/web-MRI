@@ -59,7 +59,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Unit test (khong can Docker) kiem tra luong xuat/tai danh sach benh nhan & worklist qua
+ * Unit test (không cần Docker) kiểm tra luồng xuất/tải danh sách bệnh nhân & worklist qua
  * Controller -> Service -> AuditLogAspect (AOP) -> PatientListCsvExporter (IN-25, IN-15, R-03).
  */
 class ExportServiceUnitTest {
@@ -73,7 +73,7 @@ class ExportServiceUnitTest {
     private PatientController patientController;
     private StudyController studyController;
 
-    /** Moc thoi gian co dinh: ten file CSV theo ngay khong con doi theo gio chay test. */
+    /** Mốc thời gian cố định: tên file CSV theo ngày không còn đổi theo giờ chạy test. */
     private static final Clock FIXED_CLOCK =
             Clock.fixed(Instant.parse("2026-12-05T08:30:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"));
 
@@ -84,8 +84,8 @@ class ExportServiceUnitTest {
         studyDao = mock(StudyDao.class);
         studyLookupDao = mock(StudyLookupDao.class);
 
-        // Khong co transaction that trong unit test -> aspect ghi qua TransactionTemplate (REQUIRES_NEW)
-        // tren transaction manager gia; auditLogDao.save van duoc goi dong bo nhu truoc.
+        // Không có transaction thật trong unit test -> aspect ghi qua TransactionTemplate (REQUIRES_NEW)
+        // trên transaction manager giả; auditLogDao.save vẫn được gọi đồng bộ như trước.
         AuditLogAspect aspect = new AuditLogAspect(auditLogDao, new ObjectMapper(),
                 mock(org.springframework.transaction.PlatformTransactionManager.class), FIXED_CLOCK);
 
@@ -172,10 +172,10 @@ class ExportServiceUnitTest {
     }
 
     /**
-     * Duong nay truoc 2026-12-05 chay nho AuditLogAspect QUET cac tham so method de tim thuoc tinh
-     * "patientId" (ListExportEventRequest.patientId). Da bo nhanh suy luan do - service tu goi
-     * AuditContext.recordPatientId(...). Test giu lai hanh vi: in/xuat danh sach cua dung mot benh
-     * nhan thi audit_log phai co patient_id do.
+     * Đường này trước 2026-12-05 chạy nhờ AuditLogAspect QUÉT các tham số method để tìm thuộc tính
+     * "patientId" (ListExportEventRequest.patientId). Đã bỏ nhánh suy luận đó - service tự gọi
+     * AuditContext.recordPatientId(...). Test giữ lại hành vi: in/xuất danh sách của đúng một bệnh
+     * nhân thì audit_log phải có patient_id đó.
      */
     @Test
     void export_events_cua_mot_benh_nhan_ghi_audit_EXPORT_kem_patient_id() {
@@ -193,10 +193,10 @@ class ExportServiceUnitTest {
     }
 
     /**
-     * Khoa viec tiem Clock (config.TimeConfig): truoc 2026-12-05 service goi LocalDate.now() truc
-     * tiep nen ten file va cot Tuoi doi theo ngay chay test - khong the khang dinh gia tri cu the.
-     * Voi FIXED_CLOCK = 2026-12-05 thi hai gia tri nay la xac dinh: ten file mang 20261205 va benh
-     * nhan sinh nam 1958 (dob_precision = YEAR) co tuoi "~68".
+     * Khóa việc tiêm Clock (config.TimeConfig): trước 2026-12-05 service gọi LocalDate.now() trực
+     * tiếp nên tên file và cột Tuổi đổi theo ngày chạy test - không thể khẳng định giá trị cụ thể.
+     * Với FIXED_CLOCK = 2026-12-05 thì hai giá trị này là xác định: tên file mang 20261205 và bệnh
+     * nhân sinh năm 1958 (dob_precision = YEAR) có tuổi "~68".
      */
     @Test
     void clock_co_dinh_quyet_dinh_ten_file_va_cot_tuoi_khong_phu_thuoc_ngay_chay_test() {

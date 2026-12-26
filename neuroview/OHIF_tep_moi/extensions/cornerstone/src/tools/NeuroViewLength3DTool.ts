@@ -3,23 +3,23 @@ import { getEnabledElement, Enums as csEnums } from '@cornerstonejs/core';
 import vtkCellPicker from '@kitware/vtk.js/Rendering/Core/CellPicker';
 
 /**
- * Thuoc do lam viec ngay tren khoi 3D.
+ * Thước đo làm việc ngay trên khối 3D.
  *
- * Vi sao phai co cong cu rieng: thuoc do goc cua Cornerstone lay toa do bang
- * `viewport.canvasToWorld(...)`. Tren khung cat lat thi dung, vi moi diem tren
- * man hinh ung voi dung mot diem trong khong gian. Nhung khung dung hinh ba
- * chieu khong co mat phang anh — mot diem tren man hinh la ca mot tia xuyen
- * qua khoi, nen `canvasToWorld` tra ve diem nam tren mat phang gan camera chu
- * khong phai diem tren be mat khoi u. Ket qua la ban ve duoc mot doan thang lo
- * lung o ria khung nhin, so do vo nghia — day chinh la loi thay bao 05/09.
+ * Vì sao phải có công cụ riêng: thước đo gốc của Cornerstone lấy tọa độ bằng
+ * `viewport.canvasToWorld(...)`. Trên khung cắt lát thì đúng, vì mỗi điểm trên
+ * màn hình ứng với đúng một điểm trong không gian. Nhưng khung dựng hình ba
+ * chiều không có mặt phẳng ảnh — một điểm trên màn hình là cả một tia xuyên
+ * qua khối, nên `canvasToWorld` trả về điểm nằm trên mặt phẳng gần camera chứ
+ * không phải điểm trên bề mặt khối u. Kết quả là bạn vẽ được một đoạn thẳng lơ
+ * lửng ở rìa khung nhìn, số đo vô nghĩa — đây chính là lỗi thầy báo 05/09.
  *
- * Cach sua: ban mot tia tu diem chuot vao canh, lay giao diem dau tien voi be
- * mat dang hien (mat khoi u dung boi nut "Tach khoi u", hoac khoi nao neu chua
- * tach). Hai diem lay duoc deu nam that tren be mat, nen khoang cach giua chung
- * la khoang cach thuc trong khong gian, tinh bang mi-li-met.
+ * Cách sửa: bắn một tia từ điểm chuột vào cảnh, lấy giao điểm đầu tiên với bề
+ * mặt đang hiện (mặt khối u dựng bởi nút "Tách khối u", hoặc khối não nếu chưa
+ * tách). Hai điểm lấy được đều nằm thật trên bề mặt, nên khoảng cách giữa chúng
+ * là khoảng cách thực trong không gian, tính bằng mi-li-mét.
  *
- * Neu tia khong cham vao gi (bam ra vung nen den) thi khong tao so do — tha
- * khong ve con hon ve sai cho.
+ * Nếu tia không chạm vào gì (bấm ra vùng nền đen) thì không tạo số đo — thà
+ * không vẽ còn hơn vẽ sai chỗ.
  */
 class NeuroViewLength3DTool extends LengthTool {
   static toolName = 'NeuroViewLength3D';
@@ -29,22 +29,22 @@ class NeuroViewLength3DTool extends LengthTool {
   _lanBanCuoi = 0;
   _diemBanCuoi = null;
 
-  // Moi lan ban tia phai duyet toan bo tam giac cua mat khoi u, o luoi 256 diem
-  // anh la vai chuc nghin tam giac. Chuot keo bap ra hang tram su kien mot giay
-  // nen ban theo tung su kien thi giat hinh. Cach nhau chung nay mi-li-giay moi
-  // ban lai mot lan, giua hai lan thi dung lai diem cu — mat thuong khong nhan
-  // ra, ma dau tha chuot van ban lai cho chinh xac.
+  // Mỗi lần bắn tia phải duyệt toàn bộ tam giác của mặt khối u, ở lưới 256 điểm
+  // ảnh là vài chục nghìn tam giác. Chuột kéo bắp ra hàng trăm sự kiện một giây
+  // nên bắn theo từng sự kiện thì giật hình. Cách nhau chừng này mi-li-giây mới
+  // bắn lại một lần, giữa hai lần thì dùng lại điểm cũ — mắt thường không nhận
+  // ra, mà đầu thả chuột vẫn bắn lại cho chính xác.
   static KHOANG_BAN_MS = 60;
 
-  // Giu lai ban goc truoc khi ghi de. Cac ham nay duoc lop cha gan trong ham
-  // dung, con dong nay chay sau `super()` nen van bat duoc ban goc.
+  // Giữ lại bản gốc trước khi ghi đè. Các hàm này được lớp cha gán trong hàm
+  // dựng, còn dòng này chạy sau `super()` nên vẫn bắt được bản gốc.
   _themGoc = this.addNewAnnotation;
   _keoGoc = this._dragCallback;
   _ketGoc = this._endCallback;
 
   addNewAnnotation = evt => {
     if (!this._doiSangDiemTrenBeMat(evt, true)) {
-      // Bam trung nen den: khong bat dau ve.
+      // Bấm trúng nền đen: không bắt đầu vẽ.
       return;
     }
     return this._themGoc(evt);
@@ -52,16 +52,16 @@ class NeuroViewLength3DTool extends LengthTool {
 
   _dragCallback = evt => {
     if (!this._doiSangDiemTrenBeMat(evt)) {
-      // Keo ra ngoai khoi: giu nguyen diem cuoi cung con hop le.
+      // Kéo ra ngoài khối: giữ nguyên điểm cuối cùng còn hợp lệ.
       return;
     }
     return this._keoGoc(evt);
   };
 
   _endCallback = evt => {
-    // Tha chuot sau khi da keo that thi ban lai lan cuoi cho dung diem, bu cho
-    // nhung lan bi bo qua o tren. Bam mot phat roi tha (chua keo) thi de yen,
-    // vi luc do cong cu dang cho bam diem thu hai.
+    // Thả chuột sau khi đã kéo thật thì bắn lại lần cuối cho đúng điểm, bù cho
+    // những lần bị bỏ qua ở trên. Bấm một phát rồi thả (chưa kéo) thì để yên,
+    // vì lúc đó công cụ đang chờ bấm điểm thứ hai.
     if (this.editData?.hasMoved && this._doiSangDiemTrenBeMat(evt, true)) {
       this._keoGoc(evt);
     }
@@ -69,11 +69,11 @@ class NeuroViewLength3DTool extends LengthTool {
   };
 
   /**
-   * Thay toa do khong gian cua su kien chuot bang diem nam tren be mat khoi.
-   * Tra ve false neu tia khong cham vao gi.
+   * Thay tọa độ không gian của sự kiện chuột bằng điểm nằm trên bề mặt khối.
+   * Trả về false nếu tia không chạm vào gì.
    *
-   * `batBuoc` = ban lai bang duoc, khong ne khoang cach thoi gian. Dung cho luc
-   * dat diem dau va luc tha chuot, la hai luc phai chinh xac.
+   * `batBuoc` = bắn lại bằng được, không né khoảng cách thời gian. Dùng cho lúc
+   * đặt điểm đầu và lúc thả chuột, là hai lúc phải chính xác.
    */
   _doiSangDiemTrenBeMat(evt, batBuoc = false) {
     const { element, currentPoints } = evt.detail;
@@ -81,7 +81,7 @@ class NeuroViewLength3DTool extends LengthTool {
     const viewport = enabledElement?.viewport;
 
     if (!viewport || viewport.type !== csEnums.ViewportType.VOLUME_3D) {
-      // Khung cat lat thi cach tinh san co da dung roi.
+      // Khung cắt lát thì cách tính sẵn có đã đúng rồi.
       return true;
     }
 
@@ -114,14 +114,14 @@ class NeuroViewLength3DTool extends LengthTool {
     }
 
     if (!this._boChon) {
-      // Nguong do duc thap: mat khoi u dung tu mask gan nhu dac, con khoi nao
-      // dung dam may thi lay lop vo dau tien nhin thay duoc.
+      // Ngưỡng độ đục thấp: mặt khối u dựng từ mask gần như đặc, còn khối não
+      // dựng đám mây thì lấy lớp vỏ đầu tiên nhìn thấy được.
       this._boChon = vtkCellPicker.newInstance({ opacityThreshold: 0.0001 });
       this._boChon.setTolerance(0);
     }
 
-    // Mac dinh vtkPicker chi duyet cac vtkActor, bo qua vtkVolume. Tu liet ke
-    // ra thi ban duoc ca hai: mat khoi u (vtkActor) lan khoi nao (vtkVolume).
+    // Mặc định vtkPicker chỉ duyệt các vtkActor, bỏ qua vtkVolume. Tự liệt kê
+    // ra thì bắn được cả hai: mặt khối u (vtkActor) lẫn khối não (vtkVolume).
     const dangHien = (viewport.getActors?.() || [])
       .map(muc => muc.actor)
       .filter(actor => actor?.getVisibility?.());
@@ -130,8 +130,8 @@ class NeuroViewLength3DTool extends LengthTool {
       return null;
     }
 
-    // Chi dung lai danh sach khi tap actor thay doi (bam "Tach khoi u" chang
-    // han), khong dung lai theo tung su kien chuot.
+    // Chỉ dựng lại danh sách khi dãy tên lớp của các actor đang hiện thay đổi
+    // (bấm "Tách khối u" chẳng hạn), không dựng lại theo từng sự kiện chuột.
     const dau = dangHien.map(actor => actor.getClassName?.()).join(',');
     if (this._danhSachChon !== dau) {
       this._boChon.initializePickList();
@@ -159,10 +159,10 @@ class NeuroViewLength3DTool extends LengthTool {
   }
 
   /**
-   * Doi toa do tren the canvas sang toa do man hinh cua vtk (goc o goc duoi
-   * trai, tinh bang diem anh that cua thiet bi). Cornerstone da co san ham nay
-   * cho tung kieu ve; neu ban dang chay khong co thi tu tinh lai y het cach
-   * `getVtkDisplayCoordsContextPool` cua Cornerstone lam.
+   * Đổi tọa độ trên thẻ canvas sang tọa độ màn hình của vtk (gốc ở góc dưới
+   * trái, tính bằng điểm ảnh thật của thiết bị). Cornerstone đã có sẵn hàm này
+   * cho từng kiểu vẽ; nếu bản đang chạy không có thì tự tính lại y hệt cách
+   * `getVtkDisplayCoordsContextPool` của Cornerstone làm.
    */
   _toaDoManHinh(viewport, renderer, canvasPos) {
     if (typeof viewport.getVtkDisplayCoords === 'function') {
@@ -188,8 +188,8 @@ class NeuroViewLength3DTool extends LengthTool {
   }
 
   /**
-   * Khung 3D khong gan voi mot lat anh nao nen khong co `targetId` theo lat.
-   * Dung mot khoa co dinh de cho so lieu vao dung mot cho.
+   * Khung 3D không gắn với một lát ảnh nào nên không có `targetId` theo lát.
+   * Dùng một khóa cố định để cho số liệu vào đúng một chỗ.
    */
   getTargetId(viewport?, data?) {
     if (viewport?.type === csEnums.ViewportType.VOLUME_3D) {
@@ -199,7 +199,7 @@ class NeuroViewLength3DTool extends LengthTool {
   }
 
   /**
-   * Khong dung `referencedImageId`: so do nay khong thuoc ve lat anh nao.
+   * Không dùng `referencedImageId`: số đo này không thuộc về lát ảnh nào.
    */
   createAnnotation(evt, points, ...phanConLai) {
     const { element } = evt.detail;
@@ -226,8 +226,8 @@ class NeuroViewLength3DTool extends LengthTool {
   }
 
   /**
-   * Loc theo he toa do benh nhan thoi. Ban goc con loc theo lat anh dang xem,
-   * ma khung 3D thi khong co lat nao nen so do se bi giau mat.
+   * Lọc theo hệ tọa độ bệnh nhân thôi. Bản gốc còn lọc theo lát ảnh đang xem,
+   * mà khung 3D thì không có lát nào nên số đo sẽ bị giấu mất.
    */
   filterInteractableAnnotationsForElement(element, annotations) {
     if (!annotations?.length) {
@@ -246,8 +246,8 @@ class NeuroViewLength3DTool extends LengthTool {
   }
 
   /**
-   * Khoang cach thang trong khong gian benh nhan. Toa do the gioi cua
-   * Cornerstone tinh bang mi-li-met nen tru truc tiep la ra so do that.
+   * Khoảng cách thẳng trong không gian bệnh nhân. Tọa độ thế giới của
+   * Cornerstone tính bằng mi-li-mét nên trừ trực tiếp là ra số đo thật.
    */
   _calculateCachedStats(annotation, renderingEngine, enabledElement) {
     const { data } = annotation;

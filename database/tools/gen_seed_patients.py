@@ -50,7 +50,7 @@ FEMALE_GIVEN = ["Lan", "Hoa", "Mai", "Hương", "Linh", "Trang", "Nhung", "Hạn
                 "Quyên", "Giang", "Trinh", "Uyên", "Xuân", "Lệ", "Hà", "Ngân", "Châu", "Diệp", "Vy", "Ánh"]
 
 # ---------------------------------------------------------------- địa chỉ
-# (mã tỉnh trong BHXH, trọng số, tên hiển thị cuối địa chỉ, [(đường, phường, quận/huyện-thêm)], nông thôn)
+# (mã tỉnh trong BHXH, trọng số, tên hiển thị cuối địa chỉ, [(đường, phường, quận/huyện-thêm)], nông thôn, chung cư)
 # Số nhà / ngõ là bịa; đường + phường là địa danh có thật nhưng KHÔNG đảm bảo khớp từng cặp ngoài đời.
 HN, HCM = "Hà Nội", "TP. Hồ Chí Minh"
 PROVINCES = [

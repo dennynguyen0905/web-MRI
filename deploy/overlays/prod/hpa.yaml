@@ -1,5 +1,5 @@
-# Tu dong tang/giam so pod backend theo CPU. Can metrics-server trong cum (kubectl top pods phai chay
-# duoc); khong co thi HPA chi bao "unknown" va giu nguyen so replica cua Deployment.
+# Tự động tăng/giảm số pod backend theo CPU. Cần metrics-server trong cụm (kubectl top pods phải chạy
+# được); không có thì HPA chỉ báo "unknown" và giữ nguyên số replica của Deployment.
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:

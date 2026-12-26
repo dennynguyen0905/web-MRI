@@ -9,7 +9,7 @@ import com.vrris.qa.support.Worklist;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Smoke: app len duoc, dang nhap duoc, worklist hien du. Fail o day thi moi test sau vo nghia. */
+/** Smoke: app lên được, đăng nhập được, worklist hiện đủ. Fail ở đây thì mọi test sau vô nghĩa. */
 @DisplayName("Smoke")
 class SmokeTest extends BaseE2ETest {
 
@@ -39,7 +39,7 @@ class SmokeTest extends BaseE2ETest {
     @DisplayName("dang nhap KTV vao duoc worklist")
     void technicianReachesWorklist() {
         Worklist.login(page, Accounts.TECHNICIAN.username());
-        // Worklist co 2 bang: bang chinh (STT/Ma benh nhan/...) va bang phieu lien quan o panel.
+        // Worklist có 2 bảng: bảng chính (STT/Mã bệnh nhân/...) và bảng phiếu liên quan ở dưới.
         assertThat(Worklist.mainTable(page)).isVisible();
         assertThat(Worklist.column(page, "Mã bệnh nhân")).isVisible();
         shot("smoke-worklist-ktv");

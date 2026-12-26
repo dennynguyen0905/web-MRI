@@ -1,8 +1,8 @@
-"""Gom bo giao dien da dung va anh mau vao thu muc desktop/ truoc khi dong goi.
+"""Gom bộ giao diện đã dựng và ảnh mẫu vào thư mục desktop/ trước khi đóng gói.
 
     python desktop/chuan_bi.py
 
-Chay truoc buoc nay:
+Chạy trước bước này (trên Windows dựng bằng PowerShell, đừng dùng Git Bash):
     cd OHIF_Viewers/platform/app
     NODE_ENV=production APP_CONFIG=config/desktop.js PUBLIC_URL=/ \
         npx rspack build --config .webpack/webpack.pwa.js
@@ -23,11 +23,11 @@ DESKTOP = Path(__file__).resolve().parent
 GIAO_DIEN = DESKTOP / "giao_dien"
 DU_LIEU = DESKTOP / "du_lieu"
 
-# Ca kem theo ban cai. Chi mot ca: moi ca nang 72 MB, kem hai ca la ban cai
-# phinh them chung ay. Ca thu hai de nguoi dung tu tha vao neu can.
+# Ca kèm theo bản cài. Chỉ một ca: mỗi ca nặng 72 MB, kèm hai ca là bản cài
+# phình thêm chừng ấy. Ca thứ hai để người dùng tự thả vào nếu cần.
 CA_KEM_THEO = "BraTS-GLI-01748-000"
 
-# Dia chi may chu do tien trinh Electron cap luc chay, chua biet truoc duoc.
+# Địa chỉ máy chủ do tiến trình Electron cấp lúc chạy, chưa biết trước được.
 GOC = "__ORIGIN__/du_lieu"
 
 sys.path.insert(0, str(ROOT / "ohif"))
@@ -45,8 +45,8 @@ def chep_giao_dien() -> None:
     for f in DIST.rglob("*"):
         if f.is_dir():
             continue
-        # Bo file .map: chung chiem 91 MB, chi phuc vu viec go loi cua nguoi lam
-        # phan mem. Ban phat cho benh vien khong can, ma con lo ca ma nguon.
+        # Bỏ file .map: chúng chiếm 91 MB, chỉ phục vụ việc gỡ lỗi của người làm
+        # phần mềm. Bản phát cho bệnh viện không cần, mà còn lộ cả mã nguồn.
         if f.suffix == ".map":
             bo += 1
             continue
@@ -62,9 +62,9 @@ def chep_giao_dien() -> None:
             "cau hinh khac config/desktop.js"
         )
 
-    # Bay da dinh mot lan: dung bang Git Bash thi PUBLIC_URL='/' bi doi thanh
-    # duong dan Windows (C:/.../Git/), index.html tro vao thu muc cai Git va
-    # trang mo ra trang tron — khong bao loi gi het. Dung bang PowerShell.
+    # Bẫy đã dính một lần: dựng bằng Git Bash thì PUBLIC_URL='/' bị đổi thành
+    # đường dẫn Windows (C:/.../Git/), index.html trỏ vào thư mục cài Git và
+    # trang mở ra trắng trơn — không báo lỗi gì hết. Dựng bằng PowerShell.
     import re
 
     html = (GIAO_DIEN / "index.html").read_text(encoding="utf8")
@@ -93,8 +93,8 @@ def chep_du_lieu() -> None:
 
     shutil.copytree(nguon, DU_LIEU / CA_KEM_THEO)
 
-    # Sinh lai file mo ta: dia chi tung anh phai tro vao may chu noi bo cua phan
-    # mem, khong phai localhost:8080 nhu ban demo chay bang Python.
+    # Sinh lại file mô tả: địa chỉ từng ảnh phải trỏ vào máy chủ nội bộ của phần
+    # mềm, không phải localhost:8080 như bản demo chạy bằng Python.
     st = dung_ca(nguon, GOC)
     ra = DU_LIEU / f"{CA_KEM_THEO}.json"
     ra.write_text(json.dumps({"studies": [st]}, ensure_ascii=False), encoding="utf8")

@@ -1,7 +1,7 @@
-"""Client toi PACS (Orthanc) qua REST — doc/11 muc 1.1: AI lay anh TU PACS, ghi SEG NGUOC VAO PACS.
+"""Client tới PACS (Orthanc) qua REST — doc/11 mục 1.1: AI lấy ảnh TỪ PACS, ghi SEG NGƯỢC VÀO PACS.
 
-Chay phia server nen khong vuong CORS. KHONG bao gio de URL/UID di vao ten tep ma khong qua
-`_safe_name` (UID do trinh duyet gui len).
+Chạy phía server nên không vướng CORS. UID do trình duyệt gửi lên chỉ được đưa vào tên tệp/thư mục sau khi
+đã qua `is_valid_uid` (chỉ chữ số và dấu chấm).
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from pathlib import Path
 
 import requests
 
-UID_RE = re.compile(r"^[0-9]+(\.[0-9]+)*$")   # StudyInstanceUID hop le: so cach nhau boi dau cham
+UID_RE = re.compile(r"^[0-9]+(\.[0-9]+)*$")   # StudyInstanceUID hợp lệ: số cách nhau bởi dấu chấm
 
 
 def is_valid_uid(uid: str) -> bool:
@@ -18,7 +18,7 @@ def is_valid_uid(uid: str) -> bool:
 
 
 class OrthancError(RuntimeError):
-    """Orthanc khong tra loi / tra loi loi."""
+    """Orthanc không trả lời / trả lời lỗi."""
 
 
 class OrthancClient:
@@ -30,7 +30,7 @@ class OrthancClient:
         if user:
             self.s.auth = (user, password or "")
 
-    # ---- co ban ----
+    # ---- cơ bản ----
     def _get(self, path: str, **kw):
         try:
             r = self.s.get(f"{self.base}{path}", timeout=self.timeout, **kw)
@@ -46,9 +46,9 @@ class OrthancClient:
         except requests.RequestException:
             return False
 
-    # ---- tim ca ----
+    # ---- tìm ca ----
     def find_study(self, study_uid: str) -> str | None:
-        """StudyInstanceUID -> Orthanc ID (None neu khong co)."""
+        """StudyInstanceUID -> Orthanc ID (None nếu không có)."""
         try:
             r = self.s.post(f"{self.base}/tools/find", timeout=self.timeout, json={
                 "Level": "Study", "Query": {"StudyInstanceUID": study_uid}, "Limit": 2})
@@ -62,15 +62,15 @@ class OrthancClient:
         return self._get("/studies", params={"expand": "true"}).json()
 
     def study_series(self, study_id: str) -> list[dict]:
-        """Danh sach series (da expand) cua mot study."""
+        """Danh sách series (đã expand) của một study."""
         return self._get(f"/studies/{study_id}/series", params={"expand": "true"}).json()
 
     def instance_tags(self, instance_id: str) -> dict:
         return self._get(f"/instances/{instance_id}/simplified-tags").json()
 
-    # ---- tai anh ve thu muc tam ----
+    # ---- tải ảnh về thư mục tạm ----
     def download_series(self, series: dict, dest: Path) -> int:
-        """Tai moi instance cua series ve `dest` (ten tep theo thu tu, KHONG dung ten tu may khach)."""
+        """Tải mọi instance của series về `dest` (tên tệp theo thứ tự, KHÔNG dùng tên từ máy khách)."""
         dest.mkdir(parents=True, exist_ok=True)
         n = 0
         for i, inst in enumerate(series["Instances"]):
@@ -79,7 +79,7 @@ class OrthancClient:
             n += 1
         return n
 
-    # ---- ghi ket qua ----
+    # ---- ghi kết quả ----
     def upload_instance(self, path: Path) -> dict:
         try:
             r = self.s.post(f"{self.base}/instances", data=path.read_bytes(), timeout=120,
@@ -90,9 +90,9 @@ class OrthancClient:
         return r.json()
 
     def delete_series_if_seg(self, series_uid: str) -> bool:
-        """Xoa DUNG MOT series SEG do chinh dich vu nay tao ra truoc do (chay lai AI thi thay ban cu).
+        """Xóa ĐÚNG MỘT series SEG do chính dịch vụ này tạo ra trước đó (chạy lại AI thì thay bản cũ).
 
-        Chi xoa khi: tim thay dung SeriesInstanceUID va Modality == SEG. Khong dong vao series nao khac.
+        Chỉ xóa khi: tìm thấy đúng SeriesInstanceUID và Modality == SEG. Không động vào series nào khác.
         """
         try:
             r = self.s.post(f"{self.base}/tools/find", timeout=self.timeout, json={

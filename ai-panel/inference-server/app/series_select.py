@@ -1,7 +1,7 @@
-"""Chon 4 chuoi T1 / T1c / T2 / FLAIR trong mot study tren PACS.
+"""Chọn 4 chuỗi T1 / T1c / T2 / FLAIR trong một study trên PACS.
 
-Luat phan loai CHEP TU NeuroView (`neuroview/preprocess_dicom.classify/score`), khong viet lai —
-chi them buoc bo dau tieng Viet: ca da xu ly co mo ta "T1 sau tiêm thuốc" ma luat goc tim "tiem".
+Luật phân loại CHÉP TỪ NeuroView (`neuroview/preprocess_dicom.classify/score`), không viết lại —
+chỉ thêm bước bỏ dấu tiếng Việt: ca đã xử lý có mô tả "T1 sau tiêm thuốc" mà luật gốc tìm "tiem".
 """
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ from dataclasses import dataclass
 
 from neuroview.preprocess_dicom import AXIAL_HINT, classify, normalize, score
 
-CHUOI = ["t2f", "t1n", "t1c", "t2w"]                      # thu tu kenh luc train
+CHUOI = ["t2f", "t1n", "t1c", "t2w"]                      # thứ tự kênh lúc train
 TEN_VIET = {"t1n": "T1", "t1c": "T1 sau tiêm thuốc", "t2w": "T2", "t2f": "T2 FLAIR"}
-MIN_INSTANCES = 5                                          # nhu `survey` goc: it hon thi bo
+MIN_INSTANCES = 5                                          # như `survey` gốc: ít hơn thì bỏ
 
 
 def strip_accents(text: str) -> str:
@@ -39,7 +39,7 @@ class SeriesInfo:
 
 
 def select_four(series: list[SeriesInfo]) -> tuple[dict[str, SeriesInfo], list[str]]:
-    """Tra ve (chon duoc, thieu). `thieu` la danh sach ma chuoi ('t1c'...) khong tim thay."""
+    """Trả về (chọn được, thiếu). `thieu` là danh sách mã chuỗi ('t1c'...) không tìm thấy."""
     found: dict[str, list[SeriesInfo]] = {}
     for s in series:
         if s.n < MIN_INSTANCES:

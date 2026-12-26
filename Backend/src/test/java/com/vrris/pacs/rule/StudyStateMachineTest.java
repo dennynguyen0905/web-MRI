@@ -14,8 +14,8 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Vet can ma tran 7 x 7 (from, to): dung 9 cap hop le (T2..T10, doc/03-state-machine.md muc 2.2),
- * 40 cap con lai tra null.
+ * Vét cạn ma trận 7 x 7 (from, to): đúng 9 cặp hợp lệ (T2..T10, doc/03-state-machine.md mục 2.2),
+ * 40 cặp còn lại trả null.
  */
 class StudyStateMachineTest {
 

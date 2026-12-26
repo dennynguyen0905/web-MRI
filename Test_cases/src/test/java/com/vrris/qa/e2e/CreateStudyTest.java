@@ -18,30 +18,30 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * TC-02 / US-KTV-01 / US-KTV-04 / US-BSLS-01: tao benh nhan + chi dinh + ca chup.
+ * TC-02 / US-KTV-01 / US-KTV-04 / US-BSLS-01: tạo bệnh nhân + chỉ định + ca chụp.
  *
- * <p><b>Da viet lai theo giao dien moi (2026-12-03).</b> Ban TypeScript cu kiem ba hanh vi nay
- * khong con dung nua:
+ * <p><b>Đã viết lại theo giao diện mới (2026-12-03).</b> Bản TypeScript cũ kiểm ba hành vi nay
+ * không còn đúng nữa:
  * <ul>
- *   <li>o tick "Thêm mới bệnh nhân" — da bo, thay bang nut "Tìm bệnh nhân đã có";</li>
- *   <li>dong chu "Còn thiếu: …" o chan hop thoai — da bo;</li>
- *   <li>nut "Tạo mới" bi {@code disabled} khi thieu truong — nay luon bam duoc, thieu truong thi
- *       hien thong bao o goc tren ben phai.</li>
+ *   <li>ô tick "Thêm mới bệnh nhân" — đã bỏ, thay bằng nút "Tìm bệnh nhân đã có";</li>
+ *   <li>dòng chữ "Còn thiếu: …" ở chân hộp thoại — đã bỏ;</li>
+ *   <li>nút "Tạo mới" bị {@code disabled} khi thiếu trường — nay luôn bấm được, thiếu trường thì
+ *       hiện thông báo ở góc trên bên phải.</li>
  * </ul>
  *
- * <p>Trong so nay co bai dieu tra loi L1: form co chan NGAY SINH O TUONG LAI hay khong.
+ * <p>Trong số này có bài điều tra lỗi L1: form có chặn NGÀY SINH Ở TƯƠNG LAI hay không.
  */
 @DisplayName("TC-02: hop thoai \"THÊM CA CHỤP\"")
 class CreateStudyTest extends BaseE2ETest {
 
-    /** Mo tu thanh tren — chua biet benh nhan nao. */
+    /** Mở từ thanh trên — chưa biết bệnh nhân nào. */
     private Locator openAddFromTopBar() {
         page.getByTitle("Thêm bệnh nhân").click();
         assertThat(page.getByText("THÊM CA CHỤP", new Page.GetByTextOptions().setExact(true))).isVisible();
         return page.getByRole(AriaRole.DIALOG);
     }
 
-    /** Mo tu panel ben phai — benh nhan da biet, hien the chi doc. */
+    /** Mở từ panel bên phải — bệnh nhân đã biết, hiện thẻ chỉ đọc. */
     private Locator openAddForSelectedPatient() {
         page.getByRole(AriaRole.BUTTON,
                 new Page.GetByRoleOptions().setName("Thêm chỉ định").setExact(true)).click();
@@ -57,7 +57,7 @@ class CreateStudyTest extends BaseE2ETest {
         return page.getByTestId("toast").first();
     }
 
-    /* ------------------------------------------------- Giao dien mo mac dinh */
+    /* ------------------------------------------------- Giao diện mở mặc định */
 
     @Test
     @DisplayName("mo tu thanh tren: khai bao benh nhan moi, co loi tat sang tim ho so cu")
@@ -65,7 +65,7 @@ class CreateStudyTest extends BaseE2ETest {
         Worklist.login(page, Accounts.TECHNICIAN.username());
         Locator dlg = openAddFromTopBar();
 
-        // Ma benh nhan do he thong cap theo thu tu trong ngay -> KHONG con o nhap, chi la o chi doc.
+        // Mã bệnh nhân do hệ thống cấp theo thứ tự trong ngày -> KHÔNG còn ô nhập, chỉ là ô chỉ đọc.
         assertEquals(0, dlg.getByLabel("Mã bệnh nhân *").count(),
                 "Ma benh nhan khong duoc la o nhap bat buoc nua");
         assertThat(dlg.getByTestId("patient-code-box")).containsText("Tự cấp khi lưu");
@@ -74,7 +74,7 @@ class CreateStudyTest extends BaseE2ETest {
         assertThat(dlg.getByRole(AriaRole.BUTTON,
                 new Locator.GetByRoleOptions().setName("Tìm bệnh nhân đã có"))).isVisible();
 
-        // O tick "Thêm mới bệnh nhân" cu da bi bo han.
+        // Ô tick "Thêm mới bệnh nhân" cũ đã bị bỏ hẳn.
         assertEquals(0, dlg.getByRole(AriaRole.CHECKBOX,
                 new Locator.GetByRoleOptions().setName("Thêm mới bệnh nhân")).count());
         shot("tc02-modal-them-ca-chup");
@@ -98,14 +98,14 @@ class CreateStudyTest extends BaseE2ETest {
                 new Locator.GetByRoleOptions().setName("Tạo mới").setExact(true))).isEnabled();
     }
 
-    /* ----------------------------------- Thieu truong -> thong bao goc tren phai */
+    /* ----------------------------------- Thiếu trường -> thông báo góc trên phải */
 
     @Test
     @DisplayName("US-KTV-04 [422]: thieu truong bat buoc thi bao ly do, khong tao chi dinh")
     void missingFieldsShowToastAndDoNotSubmit() {
         Worklist.login(page, Accounts.TECHNICIAN.username());
         Locator dlg = openAddFromTopBar();
-        // Chua dien Ho ten / Dich vu chup (ma benh nhan khong con phai dien).
+        // Chưa điền Họ tên / Dịch vụ chụp (mã bệnh nhân không còn phải điền).
         dlg.getByRole(AriaRole.BUTTON,
                 new Locator.GetByRoleOptions().setName("Tạo mới").setExact(true)).click();
 
@@ -113,7 +113,7 @@ class CreateStudyTest extends BaseE2ETest {
         assertThat(toast()).containsText("Chưa hoàn thành được chỉ định");
         assertThat(toast()).containsText("Họ tên");
         assertThat(toast()).containsText("Dịch vụ chụp");
-        // Hop thoai KHONG duoc dong lai khi chua tao duoc.
+        // Hộp thoại KHÔNG được đóng lại khi chưa tạo được.
         assertThat(dlg).isVisible();
         shot("tc02-thieu-truong-thong-bao");
     }
@@ -149,7 +149,7 @@ class CreateStudyTest extends BaseE2ETest {
         assertThat(dlg).isVisible();
     }
 
-    /* ------------------------------------------------------ Thong tin bac si */
+    /* ------------------------------------------------------ Thông tin bác sĩ */
 
     @Test
     @DisplayName("khong bat go lai thong tin bac si: lay tu phien dang nhap, dang chi doc")
@@ -160,7 +160,7 @@ class CreateStudyTest extends BaseE2ETest {
         Locator block = dlg.getByTestId("prescriber-readonly");
         assertThat(block).isVisible();
         assertThat(block).containsText(Accounts.CLINICIAN.fullName());
-        // Khong con o nhap ten bac si o che do mac dinh.
+        // Không còn ô nhập tên bác sĩ ở chế độ mặc định.
         assertEquals(0, dlg.getByLabel("Bác sĩ chỉ định *").count());
         shot("tc02-bac-si-tu-phien-dang-nhap");
     }
@@ -178,7 +178,7 @@ class CreateStudyTest extends BaseE2ETest {
         assertThat(dlg.getByLabel("Bác sĩ chỉ định *")).hasValue("BS. Kiem Thu");
     }
 
-    /* --------------------------------------------- Benh nhan da biet: chi doc */
+    /* --------------------------------------------- Bệnh nhân đã biết: chỉ đọc */
 
     @Test
     @DisplayName("mo tu \"Thêm chỉ định\": hien the thong tin benh nhan o dang CHI DOC")
@@ -189,11 +189,11 @@ class CreateStudyTest extends BaseE2ETest {
 
         Locator card = dlg.getByTestId("patient-card");
         assertThat(card).isVisible();
-        // Cac nhan thong tin benh nhan deu phai co mat tren the.
+        // Các nhãn thông tin bệnh nhân đều phải có mặt trên thẻ.
         for (String label : new String[] {"Giới tính", "Tuổi", "Ngày sinh", "Điện thoại", "Mã BHXH", "Địa chỉ"}) {
             assertThat(card).containsText(label);
         }
-        // Chua bam "Sửa" thi khong co o nhap nao cua phan benh nhan.
+        // Chưa bấm "Sửa" thì không có ô nhập nào của phần bệnh nhân.
         assertEquals(0, dlg.getByLabel("Họ tên *").count(), "Chua bam Sua thi khong duoc co o nhap ho ten");
         shot("tc02-the-benh-nhan-chi-doc");
     }
@@ -212,7 +212,7 @@ class CreateStudyTest extends BaseE2ETest {
         assertThat(dlg.getByLabel("Điện thoại")).isVisible();
         assertThat(dlg.getByRole(AriaRole.BUTTON,
                 new Locator.GetByRoleOptions().setName("Lưu thông tin bệnh nhân"))).isVisible();
-        // `PATCH /patients/{id}` khong doi duoc `patient_code`: o nay la o chi doc, hien ma hien tai.
+        // `PATCH /patients/{id}` không đổi được `patient_code`: ô này là ô chỉ đọc, hiện mã hiện tại.
         assertEquals(0, dlg.getByLabel("Mã bệnh nhân *").count());
         assertThat(dlg.getByTestId("patient-code-box")).containsText("BN");
         shot("tc02-sua-thong-tin-benh-nhan");
@@ -231,7 +231,7 @@ class CreateStudyTest extends BaseE2ETest {
         assertThat(dlg.getByTestId("patient-card")).isVisible();
     }
 
-    /* ----------------------------------------------------------- Luong du du */
+    /* ----------------------------------------------------------- Luồng đầy đủ */
 
     @Test
     @DisplayName("du thong tin thi tao duoc chi dinh va bao thanh cong")
@@ -243,7 +243,7 @@ class CreateStudyTest extends BaseE2ETest {
         Locator create = dlg.getByRole(AriaRole.BUTTON,
                 new Locator.GetByRoleOptions().setName("Tạo mới").setExact(true));
 
-        // Ho so cu chua co Ma BHXH (bat buoc tu 2026-12-23) thi bi chan tao ca, cho toi khi KTV bo sung.
+        // Hồ sơ cũ chưa có Mã BHXH (bắt buộc từ 2026-12-23) thì bị chặn tạo ca, cho tới khi KTV bổ sung.
         create.click();
         assertThat(toast()).containsText("Mã BHXH (hồ sơ chưa có");
         assertThat(dlg).isVisible();
@@ -263,7 +263,7 @@ class CreateStudyTest extends BaseE2ETest {
         shot("tc02-tao-thanh-cong");
     }
 
-    /* ------------------------------------------------------------- Ngay sinh */
+    /* ------------------------------------------------------------- Ngày sinh */
 
     @Test
     @DisplayName("co o chon do chinh xac ngay sinh voi 3 muc")
@@ -279,15 +279,15 @@ class CreateStudyTest extends BaseE2ETest {
     }
 
     /**
-     * L1 — da sua: form phai chan ngay sinh o TUONG LAI.
+     * L1 — đã sửa: form phải chặn ngày sinh ở TƯƠNG LAI.
      *
-     * <p>Nen: {@code Backend/.../rule/AgeCalculator.java} nem {@code IllegalArgumentException}
-     * khi ngay sinh > hom nay, con {@code PatientCreateRequest.dateOfBirth} KHONG co
-     * {@code @PastOrPresent}. Neu form cho nhap ngay sinh tuong lai va backend chap, lan doc lai
-     * benh nhan do se lam API no 500.
+     * <p>Nền: {@code Backend/.../rule/AgeCalculator.java} ném {@code IllegalArgumentException}
+     * khi ngày sinh > hôm nay, còn {@code PatientCreateRequest.dateOfBirth} KHÔNG có
+     * {@code @PastOrPresent}. Nếu form cho nhập ngày sinh tương lai thì request tạo bệnh nhân bị
+     * API trả 500 (lỗi ném ra lúc tính tuổi cho response, giao dịch rollback).
      *
-     * <p>Ban TypeScript cu chi GHI NHAN hanh vi (khong co {@code max}). Nay o nhap da co
-     * {@code max} = hom nay nen test chot lai hang rao do: thieu {@code max} la test do.
+     * <p>Bản TypeScript cũ chỉ GHI NHẬN hành vi (không có {@code max}). Nay ô nhập đã có
+     * {@code max} = hôm nay nên test chốt lại hàng rào đó: thiếu {@code max} là test đỏ.
      */
     @Test
     @DisplayName("L1: o nhap ngay sinh chan ngay o tuong lai bang thuoc tinh max")
@@ -306,17 +306,17 @@ class CreateStudyTest extends BaseE2ETest {
         shot("L1-ngay-sinh-tuong-lai-bi-chan");
     }
 
-    /* ============================== Ma he thong tu cap (YC 2026-12-05) */
+    /* ============================== Mã hệ thống tự cấp (YC 2026-12-05) */
 
     /**
-     * Ba yeu cau cua nhom ve hop thoai them benh nhan / them chi dinh:
+     * Ba yêu cầu của nhóm về hộp thoại thêm bệnh nhân / thêm chỉ định:
      *
      * <ol>
-     *   <li>ma benh nhan KHONG bat go tay — he thong cap theo thu tu trong ngay
-     *       ({@code rule.PatientCodeGenerator}: "BN" + YYMMDD + 3 chu so);</li>
-     *   <li>buong va giuong phai la o CHON, khong phai o go;</li>
-     *   <li>ma LSVV tu sinh moi lan tao ca moi; them chi dinh vao ca dang chon thi dung lai
-     *       dung ma lan kham cua ca do, bac si khong go va khong sua duoc.</li>
+     *   <li>mã bệnh nhân KHÔNG bắt gõ tay — hệ thống cấp theo thứ tự trong ngày
+     *       ({@code rule.PatientCodeGenerator}: "BN" + YYMMDD + 3 chữ số);</li>
+     *   <li>buồng và giường phải là ô CHỌN, không phải ô gõ;</li>
+     *   <li>mã LSVV tự sinh mỗi lần tạo ca mới; thêm chỉ định vào ca đang chọn thì dùng lại
+     *       đúng mã lần khám của ca đó, bác sĩ không gõ và không sửa được.</li>
      * </ol>
      */
     @Nested

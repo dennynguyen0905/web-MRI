@@ -1,7 +1,7 @@
-// CSS cua component .ai-panel*, chep nguyen tu ai-panel.html (chi phan "1. TOKENS" + "2. COMPONENT" -
-// KHONG chep phan ".demo-*"/".ohif-*" vi do chi de xem thu trong file demo, khong port).
-// Token duoc doi prefix "--" sang "--ai-" de khong dung voi bien CSS cua chinh OHIF (an toan hon doan
-// ten bien OHIF dang dung, vi anh ohif/viewer nay khong co doc bien CSS chinh thuc di kem).
+// CSS của component .ai-panel*, chép nguyên từ ai-panel.html (chỉ phần "1. TOKENS" + "2. COMPONENT" -
+// KHÔNG chép phần ".demo-*"/".ohif-*" vì đó chỉ để xem thử trong file demo, không port).
+// Token được đổi prefix "--" sang "--ai-" để không đụng với biến CSS của chính OHIF (an toàn hơn đoán
+// tên biến OHIF đang dùng, vì ảnh ohif/viewer này không có doc biến CSS chính thức đi kèm).
 export const AI_PANEL_CSS = `
 .ai-panel-root {
   --ai-bg-surface: #0b1526;
@@ -205,8 +205,8 @@ export const AI_PANEL_CSS = `
 
 .ai-panel-root [hidden] { display: none !important; }
 
-/* Toast goc tren-phai VIEWPORT - KHONG long trong .ai-panel-root vi phai noi len tren het trang,
-   bam sang ca khi panel dang thu gon/an (xem aiPanelToast.js). */
+/* Toast góc trên-phải VIEWPORT - KHÔNG lồng trong .ai-panel-root vì phải nổi lên trên hết trang,
+   bấm sang ca khi panel đang thu gọn/ẩn (xem aiPanelToast.js). */
 .ai-toast-stack {
   position: fixed; top: 16px; right: 16px; z-index: 2147483000;
   display: flex; flex-direction: column; gap: 8px; max-width: 320px;

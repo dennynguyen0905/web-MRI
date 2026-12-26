@@ -30,9 +30,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Unit test (khong can Docker) cho GlobalExceptionHandler: moi loai exception phai ra dung ma HTTP +
- * ApiError.code, khong roi vao handler Exception.class (500) nhu truoc. Controller gia chi dung
- * trong test nay de nem tung loai exception.
+ * Unit test (không cần Docker) cho GlobalExceptionHandler: mỗi loại exception phải ra đúng mã HTTP +
+ * ApiError.code, không rơi vào handler Exception.class (500) như trước. Controller giả chỉ dùng
+ * trong test này để ném từng loại exception.
  */
 class GlobalExceptionHandlerTest {
 
@@ -48,7 +48,7 @@ class GlobalExceptionHandlerTest {
 
         @GetMapping("/access-denied")
         void accessDenied() {
-            // Giong het cai ma @PreAuthorize nem khi chan mot vai tro khong du quyen.
+            // Giống hệt cái mà @PreAuthorize ném khi chặn một vai trò không đủ quyền.
             throw new AccessDeniedException("Access is denied");
         }
 
@@ -89,7 +89,7 @@ class GlobalExceptionHandlerTest {
         }
     }
 
-    /** Su kien audit ma handler phat ra khi 403, gom lai de kiem (RBAC-14). */
+    /** Sự kiện audit mà handler phát ra khi 403, gom lại để kiểm (RBAC-14). */
     private final List<Object> publishedEvents = new ArrayList<>();
 
     @BeforeEach
@@ -179,13 +179,13 @@ class GlobalExceptionHandlerTest {
     }
 
     /**
-     * RBAC-14 / IN-15: moi lan 403 phai de lai dau vet audit.
+     * RBAC-14 / IN-15: mỗi lần 403 phải để lại dấu vết audit.
      *
-     * AuditLogAspect chi bat duoc 403 nem tu tang service; 403 do @PreAuthorize dung ngay o
-     * GlobalExceptionHandler nen truoc day KHONG ghi gi ca - "no ky thuat da biet" ghi trong
-     * javadoc cua chinh aspect. Nay handler phat AccessDeniedAuditEvent va
-     * audit.AccessDeniedAuditListener ghi dong audit_log. Test nay khoa phan PHAT su kien (khong
-     * can Docker); phan GHI xuong DB do RbacIntegrationTest kiem (can Testcontainers).
+     * AuditLogAspect chỉ bắt được 403 ném từ tầng service; 403 do @PreAuthorize dừng ngay ở
+     * GlobalExceptionHandler nên trước đây KHÔNG ghi gì cả - "nợ kỹ thuật đã biết" từng ghi trong
+     * javadoc của chính aspect. Nay handler phát AccessDeniedAuditEvent và
+     * audit.AccessDeniedAuditListener ghi dòng audit_log. Test này khóa phần PHÁT sự kiện (không
+     * cần Docker); phần GHI xuống DB do AuditLogCommittedTransactionTest kiểm (cần Testcontainers).
      */
     @Test
     void tu_choi_quyen_tra_403_va_phat_su_kien_audit() throws Exception {
@@ -201,7 +201,7 @@ class GlobalExceptionHandlerTest {
         assertThat(event.errorCode()).isEqualTo("FORBIDDEN");
     }
 
-    /** Cac loi khac khong duoc sinh ra dong audit ACCESS_DENIED nao. */
+    /** Các lỗi khác không được sinh ra dòng audit ACCESS_DENIED nào. */
     @Test
     void loi_khac_khong_phat_su_kien_audit() throws Exception {
         mockMvc.perform(get("/data-conflict")).andExpect(status().isConflict());

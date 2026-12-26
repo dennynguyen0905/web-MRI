@@ -15,8 +15,8 @@ import java.time.LocalDateTime;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Test tang DAO rieng (khong qua HTTP/MockMvc) tren MySQL 8 thuc qua Testcontainers, cung mau voi
- * DepartmentDaoTest (doc/15-kien-truc-backend.md muc 1 - item 7).
+ * Test tầng DAO riêng (không qua HTTP/MockMvc) trên MySQL 8 thực qua Testcontainers, cùng mẫu với
+ * DepartmentDaoTest (doc/15-kien-truc-backend.md mục 1 - item 7).
  */
 @Transactional
 class PatientDaoTest extends AbstractIntegrationTest {

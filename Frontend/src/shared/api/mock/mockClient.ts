@@ -1,6 +1,6 @@
 /**
- * Mock server chạy ngay trong trình duyệt. Cài đúng interface `HttpClient` nên khi backend
- * sẵn sàng chỉ cần đổi `VITE_API_MODE=live` là chạy thật, không sửa component hay hook.
+ * Mock server chạy ngay trong trình duyệt, dùng khi `VITE_API_MODE=mock` (và trong Vitest); mặc định
+ * `live` gọi backend thật. Cài đúng interface `HttpClient` nên đổi chế độ không phải sửa component hay hook.
  *
  * Đường dẫn, tham số và hình dạng phản hồi bám `doc/api/openapi.yaml`.
  */
@@ -111,7 +111,7 @@ function recordAudit(input: {
 /*
  * Mock giữ snapshot theo từng chỉ định cùng lịch sử phiên bản, đúng hành vi backend: sửa = ghi phiên bản mới
  * (kèm bản gốc là phiên bản 1 khi sửa lần đầu), `base_version` lệch thì 409, CLINICIAN chỉ đụng được chỉ định
- * do mình chỉ định (D34), phần `functional` và khóa lạ trong payload được giữ nguyên.
+ * do mình chỉ định (D34; riêng route GET bản hiện hành của mock chưa kiểm), phần `functional` và khóa lạ trong payload được giữ nguyên.
  */
 interface MockClinicalSnapshot {
   order_id: number
@@ -235,7 +235,8 @@ function loadClinicalSnapshotForRead(orderId: number): MockClinicalSnapshot {
 }
 
 function updateClinicalSnapshot(orderId: number, raw: Record<string, unknown>): ClinicalSnapshotDto {
-  // Thứ tự kiểm đúng backend: vai trò (@PreAuthorize) → dữ liệu vào → chỉ định → phạm vi → phiên bản.
+  // Mock kiểm theo thứ tự: vai trò → dữ liệu vào → chỉ định → phạm vi → phiên bản. Backend thật kiểm dữ liệu vào
+  // (@Valid) trước @PreAuthorize: sai vai trò mà dữ liệu cũng sai thì backend trả 400, mock trả 403.
   requireRole(hasRole('CLINICIAN'), 'Chỉ bác sĩ lâm sàng được sửa thông tin lâm sàng.')
   const body = validateClinicalUpdate(raw)
   const order = findClinicalOrder(orderId)
@@ -324,7 +325,8 @@ function getClinicalVersion(orderId: number, versionNo: number): ClinicalSnapsho
  * nhưng **không** ném 403: CLINICIAN xem chỉ định của bác sĩ khác thì `clinical = null`, `clinical_restricted = true`.
  */
 /**
- * UID của các ca có ảnh thật trong Orthanc demo (`deploy/pacs/mri_demo_cases.json` + 2 ca test CR). Mock không có PACS nên
+ * UID của các ca có ảnh thật trong Orthanc demo: 9 ca MRI trong `deploy/pacs/mri_demo_cases.json`, cộng một UID
+ * `2.25.…0001` hiện không ca seed nào dùng. Mock không có PACS nên
  * giả lập `has_image` bằng danh sách này; ca còn lại trong seed có UID giả, giống backend thật.
  */
 const MOCK_PACS_STUDY_UIDS = new Set([
@@ -748,7 +750,8 @@ function listStudies(query: Record<string, QueryValue>): PageDto<WorklistRowDto>
 /* -------------------------------------------- Chuyển trạng thái (khớp backend) */
 
 /*
- * Bám đúng `service/impl/StudyServiceImpl.transition` + `applyT2..applyT10` của backend: cùng
+ * Bám đúng `service/impl/StudyTransitionServiceImpl.transition` của backend (luật vai trò/điều kiện ở
+ * `rule.TransitionPolicy`, cập nhật dữ liệu ở `applyEffects`): cùng
  * HTTP status, cùng mã lỗi, cùng thứ tự kiểm (vai trò → người giữ ca → điều kiện → lý do), để
  * Frontend ở chế độ `mock` gặp đúng những lỗi sẽ gặp ở chế độ `live`.
  */
@@ -997,7 +1000,7 @@ function nextPatientCode(): string {
 
 /**
  * Mã LSVV (lần khám) kế tiếp của ngày: "VV" + YYMMDD + 3 chữ số tăng dần, cùng khuôn với
- * `nextPatientCode` và `rule.PatientCodeGenerator` của backend.
+ * `nextPatientCode` và `rule.VisitCodeGenerator` của backend.
  *
  * Nghiệp vụ tiếp nhận cấp mã này, bác sĩ không gõ tay — gõ tay thì hai người dễ nhập trùng,
  * hoặc nhập lệch khuôn làm tra cứu theo lần khám trượt.
@@ -1107,8 +1110,8 @@ function updatePatient(patientId: number, body: Record<string, unknown>) {
   const patient = patients.find(p => p.id === patientId)
   if (!patient) throw new ApiError(404, 'PATIENT_NOT_FOUND', 'Không tìm thấy bệnh nhân.')
 
-  // Khớp PatientServiceImpl.update: ngoài TECHNICIAN, gửi BẤT KỲ trường định danh nào
-  // (khác null) là bị từ chối — kể cả khi giá trị không đổi. Frontend vì vậy chỉ gửi trường đã đổi.
+  // Mock từ chối (ngoài TECHNICIAN) BẤT KỲ trường định danh nào khác null, kể cả khi giá trị không đổi —
+  // chặt hơn `PatientServiceImpl.update` (backend chỉ chặn khi giá trị thật sự đổi). Frontend chỉ gửi trường đã đổi.
   const identityFields = ['full_name', 'date_of_birth', 'dob_precision', 'gender', 'social_insurance_no']
   if (!hasRole('TECHNICIAN') && identityFields.some(f => body[f] != null)) {
     throw new ApiError(403, 'FORBIDDEN', 'CLINICIAN không được sửa các trường định danh bệnh nhân (D24).')
@@ -1354,7 +1357,7 @@ function releaseBed(bedId: number): BedAssignmentDto {
 
 /**
  * Trả giường khi chỉ định chuyển sang ngoại trú, chỉ nếu bệnh nhân đang nằm đúng giường ghi trên chỉ định
- * (giường đó có thể thuộc chỉ định khác). Không đòi quyền `bed.assign` (`BedAssignmentServiceImpl.releaseIfPatientAt`).
+ * (nằm giường khác thì để nguyên, giường đó có thể thuộc chỉ định khác). Không đòi quyền `bed.assign` (`BedAssignmentServiceImpl.releaseIfPatientAt`).
  */
 function releaseIfPatientAt(patientId: number, bedCode: string | null) {
   const open = openAssignmentOfPatient(patientId)
@@ -1571,8 +1574,8 @@ function listPatients(query: Record<string, QueryValue>) {
     .filter(p => {
       // `phone` khớp NGUYÊN số sau khi chuẩn hóa (như backend); gửi số không hợp lệ thì không khớp hồ sơ nào.
       if (phoneRaw && (!phone || !samePhone(p.phone, phone))) return false
-      // `q` tim CHUNG: khop ma HOAC ho ten HOAC BHXH — giong `PatientDaoImpl` cua backend
-      // (cb.or tren patientCode / fullName / socialInsuranceNo).
+      // `q` tìm CHUNG: khớp mã HOẶC họ tên HOẶC BHXH — giống `PatientDaoImpl` của backend
+      // (cb.or trên patientCode / fullName / socialInsuranceNo).
       if (q) {
         const hit = p.patient_code.toLowerCase().includes(q)
           || p.full_name.toLowerCase().includes(q)
@@ -1602,11 +1605,11 @@ function listPatients(query: Record<string, QueryValue>) {
  * `POST /studies/{id}/images` của mock server.
  *
  * Chép lại những gì backend thật **phải** làm, để luồng giao diện chạy đúng ở chế độ `mock`:
- *   1. chỉ KTV / Admin được đẩy ảnh (cùng luật với `study_instance_uid` trong `PATCH /studies/{id}`,
+ *   1. chỉ KTV được đẩy ảnh (cùng luật với `study_instance_uid` trong `PATCH /studies/{id}`,
  *      `doc/06-rbac-matrix.md` mục 5);
  *   2. ca đã hủy thì không nhận ảnh nữa (`doc/03-state-machine.md`);
- *   3. kiểm magic `DICM` của từng file, file không phải DICOM bị từ chối kèm lý do;
- *   4. ghi `study_instance_uid` PACS trả về vào ca chụp.
+ *   3. file không phải DICOM bị từ chối kèm lý do (backend để PACS kiểm, mock kiểm magic `DICM`);
+ *   4. ghi `study_instance_uid` PACS trả về vào ca chụp (mock không đối chiếu định danh như `rule.DicomIdentityMatcher`).
  *
  * **Không** đổi trạng thái ca: T2 ("Đánh dấu đã có ảnh") vẫn là một bước người dùng bấm, vì
  * AI/máy móc không được tự chuyển trạng thái thay người (`doc/03`, R-03).
@@ -1631,7 +1634,7 @@ async function uploadStudyImages(studyId: number, form: FormData): Promise<Study
   let accepted = 0
   for (const file of files) {
     if (isArchive(file.name)) {
-      // PACS tự giải nén .zip; mock không mở file nén nên tạm tính là một ảnh.
+      // Backend thật tự giải nén .zip rồi đẩy từng file sang PACS; mock không mở file nén nên tạm tính là một ảnh.
       accepted++
       continue
     }
@@ -2635,9 +2638,9 @@ export function createMockClient(): HttpClient {
       }
       const configured = typeof window !== 'undefined' ? getSystemConfig().neuroviewBaseUrl : ''
       const base = resolveUrlForActiveHost(configured || import.meta.env.VITE_OHIF_BASE_URL || 'http://127.0.0.1:8899')
-      // Route /mo-ca?uid=<uid> tren NeuroView (:8899) tra cuu ca vua nap trong du_lieu/ va 302 sang
-      // /segmentation/dicomjson?url=...&StudyInstanceUIDs=<uid>; ca mau chua nap rieng thi 302 ve '/'
-      // de giu nguyen thiet ke HomeRedirectRoute goc.
+      // Route /mo-ca?uid=<uid> trên NeuroView (:8899) tra cứu ca đã nạp trong du_lieu/ và 302 sang
+      // /segmentation/dicomjson?url=...&StudyInstanceUIDs=<uid>; ca mẫu chưa nạp riêng thì 302 về '/'
+      // để giữ nguyên thiết kế HomeRedirectRoute gốc.
       const viewerUrl = `${base.replace(/\/$/, '')}/mo-ca?uid=${encodeURIComponent(s.study_instance_uid)}`
       const order = orders.find(o => o.id === s.order_id)
       recordAudit({

@@ -20,8 +20,8 @@ import java.util.Set;
  * Entity của bảng "app_user". Không đổi tên cột hay thêm cột ở đây — muốn đổi schema thì thêm một
  * file migration mới.
  *
- * Triển khai tối thiểu: đủ để đổi tên đăng nhập trong JWT ra id và so với người đang giữ ca chụp.
- * Chưa có phần quản lý người dùng.
+ * Dùng cho đăng nhập (mật khẩu băm, vai trò), đổi tên đăng nhập trong JWT ra id để so với người đang giữ ca
+ * chụp, và quản lý tài khoản ở /admin/users.
  */
 @Entity
 @Table(name = "app_user")

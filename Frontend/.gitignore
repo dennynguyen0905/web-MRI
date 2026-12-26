@@ -3,5 +3,5 @@ dist
 *.local
 *.tsbuildinfo
 
-# Bao cao do phu test (vitest --coverage)
+# Báo cáo độ phủ test (vitest --coverage)
 coverage/

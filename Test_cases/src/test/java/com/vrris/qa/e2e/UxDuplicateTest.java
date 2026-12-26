@@ -16,14 +16,14 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * Nhom kiem thu "kieu nguoi dung" — thao tac nhu KTV tiep nhan benh nhan that, tim loi nghiep vu
- * ma test don vi khong bao gio bat duoc. Phien tham do 2026-11-27.
+ * Nhóm kiểm thử "kiểu người dùng" — thao tác như KTV tiếp nhận bệnh nhân thật, tìm lỗi nghiệp vụ
+ * mà test đơn vị không bao giờ bắt được. Phiên thăm dò 2026-11-27.
  *
- * <p>Lien quan {@code doc/13} US-KTV-01 (tao benh nhan) va US-KTV-02 (tim benh nhan de TRANH TAO
- * TRUNG).
+ * <p>Liên quan {@code doc/13} US-KTV-01 (tạo bệnh nhân) và US-KTV-02 (tìm bệnh nhân để TRÁNH TẠO
+ * TRÙNG).
  *
- * <p><b>Cap nhat 2026-12-03:</b> hop thoai da bo o tick "Thêm mới bệnh nhân", thay bang nut
- * "Tìm bệnh nhân đã có"; nut "Tạo mới" khong con bi khoa khi thieu truong.
+ * <p><b>Cập nhật 2026-12-03:</b> hộp thoại đã bỏ ô tick "Thêm mới bệnh nhân", thay bằng nút
+ * "Tìm bệnh nhân đã có"; nút "Tạo mới" không còn bị khóa khi thiếu trường.
  */
 class UxDuplicateTest extends BaseE2ETest {
 
@@ -33,7 +33,7 @@ class UxDuplicateTest extends BaseE2ETest {
         return page.getByRole(AriaRole.DIALOG);
     }
 
-    /** Chuyen hop thoai sang che do tim ho so cu (truoc day la bo tick o "Thêm mới bệnh nhân"). */
+    /** Chuyển hộp thoại sang chế độ tìm hồ sơ cũ (trước đây là bỏ tick ô "Thêm mới bệnh nhân"). */
     private void switchToSearch(Locator dlg) {
         dlg.getByRole(AriaRole.BUTTON,
                 new Locator.GetByRoleOptions().setName("Tìm bệnh nhân đã có")).click();
@@ -59,11 +59,11 @@ class UxDuplicateTest extends BaseE2ETest {
         @Test
         @DisplayName("DUP-01 [LOI CON MO]: tao duoc ho so trung nguoi ma khong canh bao")
         void duplicatePersonCreatedWithoutWarning() {
-            // Cung ho ten + ngay sinh + gioi tinh voi BN2608516, khac ma, BHXH khac (BHXH bat buoc tu 2026-12-23).
-            // Backend chi chan trung `patient_code` va trung `social_insurance_no`
-            // (`PatientServiceImpl.create` + `rejectSuspectedDuplicateBhxh`), khong co luat nao
-            // cho "cung ten + cung ngay sinh". Test nay GHI NHAN hanh vi hien tai; khi backend
-            // them luat canh bao thi test se do va phai cap nhat — do la chu y.
+            // Cùng họ tên + ngày sinh + giới tính với BN2608516, khác mã, BHXH khác (BHXH bắt buộc từ 2026-12-23).
+            // Backend chặn trùng `patient_code`, trùng `social_insurance_no`, và nghi trùng người khi trùng CẢ
+            // số điện thoại + họ tên + ngày sinh (`PatientDuplicateSupport`); test này không nhập số điện thoại
+            // nên lọt. Test này GHI NHẬN hành vi hiện tại; khi backend thêm luật cảnh báo theo họ tên +
+            // ngày sinh thì test sẽ đỏ và phải cập nhật — đó là chủ ý.
             Worklist.login(page, Accounts.TECHNICIAN.username());
             Locator dlg = openAdd();
             dlg.getByLabel("Họ tên *").fill("Phạm Thị Thu Hà");
@@ -79,8 +79,8 @@ class UxDuplicateTest extends BaseE2ETest {
         @Test
         @DisplayName("DUP-02: tim benh nhan trong hop thoai phai tim duoc theo HO TEN, khong chi theo ma")
         void searchByFullName() {
-            // US-KTV-02: "Tim benh nhan de tranh tao trung". Truoc 2026-11-27 o nay chi gui
-            // `patient_code` nen go ho ten luon ra "khong tim thay" -> KTV buoc phai tao moi.
+            // US-KTV-02: "Tìm bệnh nhân để tránh tạo trùng". Trước 2026-11-27 ô này chỉ gửi
+            // `patient_code` nên gõ họ tên luôn ra "không tìm thấy" -> KTV buộc phải tạo mới.
             Worklist.login(page, Accounts.TECHNICIAN.username());
             Locator dlg = openAdd();
             switchToSearch(dlg);
@@ -121,10 +121,10 @@ class UxDuplicateTest extends BaseE2ETest {
         }
 
         /**
-         * Tu 2026-12-05 form khong cho go ma benh nhan nua: he thong cap ma theo thu tu tiep nhan
-         * trong ngay (`rule.PatientCodeGenerator`), nen DUP voi loi "trung ma benh nhan" khong con
-         * tao ra duoc tu giao dien. Test nay thay cho test cu: khong co o nhap ma, va ma he thong
-         * cap duoc noi ro trong thong bao thanh cong de nguoi tiep nhan biet ma vua tao.
+         * Từ 2026-12-05 form không cho gõ mã bệnh nhân nữa: hệ thống cấp mã theo thứ tự tiếp nhận
+         * trong ngày (`rule.PatientCodeGenerator`), nên DUP với lỗi "trùng mã bệnh nhân" không còn
+         * tạo ra được từ giao diện. Test này thay cho test cũ: không có ô nhập mã, và mã hệ thống
+         * cấp được nói rõ trong thông báo thành công để người tiếp nhận biết mã vừa tạo.
          */
         @Test
         @DisplayName("ma benh nhan do he thong cap, khong go tay va khong con loi trung ma")

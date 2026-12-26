@@ -4,32 +4,32 @@
         "https://checkstyle.org/dtds/configuration_1_3.dtd">
 
 <!--
-  Bo luat Checkstyle toi thieu cho Backend/ (doc/15-kien-truc-backend.md muc 5).
+  Bộ luật Checkstyle tối thiểu cho Backend/ (doc/15-kien-truc-backend.md mục 5).
 
-  Phan chia trach nhiem:
-  - ArchUnit (src/test/.../architecture/LayeredArchitectureTest.java) lo KIEN TRUC: huong phu thuoc
-    giua cac tang, ten lop theo tang (L1-L9).
-  - Checkstyle (file nay) lo QUY UOC VIET CODE: thu muc khop package, do dai dong/ham, khoi rong,
-    import thua, so magic... Nhung thu ArchUnit khong thay duoc.
-  - Spotless (pom.xml) lo DINH DANG: thu tu import, khoang trang cuoi dong, dong cuoi file.
+  Phân chia trách nhiệm:
+  - ArchUnit (src/test/.../architecture/LayeredArchitectureTest.java) lo KIẾN TRÚC: hướng phụ thuộc
+    giữa các tầng, tên lớp theo tầng, @PreAuthorize ở mọi handler (L1-L10).
+  - Checkstyle (file này) lo QUY ƯỚC VIẾT CODE: thư mục khớp package, độ dài dòng/hàm, khối rỗng,
+    import thừa... Những thứ ArchUnit không thấy được.
+  - Spotless (pom.xml) lo ĐỊNH DẠNG: import thừa, khoảng trắng cuối dòng, dòng cuối file.
 
-  Nguyen tac khi them luat: chi them luat ma code HIEN TAI da thoa man, hoac sua code truoc roi
-  moi bat luat. `mvn verify` phai xanh - mot luat bat ngay lam build do thi se bi tat di, khong con
-  tac dung gi.
+  Nguyên tắc khi thêm luật: chỉ thêm luật mà code HIỆN TẠI đã thỏa mãn, hoặc sửa code trước rồi
+  mới bật luật. `mvn verify` phải xanh - một luật bật ngay làm build đỏ thì sẽ bị tắt đi, không còn
+  tác dụng gì.
 -->
 <module name="Checker">
     <property name="severity" value="warning"/>
     <property name="charset" value="UTF-8"/>
     <property name="fileExtensions" value="java"/>
 
-    <!-- Bo qua kiem tra o file sinh tu dong (MapStruct sinh *MapperImpl vao target/). -->
+    <!-- Bỏ qua kiểm tra ở file sinh tự động (MapStruct sinh *MapperImpl vào target/). -->
     <module name="BeforeExecutionExclusionFileFilter">
         <property name="fileNamePattern" value="[\\/]target[\\/]"/>
     </module>
 
     <!--
-      Luat quan trong nhat trong bo nay: bat dung truong hop thu muc enums/ nhung package khai bao
-      la enu (gap that 2026-12-05, javac khong bao vi Maven quet ca src/main/java).
+      Luật quan trọng nhất trong bộ này: bắt đúng trường hợp thư mục enums/ nhưng package khai báo
+      là enu (gặp thật 2026-12-05, javac không báo vì Maven quét cả src/main/java).
     -->
     <module name="TreeWalker">
         <module name="PackageDeclaration"/>
@@ -42,8 +42,8 @@
         <module name="RedundantImport"/>
         <module name="AvoidStarImport"/>
         <!--
-          Thu tu import cua du an: nhom thuong (com/io/jakarta/org...) -> nhom java/javax -> static,
-          cach nhau mot dong trong. Spotless chi XOA import thua, khong sap xep lai (xem pom.xml).
+          Thứ tự import của dự án: nhóm thường (com/io/jakarta/org...) -> nhóm java/javax -> static,
+          cách nhau một dòng trống. Spotless chỉ XÓA import thừa, không sắp xếp lại (xem pom.xml).
         -->
         <module name="CustomImportOrder">
             <property name="customImportOrderRules"
@@ -53,11 +53,11 @@
             <property name="separateLineBetweenGroups" value="true"/>
         </module>
         <module name="IllegalImport">
-            <!-- Log qua SLF4J, khong dung java.util.logging; khong dung lib bi loai bo. -->
+            <!-- Log qua SLF4J, không dùng java.util.logging; không dùng lib bị loại bỏ. -->
             <property name="illegalPkgs" value="java.util.logging,sun,junit.framework"/>
         </module>
 
-        <!-- Khoi lenh / dau ngoac -->
+        <!-- Khối lệnh / dấu ngoặc -->
         <module name="EmptyBlock">
             <property name="option" value="text"/>
             <property name="tokens" value="LITERAL_TRY,LITERAL_FINALLY,LITERAL_IF,LITERAL_ELSE,
@@ -65,8 +65,8 @@
                                            INSTANCE_INIT,STATIC_INIT"/>
         </module>
         <module name="NeedBraces">
-            <!-- Cho phep `if (x) return;` mot dong (code hien tai dung nhieu), chan `if (x)` roi
-                 xuong dong khong ngoac - day moi la cho de them lenh thu hai ma quen ngoac. -->
+            <!-- Cho phép `if (x) return;` một dòng (code hiện tại dùng nhiều), chặn `if (x)` rồi
+                 xuống dòng không ngoặc - đây mới là chỗ dễ thêm lệnh thứ hai mà quên ngoặc. -->
             <property name="allowSingleLineStatement" value="true"/>
         </module>
         <module name="LeftCurly"/>
@@ -75,9 +75,9 @@
         <module name="ArrayTypeStyle"/>
         <module name="FallThrough"/>
         <!--
-          KHONG bat MissingSwitchDefault: switch tren enum o day viet dang "switch (x) { case A -> ...}"
-          va liet ke du moi gia tri. Java 21 bao loi bien dich khi them gia tri enum moi ma thieu
-          nhanh - them "default" se LAM MAT canh bao do (xem PrintServiceImpl, StudyDaoImpl.timeFieldPath).
+          KHÔNG bật MissingSwitchDefault: switch trên enum ở đây viết dạng biểu thức "switch (x) { case A -> ...}"
+          và liệt kê đủ mọi giá trị. Java 21 báo lỗi biên dịch khi thêm giá trị enum mới mà switch biểu thức thiếu
+          nhánh - thêm "default" sẽ LÀM MẤT cảnh báo đó (xem PrintSheetFactory, StudyDaoImpl.timeFieldPath).
         -->
         <module name="DefaultComesLast"/>
         <module name="OneStatementPerLine"/>
@@ -87,7 +87,7 @@
         <module name="SimplifyBooleanReturn"/>
         <module name="NoFinalizer"/>
 
-        <!-- Ten -->
+        <!-- Tên -->
         <module name="PackageName">
             <property name="format" value="^[a-z]+(\.[a-zA-Z][a-zA-Z0-9]*)*$"/>
         </module>
@@ -96,28 +96,28 @@
         <module name="LocalVariableName"/>
         <module name="MemberName"/>
         <module name="ParameterName"/>
-        <!-- Cho phep `private static final Logger log` (quy uoc SLF4J pho bien, dang dung o 5 file). -->
+        <!-- Cho phép `private static final Logger log` (quy ước SLF4J phổ biến, đang dùng ở nhiều file). -->
         <module name="ConstantName">
             <property name="format" value="^(log|[A-Z][A-Z0-9]*(_[A-Z0-9]+)*)$"/>
         </module>
 
-        <!-- Kich co: ngan "ham 300 dong / 20 tham so" tro lai. Gia tri dat ngay tren muc hien tai
-             cua code de build xanh, siet dan ve sau. -->
+        <!-- Kích cỡ: ngăn "hàm 300 dòng / 20 tham số" trở lại. Giá trị đặt ngay trên mức hiện tại
+             của code để build xanh, siết dần về sau. -->
         <module name="MethodLength">
             <property name="max" value="120"/>
         </module>
         <module name="ParameterNumber">
-            <!-- 16: StudyController.listStudies van can 16 @RequestParam vi hop dong query param
-                 cua doc/api/openapi.yaml dung snake_case (department_id, page_size...). Tang
-                 service/dao da gom lai thanh WorklistFilterRequest/FilterCriteria. -->
+            <!-- 16: StudyController.listStudies vẫn cần 16 tham số (13 @RequestParam và 3 @ModelAttribute) vì
+                 hợp đồng query param của doc/api/openapi.yaml dùng snake_case (department_id, page_size...). Tầng
+                 service/dao đã gom lại thành WorklistFilterRequest/FilterCriteria. -->
             <property name="max" value="16"/>
             <property name="tokens" value="METHOD_DEF,CTOR_DEF"/>
         </module>
     </module>
 
     <!--
-      Ten method test viet snake_case tieng Viet (vi du `tra_404_khi_khong_tim_thay`) la quy uoc co
-      y cua du an: ten test doc nhu mot cau mo ta hanh vi. Chi ap MethodName cho src/main.
+      Tên method test viết snake_case tiếng Việt (ví dụ `tra_404_khi_khong_tim_thay`) là quy ước cố
+      ý của dự án: tên test đọc như một câu mô tả hành vi. Chỉ áp MethodName cho src/main.
     -->
     <module name="SuppressionSingleFilter">
         <property name="checks" value="MethodName"/>
@@ -125,17 +125,17 @@
     </module>
 
     <!--
-      Mien tru RIENG constructor StudyServiceImpl (18 tham so: moi DAO + mapper cua worklist/chi tiet
-      ca/tao-sua ca la mot dependency do Spring tu inject, khong ai goi `new`). Day la no ky thuat:
-      khi tach StudyServiceImpl (vd. dua phan tao/sua ca sang service rieng) thi go muc nay di va
-      giu nguyen nguong 16 cho moi noi khac.
+      Miễn trừ RIÊNG constructor StudyServiceImpl (18 tham số: mỗi DAO + mapper của worklist/chi tiết
+      ca/tạo-sửa ca là một dependency do Spring tự inject, không ai gọi `new`). Đây là nợ kỹ thuật:
+      khi tách StudyServiceImpl (vd. đưa phần tạo/sửa ca sang service riêng) thì gỡ mục này đi và
+      giữ nguyên ngưỡng 16 cho mọi nơi khác.
     -->
     <module name="SuppressionSingleFilter">
         <property name="checks" value="ParameterNumber"/>
         <property name="files" value="StudyServiceImpl\.java"/>
     </module>
 
-    <!-- Dinh dang file -->
+    <!-- Định dạng file -->
     <module name="NewlineAtEndOfFile">
         <property name="lineSeparator" value="lf_cr_crlf"/>
     </module>

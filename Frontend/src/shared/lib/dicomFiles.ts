@@ -7,7 +7,8 @@
  *  2. **NIfTI** (`.nii`, `.nii.gz`) — định dạng của các bộ ảnh MRI nghiên cứu dùng cho phần AI
  *     (BraTS…). RIS **chuyển sang DICOM ngay trong trình duyệt** rồi mới gửi (`niftiToDicom.ts`);
  *     tag định danh lấy từ hồ sơ RIS vì NIfTI không có;
- *  3. **còn lại** — từ chối kèm lý do cụ thể ở `rejectReason`, không chỉ "file không hợp lệ".
+ *  3. **còn lại** — từ chối kèm lý do cụ thể ở `rejectReason`, không chỉ "file không hợp lệ" (riêng file
+ *     không khớp đuôi nào thì còn được đọc magic `DICM` rồi mới quyết, xem `classifyByName`).
  *
  * Các định dạng ảnh y tế khác (ANALYZE, MINC, PAR/REC, NRRD, MetaImage) vẫn từ chối: mỗi định dạng
  * cần một bộ đọc riêng, và cách thường làm là đổi sang NIfTI trước (bằng `dcm2niix`, 3D Slicer…).
@@ -16,7 +17,7 @@
 /** Phần mở rộng của một file DICOM đơn lẻ (thường gặp ở máy MRI và máy ghi đĩa). */
 const DICOM_EXTENSIONS = ['.dcm', '.dicom', '.dic', '.dcm30', '.ima', '.img.dcm']
 
-/** File nén chứa cả một chuỗi/ca — Orthanc nhận trực tiếp file ZIP chứa DICOM. */
+/** File nén chứa cả một chuỗi/ca — backend bung rồi đẩy từng file sang PACS (.zip lớn thì trình duyệt bung trước). */
 const ARCHIVE_EXTENSIONS = ['.zip']
 
 /** NIfTI — nhận được, nhưng phải chuyển sang DICOM trước khi gửi. */
@@ -55,7 +56,7 @@ export const IMAGE_UPLOAD_ACCEPT = [
  */
 export const MAX_FILE_BYTES = 1024 * 1024 * 1024
 
-/** Tổng dung lượng một lần tải lên — giữ nhỏ hơn giới hạn body của nginx/backend. */
+/** Tổng dung lượng một lần tải lên — khớp giới hạn body của nginx/backend (2 GB). */
 export const MAX_TOTAL_BYTES = 2 * 1024 * 1024 * 1024
 
 /**

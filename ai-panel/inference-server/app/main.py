@@ -1,14 +1,16 @@
-"""Dich vu suy luan AI cuc bo (FastAPI) — "AI Backend" cua doc/11-ai-design.md muc 1.1, phien ban chay tren GPU may.
+"""Dịch vụ suy luận AI cục bộ (FastAPI) — "AI Backend" của doc/11-ai-design.md mục 1.1, phiên bản chạy trên GPU máy.
 
-Chay:   .\run.ps1        (hoac:  python -m app)
-Mac dinh chi nghe 127.0.0.1:8050 — KHONG mo ra mang (AGENTS.md muc 3: OHIF/Orthanc/AI khong cong khai).
+Chạy:   .\run.ps1        (hoặc:  python -m app)
+Mặc định chỉ nghe 127.0.0.1:8050 — KHÔNG mở thẳng ra mạng (dịch vụ không có đăng nhập, AGENTS.md mục 3). Cổng xem
+ảnh của Compose (deploy/docker/viewer-gateway.conf) chuyển tiếp analysis/mask/eligibility dưới /api/xem-anh/ai sau
+khi kiểm quyền qua RIS.
 
-  GET  /health                                 GPU, model, ket noi PACS
-  GET  /api/ai/studies                         danh sach ca tren PACS + co chay AI duoc khong (cho man demo)
+  GET  /health                                 GPU, model, kết nối PACS
+  GET  /api/ai/studies                         danh sách ca trên PACS + có chạy AI được không (cho màn demo)
   GET  /api/ai/studies/{uid}/analysis          ai_analysis; 404 = NOT_TRIGGERED
-  GET  /api/ai/studies/{uid}/mask              mask nhan 0..3 (gzip+base64) + hinh hoc lat, cho OHIF ve overlay
-  GET  /api/ai/studies/{uid}/eligibility       ca co du 4 chuoi T1/T1c/T2/FLAIR khong
-  POST /api/ai/studies/{uid}/analysis          chay AI (202 + PENDING). ?force=true de chay lai ca da READY
+  GET  /api/ai/studies/{uid}/mask              mask nhãn 0..3 (gzip+base64) + hình học lát, cho OHIF vẽ overlay
+  GET  /api/ai/studies/{uid}/eligibility       ca có đủ 4 chuỗi T1/T1c/T2/FLAIR không
+  POST /api/ai/studies/{uid}/analysis          chạy AI (202 + PENDING). ?force=true để chạy lại ca đã READY
 """
 from __future__ import annotations
 
@@ -38,7 +40,7 @@ def create_app(settings: Settings | None = None, service: AnalysisService | None
         yield
 
     app = FastAPI(title="VR-RIS AI inference (local GPU)", version="0.1.0", lifespan=lifespan,
-                  docs_url=None, redoc_url=None, openapi_url=None)   # khong lo schema ra ngoai
+                  docs_url=None, redoc_url=None, openapi_url=None)   # không lộ schema ra ngoài
     app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins,
                        allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
 

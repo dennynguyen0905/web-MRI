@@ -10,15 +10,16 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Khoi dong dev server cua Frontend mot lan cho ca lan chay, roi tat khi JVM thoat.
+ * Khởi động dev server của Frontend một lần cho cả lần chạy, rồi tắt khi JVM thoát.
  *
- * <p>Playwright ban JavaScript co san muc {@code webServer} trong {@code playwright.config.ts};
- * ban Java <b>khong co</b>, nen phai tu lam — day la khac biet lon nhat khi chuyen bo test sang
+ * <p>Playwright bản JavaScript có sẵn mục {@code webServer} trong {@code playwright.config.ts};
+ * bản Java <b>không có</b>, nên phải tự làm — đây là khác biệt lớn nhất khi chuyển bộ test sang
  * Java.
  *
- * <p>{@code --host 127.0.0.1} la <b>bat buoc</b>: Vite mac dinh bind vao {@code localhost}, tren
- * runner CI thuong phan giai ra IPv6 ({@code ::1}) trong khi test do o IPv4 → cho mai khong thay.
- * Loi nay da gap that tren GitHub Actions.
+ * <p>{@code --host 127.0.0.1} được đặt tường minh: Vite mặc định bind vào {@code localhost}, trên
+ * runner CI thường phân giải ra IPv6 ({@code ::1}) trong khi test dò ở IPv4 → chờ mãi không thấy.
+ * Lỗi này đã gặp thật trên GitHub Actions. ({@code vite.config.ts} hiện đặt
+ * {@code server.host = '0.0.0.0'}; cờ này ghi đè, chỉ nghe loopback.)
  */
 public final class DevServer {
 
@@ -31,14 +32,14 @@ public final class DevServer {
 
     private DevServer() {}
 
-    /** Idempotent: goi bao nhieu lan cung chi dung mot server. */
+    /** Idempotent: gọi bao nhiêu lần cũng chỉ dựng một server. */
     public static synchronized void ensureRunning() {
         if (started) {
             return;
         }
         if (isUp()) {
-            // Tren may ca nhan thi dung lai server dang chay cho nhanh; tren CI bien CI duoc dat
-            // nen cong luon trong, nhanh nay khong xay ra.
+            // Trên máy cá nhân thì dùng lại server đang chạy cho nhanh; trên CI (máy sạch) cổng
+            // luôn trống nên nhánh này không xảy ra.
             System.out.println("[DevServer] Dung lai server co san tai " + BASE_URL);
             started = true;
             return;
@@ -62,10 +63,10 @@ public final class DevServer {
                     .directory(frontend.toFile())
                     .redirectErrorStream(true)
                     .redirectOutput(new File("target/vite-dev-server.log"));
-            // BAT BUOC dat tuong minh. Truoc 2026-12-09 `mock` la mac dinh nen khong can dong nay;
-            // tu commit 5a52194 (`shared/api/client.ts`) mac dinh doi thanh `live`, tuc bo test se
-            // goi thang backend that. O day khong co backend, khong co MySQL, khong co Docker nen
-            // moi request tra 500 va CA BO TEST do — ma loi bao ra lai giong het loi giao dien.
+            // BẮT BUỘC đặt tường minh. Trước 2026-12-09 `mock` là mặc định nên không cần dòng này;
+            // từ commit 5a52194 (`shared/api/client.ts`) mặc định đổi thành `live`, tức bộ test sẽ
+            // gọi thẳng backend thật. Ở đây không có backend, không có MySQL, không có Docker nên
+            // mọi request trả 500 và CẢ BỘ TEST đỏ — mà lỗi báo ra lại giống hệt lỗi giao diện.
             builder.environment().put("VITE_API_MODE", "mock");
             process = builder.start();
         } catch (IOException e) {

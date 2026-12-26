@@ -1,21 +1,21 @@
-"""Chay AI phan doan u nao ngay tren may, cho ban cai NeuroView.
+"""Chạy AI phân đoạn u não ngay trên máy, cho bản cài NeuroView.
 
-Electron goi chuong trinh nay, no lam tron mot vong:
+Electron gọi chương trình này, nó làm trọn một vòng:
 
-    DICOM 4 chuoi  ->  NIfTI  ->  mask  ->  DICOM SEG  ->  OHIF hien len
+    DICOM 4 chuỗi  ->  NIfTI  ->  mask  ->  DICOM SEG  ->  OHIF hiện lên
 
-Vi sao phai di vong: model an NIfTI, con OHIF chi doc DICOM SEG. Hai buoc dau
-cuoi la doi dinh dang, buoc giua moi la AI.
+Vì sao phải đi vòng: model ăn NIfTI, còn OHIF chỉ đọc DICOM SEG. Hai bước đầu
+cuối là đổi định dạng, bước giữa mới là AI.
 
     python chay_ai.py --ca <thu_muc_ca> --ckpt <model.pt>
 
-In ra stdout moi dong mot ban tin JSON de ben Electron doc tien do:
+In ra stdout mỗi dòng một bản tin JSON để bên Electron đọc tiến độ:
 
-    {"buoc": "doc_anh", "ty_le": 0.1, "loi_nhan": "Dang doc anh..."}
-    {"xong": true, "seg": "...", "giay": 93.4, "the_tich": {...}}
+    {"buoc": "doc_anh", "ty_le": 0.1, "loi_nhan": "Đang đọc ảnh..."}
+    {"xong": true, "seg": "...", "giay": 93.4, "the_tich_ml": {...}}
 
-Duong dan cua nguoi dung khong bao gio duoc noi thang vao chuoi lenh; moi thu
-di qua tham so nen khong co chuyen chen lenh.
+Đường dẫn của người dùng không bao giờ được nối thẳng vào chuỗi lệnh; mọi thứ
+đi qua tham số nên không có chuyện chen lệnh.
 """
 from __future__ import annotations
 
@@ -30,9 +30,9 @@ import time
 import traceback
 from pathlib import Path
 
-# Ban da dong goi ghi stdout bang bang ma cp1252 cua Windows, gap chu "Đ" la
-# chet ngay dong dau. Phai ep UTF-8 TRUOC khi in bat cu thu gi. Chay tu ma nguon
-# khong lo ra loi nay nen rat de tuong da xong.
+# Bản đã đóng gói ghi stdout bằng bảng mã cp1252 của Windows, gặp chữ "Đ" là
+# chết ngay dòng đầu. Phải ép UTF-8 TRƯỚC khi in bất cứ thứ gì. Chạy từ mã nguồn
+# không lộ ra lỗi này nên rất dễ tưởng đã xong.
 for _luong in (sys.stdout, sys.stderr):
     try:
         _luong.reconfigure(encoding="utf-8", errors="replace")
@@ -43,31 +43,31 @@ import nibabel as nib
 import numpy as np
 import pydicom
 
-# Ten thu muc chuoi trong ban cai: 01_t1n, 02_t1c, 03_t2w, 04_t2f.
-# Khoa la duoi ma `infer_brats.py` doc.
+# Tên thư mục chuỗi trong bản cài: 01_t1n, 02_t1c, 03_t2w, 04_t2f.
+# Khóa là đuôi mà `infer_brats.py` đọc.
 CHUOI = ["t1n", "t1c", "t2w", "t2f"]
 
-# Thu muc chua ket qua AI. De rieng voi 99_seg (mask tinh san kem theo ban cai)
-# de nguoi dung phan biet duoc cai nao la may vua chay.
+# Thư mục chứa kết quả AI. Để riêng với 99_seg (mask tính sẵn kèm theo bản cài)
+# để người dùng phân biệt được cái nào là máy vừa chạy.
 THU_MUC_KET_QUA = "98_seg_ai"
 
-# Ten ca moi sinh ra tu anh tho se thanh ten thu muc va thanh mot phan dia chi
-# trang. Chi cho chu, so, gach ngang va gach duoi — khong co dau cham nen khong
-# viet duoc '..' de tro nguoc ra ngoai du_lieu.
+# Tên ca mới sinh ra từ ảnh thô sẽ thành tên thư mục và thành một phần địa chỉ
+# trang. Chỉ cho chữ, số, gạch ngang và gạch dưới — không có dấu chấm nên không
+# viết được '..' để trỏ ngược ra ngoài du_lieu.
 TEN_CA_HOP_LE = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
 def _bao(buoc: str, ty_le: float, loi_nhan: str) -> None:
-    """Bao tien do cho Electron. Phai xa dem ngay, khong thi no nam trong bo dem
-    cho den luc chuong trinh ket thuc va thanh tien do vo dung."""
+    """Báo tiến độ cho Electron. Phải xả đệm ngay, không thì nó nằm trong bộ đệm
+    cho đến lúc chương trình kết thúc và thanh tiến độ vô dụng."""
     print(json.dumps({"buoc": buoc, "ty_le": ty_le, "loi_nhan": loi_nhan},
                      ensure_ascii=False), flush=True)
 
 
 def _them_duong_dan_ma_nguon() -> None:
-    """Khi chay tu ma nguon (chua dong goi) thi tro vao inference/ va ohif/.
+    """Khi chạy từ mã nguồn (chưa đóng gói) thì trỏ vào inference/ và ohif/.
 
-    Ban da dong goi khong can, vi PyInstaller da nhet san cac module do vao.
+    Bản đã đóng gói không cần, vì PyInstaller đã nhét sẵn các module đó vào.
     """
     if getattr(sys, "frozen", False):
         return
@@ -79,7 +79,7 @@ def _them_duong_dan_ma_nguon() -> None:
 
 
 def tim_chuoi(ca: Path) -> dict[str, Path]:
-    """Tim 4 thu muc chuoi trong mot ca. Khop theo duoi ten, khong theo so thu tu."""
+    """Tìm 4 thư mục chuỗi trong một ca. Khớp theo đuôi tên, không theo số thứ tự."""
     thay: dict[str, Path] = {}
     for d in sorted(p for p in ca.iterdir() if p.is_dir()):
         for mod in CHUOI:
@@ -96,16 +96,16 @@ def tim_chuoi(ca: Path) -> dict[str, Path]:
 
 
 def _affine_tu_the(lat: list, zooms: list[float]) -> np.ndarray:
-    """Dung ma tran affine tu the DICOM, KHONG dung np.diag(zooms).
+    """Dựng ma trận affine từ thẻ DICOM, KHÔNG dùng np.diag(zooms).
 
-    Truoc day ham nay ghi thang np.diag(zooms + [1]) — tuc la khai bao anh nao
-    cung nam theo huong RAS, bat ke su that. Anh dung tu BraTS lai nam theo LPS,
-    nen file NIfTI sinh ra mo ta sai huong. Khong ai thay gi vi khong doan nao
-    doc den huong; den luc them buoc xoay ve huong chuan thi no thanh bay.
+    Trước đây hàm này ghi thẳng np.diag(zooms + [1]) — tức là khai báo ảnh nào
+    cũng nằm theo hướng RAS, bất kể sự thật. Ảnh dựng từ BraTS lại nằm theo LPS,
+    nên file NIfTI sinh ra mô tả sai hướng. Không ai thấy gì vì không đoạn nào
+    đọc đến hướng; đến lúc thêm bước xoay về hướng chuẩn thì nó thành bẫy.
     """
     dau = lat[0]
     if not hasattr(dau, "ImageOrientationPatient") or not hasattr(dau, "ImagePositionPatient"):
-        # Anh la tu nguon khac, thieu the huong: quay ve cach cu cho chac.
+        # Ảnh lạ từ nguồn khác, thiếu thẻ hướng: quay về cách cũ cho chắc.
         return np.diag(list(zooms) + [1.0])
     iop = np.array([float(v) for v in dau.ImageOrientationPatient], dtype=float)
     cot, hang = iop[:3], iop[3:]
@@ -118,23 +118,23 @@ def _affine_tu_the(lat: list, zooms: list[float]) -> np.ndarray:
         buoc = np.cross(cot, hang) * zooms[2]
 
     lps = np.eye(4)
-    lps[:3, 0] = cot * zooms[0]      # truc 0 cua mang chay theo chi so COT
-    lps[:3, 1] = hang * zooms[1]     # truc 1 chay theo chi so HANG
+    lps[:3, 0] = cot * zooms[0]      # trục 0 của mảng chạy theo chỉ số CỘT
+    lps[:3, 1] = hang * zooms[1]     # trục 1 chạy theo chỉ số HÀNG
     lps[:3, 2] = buoc
     lps[:3, 3] = goc
-    # NIfTI dung he RAS, DICOM dung he LPS -> doi dau hai truc dau
+    # NIfTI dùng hệ RAS, DICOM dùng hệ LPS -> đổi dấu hai trục đầu
     return np.diag([-1.0, -1.0, 1.0, 1.0]) @ lps
 
 
 def doc_chuoi(thu_muc: Path) -> tuple[np.ndarray, list[float], np.ndarray]:
-    """Doc mot chuoi DICOM thanh khoi (X, Y, Z) dung quy uoc cua nifti_to_dicom.py.
+    """Đọc một chuỗi DICOM thành khối (X, Y, Z) đúng quy ước của nifti_to_dicom.py.
 
-    Luc sinh anh, moi lat duoc ghi la `vol[:, :, k].T`. O day phai chuyen vi
-    nguoc lai, neu khong khoi se xoay 90 do — nhin anh thi thay ngay nhung mask
-    lech thi de bo qua.
+    Lúc sinh ảnh, mỗi lát được ghi là `vol[:, :, k].T`. Ở đây phải chuyển vị
+    ngược lại, nếu không khối sẽ xoay 90 độ — nhìn ảnh thì thấy ngay nhưng mask
+    lệch thì dễ bỏ qua.
 
-    Sap theo InstanceNumber chu khong theo ten tep: ten tep dung thi ra cung ket
-    qua, nhung anh tu may chup khac co the dat ten khac han.
+    Sắp theo InstanceNumber chứ không theo tên tệp: tên tệp đúng thì ra cùng kết
+    quả, nhưng ảnh từ máy chụp khác có thể đặt tên khác hẳn.
     """
     tep = sorted(thu_muc.glob("*.dcm")) or sorted(p for p in thu_muc.iterdir() if p.is_file())
     if not tep:
@@ -146,7 +146,7 @@ def doc_chuoi(thu_muc: Path) -> tuple[np.ndarray, list[float], np.ndarray]:
     dau = lat[0]
     khoi = np.stack([d.pixel_array.T for d in lat], axis=2).astype(np.float32)
 
-    # PixelSpacing la [khoang cach hang, khoang cach cot] = [truc Y, truc X]
+    # PixelSpacing là [khoảng cách hàng, khoảng cách cột] = [trục Y, trục X]
     ps = [float(v) for v in dau.PixelSpacing]
     day = float(getattr(dau, "SliceThickness", 0) or getattr(dau, "SpacingBetweenSlices", 1))
     zooms = [ps[1], ps[0], day]
@@ -154,7 +154,7 @@ def doc_chuoi(thu_muc: Path) -> tuple[np.ndarray, list[float], np.ndarray]:
 
 
 def dicom_sang_nifti(ca: Path, ra: Path) -> Path:
-    """Doi ca DICOM thanh 4 file NIfTI dung ten ma infer_brats.py tim."""
+    """Đổi ca DICOM thành 4 file NIfTI đúng tên mà infer_brats.py tìm."""
     ra.mkdir(parents=True, exist_ok=True)
     ten = ca.name
     hinh_dau = None
@@ -175,11 +175,11 @@ def dicom_sang_nifti(ca: Path, ra: Path) -> Path:
 
 
 def _thong_tin_benh_nhan(tho: Path) -> tuple[str, str]:
-    """Doc ten va ma benh nhan tu thu muc anh tho.
+    """Đọc tên và mã bệnh nhân từ thư mục ảnh thô.
 
-    Phan mem chay ngay tren may benh vien nen bac si PHAI thay ten benh nhan cua
-    chinh ho, khong duoc an di — an di thi mo nham ca. Ten nay chi nam tren may
-    do, khong di dau ca.
+    Phần mềm chạy ngay trên máy bệnh viện nên bác sĩ PHẢI thấy tên bệnh nhân của
+    chính họ, không được ẩn đi — ẩn đi thì mở nhầm ca. Tên này chỉ nằm trên máy
+    đó, không đi đâu cả.
     """
     for f in sorted(tho.rglob("*"))[:4000]:
         if not f.is_file() or f.name.lower().endswith((".nii", ".nii.gz", ".json")):
@@ -196,11 +196,11 @@ def _thong_tin_benh_nhan(tho: Path) -> tuple[str, str]:
 
 
 def _dung_ca_moi(thu_muc_nii: Path, ca_dich: Path, ten_ca: str, tho: Path) -> None:
-    """Dung 4 chuoi da xu ly thanh mot ca DICOM moi trong du_lieu.
+    """Dựng 4 chuỗi đã xử lý thành một ca DICOM mới trong du_lieu.
 
-    Anh tho cua may chup khong dung thang duoc: moi chuoi mot kich thuoc, mot
-    huong cat, con nen JPEG-LS. Sau tien xu ly thi ca bon chuoi da ve cung mot
-    luoi 1mm, ghi lai thanh DICOM don gian de phan mem doc thang.
+    Ảnh thô của máy chụp không dùng thẳng được: mỗi chuỗi một kích thước, một
+    hướng cắt, còn nén JPEG-LS. Sau tiền xử lý thì cả bốn chuỗi đã về cùng một
+    lưới 1mm, ghi lại thành DICOM đơn giản để phần mềm đọc thẳng.
     """
     import datetime as dt
 
@@ -223,24 +223,24 @@ def _dung_ca_moi(thu_muc_nii: Path, ca_dich: Path, ten_ca: str, tho: Path) -> No
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--ca", type=Path, help="Thu muc ca DA XU LY trong du_lieu")
-    # Duong thu hai: thu muc tho lay thang tu may chup. Phai chay them 5 buoc
-    # tien xu ly roi moi den model, va ket qua ghi thanh MOT CA MOI trong du_lieu
-    # chu khong ghi de vao thu muc goc cua benh vien.
+    # Đường thứ hai: thư mục thô lấy thẳng từ máy chụp. Phải chạy thêm 5 bước
+    # tiền xử lý rồi mới đến model, và kết quả ghi thành MỘT CA MỚI trong du_lieu
+    # chứ không ghi đè vào thư mục gốc của bệnh viện.
     ap.add_argument("--tho", type=Path, help="Thu muc DICOM tho cua may chup")
     ap.add_argument("--du-lieu", type=Path, help="Thu muc du_lieu de ghi ca moi")
     ap.add_argument("--ten-ca", default="", help="Ten ca moi (mac dinh lay theo gio)")
     ap.add_argument("--chon", action="append", default=[], metavar="mod=duong_dan",
                     help="Ep dung mot chuoi cu the, vi du t1n=D:\\ca\\0004")
-    # Chi khao sat xem ca tho co nhung chuoi nao roi in JSON va thoat. Giao dien
-    # goi cai nay truoc de bac si xac nhan 4 chuoi truoc khi chay that.
+    # Chỉ khảo sát xem ca thô có những chuỗi nào rồi in JSON và thoát. Giao diện
+    # gọi cái này trước để bác sĩ xác nhận 4 chuỗi trước khi chạy thật.
     ap.add_argument("--khao-sat", action="store_true")
     ap.add_argument("--ckpt", type=Path, help="Duong dan model .pt")
     ap.add_argument("--device", default=None, help="cpu / cuda (mac dinh: tu chon)")
     ap.add_argument("--roi", type=int, nargs=3, default=[160, 160, 128])
     ap.add_argument("--overlap", type=float, default=0.5)
     ap.add_argument("--giu-tam", action="store_true", help="giu thu muc tam de go loi")
-    # Chi dung khi go loi: bo qua buoc AI (mat hai phut) de thu rieng buoc ghi
-    # DICOM SEG. Khong dung trong ban phat hanh.
+    # Chỉ dùng khi gỡ lỗi: bỏ qua bước AI (mất hai phút) để thử riêng bước ghi
+    # DICOM SEG. Không dùng trong bản phát hành.
     ap.add_argument("--mask-co-san", type=Path, default=None,
                     help=argparse.SUPPRESS)
     args = ap.parse_args()
@@ -248,7 +248,7 @@ def main() -> int:
     t0 = time.time()
     _them_duong_dan_ma_nguon()
 
-    # --- Duong khao sat: chi xem ca tho co nhung chuoi nao, khong chay model ---
+    # --- Đường khảo sát: chỉ xem ca thô có những chuỗi nào, không chạy model ---
     if args.khao_sat:
         if not args.tho or not args.tho.is_dir():
             raise SystemExit("Can --tho tro vao mot thu muc co that")
@@ -271,8 +271,8 @@ def main() -> int:
 
     _bao("bat_dau", 0.02, "Đang chuẩn bị…")
 
-    # Nap torch o day chu khong o dau tep: nap mat khoang muoi giay, de o dau
-    # thi nguoi dung bam nut xong nhin man hinh dung yen khong biet chuyen gi.
+    # Nạp torch ở đây chứ không ở đầu tệp: nạp mất khoảng mười giây, để ở đầu
+    # thì người dùng bấm nút xong nhìn màn hình đứng yên không biết chuyện gì.
     _bao("nap_thu_vien", 0.05, "Đang nạp thư viện AI…")
     import torch
     from infer_brats import build_model, load_case, predict, to_brats_labels
@@ -297,8 +297,8 @@ def main() -> int:
         torch.set_num_threads(so_luong)
         ten_thiet_bi = f"CPU ({so_luong} luồng)"
 
-    # Ca tho phai chay them 5 buoc tien xu ly truoc khi den model, nen moc tien
-    # do cua phan model phai day ve sau; neu khong thanh tien do se nhay giat.
+    # Ca thô phải chạy thêm 5 bước tiền xử lý trước khi đến model, nên mốc tiến
+    # độ của phần model phải đẩy về sau; nếu không thanh tiến độ sẽ nhảy giật.
     tl_nap_model = 0.65 if args.tho else 0.28
     tl_phan_doan = 0.70 if args.tho else 0.30
 
@@ -369,8 +369,8 @@ def main() -> int:
             anh.header.set_zooms(header.get_zooms()[:3])
             nib.save(anh, str(mask_nii))
 
-        # Ca tho chua co anh DICOM nao trong phan mem — phai dung 4 chuoi da xu
-        # ly thanh mot ca moi truoc, roi moi dap mask len duoc.
+        # Ca thô chưa có ảnh DICOM nào trong phần mềm — phải dựng 4 chuỗi đã xử
+        # lý thành một ca mới trước, rồi mới đắp mask lên được.
         if args.tho:
             _bao("ghi_anh", 0.86, "Đang đưa ca vào phần mềm…")
             _dung_ca_moi(thu_muc_nii, ca_dich, ten_ca, args.tho)
@@ -382,18 +382,18 @@ def main() -> int:
         if ra.exists():
             shutil.rmtree(ra)
         ra.mkdir(parents=True)
-        # Ten phai khac ban mask tinh san kem theo ban cai, kem gio chay de
-        # nguoi dung biet dong nao la vua bam.
+        # Tên phải khác bản mask tính sẵn kèm theo bản cài, kèm giờ chạy để
+        # người dùng biết dòng nào là vừa bấm.
         thong_tin = sang_seg(
             thu_muc_nii, ca_dich, ra / "seg_ai.dcm", mask=mask_nii,
             mo_ta=f"Phân đoạn AI chạy lúc {time.strftime('%H:%M %d/%m')}",
             so_chuoi=98,
         )
 
-        # Viet lai file mo ta ca. OHIF doc danh sach chuoi tu file JSON nay chu
-        # khong quet thu muc, nen khong viet lai thi mask vua sinh co nam day
-        # cung khong ai thay. `dung_ca` duyet moi thu muc con nen 98_seg_ai tu
-        # duoc nhat vao.
+        # Viết lại file mô tả ca. OHIF đọc danh sách chuỗi từ file JSON này chứ
+        # không quét thư mục, nên không viết lại thì mask vừa sinh có nằm đấy
+        # cũng không ai thấy. `dung_ca` duyệt mọi thư mục con nên 98_seg_ai tự
+        # được nhặt vào.
         _bao("cap_nhat_danh_sach", 0.95, "Đang cập nhật danh sách chuỗi…")
         from make_dicomjson import dung_ca
 
@@ -419,14 +419,14 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    # PHAI goi truoc moi thu khac.
+    # PHẢI gọi trước mọi thứ khác.
     #
-    # HD-BET chay tren nnU-Net, ma nnU-Net bat them tien trinh con de xuat ket
-    # qua. Ban da dong bang khong co python.exe rieng nen moi tien trinh con la
-    # mot lan chay lai CHINH chay_ai.exe, kem theo tham so noi bo cua Python
-    # (--multiprocessing-fork ...). Khong co dong nay thi argparse gap tham so
-    # la va thoat, con tien trinh cha lai de ra tien trinh con moi — no nhan ra
-    # hang tram lan. Chay tu ma nguon khong bao gio lo ra loi nay.
+    # HD-BET chạy trên nnU-Net, mà nnU-Net bật thêm tiến trình con để xuất kết
+    # quả. Bản đã đóng băng không có python.exe riêng nên mỗi tiến trình con là
+    # một lần chạy lại CHÍNH chay_ai.exe, kèm theo tham số nội bộ của Python
+    # (--multiprocessing-fork ...). Không có dòng này thì argparse gặp tham số
+    # lạ và thoát, còn tiến trình cha lại đẻ ra tiến trình con mới — nó nhân ra
+    # hàng trăm lần. Chạy từ mã nguồn không bao giờ lộ ra lỗi này.
     import multiprocessing
 
     multiprocessing.freeze_support()

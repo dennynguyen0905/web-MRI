@@ -1,8 +1,8 @@
 server:
   port: 8081
   tomcat:
-    # Mac dinh cua Tomcat la 50 phan/request: mot chuoi MRI hon 50 lat bi tu choi ngay. Frontend gui toi da
-    # 200 file moi dot (imageUploadApi.ts), de du cho cong cu goi thang API.
+    # Mặc định của Tomcat là 50 phần/request: một chuỗi MRI hơn 50 lát bị từ chối ngay. Frontend gửi tối đa
+    # 200 file mỗi đợt (imageUploadApi.ts), để dư cho công cụ gọi thẳng API.
     max-part-count: 1000
   servlet:
     context-path: /api/v1
@@ -12,15 +12,15 @@ spring:
     name: ris-backend
   servlet:
     multipart:
-      # Khop gioi han o Frontend (shared/lib/dicomFiles.ts: MAX_FILE_BYTES 1 GB, MAX_TOTAL_BYTES 2 GB) va
-      # client_max_body_size o nginx. Mac dinh cua Spring chi 1 MB/file, 10 MB/request - lam moi lan tai anh
-      # MRI that bi cat ket noi giua chung (trinh duyet chi thay "khong goi duoc may chu").
+      # Khớp giới hạn ở Frontend (shared/lib/dicomFiles.ts: MAX_FILE_BYTES 1 GB, MAX_TOTAL_BYTES 2 GB) và
+      # client_max_body_size ở nginx. Mặc định của Spring chỉ 1 MB/file, 10 MB/request - làm mỗi lần tải ảnh
+      # MRI thật bị cắt kết nối giữa chừng (trình duyệt chỉ thấy "không gọi được máy chủ").
       max-file-size: 1GB
       max-request-size: 2GB
   datasource:
-    # Khop voi database/README.md: MySQL chay bang docker compose, cong 3308, db vr_ris.
-    # sslMode=REQUIRED: MySQL bat require_secure_transport (doc/09 muc 5.3) - ma hoa duong truyen, chua
-    # kiem chung chi (chung chi MySQL tu ky; VERIFY_CA can truststore, chua lam).
+    # Khớp với database/README.md: MySQL chạy bằng docker compose, cổng 3308, db vr_ris.
+    # sslMode=REQUIRED: MySQL bật require_secure_transport (doc/09 mục 5.3) - mã hóa đường truyền, chưa
+    # kiểm chứng chỉ (chứng chỉ MySQL tự ký; VERIFY_CA cần truststore, chưa làm).
     url: jdbc:mysql://localhost:3308/vr_ris?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&sslMode=REQUIRED
     username: ris
     password: ris_dev_pw
@@ -28,17 +28,17 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
-      # Schema da duoc Flyway (database/migrations) tao san - backend KHONG tu sinh/sua DDL.
+      # Schema đã được Flyway (database/migrations) tạo sẵn - backend KHÔNG tự sinh/sửa DDL.
       ddl-auto: none
     properties:
       hibernate:
         jdbc:
           time_zone: UTC
   flyway:
-    # Migration chay o database/docker-compose.yml (xem database/README.md). Khong de backend chay Flyway trung.
+    # Migration chạy ở database/docker-compose.yml (xem database/README.md). Không để backend chạy Flyway trùng.
     enabled: false
   jackson:
-    # API contract (doc/api/openapi.yaml) dung snake_case cho JSON, dung ten cot trong ERD.
+    # API contract (doc/api/openapi.yaml) dùng snake_case cho JSON, đúng tên cột trong ERD.
     property-naming-strategy: SNAKE_CASE
     default-property-inclusion: non_null
 
@@ -49,8 +49,8 @@ springdoc:
     path: /swagger-ui.html
 
 management:
-  # /actuator/health cho k8s readiness/liveness probe (doc/14-devops-trien-khai.md muc 4). CHI expose
-  # "health" - khong mo "env"/"beans"/... (nhung endpoint do co the lo cau hinh/secret qua HTTP khong JWT).
+  # /actuator/health cho k8s readiness/liveness probe (doc/14-devops-trien-khai.md mục 4). CHỈ expose
+  # "health" - không mở "env"/"beans"/... (những endpoint đó có thể lộ cấu hình/secret qua HTTP không JWT).
   endpoints:
     web:
       exposure:
@@ -61,26 +61,27 @@ management:
 
 app:
   pacs:
-    # Orthanc REST. Trong Docker Compose: http://orthanc:8042 (doi qua APP_PACS_BASE_URL). Orthanc dev dang
-    # tat xac thuc; neu bat thi dat username/password.
+    # Orthanc REST. Trong Docker Compose: http://orthanc:8042 (đổi qua APP_PACS_BASE_URL). Orthanc dev đang
+    # tắt xác thực; nếu bật thì đặt username/password.
     base-url: ${APP_PACS_BASE_URL:http://localhost:8042}
     username: ${APP_PACS_USERNAME:}
     password: ${APP_PACS_PASSWORD:}
     request-timeout-seconds: 600
   neuroview:
-    # Dich vu AI NeuroView, chi de HOI TINH TRANG cho trang quan tri (GET /admin/neuroview/status).
-    # Trong Docker Compose: http://host.docker.internal:8899 (doi qua APP_NEUROVIEW_BASE_URL).
+    # Dịch vụ AI NeuroView, chỉ để HỎI TÌNH TRẠNG cho trang quản trị (GET /admin/neuroview/status).
+    # Trong Docker Compose: http://host.docker.internal:8899 (đổi qua APP_NEUROVIEW_BASE_URL).
     base-url: ${APP_NEUROVIEW_BASE_URL:http://127.0.0.1:8899}
   cors:
-    # Cho phep local (Vite :5173, Docker Nginx :8090, loopback) va mang noi bo Tailscale (100.*, *.ts.net).
+    # Cho phép local (Vite :5173, Docker Nginx :8090, loopback) và mạng nội bộ Tailscale (100.*, *.ts.net).
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost,http://localhost:*,http://127.0.0.1,http://127.0.0.1:*,http://[::1],http://[::1]:*,http://100.*,http://100.*:*,http://1ada2000,http://1ada2000:*,http://*.ts.net,http://*.ts.net:*,https://*.ts.net,https://*.ts.net:*}
   security:
     jwt:
-      # CHI DUNG CHO DEV/DEMO trong repo. Truoc khi dung ngoai moi truong dev phai chuyen vao
-      # Kubernetes Secret (IN-17), khong de lai trong application.yml commit vao git.
+      # CHỈ DÙNG CHO DEV/DEMO trong repo. Trước khi dùng ngoài môi trường dev phải chuyển vào
+      # Kubernetes Secret (IN-17), không để lại trong application.yml commit vào git.
       secret: ${APP_SECURITY_JWT_SECRET:dev-only-secret-khong-dung-cho-production-doi-truoc-khi-deploy-32b}
       expiration-minutes: 15
   ohif:
-    # Base URL cua NeuroView Viewer (/mo-ca?uid=<study_instance_uid>).
-    # Trong k8s doc tu ConfigMap backend-config (APP_OHIF_BASE_URL).
+    # Base URL của trình xem ảnh cho link "Xem ảnh". Mặc định là NeuroView Viewer (/mo-ca?uid=<study_instance_uid>),
+    # dùng OHIF thì đặt thêm APP_OHIF_VIEWER_PATH=/viewer/.
+    # Trong k8s đọc từ ConfigMap backend-config (APP_OHIF_BASE_URL).
     base-url: ${APP_OHIF_BASE_URL:http://127.0.0.1:8899}

@@ -1,16 +1,16 @@
-"""Sinh san mask AI cho cac ca demo, kem so lieu doi chieu voi nhan chuan.
+"""Sinh sẵn mask AI cho các ca demo, kèm số liệu đối chiếu với nhãn chuẩn.
 
-Vi sao can: may chu tren AWS la t3.small 1,9 GB RAM. Do thu chay model bang CPU
-tren chinh may nay: **80 giay va dinh 2,68 GB RAM** -> khong vua. Ma tren ban web
-thi model chi co the chay duoc dung may ca demo BraTS (anh DICOM tho cua benh vien
-khong du 4 chuoi), tuc la ket qua LUON LA nhung con so co dinh do.
+Vì sao cần: máy chủ trên AWS là t3.small 1,9 GB RAM. Đo thử chạy model bằng CPU
+trên chính máy này: **80 giây và đỉnh 2,68 GB RAM** -> không vừa. Mà trên bản web
+thì model chỉ có thể chạy được đúng mấy ca demo BraTS (ảnh DICOM thô của bệnh viện
+không đủ 4 chuỗi), tức là kết quả LUÔN LÀ những con số cố định đó.
 
-Nen: chay model that o day (GPU), luu ket qua thanh *-seg-ai.nii.gz kem mot file
-JSON ghi ro chay tren may gi, het bao lau, Dice bao nhieu. Web se tra ket qua nay
-ngay lap tuc va **noi ro la mask dung san**, khong gia vo dang tinh.
+Nên: chạy model thật ở đây (GPU), lưu kết quả thành *-seg-ai.nii.gz kèm một file
+JSON ghi rõ chạy trên máy gì, hết bao lâu, Dice bao nhiêu. Web sẽ trả kết quả này
+ngay lập tức và **nói rõ là mask dựng sẵn**, không giả vờ đang tính.
 
-    python inference/make_demo_masks.py                  # cac ca trong bundle
-    python inference/make_demo_masks.py --all            # moi ca co du 4 chuoi
+    python inference/make_demo_masks.py                  # các ca trong bundle
+    python inference/make_demo_masks.py --all            # mọi ca có đủ 4 chuỗi
 """
 from __future__ import annotations
 
@@ -30,14 +30,14 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "viewer" / "data"
 MODEL_DIR = ROOT / "Model"
 
-# Dung danh sach ca trong bundle deploy (xem deploy/build_bundle.ps1)
+# Đúng danh sách ca trong bundle deploy (xem deploy/build_bundle.ps1)
 DEMO = ["BraTS-GLI-01006-000", "BraTS-GLI-01748-000", "BraTS_demo"]
 
 REGIONS = {"WT": [1, 2, 3], "TC": [1, 3], "ET": [3]}
 
 
 def dice(a: np.ndarray, b: np.ndarray) -> float:
-    """Quy uoc BraTS: hai ben deu rong = 1.0; mot ben rong = 0.0."""
+    """Quy ước BraTS: hai bên đều rỗng = 1.0; một bên rỗng = 0.0."""
     sa, sb = int(a.sum()), int(b.sum())
     if sa == 0 and sb == 0:
         return 1.0
@@ -105,14 +105,14 @@ def main() -> int:
                            for k, v in REGIONS.items()},
         }
 
-        # KHONG bao Dice tru khi nguoi chay khang dinh file "-seg.nii.gz" la nhan chuan
-        # do chuyen gia khoanh tay (--gt-trusted).
+        # KHÔNG báo Dice trừ khi người chạy khẳng định file "-seg.nii.gz" là nhãn chuẩn
+        # do chuyên gia khoanh tay (--gt-trusted).
         #
-        # Cai bay da dinh: cac ca demo trong viewer/data KHONG co nhan goc cua BraTS —
-        # file "-seg.nii.gz" o day chinh la ket qua cua model chay tu truoc. So voi no
-        # se ra mot con so trong nhu Dice nhung thuc chat chi la "hai model dong y voi
-        # nhau bao nhieu", khong phai do chinh xac. Doi voi cung model thi ra 1,000.
-        # So lieu do chinh xac that lay tu bo cham 251 ca fold 0 (inference/eval_*.csv).
+        # Cái bẫy đã dính: các ca demo trong viewer/data KHÔNG có nhãn gốc của BraTS —
+        # file "-seg.nii.gz" ở đây chính là kết quả của model chạy từ trước. So với nó
+        # sẽ ra một con số trông như Dice nhưng thực chất chỉ là "hai model đồng ý với
+        # nhau bao nhiêu", không phải độ chính xác. Đối với cùng model thì ra 1,000.
+        # Số liệu độ chính xác thật lấy từ bộ chấm 251 ca fold 0 (inference/eval_*.csv).
         info["ground_truth"] = None
         gt_files = [f for f in cd.glob("*-seg.nii*") if args.suffix not in f.name]
         if gt_files and args.gt_trusted:

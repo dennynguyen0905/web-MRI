@@ -22,7 +22,7 @@ import java.time.LocalDateTime;
  * Các trường enum lưu TÊN hằng vào cột VARCHAR, nên thêm giá trị mới không cần migration.
  *
  * Người thực hiện, người đọc, người duyệt giữ nguyên là id dạng Long, không khai báo quan hệ
- * @ManyToOne tới app_user; DTO trả về id thô, không join ra thông tin người dùng.
+ * @ManyToOne tới app_user; khi trả DTO, service tự tra app_user để thêm thông tin người dùng.
  */
 @Entity
 @Table(name = "study")

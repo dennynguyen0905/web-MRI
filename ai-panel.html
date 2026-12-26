@@ -38,7 +38,8 @@ MODEL DỮ LIỆU (khớp doc/11 mục 3.2: ai_analysis + ai_finding)
   state = {
     status: 'NOT_TRIGGERED' | 'PENDING' | 'READY' | 'FAILED' | 'TIMEOUT',
     collapsed: boolean,
-    model: 'MedAI-ChestCT v1.2',
+    warning: string,               // dòng cảnh báo vàng cố định
+    dismissed: boolean,            // đã bấm "Bỏ qua gợi ý"
     metaText: string,              // dòng phụ dưới badge; server/AI Backend quyết định chữ
     message / hint: string,        // dùng cho NOT_TRIGGERED, FAILED, TIMEOUT
     pendingText: string,           // dùng cho PENDING
@@ -50,7 +51,7 @@ MODEL DỮ LIỆU (khớp doc/11 mục 3.2: ai_analysis + ai_finding)
 
 SỰ KIỆN (CustomEvent, bubbles) — host app lắng nghe để gọi OHIF / RIS / audit log
   ai-panel:toggle-collapse   {collapsed}
-  ai-panel:suggestion-viewed {}                     → audit AI_SUGGESTION_VIEWED (mở khối gợi ý lần đầu)
+  ai-panel:suggestion-viewed {}                     → audit AI_SUGGESTION_VIEWED (mở khối gợi ý lần đầu, hoặc bấm "Xem lại gợi ý AI")
   ai-panel:overlay-toggle    {on}                   → bật/tắt DICOM SEG trong OHIF (OHIF tự vẽ)
   ai-panel:opacity-change    {value 0..100}
   ai-panel:refresh           {}                     → gọi lại ai_status (không poll liên tục)

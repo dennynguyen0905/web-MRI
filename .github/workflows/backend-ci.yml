@@ -1,23 +1,23 @@
 name: Backend CI
 
 on:
-  # `database/migrations/**` PHAI co trong danh sach. Build cua Backend chep thu muc do vao
-  # target/classes/db/migration (maven-resources-plugin trong pom.xml), con test Flyway doc thang
-  # `filesystem:../database/migrations`. Thieu dong nay thi sua migration lam vo test ma CI khong
-  # chay lai -> van thay xanh. Da gap dung loi nay o frontend-ci.yml voi `Test_cases/**`.
+  # `database/migrations/**` PHẢI có trong danh sách. Build của Backend chép thư mục đó vào
+  # target/classes/db/migration (maven-resources-plugin trong pom.xml), còn test Flyway đọc thẳng
+  # `filesystem:../database/migrations`. Thiếu dòng này thì sửa migration làm vỡ test mà CI không
+  # chạy lại -> vẫn thấy xanh. Đã gặp đúng lỗi này ở frontend-ci.yml với `Test_cases/**`.
   push:
     paths:
       - "Backend/**"
       - "database/migrations/**"
       - ".github/workflows/backend-ci.yml"
-  # pull_request KHONG loc "paths": check bat buoc cua branch protection (doc/19 muc 8.2) ma workflow bi loc
-  # duong dan bo qua thi treo "Expected - Waiting" mai, PR chi sua tai lieu se khong merge duoc.
+  # pull_request KHÔNG lọc "paths": check bắt buộc của branch protection (doc/19 mục 8.2) mà workflow bị lọc
+  # đường dẫn bỏ qua thì treo "Expected - Waiting" mãi, PR chỉ sửa tài liệu sẽ không merge được.
   pull_request:
 
 permissions:
   contents: read
 
-# Push moi len cung nhanh/PR thi huy lan chay cu; rieng main chay het de moi commit deu co ket qua.
+# Push mới lên cùng nhánh/PR thì hủy lần chạy cũ; riêng main chạy hết để mọi commit đều có kết quả.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -36,10 +36,10 @@ jobs:
           java-version: "21"
           cache: maven
 
-      # mvn verify chay ArchUnit + Testcontainers MySQL (can Docker - runner ubuntu-latest da co san).
-      # `verify` nay chay luon JaCoCo: prepare-agent -> report -> check (xem Backend/pom.xml).
-      # Runner ubuntu-latest co san Docker nen test Testcontainers chay duoc, tuc con so do phu o
-      # day moi la con so that.
+      # mvn verify chạy ArchUnit + Testcontainers MySQL (cần Docker - runner ubuntu-latest đã có sẵn).
+      # `verify` này chạy luôn JaCoCo: prepare-agent -> report -> check (xem Backend/pom.xml).
+      # Runner ubuntu-latest có sẵn Docker nên test Testcontainers chạy được, tức con số độ phủ ở
+      # đây mới là con số thật.
       - name: mvn verify (ArchUnit + Testcontainers + JaCoCo)
         working-directory: Backend
         run: mvn --batch-mode --no-transfer-progress clean verify

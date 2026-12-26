@@ -1,13 +1,13 @@
 /**
  * Nơi giữ access token.
  *
- * Quyết định ❓ ở `doc/09` mục 1.2 chưa chốt. Mặc định theo **đề xuất của tài liệu**:
- * access token nằm trong biến JS (bộ nhớ), refresh token do backend đặt trong cookie HttpOnly
- * (`credentials: 'include'` ở `http.ts` đã sẵn sàng cho việc đó). Token trong bộ nhớ thì
- * XSS không đọc được, đổi lại tải lại trang là mất phiên — đúng như tài liệu mô tả.
+ * Quyết định ❓ ở `doc/09` mục 1.2 chưa chốt. Tài liệu **đề xuất**: access token nằm trong biến JS
+ * (bộ nhớ), refresh token do backend đặt trong cookie HttpOnly (`credentials: 'include'` ở `http.ts`
+ * đã sẵn sàng cho việc đó). Token trong bộ nhớ thì XSS không đọc được, đổi lại tải lại trang là mất phiên.
  *
- * Nếu nhóm chốt dùng localStorage/sessionStorage cho nhanh thì bật `VITE_PERSIST_SESSION=true`
- * và **phải** ghi vào nợ kỹ thuật tuần 8: khi đó XSS đọc được token.
+ * Code hiện tại giữ token trong biến JS và **mặc định chép thêm vào `sessionStorage`** để tải lại trang
+ * không mất phiên (chưa có refresh token); tắt bằng `VITE_PERSIST_SESSION=false`, Vitest cũng không lưu.
+ * Đây là nợ kỹ thuật (tuần 8): XSS đọc được token trong `sessionStorage`.
  */
 const PERSIST = import.meta.env.MODE !== 'test' && import.meta.env.VITE_PERSIST_SESSION !== 'false'
 const STORAGE_KEY = 'vr-ris.access-token'

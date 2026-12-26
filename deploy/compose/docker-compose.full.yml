@@ -1,5 +1,5 @@
 # VR-RIS PACS — bản Docker Compose "đầy đủ" (IN-17 docker-compose.yml, doc/01-scope.md mục 3.4):
-# mysql + flyway + ris-backend + ris-frontend trong MỘT lệnh, KHÔNG cần Kubernetes. Dùng cho:
+# mysql + flyway + ris-backend + ris-frontend + orthanc + ohif-viewer + gateway trong MỘT lệnh, KHÔNG cần Kubernetes. Dùng cho:
 #   - Thử nguyên cụm giống k8s nhưng không tốn công cấu hình k8s (ví dụ demo nhanh cho người ngoài nhóm).
 #   - Không phải vòng dev HẰNG NGÀY — vòng dev hằng ngày vẫn là database/docker-compose.yml (chỉ
 #     MySQL) + `mvn spring-boot:run` + `npm run dev` (build lại ảnh mỗi lần sửa code chậm hơn nhiều
@@ -8,7 +8,7 @@
 # Chạy (từ bất kỳ đâu — "context:"/"include:" dưới đây được Docker Compose tính tương đối với VỊ
 # TRÍ FILE NÀY, không phải thư mục đang gọi lệnh; đã xác nhận bằng `docker compose ... config`):
 #   docker compose -f deploy/compose/docker-compose.full.yml up -d --build
-#   docker compose -f deploy/compose/docker-compose.full.yml logs -f flyway   # đợi "Successfully applied 8 migrations"
+#   docker compose -f deploy/compose/docker-compose.full.yml logs -f flyway   # đợi "Successfully applied 17 migrations"
 # Mở: http://localhost:8090
 #
 # "include" (Compose v2.20+, xem `docker compose version`) đưa service mysql/flyway và volume
@@ -27,41 +27,41 @@ services:
     depends_on:
       flyway:
         condition: service_completed_successfully
-    # Secret rieng cua tung may (APP_SECURITY_JWT_SECRET), KHONG commit. May chi chay noi bo thi khong can file nay
-    # (dung secret dev trong application.yml). May phuc vu ra Internet (mri.dtree.dev) thi BAT BUOC co: secret dev
-    # nam trong repo cong khai, ai doc duoc cung ky duoc token ADMIN. Mau: .env.full.example, doc/19 muc 13.4.
+    # Secret riêng của từng máy (APP_SECURITY_JWT_SECRET), KHÔNG commit. Máy chỉ chạy nội bộ thì không cần file này
+    # (dùng secret dev trong application.yml). Máy phục vụ ra Internet (mri.dtree.dev) thì BẮT BUỘC có: secret dev
+    # nằm trong repo công khai, ai đọc được cũng ký được token ADMIN. Mẫu: .env.full.example, doc/19 mục 13.4.
     env_file:
       - path: .env.full
         required: false
     environment:
-      # Giống hệt gia tri dev local trong Backend/src/main/resources/application.yml, NHUNG
-      # SPRING_DATASOURCE_URL doi host "localhost" (dung khi backend chay tren may host, noi voi
-      # cong 3308 lo ra ngoai) thanh "mysql" (ten service trong CHINH compose project nay, cong noi
-      # bo 3306) - vi backend o day chay TRONG container, cung mang voi mysql.
+      # Giống hệt giá trị dev local trong Backend/src/main/resources/application.yml, NHƯNG
+      # SPRING_DATASOURCE_URL đổi host "localhost" (dùng khi backend chạy trên máy host, nối với
+      # cổng 3308 lộ ra ngoài) thành "mysql" (tên service trong CHÍNH compose project này, cổng nội
+      # bộ 3306) - vì backend ở đây chạy TRONG container, cùng mạng với mysql.
       SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/vr_ris?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&sslMode=REQUIRED"
       SPRING_DATASOURCE_USERNAME: ris
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-ris_dev_pw}
       SERVER_PORT: "8080"
       SPRING_FLYWAY_ENABLED: "true"
       SPRING_FLYWAY_CONNECT_RETRIES: "10"
-      # Database van luu UTC (Hibernate tu doi); mui gio cua JVM quyet dinh gio tra ra API (doc/02 muc 4.7).
-      # De UTC thi moi moc gio tren giao dien cham 7 tieng.
+      # Database vẫn lưu UTC (Hibernate tự đổi); múi giờ của JVM quyết định giờ trả ra API (doc/02 mục 4.7).
+      # Để UTC thì mọi mốc giờ trên giao diện chậm 7 tiếng.
       TZ: Asia/Ho_Chi_Minh
-      # Link "Xem anh" (IN-19, IN-23): duong dan cung dia chi voi RIS, di qua cong anh co kiem dang nhap
-      # (service "gateway"). Muon dung NeuroView (ban desktop, tu bat tren may):
-      # APP_OHIF_BASE_URL=http://127.0.0.1:8899 va APP_OHIF_VIEWER_PATH=/mo-ca?uid=
+      # Link "Xem ảnh" (IN-19, IN-23): đường dẫn cùng địa chỉ với RIS, đi qua cổng ảnh có kiểm đăng nhập
+      # (service "gateway"). Muốn dùng NeuroView (bản desktop, tự bật trên máy):
+      # APP_OHIF_BASE_URL=http://127.0.0.1:8899 và APP_OHIF_VIEWER_PATH=/mo-ca?uid=
       APP_OHIF_BASE_URL: "/api/xem-anh"
       APP_OHIF_VIEWER_PATH: "/viewer/"
-      # Orthanc REST de backend day anh DICOM sang PACS (POST /studies/{id}/images). Ten service Compose, cong noi bo.
+      # Orthanc REST để backend đẩy ảnh DICOM sang PACS (POST /studies/{id}/images). Tên service Compose, cổng nội bộ.
       APP_PACS_BASE_URL: "http://orthanc:8042"
-      # NeuroView chay tren may host (neuroview/run.bat); backend chi hoi tinh trang cho trang quan tri.
+      # NeuroView chạy trên máy host (neuroview/run.bat); backend chỉ hỏi tình trạng cho trang quản trị.
       APP_NEUROVIEW_BASE_URL: "http://host.docker.internal:8899"
       APP_SECURITY_JWT_EXPIRATION_MINUTES: "480"
       APP_CORS_ALLOWED_ORIGINS: "http://localhost,http://localhost:*,http://127.0.0.1,http://127.0.0.1:*,http://[::1],http://[::1]:*,http://100.*,http://100.*:*,http://1ada2000,http://1ada2000:*,http://*.ts.net,http://*.ts.net:*,https://*.ts.net,https://*.ts.net:*"
-      # Profile "default" (KHONG "k8s"): o day van co service "flyway" rieng (tu database/docker-compose.yml,
-      # dong vai tro giong het trong k8s la Flyway tu backend chay) lam migration TRUOC qua
-      # "depends_on: condition: service_completed_successfully" - backend giu spring.flyway.enabled=false
-      # nhu dev local, KHONG dat SPRING_PROFILES_ACTIVE=k8s o day.
+      # Profile "default" (KHÔNG "k8s"): service "flyway" riêng (từ database/docker-compose.yml) migrate TRƯỚC qua
+      # "depends_on: condition: service_completed_successfully". SPRING_FLYWAY_ENABLED ở trên bật thêm Flyway trong
+      # backend để bản backend mới tự chạy migration mới (doc/19 mục 13.4), migration đã chạy thì bỏ qua.
+      # KHÔNG đặt SPRING_PROFILES_ACTIVE=k8s ở đây.
     extra_hosts:
       - "host.docker.internal:host-gateway"
   frontend:
@@ -71,14 +71,14 @@ services:
     depends_on:
       - gateway
     environment:
-      # Ten service Compose la "gateway" (khac ten Service k8s "ris-backend", xem
-      # deploy/docker/frontend.Dockerfile ENV mac dinh va deploy/k8s/20-configmap.yaml) - day la
-      # LY DO CHINH phai dung co che template/envsubst cua nginx thay vi hard-code trong anh.
+      # Tên service Compose là "gateway" (khác tên Service k8s "ris-backend", xem
+      # deploy/docker/frontend.Dockerfile ENV mặc định và deploy/k8s/20-configmap.yaml) - đây là
+      # LÝ DO CHÍNH phải dùng cơ chế template/envsubst của nginx thay vì hard-code trong ảnh.
       BACKEND_UPSTREAM: "gateway:80"
     ports:
       - "8090:80"
 
-  # PACS server (Orthanc) voi DICOMweb bat san (IN-19, doc/07-pacs-dicom.md muc 1, 3.1)
+  # PACS server (Orthanc) với DICOMweb bật sẵn (IN-19, doc/07-pacs-dicom.md mục 1, 3.1)
   orthanc:
     image: orthancteam/orthanc:26.9.1
     environment:
@@ -92,23 +92,23 @@ services:
       ORTHANC__DICOM_WEB__ENABLE: "true"
       ORTHANC__DICOM_WEB__ROOT: "/dicom-web/"
     ports:
-      - "4242:4242" # Port DICOM thuan (C-STORE / C-ECHO)
-      # REST/DICOMweb, KHONG co dang nhap: chi cho chinh may nay (go loi, ai-panel/inference-server).
-      # Trinh duyet xem anh qua "gateway" ben duoi.
+      - "4242:4242" # Port DICOM thuần (C-STORE / C-ECHO)
+      # REST/DICOMweb, KHÔNG có đăng nhập: chỉ cho chính máy này (gỡ lỗi, ai-panel/inference-server).
+      # Trình duyệt xem ảnh qua "gateway" bên dưới.
       - "127.0.0.1:8042:8042"
     volumes:
       - orthanc_data:/var/lib/orthanc/db
 
-  # OHIF Viewer (IN-19, doc/07-pacs-dicom.md muc 6.1). Khong mo cong nao: chi "gateway" goi toi.
+  # OHIF Viewer (IN-19, doc/07-pacs-dicom.md mục 6.1). Không mở cổng nào: chỉ "gateway" gọi tới.
   ohif-viewer:
     image: ohif/viewer:v4.12.51.21579
     volumes:
       - ../docker/ohif-app-config.js:/usr/share/nginx/html/app-config.js:ro
-      # Extension demo (xem chu thich "vr-ris-demo-panel" trong ohif-app-config.js + doc/07-pacs-dicom.md)
+      # Extension demo (xem chú thích "vr-ris-demo-panel" trong ohif-app-config.js + doc/07-pacs-dicom.md)
       - ../docker/ohif-extensions:/usr/share/nginx/html/extensions:ro
 
-  # Cong vao: /api/v1 -> backend, /api/xem-anh -> OHIF, DICOMweb va AI. Moi request xem anh deu hoi backend xem
-  # nguoi dung co duoc xem ca do khong. Ly do va luat chan: dau file viewer-gateway.conf, doc/07 muc 6.5.
+  # Cổng vào: /api/v1 -> backend, /api/xem-anh -> OHIF, DICOMweb và AI. Mọi request xem ảnh đều hỏi backend xem
+  # người dùng có được xem ca đó không. Lý do và luật chặn: đầu file viewer-gateway.conf, doc/07 mục 6.5.
   gateway:
     image: nginx:1.30-alpine
     depends_on:
@@ -120,7 +120,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
-      - "8091:80" # Vite tren may nay (npm run dev, vite preview) chuyen tiep /api toi day
+      - "8091:80" # Vite trên máy này (npm run dev, vite preview) chuyển tiếp /api tới đây
 
 volumes:
   orthanc_data:

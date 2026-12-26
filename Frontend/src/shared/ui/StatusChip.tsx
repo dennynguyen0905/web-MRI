@@ -1,7 +1,7 @@
 import { STATUS_META } from '@/shared/lib/status'
 import type { StudyStatus } from '@/shared/lib/types'
 
-/** Chấm trạng thái: mỗi trạng thái một hình riêng để phân biệt được cả khi in đen trắng. */
+/** Chấm trạng thái: hình khác nhau giữa các trạng thái để phân biệt được khi in đen trắng (riêng "đang đọc" và "đọc xong" cùng hình, chỉ khác màu). */
 export function StatusGlyph({ status, size = 12 }: { status: StudyStatus; size?: number }) {
   const m = STATUS_META[status]
   const common = { width: size, height: size, viewBox: '0 0 16 16', style: { color: m.color } }

@@ -1,9 +1,9 @@
-"""Chay thu bo giao dien da dung kem day du chuc nang AI va tich hop RIS, khong can Electron.
+"""Chạy thử bộ giao diện đã dựng kèm đầy đủ chức năng AI và tích hợp RIS, không cần Electron.
 
-    python desktop/chay_thu_web.py            # mo http://127.0.0.1:8899
+    python desktop/chay_thu_web.py            # mở http://127.0.0.1:8899
 
-Uu tien dung Starlette + Uvicorn (HTTP/1.1 keep-alive, Range 206 chuan cho OHIF 3D),
-tu dong quay ve http.server HTTP/1.1 neu moi truong chua cai uvicorn.
+Ưu tiên dùng Starlette + Uvicorn (HTTP/1.1 keep-alive, Range 206 chuẩn cho OHIF 3D),
+tự động quay về http.server HTTP/1.1 nếu môi trường chưa cài uvicorn.
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ ROOT = DESKTOP.parent
 
 
 def _tim_tai_nguyen_mac_dinh() -> tuple[Path, Path, Path, Path]:
-    """Tim giao_dien (uu tien o cung NTFS), du_lieu_ghi (NTFS), du_lieu_goc va model .pt."""
+    """Tìm giao_dien (ưu tiên ổ cứng NTFS), du_lieu_ghi (NTFS), du_lieu_goc và model .pt."""
     ung_vien_ai = [
         ROOT,
         ROOT.parents[1] / "AI" if len(ROOT.parents) > 1 else ROOT,
@@ -38,7 +38,7 @@ def _tim_tai_nguyen_mac_dinh() -> tuple[Path, Path, Path, Path]:
         Path(r"I:\My Drive\bcse\sandbox\vju_mri_web\AI"),
     ]
 
-    # 1. Giao dien: uu tien ban dist co san tren o NTFS (tranh doc 222 file tu Google Drive)
+    # 1. Giao diện: ưu tiên bản dist có sẵn trên ổ NTFS (tránh đọc 222 file từ Google Drive)
     env_gd = os.environ.get("NEUROVIEW_GIAO_DIEN", "").strip()
     giao_dien: Path | None = Path(env_gd) if env_gd else None
     if giao_dien is None or not (giao_dien / "index.html").is_file():
@@ -58,7 +58,7 @@ def _tim_tai_nguyen_mac_dinh() -> tuple[Path, Path, Path, Path]:
                     giao_dien = cand
                     break
 
-    # 2. Du lieu goc (chua ca mau BraTS-GLI-01748-000 di kem)
+    # 2. Dữ liệu gốc (chứa ca mẫu BraTS-GLI-01748-000 đi kèm)
     du_lieu_goc = DESKTOP / "du_lieu"
     if not du_lieu_goc.is_dir():
         for goc_ai in ung_vien_ai:
@@ -67,8 +67,8 @@ def _tim_tai_nguyen_mac_dinh() -> tuple[Path, Path, Path, Path]:
                 du_lieu_goc = cand
                 break
 
-    # 3. Du lieu ghi runtime tren NTFS cuc bo (khong ghi 620 file .dcm len Google Drive
-    #    va khong de anh benh nhan lot vao thu muc dong goi desktop/du_lieu)
+    # 3. Dữ liệu ghi runtime trên NTFS cục bộ (không ghi 620 file .dcm lên Google Drive
+    #    và không để ảnh bệnh nhân lọt vào thư mục đóng gói desktop/du_lieu)
     env_dl = os.environ.get("NEUROVIEW_DU_LIEU", "").strip()
     if env_dl:
         du_lieu_ghi = Path(env_dl)
@@ -76,7 +76,7 @@ def _tim_tai_nguyen_mac_dinh() -> tuple[Path, Path, Path, Path]:
         du_lieu_ghi = Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()) / "NeuroView" / "du_lieu"
     du_lieu_ghi.mkdir(parents=True, exist_ok=True)
 
-    # 4. Trong so model .pt
+    # 4. Trọng số model .pt
     env_model = os.environ.get("NEUROVIEW_MODEL", "").strip()
     model = Path(env_model) if env_model else (
         DESKTOP / "ai" / "model.pt"
@@ -117,7 +117,7 @@ _NET_TAILSCALE_V6 = ipaddress.ip_network("fd7a:115c:a1e0::/48")
 
 
 def _ip_duoc_phep(ip_raw: str | None) -> bool:
-    """Chi cho phep truy cap tu localhost hoac mang ao noi bo Tailscale (100.64.0.0/10, fd7a:115c:a1e0::/48)."""
+    """Chỉ cho phép truy cập từ localhost hoặc mạng ảo nội bộ Tailscale (100.64.0.0/10, fd7a:115c:a1e0::/48)."""
     if not ip_raw:
         return False
     clean = ip_raw.strip().strip("[]")
@@ -135,7 +135,7 @@ def _ip_duoc_phep(ip_raw: str | None) -> bool:
 
 
 def _goc_tu_host(host_hdr: str | None, fallback_goc: str) -> str:
-    """Suy ra origin dong theo Host header hop le (giu nguyen 127.0.0.1 khi truy cap local, doi sang IP/DNS Tailscale khi truy cap tu xa)."""
+    """Suy ra origin động theo Host header hợp lệ (giữ nguyên 127.0.0.1 khi truy cập local, đổi sang IP/DNS Tailscale khi truy cập từ xa)."""
     if host_hdr:
         h = host_hdr.strip()
         if HOST_HOP_LE.match(h):
@@ -207,7 +207,7 @@ def _tim_thu_muc_ca(ten_ca: str) -> Path | None:
 
 
 def _thong_tin_phan_cung() -> dict:
-    """Kiem tra phan cung chay model (GPU CUDA hay CPU) mot lan va luu dem."""
+    """Kiểm tra phần cứng chạy model (GPU CUDA hay CPU) một lần và lưu đệm."""
     global _phan_cung_cache
     if _phan_cung_cache is not None:
         return _phan_cung_cache
@@ -233,7 +233,7 @@ def _thong_tin_phan_cung() -> dict:
 
 
 def _lay_ckpt_nhanh(ckpt: Path) -> Path:
-    """Sao luu trong so model sang o SSD cuc bo (C:) neu dang nam tren o mang/Google Drive."""
+    """Sao lưu trọng số model sang ổ SSD cục bộ (C:) nếu đang nằm ngoài ổ C: (ổ mạng/Google Drive...)."""
     if not ckpt.is_file():
         return ckpt
     if str(ckpt.resolve()).lower().startswith("c:\\"):
@@ -292,7 +292,7 @@ def _ghi_nhan_ca_ris(uid: str, thong_tin: dict) -> None:
 
 
 def _tra_cuu_ca_theo_uid(uid: str) -> tuple[str, str] | None:
-    """Tra ve (ten_ca, study_instance_uid) neu UID khop ca trong kho du lieu."""
+    """Trả về (ten_ca, study_instance_uid) nếu UID khớp ca trong kho dữ liệu."""
     uid = uid.strip()
     if not uid:
         return None
@@ -330,7 +330,7 @@ def _giai_ma_mo_ca(uid: str, goc_url: str) -> str:
             f"?url={quote(json_url, safe='')}"
             f"&StudyInstanceUIDs={quote(real_uid, safe='')}"
         )
-    # Giu nguyen thiet ke HomeRedirectRoute tai '/' cho cac ca mau chua nap rieng
+    # Giữ nguyên thiết kế HomeRedirectRoute tại '/' cho các ca mẫu chưa nạp riêng
     return f"{goc_url}/"
 
 
@@ -991,7 +991,7 @@ def _tao_html_trang_chinh(tep: Path) -> str:
 
 
 def tao_ung_dung_asgi(goc_url: str, ckpt_path: Path):
-    """Ung dung Starlette ASGI chay tren Uvicorn: HTTP/1.1 keep-alive va Range 206 on dinh."""
+    """Ứng dụng Starlette ASGI chạy trên Uvicorn: HTTP/1.1 keep-alive và Range 206 ổn định."""
     from starlette.applications import Starlette
     from starlette.middleware import Middleware
     from starlette.middleware.base import BaseHTTPMiddleware

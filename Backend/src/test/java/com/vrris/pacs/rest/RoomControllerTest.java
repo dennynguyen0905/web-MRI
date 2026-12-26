@@ -11,7 +11,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** GET /rooms va GET /rooms/{id}/beds - danh muc cho dropdown Khoa -> Buong -> Giuong (doc/17). */
+/** GET /rooms và GET /rooms/{id}/beds - danh mục cho dropdown Khoa -> Buồng -> Giường (doc/17). */
 class RoomControllerTest extends AbstractBedIntegrationTest {
 
     private Department noi;

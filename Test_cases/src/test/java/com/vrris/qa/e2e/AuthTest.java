@@ -11,30 +11,30 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-/** TC-01 ({@code doc/12} muc 3.1) + US-KTV-09 + RBAC-01/RBAC-02. */
+/** TC-01 ({@code doc/12} mục 3.1) + US-KTV-09 + RBAC-01/RBAC-02. */
 @DisplayName("TC-01 / US-KTV-09: dang nhap 7 tai khoan seed")
 class AuthTest extends BaseE2ETest {
 
     /**
-     * Ban Java cua vong {@code for (const acc of Object.values(ACCOUNTS))} trong
-     * {@code 01-auth.spec.ts}: moi tai khoan seed mot {@code @Test} rieng de giu nguyen ten test
-     * va de moi test co {@link com.microsoft.playwright.BrowserContext} sach.
+     * Bản Java của vòng {@code for (const acc of Object.values(ACCOUNTS))} trong
+     * {@code 01-auth.spec.ts}: mỗi tài khoản seed một {@code @Test} riêng để giữ nguyên tên test
+     * và để mỗi test có {@link com.microsoft.playwright.BrowserContext} sạch.
      */
     private void assertSeedAccountLogsIn(Accounts.Account acc) {
         Worklist.login(page, acc.username());
-        // TopBar hien username dang text (khong co data-testid trong toan bo frontend).
+        // TopBar hiện username dạng text (không có data-testid riêng cho nó).
         assertThat(page.getByText(acc.username(), new Page.GetByTextOptions().setExact(true)).first())
                 .isVisible();
         assertThat(Worklist.column(page, "STT")).isVisible();
     }
 
     /**
-     * ADMIN khong vao worklist nua.
+     * ADMIN không vào worklist nữa.
      *
-     * Tu 2026-12-09 {@code defaultRouteForUser} day ADMIN sang trung tam quan tri {@code /admin}
-     * (nguyen tac phan tach D15: ADMIN dieu hanh ha tang chu khong doc/duyet ket qua lam sang).
-     * Test nay chot dung dich den do; cac test worklist khac van dang nhap ADMIN duoc vi
-     * {@code Worklist.login} tu di tiep sang worklist.
+     * Từ 2026-12-09 {@code defaultRouteForUser} đẩy ADMIN sang trung tâm quản trị {@code /admin}
+     * (nguyên tắc phân tách D15: ADMIN điều hành hạ tầng chứ không đọc/duyệt kết quả lâm sàng).
+     * Test này chốt đúng đích đến đó; các test worklist khác vẫn đăng nhập ADMIN được vì
+     * {@code Worklist.login} tự đi tiếp sang worklist.
      */
     @Test
     @DisplayName("admin (ADMIN) dang nhap duoc va vao trung tam quan tri")
@@ -46,7 +46,7 @@ class AuthTest extends BaseE2ETest {
                 new Page.GetByTextOptions().setExact(true)).first()).isVisible();
         assertThat(page.getByText("TRUNG TÂM QUẢN TRỊ HỆ THỐNG").first()).isVisible();
 
-        // Van sang duoc worklist khi can giam sat.
+        // Vẫn sang được worklist khi cần giám sát.
         Worklist.goToWorklist(page);
         assertThat(Worklist.column(page, "STT")).isVisible();
     }
@@ -115,7 +115,7 @@ class AuthTest extends BaseE2ETest {
     @DisplayName("RBAC-01: chua dang nhap thi khong vao duoc worklist")
     void anonymousCannotReachWorklist() {
         page.navigate("/");
-        // RequireAuth chan: man dang nhap, khong co bang worklist.
+        // RequireAuth chặn: màn đăng nhập, không có bảng worklist.
         assertThat(page.getByRole(AriaRole.HEADING,
                 new Page.GetByRoleOptions().setName("Đăng nhập"))).isVisible();
         assertThat(Worklist.column(page, "STT")).hasCount(0);
@@ -133,8 +133,8 @@ class AuthTest extends BaseE2ETest {
     }
 
     /**
-     * Tab mac dinh theo vai tro ({@code WorklistPage.tsx}, yeu cau T30 cua {@code doc/06b} muc 2):
-     * RADIOLOGIST va APPROVER duoc chuyen san sang tab "Đã thực hiện" voi tap trang thai rieng.
+     * Tab mặc định theo vai trò ({@code WorklistPage.tsx}, yêu cầu T30 của {@code doc/06b} mục 2):
+     * RADIOLOGIST và APPROVER được chuyển sẵn sang tab "Đã thực hiện" với tập trạng thái riêng.
      */
     @Nested
     @DisplayName("Tab mac dinh theo vai tro")
@@ -144,7 +144,7 @@ class AuthTest extends BaseE2ETest {
         @DisplayName("KTV mo o tab \"Cho\"")
         void technicianOpensPendingTab() {
             Worklist.login(page, Accounts.TECHNICIAN.username());
-            // Tab Cho dung cot rieng: Ma benh nhan / Tuoi chi co o tab nay.
+            // Tab Chờ dùng cột riêng: Mã bệnh nhân / Tuổi chỉ có ở tab này.
             assertThat(Worklist.column(page, "Mã bệnh nhân")).isVisible();
             assertThat(Worklist.column(page, "Tuổi")).isVisible();
         }

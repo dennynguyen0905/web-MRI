@@ -140,21 +140,21 @@ public class AdminUserServiceImpl implements AdminUserService {
         boolean currentlyAdmin = hasAdminRole(user.getRoles());
         boolean nextAdmin = hasAdminRole(nextRoles);
 
-        // Chan quan tri vien tu khoa chinh minh hoac tu go quyen ADMIN cua ban than.
+        // Chặn quản trị viên tự khóa chính mình hoặc tự gỡ quyền ADMIN của bản thân.
         String caller = currentUsername();
         if (caller.equalsIgnoreCase(user.getUsername()) && (!nextActive || !nextAdmin)) {
             throw new ApiException(HttpStatus.CONFLICT, "ADMIN_SELF_LOCK_FORBIDDEN",
                     "Khong the tu khoa tai khoan hoac tu go vai tro ADMIN cua chinh ban");
         }
 
-        // Admin khong duoc tu doi vai tro cua chinh minh (vd tu them RADIOLOGIST/APPROVER de lach D15).
+        // Admin không được tự đổi vai trò của chính mình (vd tự thêm RADIOLOGIST/APPROVER để lách D15).
         if (caller.equalsIgnoreCase(user.getUsername()) && request.roles() != null
                 && !roleCodes(nextRoles).equals(roleCodes(user.getRoles()))) {
             throw new ApiException(HttpStatus.CONFLICT, "ADMIN_SELF_ROLE_CHANGE_FORBIDDEN",
                     "Khong the tu thay doi vai tro cua chinh ban; hay nho quan tri vien khac thuc hien");
         }
 
-        // Chan khoa hoac go vai tro ADMIN cua quan tri vien dang hoat dong cuoi cung trong he thong.
+        // Chặn khóa hoặc gỡ vai trò ADMIN của quản trị viên đang hoạt động cuối cùng trong hệ thống.
         if (currentlyAdmin && Boolean.TRUE.equals(user.getIsActive()) && (!nextActive || !nextAdmin)) {
             long activeAdmins = appUserDao.findAllOrdered().stream()
                     .filter(u -> Boolean.TRUE.equals(u.getIsActive()) && hasAdminRole(u.getRoles()))

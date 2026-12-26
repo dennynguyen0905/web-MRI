@@ -9,7 +9,7 @@ import type {
 import { STATUS_ORDER } from '@/shared/lib/status'
 
 /**
- * `mappers.ts` là chỗ duy nhất đổi DTO snake_case của API sang kiểu miền camelCase
+ * `mappers.ts` đổi DTO snake_case của API sang kiểu miền camelCase cho các kiểu dùng chung
  * (`doc/15-kien-truc-backend.md` mục 7). Test ở đây khóa ba thứ dễ vỡ nhất:
  *
  * 1. Tên trường đổi đúng (sai một chữ là cả màn hình trống mà không có lỗi nào).
@@ -224,7 +224,7 @@ describe('ca chụp', () => {
     expect(mapped.performedBy).toEqual({ id: 3, username: undefined, fullName: 'KTV #3' })
     expect(mapped.readingUser).toEqual({ id: 4, username: undefined, fullName: 'BS CĐHA #4' })
     expect(mapped.approvingUser).toEqual({ id: 5, username: undefined, fullName: 'BS duyệt #5' })
-    // Không có người dùng và không có máy chụp → null, không phải undefined.
+    // Không có máy chụp, UID và các mốc thời gian → null, không phải undefined.
     expect(mapped.deviceId).toBeNull()
     expect(mapped.studyInstanceUid).toBeNull()
     expect(mapped.startedAt).toBeNull()

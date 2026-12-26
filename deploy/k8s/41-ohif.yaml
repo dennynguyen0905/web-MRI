@@ -1,16 +1,15 @@
-# OHIF Viewer. Thuoc tuan 7 / IN-19 (doc/01-scope.md) - viet san manifest, CHUA dung toi trong
-# 8 tuan dau (giong orthanc, xem 40-orthanc.yaml).
+# OHIF Viewer. Thuộc tuần 7 / IN-19 (doc/01-scope.md) - viết sẵn manifest, CHƯA dùng tới trong
+# 8 tuần đầu (giống orthanc, xem 40-orthanc.yaml).
 #
-# ⚠️ PHAT HIEN LUC VIET FILE NAY (2026-11-05), CHUA CO TRONG doc/07-pacs-dicom.md: kiem tra truc
-# tiep anh "ohif/viewer:v4.12.51.21579" tren Docker Hub (da pull thuc, khong doan) cho thay file
-# cau hinh mac dinh trong anh (/usr/share/nginx/html/app-config.js) co ngay build "19/03/2023" va
-# dung schema "servers.dicomWeb[]" kieu OHIF v2 - KHONG khop tai lieu OHIF hien hanh (v3+ dung
-# "dataSources[]"). Co the anh tren Docker Hub khong duoc cap nhat theo dung tag GitHub. ConfigMap
-# duoi day dung LAI schema cu ma chinh anh nay the hien la no doc duoc (an toan hon doan schema
-# moi ma anh nay co the khong doc) - nhung CHUA CHAY THU duoc voi Orthanc thuc (Orthanc chua dung
-# trong 8 tuan dau). Doi doc/07-pacs-dicom.md P-08 van con ❓: can kiem lai ca duong dan deep-link
-# ("/viewer?StudyInstanceUIDs=...") LAN schema config nay o tuan 7 khi thuc su dung Orthanc + OHIF,
-# co the phai doi sang image khac hoac tu build OHIF moi hon tu source.
+# ⚠️ PHÁT HIỆN LÚC VIẾT FILE NÀY (2026-11-05, nay đã ghi ở doc/07-pacs-dicom.md mục 6.1): kiểm tra trực
+# tiếp ảnh "ohif/viewer:v4.12.51.21579" trên Docker Hub (đã pull thực, không đoán) cho thấy file
+# cấu hình mặc định trong ảnh (/usr/share/nginx/html/app-config.js) có ngày build "19/03/2023" và
+# dùng schema "servers.dicomWeb[]" kiểu OHIF v2 - KHÔNG khớp tài liệu OHIF hiện hành (v3+ dùng
+# "dataSources[]"). Có thể ảnh trên Docker Hub không được cập nhật theo đúng tag GitHub. ConfigMap
+# dưới đây dùng LẠI schema cũ mà chính ảnh này thể hiện là nó đọc được (an toàn hơn đoán schema
+# mới mà ảnh này có thể không đọc). Đã kiểm chứng ngày 2026-11-09 bằng cùng ảnh này với Orthanc thật
+# (doc/07 P-08): deep-link là "/viewer/<StudyInstanceUID>" (không phải "?StudyInstanceUIDs="). Nếu đổi
+# sang image OHIF mới hơn thì phải kiểm lại cả định dạng deep-link LẪN schema config này.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -26,8 +25,8 @@ data:
         dicomWeb: [
           {
             name: 'VRRIS_PACS',
-            // Dia chi TRINH DUYET (localhost qua Service LoadBalancer cua Orthanc), KHONG phai
-            // DNS noi bo cum - xem chu thich trong 40-orthanc.yaml.
+            // Địa chỉ TRÌNH DUYỆT (localhost qua Service LoadBalancer của Orthanc), KHÔNG phải
+            // DNS nội bộ cụm - xem chú thích trong 40-orthanc.yaml.
             qidoRoot: 'http://localhost:8042/dicom-web',
             wadoRoot: 'http://localhost:8042/dicom-web',
             wadoUriRoot: 'http://localhost:8042/dicom-web',
@@ -98,8 +97,8 @@ metadata:
     app.kubernetes.io/name: ohif-viewer
     app.kubernetes.io/part-of: vr-ris-pacs
 spec:
-  # LoadBalancer vi ly do giong orthanc: day la dia chi RIS mo bang deep-link TU TRINH DUYET
-  # (APP_OHIF_BASE_URL o 20-configmap.yaml phai khop dung port o day: 8043).
+  # LoadBalancer vì lý do giống orthanc: đây là địa chỉ RIS mở bằng deep-link TỪ TRÌNH DUYỆT
+  # (APP_OHIF_BASE_URL ở 20-configmap.yaml phải khớp đúng port ở đây: 8043).
   type: LoadBalancer
   selector:
     app.kubernetes.io/name: ohif-viewer

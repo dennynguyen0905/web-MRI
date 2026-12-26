@@ -1,15 +1,15 @@
-# Tao user MySQL "ris_app" chi co quyen DML cho backend (nguyen tac quyen toi thieu, doc/19 muc 5.2).
-#   ris      (MYSQL_USER cua image)  - ALL tren vr_ris: chi initContainer db-migrate va CronJob backup dung.
-#   ris_app  (file nay)              - SELECT/INSERT/UPDATE/DELETE: ris-backend dung khi chay.
-# Backend bi chiem quyen (SQL injection, RCE) cung khong DROP/ALTER duoc bang, khong doc duoc schema khac.
+# Tạo user MySQL "ris_app" chỉ có quyền DML cho backend (nguyên tắc quyền tối thiểu, doc/19 mục 5.2).
+#   ris      (MYSQL_USER của image)  - ALL trên vr_ris: chỉ initContainer db-migrate và CronJob backup dùng.
+#   ris_app  (file này)              - SELECT/INSERT/UPDATE/DELETE: ris-backend dùng khi chạy.
+# Backend bị chiếm quyền (SQL injection, RCE) cũng không DROP/ALTER được bảng, không đọc được schema khác.
 #
-# Script nam trong /docker-entrypoint-initdb.d nen CHI CHAY MOT LAN khi PVC data con rong (lan khoi tao
-# dau tien). Cum da co du lieu tu truoc: chay tay cac lenh trong doc/19 muc 5.2.
+# Script nằm trong /docker-entrypoint-initdb.d nên CHỈ CHẠY MỘT LẦN khi PVC data còn rỗng (lần khởi tạo
+# đầu tiên). Cụm đã có dữ liệu từ trước: chạy tay các lệnh trong doc/19 mục 5.2.
 #
-# Entrypoint "source" file .sh khong co quyen thuc thi va CHAY RIENG file co quyen thuc thi - script
-# phai dung duoc ca hai cach, nen KHONG dung ham docker_process_sql (chi ton tai khi duoc source) ma goi
-# thang client mysql qua socket (server tam trong luc khoi tao chay --skip-networking). Khong dung
-# "set -e": khi duoc source, "set -e" se dinh vao ca entrypoint. Da chay thu tren mysql:8.4 (doc/19 muc 5.2).
+# Entrypoint "source" file .sh không có quyền thực thi và CHẠY RIÊNG file có quyền thực thi - script
+# phải đúng được cả hai cách, nên KHÔNG dùng hàm docker_process_sql (chỉ tồn tại khi được source) mà gọi
+# thẳng client mysql qua socket (server tạm trong lúc khởi tạo chạy --skip-networking). Không dùng
+# "set -e": khi được source, "set -e" sẽ dính vào cả entrypoint. Đã chạy thử trên mysql:8.4 (doc/19 mục 5.2).
 apiVersion: v1
 kind: ConfigMap
 metadata:

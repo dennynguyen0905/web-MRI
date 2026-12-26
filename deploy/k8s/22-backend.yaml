@@ -1,4 +1,4 @@
-# ris-backend. Xem doc/14-devops-trien-khai.md muc 4.
+# ris-backend. Xem doc/14-devops-trien-khai.md mục 4.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -8,7 +8,7 @@ metadata:
     app.kubernetes.io/name: ris-backend
     app.kubernetes.io/part-of: vr-ris-pacs
 spec:
-  replicas: 1 # xem ghi chu an toan Flyway nhieu replica o application-k8s.yml - chua kiem chung thuc te.
+  replicas: 1 # xem ghi chú an toàn Flyway nhiều replica ở application-k8s.yml - chưa kiểm chứng thực tế.
   selector:
     matchLabels:
       app.kubernetes.io/name: ris-backend
@@ -20,13 +20,13 @@ spec:
     spec:
       containers:
         - name: ris-backend
-          # KHONG co registry prefix (vi du "docker.io/", "ghcr.io/...") - anh build bang
-          # "docker build -f deploy/docker/backend.Dockerfile ." tren CHINH may dang chay Docker
-          # Desktop Kubernetes. Docker Desktop k8s dung CHUNG image store voi lenh `docker build`/
-          # `docker images` (khong phai mot VM/registry rieng nhu minikube/kind) - nen
-          # imagePullPolicy phai la IfNotPresent (khong phai Always), de kubelet KHONG di tim tren
-          # Docker Hub mot image "vrris/ris-backend" khong ton tai o do. Xem
-          # doc/14-devops-trien-khai.md muc 8 (quy trinh trien khai, buoc build image).
+          # KHÔNG có registry prefix (ví dụ "docker.io/", "ghcr.io/...") - ảnh build bằng
+          # "docker build -f deploy/docker/backend.Dockerfile ." trên CHÍNH máy đang chạy Docker
+          # Desktop Kubernetes. Docker Desktop k8s dùng CHUNG image store với lệnh `docker build`/
+          # `docker images` (không phải một VM/registry riêng như minikube/kind) - nên
+          # imagePullPolicy phải là IfNotPresent (không phải Always), để kubelet KHÔNG đi tìm trên
+          # Docker Hub một image "vrris/ris-backend" không tồn tại ở đó. Xem
+          # doc/14-devops-trien-khai.md mục 8 (quy trình triển khai, bước build image).
           image: vrris/ris-backend:dev
           imagePullPolicy: IfNotPresent
           ports:
@@ -51,8 +51,8 @@ spec:
             periodSeconds: 10
             failureThreshold: 6
           resources:
-            # Da do thu: JVM + Tomcat embedded idle ~250-300Mi; de du cho Hibernate/HikariPool va
-            # luc Flyway chay migrate luc khoi dong. Muc hop ly cho may ca nhan, khong phai so chot.
+            # Đã đo thử: JVM + Tomcat embedded idle ~250-300Mi; để dư cho Hibernate/HikariPool và
+            # lúc Flyway chạy migrate lúc khởi động. Mức hợp lý cho máy cá nhân, không phải số chốt.
             requests:
               cpu: 250m
               memory: 384Mi
@@ -69,10 +69,10 @@ metadata:
     app.kubernetes.io/name: ris-backend
     app.kubernetes.io/part-of: vr-ris-pacs
 spec:
-  # ClusterIP (mac dinh) - KHONG LoadBalancer/NodePort. Trinh duyet khong bao gio goi thang vao
-  # day; ris-frontend (nginx) la noi duy nhat proxy toi day (deploy/docker/frontend.nginx.conf.template).
-  # Day cung la ly do CORS (app.cors.allowed-origins trong application.yml) khong can cau hinh gi
-  # them trong k8s - trinh duyet luon goi /api/... cung origin voi trang dang mo (frontend).
+  # ClusterIP (mặc định) - KHÔNG LoadBalancer/NodePort. Trình duyệt không bao giờ gọi thẳng vào
+  # đây; ris-frontend (nginx) là nơi duy nhất proxy tới đây (deploy/docker/frontend.nginx.conf.template).
+  # Đây cũng là lý do CORS (app.cors.allowed-origins trong application.yml) không cần cấu hình gì
+  # thêm trong k8s - trình duyệt luôn gọi /api/... cùng origin với trang đang mở (frontend).
   selector:
     app.kubernetes.io/name: ris-backend
   ports:

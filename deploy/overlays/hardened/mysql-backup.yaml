@@ -1,13 +1,13 @@
-# Backup MySQL hang ngay: mysqldump (nhat quan, khong khoa bang) -> gzip -> ma hoa AES-256 -> PVC.
-# Khoi phuc va thu khoi phuc dinh ky: doc/19-van-hanh-production.md muc 7.
+# Backup MySQL hằng ngày: mysqldump (nhất quán, không khóa bảng) -> gzip -> mã hóa AES-256 -> PVC.
+# Khôi phục và thử khôi phục định kỳ: doc/19-van-hanh-production.md mục 7.
 #
-# - Ma hoa vi ban dump la du lieu benh nhan o dang ro (ma hoa at rest cua InnoDB khong ap dung cho file
-#   dump). Khoa BACKUP_ENCRYPTION_KEY nam trong mysql-secret va PHAI duoc luu them mot ban ngoai cum
-#   (ket sat mat khau cua nhom): mat cum + mat khoa = backup vo dung.
-# - Moi ban backup duoc giai ma thu ngay sau khi ghi va kiem dong "Dump completed" cuoi file - backup hong
-#   lam Job that bai (thay vi chi phat hien luc can khoi phuc).
-# - PVC nay nam CUNG cum voi MySQL: chi chong loi logic (xoa nham, migration hong), KHONG chong mat cum.
-#   Can them ban sao ngoai cum (object storage) - [CHUA CHOT], xem doc/19 muc 7.3.
+# - Mã hóa vì bản dump là dữ liệu bệnh nhân ở dạng rõ (mã hóa at rest của InnoDB không áp dụng cho file
+#   dump). Khóa BACKUP_ENCRYPTION_KEY nằm trong mysql-secret và PHẢI được lưu thêm một bản ngoài cụm
+#   (két sắt mật khẩu của nhóm): mất cụm + mất khóa = backup vô dụng.
+# - Mỗi bản backup được giải mã thử ngay sau khi ghi và kiểm dòng "Dump completed" cuối file - backup hỏng
+#   làm Job thất bại (thay vì chỉ phát hiện lúc cần khôi phục).
+# - PVC này nằm CÙNG cụm với MySQL: chỉ chống lỗi logic (xóa nhầm, migration hỏng), KHÔNG chống mất cụm.
+#   Cần thêm bản sao ngoài cụm (object storage) - [CHƯA CHỐT], xem doc/19 mục 7.3.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -31,7 +31,7 @@ metadata:
     app.kubernetes.io/name: mysql-backup
     app.kubernetes.io/part-of: vr-ris-pacs
 spec:
-  # 01:30 gio Viet Nam moi ngay (timeZone can Kubernetes >= 1.27).
+  # 01:30 giờ Việt Nam mỗi ngày (timeZone cần Kubernetes >= 1.27).
   schedule: "30 1 * * *"
   timeZone: Asia/Ho_Chi_Minh
   concurrencyPolicy: Forbid
@@ -52,14 +52,14 @@ spec:
           automountServiceAccountToken: false
           securityContext:
             runAsNonRoot: true
-            runAsUser: 999 # user "mysql" cua image mysql:8.4
+            runAsUser: 999 # user "mysql" của image mysql:8.4
             runAsGroup: 999
             fsGroup: 999
             seccompProfile:
               type: RuntimeDefault
           containers:
             - name: backup
-              image: mysql:8.4 # cung tag voi StatefulSet mysql - mysqldump cung phien ban server.
+              image: mysql:8.4 # cùng tag với StatefulSet mysql - mysqldump cùng phiên bản server.
               command: ["bash", "-c"]
               args:
                 - |
@@ -67,7 +67,7 @@ spec:
                   umask 077
                   TS="$(date -u +%Y%m%dT%H%M%SZ)"
                   OUT="/backup/vr_ris-${TS}.sql.gz.enc"
-                  # Mat khau qua file tam (khong qua tham so dong lenh - "ps" se thay duoc).
+                  # Mật khẩu qua file tạm (không qua tham số dòng lệnh - "ps" sẽ thấy được).
                   printf '[client]\nuser=%s\npassword=%s\n' "$MYSQL_USER" "$MYSQL_PASSWORD" > /tmp/client.cnf
                   echo "[backup] bat dau ${OUT}"
                   mysqldump --defaults-extra-file=/tmp/client.cnf -h mysql --ssl-mode=REQUIRED \
@@ -78,7 +78,7 @@ spec:
                     > "${OUT}.part"
                   mv "${OUT}.part" "${OUT}"
                   sha256sum "${OUT}" > "${OUT}.sha256"
-                  # Tu kiem: giai ma + giai nen duoc va mysqldump da ghi dong ket thuc.
+                  # Tự kiểm: giải mã + giải nén được và mysqldump đã ghi dòng kết thúc.
                   openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_ENCRYPTION_KEY -in "${OUT}" \
                     | gunzip | tail -n 1 | grep -q "Dump completed"
                   echo "[backup] OK $(du -h "${OUT}" | cut -f1)"

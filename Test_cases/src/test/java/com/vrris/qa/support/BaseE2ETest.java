@@ -17,17 +17,18 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 
 /**
- * Lop cha cho moi test E2E: dung dev server, mo trinh duyet, cap cho moi test mot
- * {@link BrowserContext} rieng (sach session/localStorage).
+ * Lớp cha cho mọi test E2E: dựng dev server, mở trình duyệt, cấp cho mỗi test một
+ * {@link BrowserContext} riêng (sạch session/localStorage).
  *
- * <p>Tuong duong {@code use:} trong {@code playwright.config.ts} cu: viewport 1600x950,
+ * <p>Tương đương {@code use:} trong {@code playwright.config.ts} cũ: viewport 1600x950,
  * {@code --no-sandbox}, timeout assert 10s.
  */
 public abstract class BaseE2ETest {
 
     /**
-     * Mac dinh dung Chromium cua Playwright. Trong container CI da cai san mot ban Chromium thi
-     * tro {@code -Dqa.chromium=/duong/dan} de khoi tai them.
+     * Để trống thì dùng Chromium của Playwright. {@code pom.xml} mặc định trỏ tới bản cài sẵn trong
+     * container ({@code /opt/pw-browsers/chromium}); máy khác truyền {@code -Dqa.chromium=} (rỗng)
+     * như CI.
      */
     private static final String CHROMIUM_PATH = System.getProperty("qa.chromium", "");
 
@@ -37,7 +38,7 @@ public abstract class BaseE2ETest {
     protected BrowserContext context;
     protected Page page;
 
-    /** Loi console/pageerror gom duoc trong mot test — dung cho kiem tra "khong vo giao dien". */
+    /** Lỗi console/pageerror gom được trong một test (hiện chưa test nào kiểm). */
     protected final List<String> consoleErrors = new ArrayList<>();
 
     @BeforeAll
@@ -87,13 +88,13 @@ public abstract class BaseE2ETest {
         }
     }
 
-    /** Chup anh vao thu muc bao cao loi ({@code reports/} bi gitignore). */
+    /** Chụp ảnh vào thư mục báo cáo lỗi ({@code reports/} bị gitignore). */
     protected void shot(String name) {
         Path dir = Path.of("reports", "screenshots");
         try {
             Files.createDirectories(dir);
         } catch (Exception e) {
-            return; // chup anh that bai khong duoc lam hong test
+            return; // chụp ảnh thất bại không được làm hỏng test
         }
         page.screenshot(new Page.ScreenshotOptions().setPath(dir.resolve(name + ".png")).setFullPage(false));
     }

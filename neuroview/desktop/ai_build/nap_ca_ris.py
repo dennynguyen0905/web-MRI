@@ -1,14 +1,14 @@
-"""Nap du lieu MRI vao ho so benh nhan RIS tren may chu NeuroView (chua chay AI).
+"""Nạp dữ liệu MRI vào hồ sơ bệnh nhân RIS trên máy chủ NeuroView (chưa chạy AI).
 
-Ho tro ba dang thu muc nguon:
-  1. 4 file NIfTI chuan BraTS (*-t1n/-t1c/-t2w/-t2f.nii[.gz]) -> doi sang DICOM
-  2. 4 thu muc chuoi DICOM da chuan hoa (01_t1n..04_t2f) -> gan lai header BN RIS
-  3. Thu muc DICOM tho cua may chup -> tien xu ly 5 buoc ve luoi 1mm -> doi sang DICOM
+Hỗ trợ ba dạng thư mục nguồn:
+  1. 4 file NIfTI chuẩn BraTS (*-t1n/-t1c/-t2w/-t2f.nii[.gz]) -> đổi sang DICOM
+  2. 4 thư mục chuỗi DICOM đã chuẩn hóa (01_t1n..04_t2f) -> gán lại header BN RIS
+  3. Thư mục DICOM thô của máy chụp -> tiền xử lý 5 bước về lưới 1mm -> đổi sang DICOM
 
-Ket qua:
-  - Thu muc <du_lieu>/<ten_ca>/01_t1n .. 04_t2f voi StudyInstanceUID moi hop le DICOM
-  - File mo ta <du_lieu>/<ten_ca>.json dung dinh dang dicomjson cho OHIF v3.14
-  - In ra stdout moi dong mot JSON tien do, dong cuoi co {"xong": true, ...}
+Kết quả:
+  - Thư mục <du_lieu>/<ten_ca>/01_t1n .. 04_t2f với StudyInstanceUID mới hợp lệ DICOM
+  - File mô tả <du_lieu>/<ten_ca>.json đúng định dạng dicomjson cho OHIF v3.14
+  - In ra stdout mỗi dòng một JSON tiến độ, dòng cuối có {"xong": true, ...}
 """
 from __future__ import annotations
 

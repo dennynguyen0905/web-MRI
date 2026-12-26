@@ -1,7 +1,7 @@
-﻿"""Vong doi mot `ai_analysis`: xep hang, chay MOT job mot luc tren GPU, luu JSON de song sot khoi dong lai.
+﻿"""Vòng đời một `ai_analysis`: xếp hàng, chạy MỘT job một lúc trên GPU, lưu JSON để sống sót khởi động lại.
 
-Hinh dang ban ghi == `AiAnalysis` trong ai-panel/src/types/aiAnalysis.ts (+ `progress`, `measurements`,
-`warnings` la truong them). KHONG co ten/ma benh nhan trong ban ghi: chi StudyInstanceUID va so do.
+Hình dạng bản ghi == `AiAnalysis` trong ai-panel/src/types/aiAnalysis.ts (+ `progress`, `measurements`,
+`warnings`, `seg_series_instance_uid` là trường thêm). KHÔNG có tên/mã bệnh nhân trong bản ghi: chỉ StudyInstanceUID và số đo.
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ def _now() -> str:
 
 
 class Busy(Exception):
-    """Ca nay dang co mot luot chay (PENDING)."""
+    """Ca này đang có một lượt chạy (PENDING)."""
 
 
 class NotEligible(Exception):
@@ -42,7 +42,7 @@ class AnalysisService:
         self.models = ModelCache()
         self._lock = threading.Lock()
         self._records: dict[str, dict] = {}
-        # Mot luong: GPU chi chay mot ca mot luc (xep hang cac ca con lai).
+        # Một luồng: GPU chỉ chạy một ca một lúc (xếp hàng các ca còn lại).
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ai-job")
         self._dir = settings.work_dir / "analyses"
         self._dir.mkdir(parents=True, exist_ok=True)
@@ -50,14 +50,14 @@ class AnalysisService:
         self._mask_dir.mkdir(parents=True, exist_ok=True)
         self._load_persisted()
 
-    # ---- luu tru ----------------------------------------------------------------------------
+    # ---- lưu trữ ----------------------------------------------------------------------------
     def _path(self, uid: str) -> Path:
-        return self._dir / f"{uid}.json"            # uid da qua is_valid_uid (chi so va dau cham)
+        return self._dir / f"{uid}.json"            # uid đã qua is_valid_uid (chỉ số và dấu chấm)
 
     def _save(self, rec: dict) -> None:
         tmp = self._path(rec["study_instance_uid"]).with_suffix(".tmp")
         tmp.write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, self._path(rec["study_instance_uid"]))        # ghi nguyen tu
+        os.replace(tmp, self._path(rec["study_instance_uid"]))        # ghi nguyên tử
 
     def _load_persisted(self) -> None:
         for f in self._dir.glob("*.json"):
@@ -66,18 +66,18 @@ class AnalysisService:
             except (OSError, ValueError):
                 continue
             if rec.get("status") == "PENDING":
-                # May chu bi tat giua chung -> khong ai con chay ca nay. Dung de treo 'dang phan tich' mai.
+                # Máy chủ bị tắt giữa chừng -> không ai còn chạy ca này. Đừng để treo 'đang phân tích' mãi.
                 rec.update(status="FAILED", error_reason="MAY_CHU_KHOI_DONG_LAI", completed_at=_now(), progress=None)
                 self._save(rec)
             self._records[rec["study_instance_uid"]] = rec
 
-    # ---- doc ----------------------------------------------------------------------------------
+    # ---- đọc ----------------------------------------------------------------------------------
     def get(self, uid: str) -> dict | None:
         with self._lock:
             rec = self._records.get(uid)
             return dict(rec) if rec else None
 
-    # ---- mask cho vien xem (OHIF) -------------------------------------------------------------
+    # ---- mask cho trình xem (OHIF) -------------------------------------------------------------
     def _save_mask(self, uid: str, meta: dict, arr) -> None:
         (self._mask_dir / f"{uid}.json").write_text(json.dumps(meta), encoding="utf-8")
         (self._mask_dir / f"{uid}.bin.gz").write_bytes(gzip.compress(arr.astype("uint8").tobytes(), 6))
@@ -87,7 +87,7 @@ class AnalysisService:
             (self._mask_dir / f"{uid}{suffix}").unlink(missing_ok=True)
 
     def get_mask(self, uid: str) -> dict | None:
-        """Mask nhan 0..3 [lat, hang, cot] uint8, gzip + base64, kem hinh hoc lat. None neu chua co."""
+        """Mask nhãn 0..3 [lát, hàng, cột] uint8, gzip + base64, kèm hình học lát. None nếu chưa có."""
         mp, bp = self._mask_dir / f"{uid}.json", self._mask_dir / f"{uid}.bin.gz"
         if not (mp.is_file() and bp.is_file()):
             return None
@@ -97,7 +97,7 @@ class AnalysisService:
     def eligibility(self, uid: str) -> dict:
         return check_eligibility(uid, self.orthanc)
 
-    # ---- kich hoat -----------------------------------------------------------------------------
+    # ---- kích hoạt -----------------------------------------------------------------------------
     def trigger(self, uid: str, force: bool = False) -> dict:
         if not is_valid_uid(uid):
             raise ValueError("StudyInstanceUID không hợp lệ")
@@ -106,7 +106,7 @@ class AnalysisService:
             if cur and cur["status"] == "PENDING":
                 raise Busy()
             if cur and cur["status"] == "READY" and not force:
-                return self._public(cur)               # da co ket qua — khong chay lai am tham
+                return self._public(cur)               # đã có kết quả — không chạy lại âm thầm
             prev_seg = (cur or {}).get("seg_series_instance_uid")
         el = self.eligibility(uid)
         if not el["eligible"]:
@@ -148,7 +148,7 @@ class AnalysisService:
         except PipelineError as e:
             log.warning("AI %s that bai [%s]: %s", uid, e.reason, e)
             outcome = {"status": "FAILED", "error_reason": e.reason, "_detail": str(e)}
-        except Exception as e:                       # loi la: van phai chuyen ve FAILED, khong de treo PENDING
+        except Exception as e:                       # lỗi lạ: vẫn phải chuyển về FAILED, không để treo PENDING
             log.exception("AI %s loi khong luong truoc", uid)
             outcome = {"status": "FAILED", "error_reason": "SUY_LUAN_LOI", "_detail": f"{type(e).__name__}: {e}"}
         with self._lock:
@@ -159,7 +159,7 @@ class AnalysisService:
 
     @staticmethod
     def _public(rec: dict) -> dict:
-        """Bo cac truong noi bo (bat dau bang '_')."""
+        """Bỏ các trường nội bộ (bắt đầu bằng '_')."""
         return {k: v for k, v in rec.items() if not k.startswith("_")}
 
     def get_public(self, uid: str) -> dict | None:

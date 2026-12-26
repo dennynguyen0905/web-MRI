@@ -183,15 +183,13 @@ export interface StudyUpdateInput {
   serviceItemId?: number
   deviceId?: number | null
   scheduledAt?: string
-  /** Chỉ `TECHNICIAN` và `ADMIN` được đặt (`doc/06-rbac-matrix.md` mục 5). */
+  /** Chỉ `TECHNICIAN` được đặt (`doc/06-rbac-matrix.md` mục 5). */
   studyInstanceUid?: string | null
 }
 
 /**
- * `PATCH /studies/{id}` — đã có trong `openapi.yaml` (operationId `updateStudy`) nhưng backend
- * **chưa cài** tính tới 2026-11-12 (KAN-34); ở chế độ `live` sẽ trả 404/405 cho tới khi xong.
- * Mock server đã cài theo đúng contract nên luồng sửa máy chụp / điền `study_instance_uid`
- * chạy thử được ngay.
+ * `PATCH /studies/{id}` (`openapi.yaml`, operationId `updateStudy`) — sửa dịch vụ, máy chụp, lịch hẹn
+ * hoặc điền `study_instance_uid`. Chỉ gửi những trường có trong `input`.
  */
 export async function updateStudy(studyId: number, input: StudyUpdateInput): Promise<Study> {
   const body: Record<string, unknown> = {}

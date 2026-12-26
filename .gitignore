@@ -4,32 +4,32 @@ process/
 # Dữ liệu ảnh test tay (NIfTI gốc, ~146MB) dùng để tự kiểm luồng OHIF — không phải code, không đưa
 # vào git (xem doc/07-pacs-dicom.md mục 9.1). Giữ cục bộ, không xoá.
 
-# Model AI (332 MB) va bo ma nguon NeuroView: gui rieng cho nguoi can, KHONG commit.
+# Model AI (332 MB) và bộ mã nguồn NeuroView: gửi riêng cho người cần, KHÔNG commit.
 Bo_ma_nguon_NeuroView/
 *.pt
 
-# Artifact runtime/build nang cua module NeuroView (giao_dien ~125 MB, du_lieu DICOM, cache)
+# Artifact runtime/build nặng của module NeuroView (giao_dien ~125 MB, du_lieu DICOM, cache)
 neuroview/desktop/giao_dien/
 neuroview/desktop/du_lieu/
 neuroview/desktop/ai/
 neuroview/ohif/dicom_out/
 neuroview/**/__pycache__/
 
-# File ghi chu, cau hinh IDE/moi truong cuc bo va script ca nhan (khong phai ma nguon)
+# File ghi chú, cấu hình IDE/môi trường cục bộ và script cá nhân (không phải mã nguồn)
 todo/
 .idea/web-MRI.iml
 Frontend/.env
 start_web.bat
 start_tailscale.bat
 
-# Secret that cua staging/prod (deploy/overlays/<moi-truong>/secrets/*.env) - CHI commit file .env.example.
-# Thu muc render tam cua deploy/scripts/deploy.sh. Xem doc/19-van-hanh-production.md muc 3.
+# Secret thật của staging/prod (deploy/overlays/<moi-truong>/secrets/*.env) - CHỈ commit file .env.example.
+# Thư mục render tạm của deploy/scripts/deploy.sh. Xem doc/19-van-hanh-production.md mục 3.
 deploy/overlays/*/secrets/*.env
 deploy/overlays/.render-*/
 
-# Bien moi truong cua stack tu cap nhat (deploy/compose/docker-compose.live.yml) - chua JWT secret.
+# Biến môi trường của stack tự cập nhật (deploy/compose/docker-compose.live.yml) - chứa JWT secret.
 deploy/compose/.env.live
-# Secret rieng cua may chay docker-compose.full.yml ra Internet - chua JWT secret.
+# Secret riêng của máy chạy docker-compose.full.yml ra Internet - chứa JWT secret.
 deploy/compose/.env.full
 
 # Bộ nhớ đệm của SonarQube scanner (mvn sonar:sonar / sonar-scanner), không phải mã nguồn.

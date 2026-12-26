@@ -7,7 +7,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Thuan JUnit 5, khong can Spring context - rule/ khong phu thuoc framework (R-05). */
+/** Thuần JUnit 5, không cần Spring context - rule/ không phụ thuộc framework (R-05). */
 class DicomIdentityMatcherTest {
 
     @Test

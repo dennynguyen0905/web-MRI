@@ -14,7 +14,7 @@ import org.springframework.security.core.GrantedAuthority;
 import java.util.EnumSet;
 import java.util.Set;
 
-/** Tiện ích nội bộ dùng chung cho ba service của luồng ca chụp: worklist, chuyển trạng thái, xuất CSV. */
+/** Tiện ích nội bộ dùng chung cho ba service của luồng ca chụp: worklist, chuyển trạng thái, tải ảnh. */
 final class StudyServiceSupport {
 
     private StudyServiceSupport() {

@@ -14,7 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Anh xa PV1-3 (khoa ^ buong ^ giuong) cua HIS sang danh muc RIS (doc/17-quan-ly-buong-giuong.md muc 6).
+ * Ánh xạ PV1-3 (khoa ^ buồng ^ giường) của HIS sang danh mục RIS (doc/17-quan-ly-buong-giuong.md mục 6).
  */
 class HisLocationMappingServiceTest extends AbstractBedIntegrationTest {
 
@@ -88,7 +88,7 @@ class HisLocationMappingServiceTest extends AbstractBedIntegrationTest {
 
     @Test
     void ma_kieu_cu_sai_quy_tac_bi_bo_ca_buong_lan_giuong_nhung_van_giu_khoa() {
-        // Dung chuoi cua du lieu gia HIS truoc 2026-12-04.
+        // Đúng chuỗi của dữ liệu giả HIS trước 2026-12-04.
         ResolvedLocation r = mapping.resolve("NGOAI", "A305", "12");
 
         assertThat(r.departmentId()).isEqualTo(ngoai.getId());
@@ -139,7 +139,7 @@ class HisLocationMappingServiceTest extends AbstractBedIntegrationTest {
 
         ResolvedLocation roomOnly = mapping.resolve(null, "201", "  ");
         assertThat(roomOnly.hasLocation()).isFalse();
-        assertThat(roomOnly.departmentId()).isEqualTo(noi.getId()); // khoa van suy duoc tu buong
+        assertThat(roomOnly.departmentId()).isEqualTo(noi.getId()); // khoa vẫn suy được từ buồng
         assertThat(roomOnly.warnings()).containsExactly(HisLocationWarning.ROOM_WITHOUT_BED);
     }
 

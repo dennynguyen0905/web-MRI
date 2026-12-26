@@ -1,10 +1,10 @@
-# Lo hong DA BIET, CHAP NHAN TAM THOI - Trivy (build-images.yml, security.yml) bo qua cho den ngay "exp".
-# Qua ngay het han, Trivy bao lai va build image do -> buoc nhom phai xem lai, khong the bi quen.
-# Moi dong PHAI co: ly do, anh huong, va cau hoi/viec xu ly. Xem doc/19-van-hanh-production.md muc 9.
+# Lỗ hổng ĐÃ BIẾT, CHẤP NHẬN TẠM THỜI - Trivy (build-images.yml, security.yml) bỏ qua cho đến ngày "exp".
+# Qua ngày hết hạn, Trivy báo lại và build image đỏ -> buộc nhóm phải xem lại, không thể bị quên.
+# Mỗi dòng PHẢI có: lý do, ảnh hưởng, và câu hỏi/việc xử lý. Xem doc/19-van-hanh-production.md mục 9.
 
-# spring-webmvc 6.2.19 (Spring Boot 3.5.16 - ban moi nhat cua nhanh 3.x). Ban va CHI co o Spring Framework 7.0.9,
-# tuc Spring Boot 4 = doi major cua stack da chot (README muc 8.1) -> nhom quyet dinh (doc/19 Q19-10).
-# Giam thieu trong luc cho: backend chi nhan request qua nginx/Ingress + JWT, NetworkPolicy chan moi duong khac.
+# spring-webmvc 6.2.19 (Spring Boot 3.5.16 - bản mới nhất của nhánh 3.x). Bản vá CHỈ có ở Spring Framework 7.0.9,
+# tức Spring Boot 4 = đổi major của stack đã chốt (README mục 8.1) -> nhóm quyết định (doc/19 Q19-10).
+# Giảm thiểu trong lúc chờ: backend chỉ nhận request qua nginx/Ingress + JWT, NetworkPolicy chặn mọi đường khác.
 CVE-2026-47884 exp:2027-02-28
 CVE-2026-47890 exp:2027-02-28
 CVE-2026-59313 exp:2027-02-28

@@ -66,7 +66,8 @@ function TimelineBody({ loading, error, data, currentOrderId, onRetry }: {
   const toast = useToast()
   const rootRef = useRef<HTMLDivElement>(null)
 
-  // Đưa focus vào hộp thoại ngay khi mở để Esc/Tab hoạt động từ đầu (Modal chung không tự focus).
+  // Đưa focus vào hộp thoại ngay khi mở để bàn phím và trình đọc màn hình bắt đầu từ bên trong
+  // hộp thoại (Modal chung không tự focus).
   useEffect(() => { rootRef.current?.focus() }, [])
 
   const groups = useMemo(() => groupByMonth(data?.encounters ?? []), [data])

@@ -1,28 +1,28 @@
 name: Frontend CI
 
 on:
-  # `Test_cases/**` phai co trong danh sach: job `test-cases` o duoi chay bo kiem thu nam trong
-  # thu muc do, nen neu thieu thi sua test ma CI khong chay lai — ai lam do ca bo test van thay
-  # CI xanh. Da gap that: commit chi sua `Test_cases/playwright.config.ts` khong kich hoat
-  # workflow nao.
+  # `Test_cases/**` phải có trong danh sách: job `test-cases` ở dưới chạy bộ kiểm thử nằm trong
+  # thư mục đó, nên nếu thiếu thì sửa test mà CI không chạy lại — ai làm đỏ cả bộ test vẫn thấy
+  # CI xanh. Đã gặp thật: commit chỉ sửa `Test_cases/playwright.config.ts` không kích hoạt
+  # workflow nào.
   push:
     paths:
       - "Frontend/**"
       - "Test_cases/**"
       - ".github/workflows/frontend-ci.yml"
-  # pull_request KHONG loc "paths": check bat buoc cua branch protection (doc/19 muc 8.2) ma workflow bi loc
-  # duong dan bo qua thi treo "Expected - Waiting" mai, PR chi sua tai lieu se khong merge duoc.
+  # pull_request KHÔNG lọc "paths": check bắt buộc của branch protection (doc/19 mục 8.2) mà workflow bị lọc
+  # đường dẫn bỏ qua thì treo "Expected - Waiting" mãi, PR chỉ sửa tài liệu sẽ không merge được.
   pull_request:
 
 permissions:
   contents: read
 
-# Push moi len cung nhanh/PR thi huy lan chay cu; rieng main chay het de moi commit deu co ket qua.
+# Push mới lên cùng nhánh/PR thì hủy lần chạy cũ; riêng main chạy hết để mọi commit đều có kết quả.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
-# Node 22 - cung ly do chon o deploy/docker/frontend.Dockerfile (LTS thap nhat thoa dieu kien engine cua
+# Node 22 - cùng lý do chọn ở deploy/docker/frontend.Dockerfile (LTS thấp nhất thỏa điều kiện engine của
 # Vite 7.1: ^20.19.0 || >=22.12.0).
 jobs:
   verify:
@@ -47,8 +47,8 @@ jobs:
       - name: Lint (ESLint)
         run: npx eslint .
 
-      # JaCoCo la cong cu cua Java nen khong dung duoc o day; do phu Frontend do provider v8 cua
-      # Vitest sinh, ra dang lcov cho SonarQube doc.
+      # JaCoCo là công cụ của Java nên không dùng được ở đây; độ phủ Frontend do provider v8 của
+      # Vitest sinh, ra dạng lcov cho SonarQube đọc.
       - name: Test + do phu (Vitest)
         run: npm run test:coverage
 
@@ -58,22 +58,22 @@ jobs:
         with:
           name: frontend-coverage
           path: Frontend/coverage/
-          # Vitest khong xuat do phu khi co test do - khong can them canh bao "khong thay file".
+          # Vitest không xuất độ phủ khi có test đỏ - không cần thêm cảnh báo "không thấy file".
           if-no-files-found: ignore
           retention-days: 7
 
       - name: Type-check + build (tsc -b && vite build)
         run: npm run build
 
-  # Bo kiem thu chot cuoi (Test_cases/). Tu 2026-12-03 viet bang JAVA (JUnit 5 + Playwright for
-  # Java) thay cho TypeScript, theo yeu cau cua nhom truong. E2E chay tren mock mode cua Frontend
-  # nen KHONG can backend, MySQL hay Docker.
+  # Bộ kiểm thử chốt cuối (Test_cases/). Từ 2026-12-03 viết bằng JAVA (JUnit 5 + Playwright for
+  # Java) thay cho TypeScript, theo yêu cầu của nhóm trưởng. E2E chạy trên mock mode của Frontend
+  # nên KHÔNG cần backend, MySQL hay Docker.
   test-cases:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      # Container/runner chay locale POSIX; thieu dong nay thi tieng Viet trong loi bao that bai
-      # in ra thanh "Ch?a ??c", khop van dung nhung khong doc noi.
+      # Container/runner chạy locale POSIX; thiếu dòng này thì tiếng Việt trong lời báo thất bại
+      # in ra thành "Ch?a ??c", khớp vẫn đúng nhưng không đọc nổi.
       LANG: C.UTF-8
       LC_ALL: C.UTF-8
     steps:
@@ -93,24 +93,24 @@ jobs:
           cache: npm
           cache-dependency-path: Frontend/package-lock.json
 
-      # Playwright for Java KHONG co muc `webServer` nhu ban JavaScript, nen dev server do
-      # `Test_cases/src/test/java/com/vrris/qa/support/DevServer.java` tu khoi dong bang
-      # `npm run dev` trong thu muc Frontend. Phai cai phu thuoc cua Frontend truoc.
+      # Playwright for Java KHÔNG có mục `webServer` như bản JavaScript, nên dev server do
+      # `Test_cases/src/test/java/com/vrris/qa/support/DevServer.java` tự khởi động bằng
+      # `npm run dev` trong thư mục Frontend. Phải cài phụ thuộc của Frontend trước.
       - name: npm ci (Frontend — can cho dev server cua E2E)
         working-directory: Frontend
         run: npm ci
 
-      # Runner khong co san Chromium cua Playwright. Dung CLI cua ban Node de tai dung ban
-      # chromium-1243 khop voi Playwright Java 1.63.0, roi tro `qa.chromium` vao do.
+      # Runner không có sẵn Chromium của Playwright. Dùng CLI của bản Node để tải đúng bản
+      # chromium-1243 khớp với Playwright Java 1.63.0, rồi trỏ `qa.browsersPath` vào đó.
       - name: Cai Chromium cho Playwright
         run: npx --yes playwright@1.63.0 install --with-deps chromium
 
       - name: E2E test (JUnit 5 + Playwright for Java, mock mode)
         working-directory: Test_cases
-        # `qa.chromium` rong -> BaseE2ETest bo qua setExecutablePath va de Playwright tu tim
-        # trinh duyet trong `qa.browsersPath`. Tren runner, `playwright install` dat trinh duyet
-        # vao ~/.cache/ms-playwright chu khong phai /opt/pw-browsers (mac dinh cua container
-        # phat trien), nen phai tro lai cho dung.
+        # `qa.chromium` rỗng -> BaseE2ETest bỏ qua setExecutablePath và để Playwright tự tìm
+        # trình duyệt trong `qa.browsersPath`. Trên runner, `playwright install` đặt trình duyệt
+        # vào ~/.cache/ms-playwright chứ không phải /opt/pw-browsers (mặc định của container
+        # phát triển), nên phải trỏ lại cho đúng.
         run: >-
           mvn --batch-mode --no-transfer-progress
           -Dqa.chromium=

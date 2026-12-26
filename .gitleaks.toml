@@ -1,14 +1,14 @@
-# Cau hinh gitleaks (.github/workflows/security.yml). Dung bo luat mac dinh, chi bo qua dung nhung chuoi
-# da biet la gia tri mau CONG KHAI - khong bo qua ca file hay ca luat.
-# Them muc moi phai kem ly do; khong them de "cho CI xanh" khi chua xac nhan do khong phai bi mat that.
+# Cấu hình gitleaks (.github/workflows/security.yml). Dùng bộ luật mặc định, chỉ bỏ qua đúng những chuỗi
+# đã biết là giá trị mẫu CÔNG KHAI - không bỏ qua cả file hay cả luật.
+# Thêm mục mới phải kèm lý do; không thêm để "cho CI xanh" khi chưa xác nhận đó không phải bí mật thật.
 [extend]
 useDefault = true
 
 [allowlist]
 description = "Gia tri mau cong khai trong repo (khong phai bi mat)"
-# So regex voi CA DONG chua phat hien (mac dinh gitleaks chi so voi phan "secret" trich ra).
+# So regex với CẢ DÒNG chứa phát hiện (mặc định gitleaks chỉ so với phần "secret" trích ra).
 regexTarget = "line"
 regexes = [
-  # Tai khoan mac dinh cua Orthanc trong cau lenh vi du in ra man hinh (neuroview/**/nifti_to_dicom.py).
+  # Tài khoản mặc định của Orthanc trong câu lệnh ví dụ in ra màn hình (neuroview/**/nifti_to_dicom.py).
   '''curl -u orthanc:orthanc''',
 ]

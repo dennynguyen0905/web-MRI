@@ -8,7 +8,7 @@ import com.vrris.qa.support.Worklist;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** IN-08: bang "phieu lien quan" co cot Ma LSVV (gom theo dot kham, xu ly o frontend). */
+/** IN-08: bảng "phiếu liên quan" có cột Mã LSVV (gom theo đợt khám, xử lý ở frontend). */
 @DisplayName("Phieu lien quan: cot ma LSVV")
 class RelatedVisitTest extends BaseE2ETest {
 

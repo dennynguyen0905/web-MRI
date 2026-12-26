@@ -35,8 +35,8 @@ const EDITABLE_TAB: Partial<Record<number, EditableSection>> = { 0: 'overview', 
 
 /**
  * Modal thông tin lâm sàng (IN-11, `01-scope.md` mục 3.3).
- * Tab 1, 2, 4, 5 đọc từ `clinical_snapshot` và **sửa được** với quyền `clinical.edit` (ADMIN, và CLINICIAN với chỉ
- * định do mình chỉ định — backend kiểm lại): mỗi lần lưu ghi một phiên bản mới, xem lại ở "Lịch sử phiên bản".
+ * Tab 1, 2, 4, 5 đọc từ `clinical_snapshot` và **sửa được** với quyền `clinical.edit` (chỉ CLINICIAN, với chỉ định
+ * do mình chỉ định — backend kiểm lại; ADMIN chỉ xem): mỗi lần lưu ghi một phiên bản mới, xem lại ở "Lịch sử phiên bản".
  * Tab 3 lấy từ dịch vụ/báo cáo của RIS, chỉ đọc.
  */
 export function ClinicalModal({ open, onClose, row }: {
@@ -147,9 +147,9 @@ export function ClinicalModal({ open, onClose, row }: {
     onCancel: () => { setEditing(false); setSaveError(null); if (!snapshot.data) setCreating(false) },
   }
 
-  // ClinicalModal la modal DUY NHAT tu viet overlay rieng thay vi dung `Modal` cua
-  // `shared/ui/controls.tsx`, nen ban sua a11y cho Modal chung khong cham toi day (loi A11Y-04).
-  // Them tay dung nhung thu Modal chung da co: role/aria + bay focus. (Esc da co san o tren.)
+  // ClinicalModal tự viết overlay riêng thay vì dùng `Modal` của
+  // `shared/ui/controls.tsx`, nên bản sửa a11y cho Modal chung không chạm tới đây (lỗi A11Y-04).
+  // Thêm tay đúng những thứ Modal chung đã có: role/aria + bẫy focus. (Esc đã có sẵn ở trên.)
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
@@ -386,7 +386,7 @@ export function ClinicalModal({ open, onClose, row }: {
   )
 }
 
-/* ---------------------------------------------------------------- Khối dùng chung */
+/* ---------------------------------------------------------------- Thẻ thông tin bệnh nhân */
 
 function PatientCard({ row }: { row: WorklistRow }) {
   const p = row.patient

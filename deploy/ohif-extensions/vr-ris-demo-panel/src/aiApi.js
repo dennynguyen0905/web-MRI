@@ -1,20 +1,20 @@
-// Lop du lieu THAT cua AI Panel trong OHIF: goi dich vu suy luan AI cuc bo chay tren GPU
-// (ai-panel/inference-server, mac dinh http://127.0.0.1:8050) va doi `AiAnalysis` cua no
-// (ai-panel/src/types/aiAnalysis.ts) sang object state ma aiPanelCore.renderAiPanel() ve.
+// Lớp dữ liệu THẬT của AI Panel trong OHIF: gọi dịch vụ suy luận AI cục bộ chạy trên GPU
+// (ai-panel/inference-server, mặc định http://127.0.0.1:8050) và đổi `AiAnalysis` của nó
+// (ai-panel/src/types/aiAnalysis.ts) sang object state mà aiPanelCore.renderAiPanel() vẽ.
 //
-// Chi doc/ghi theo StudyInstanceUID. KHONG goi RIS, KHONG goi MySQL (doc/11-ai-design.md muc 1.1).
-// Dich vu khong bat xac thuc va chi nghe 127.0.0.1 - khong tro URL nay ra mang.
+// Chỉ đọc/ghi theo StudyInstanceUID. KHÔNG gọi RIS, KHÔNG gọi MySQL (doc/11-ai-design.md mục 1.1).
+// Dịch vụ không bật xác thực và chỉ nghe 127.0.0.1 - không mở thẳng ra mạng; Compose cho gọi qua /api/xem-anh/ai.
 
 export const DEFAULT_AI_API = 'http://127.0.0.1:8050';
 export const POLL_INTERVAL_MS = 2000;
 
-// Cau canh bao co dinh, khong the an (doc/11-ai-design.md muc 5.2.5.c) - dung nguyen van.
+// Câu cảnh báo cố định, không thể ẩn (doc/11-ai-design.md mục 5.2.5.c) - dùng nguyên văn.
 export const WARNING_TEXT =
   'Đây là gợi ý do AI sinh ra, không phải chẩn đoán chính thức. AI chỉ đánh dấu một số vùng nghi ngờ, ' +
   'không thay thế việc đọc toàn bộ ảnh. Bác sĩ chịu trách nhiệm xác nhận.';
 
-// Mau PHAI trung mau DICOM SEG ghi vao PACS (inference-server/app/seg_writer.py REGIONS) va mau
-// overlay ve len anh (aiOverlay.js) de bac si nhin mau tren anh la biet dong nao trong chu giai.
+// Màu PHẢI trùng màu DICOM SEG ghi vào PACS (inference-server/app/seg_writer.py REGIONS) và màu
+// overlay vẽ lên ảnh (aiOverlay.js) để bác sĩ nhìn màu trên ảnh là biết dòng nào trong chú giải.
 export const SEG_COLORS = { ncr: '#3c82ff', ed: '#3cc85a', et: '#ff463c' };
 export const SEG_LEGEND = [
   { label: 'Bắt thuốc (ET)', color: SEG_COLORS.et },
@@ -30,20 +30,20 @@ const DRAFT_FIELDS = [
   { key: 'recommendation', title: 'Khuyến nghị', from: 'draft_recommendation' },
 ];
 
-/** URL dich vu AI: localStorage "vrRisAiApiUrl" (chi de thu/dev) > window.VR_RIS_CONFIG.aiApiUrl > mac dinh. */
+/** URL dịch vụ AI: localStorage "vrRisAiApiUrl" (chỉ để thử/dev) > window.VR_RIS_CONFIG.aiApiUrl > mặc định. */
 export function resolveAiApiBase(win) {
   const w = win || window;
   try {
     const o = w.localStorage && w.localStorage.getItem('vrRisAiApiUrl');
     if (o && /^https?:\/\//.test(o)) return o.replace(/\/+$/, '');
   } catch (e) {
-    /* localStorage bi chan - bo qua */
+    /* localStorage bị chặn - bỏ qua */
   }
   const cfg = w.VR_RIS_CONFIG && w.VR_RIS_CONFIG.aiApiUrl;
   return String(cfg || DEFAULT_AI_API).replace(/\/+$/, '');
 }
 
-// Nguong TAM, chua hieu chinh (doc/11 muc 1.2, 7) - giong ai-panel/src/lib/confidence.ts.
+// Ngưỡng TẠM, chưa hiệu chỉnh (doc/11 mục 1.2, 7) - giống ai-panel/src/lib/confidence.ts.
 export function levelOf(confidence) {
   if (confidence < 0.5) return 'low';
   if (confidence <= 0.8) return 'medium';
@@ -60,7 +60,7 @@ export function formatDateTime(iso) {
 
 const mlText = (ml) => `${Number(ml).toFixed(1).replace('.', ',')} mL`;
 
-/** Nhap bao cao: lay finding co confidence cao nhat (giong primaryDraftOf() trong ai-panel). */
+/** Nháp báo cáo: lấy finding có confidence cao nhất (giống primaryDraftOf() trong ai-panel). */
 export function primaryFinding(findings) {
   if (!findings || findings.length === 0) return null;
   return [...findings].sort((a, b) => b.confidence - a.confidence)[0];
@@ -76,7 +76,7 @@ export function measurementRows(m) {
   ];
 }
 
-/** `AiAnalysis` (dich vu AI) -> state cua aiPanelCore. `live` = panel dang tu hoi lai tien do. */
+/** `AiAnalysis` (dịch vụ AI) -> state của aiPanelCore. `live` = panel đang tự hỏi lại tiến độ. */
 export function analysisToState(a, { live = false } = {}) {
   const meta = `${a.model_name} v${a.model_version}`;
   switch (a.status) {
@@ -95,7 +95,7 @@ export function analysisToState(a, { live = false } = {}) {
         status: 'READY', collapsed: false,
         metaText: `${meta} · hoàn tất ${formatDateTime(a.completed_at)}${where}`,
         noFinding: a.findings.length === 0,
-        // real = ve mask THAT len anh (aiOverlay.js) thay cho khung minh hoa cua ban mau.
+        // real = vẽ mask THẬT lên ảnh (aiOverlay.js) thay cho khung minh họa của bản mẫu.
         overlay: { on: false, opacity: 65, legend: SEG_LEGEND, real: !!m },
         findings: a.findings.map((f) => ({ label: f.label, level: levelOf(f.confidence) })),
         measurements: m ? measurementRows(m) : null,
@@ -124,14 +124,14 @@ export const offlineState = () => ({
 });
 
 const MASK_ERROR_TEXT = {
-  // 404: dich vu chay ban cu (khong co /mask) HOAC ca nay phan tich truoc khi co tinh nang mask -> deu giai quyet bang chay lai.
+  // 404: dịch vụ chạy bản cũ (không có /mask) HOẶC ca này phân tích trước khi có tính năng mask -> đều giải quyết bằng chạy lại.
   missing: 'Dịch vụ AI chưa có vùng đánh dấu cho ca này (ca chạy bằng bản cũ, hoặc dịch vụ chưa được khởi động lại sau khi cập nhật). Bấm "Chạy lại phân tích AI"; nếu vẫn lỗi, nhờ kỹ thuật viên khởi động lại dịch vụ AI.',
   offline: 'Mất kết nối tới dịch vụ AI trên máy này nên chưa tải được vùng đánh dấu. Hãy kiểm tra dịch vụ AI đang chạy rồi bật lại.',
   server: 'Dịch vụ AI báo lỗi khi trả vùng đánh dấu. Thử lại sau, hoặc chạy lại phân tích AI.',
   decode: 'Dữ liệu vùng đánh dấu từ dịch vụ AI không đọc được (hỏng hoặc trình duyệt không hỗ trợ giải nén). Thử chạy lại phân tích AI.',
 };
 
-/** Loi khi lay mask. reason: missing | offline | server | decode. userMessage la cau tieng Viet hien cho nguoi dung. */
+/** Lỗi khi lấy mask. reason: missing | offline | server | decode. userMessage là câu tiếng Việt hiện cho người dùng. */
 export class MaskError extends Error {
   constructor(reason, cause, status) {
     super(`mask ${reason}${status ? ` ${status}` : ''}${cause && cause.message ? `: ${cause.message}` : ''}`);
@@ -158,7 +158,7 @@ export class HttpAiPanelDataSource {
       if (!res.ok) return offlineState();
       return analysisToState(await res.json(), opts);
     } catch (e) {
-      return offlineState(); // fetch chi throw khi khong co phan hoi (tat dich vu, CORS)
+      return offlineState(); // fetch chỉ throw khi không có phản hồi (tắt dịch vụ, CORS)
     }
   }
 
@@ -176,14 +176,14 @@ export class HttpAiPanelDataSource {
     }
   }
 
-  /** Bam "Chay phan tich AI" / "Thu phan tich lai". Tra state (thuong la PENDING). */
+  /** Bấm "Chạy phân tích AI" / "Thử phân tích lại". Trả state (thường là PENDING). */
   async run(uid, { force = false } = {}) {
     try {
       const res = await this.fetch(this.url(uid, 'analysis') + (force ? '?force=true' : ''), { method: 'POST' });
-      if (res.status === 409) return this.getState(uid, { live: true }); // da co luot dang chay
+      if (res.status === 409) return this.getState(uid, { live: true }); // đã có lượt đang chạy
       if (res.status === 422) {
         let detail = 'AI không chạy được cho ca này.';
-        try { detail = (await res.json()).detail || detail; } catch (e) { /* khong phai JSON */ }
+        try { detail = (await res.json()).detail || detail; } catch (e) { /* không phải JSON */ }
         return { status: 'NOT_TRIGGERED', collapsed: false, message: 'Chưa có kết quả AI cho ca này.', hint: detail };
       }
       if (!res.ok) return offlineState();
@@ -193,7 +193,7 @@ export class HttpAiPanelDataSource {
     }
   }
 
-  /** Mask nhan 0..3 [lat, hang, cot] + hinh hoc lat. Throw neu chua co / khong giai nen duoc. */
+  /** Mask nhãn 0..3 [lát, hàng, cột] + hình học lát. Throw nếu chưa có / không giải nén được. */
   async fetchMask(uid) {
     let res;
     try {

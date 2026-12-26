@@ -18,26 +18,26 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * TC-16 ({@code doc/12} muc 3.1): worklist phai dem du 7 nhom trang thai, ke ca {@code CANCELLED},
- * de ca da huy van tra cuu duoc chu khong bien mat khoi giao dien.
+ * TC-16 ({@code doc/12} mục 3.1): worklist phải đếm đủ 7 nhóm trạng thái, kể cả {@code CANCELLED},
+ * để ca đã hủy vẫn tra cứu được chứ không biến mất khỏi giao diện.
  *
- * <p><b>Nguon goc:</b> day la ban Java cua {@code unit/status.spec.ts} cu. Ban TypeScript do goi
- * thang vao {@code Frontend/src/shared/lib/status.ts} — khong goi duoc tu Java — nen moi khang
- * dinh o day duoc dien dat lai o <b>tang giao dien</b>: cai ma nguoi dung that nhin thay. Khong
- * bo khang dinh nao; chi doi cho kiem.
+ * <p><b>Nguồn gốc:</b> đây là bản Java của {@code unit/status.spec.ts} cũ. Bản TypeScript đó gọi
+ * thẳng vào {@code Frontend/src/shared/lib/status.ts} — không gọi được từ Java — nên mọi khẳng
+ * định ở đây được diễn đạt lại ở <b>tầng giao diện</b>: cái mà người dùng thật nhìn thấy. Không
+ * bỏ khẳng định nào; chỉ đổi chỗ kiểm.
  *
- * <p>LUU Y VE TAI LIEU: {@code doc/12} phien ban 0.1 (2026-11-05) ghi TC-16 bi chan vi "Frontend
- * chua co CANCELLED trong src/lib/types.ts". Dieu nay DA LOI THOI — tu 2026-11-12 Frontend co du
- * 7 gia tri. Test duoi day chot lai dieu do.
+ * <p>LƯU Ý VỀ TÀI LIỆU: {@code doc/12} phiên bản 0.1 (2026-11-05) ghi TC-16 bị chặn vì "Frontend
+ * chưa có CANCELLED trong src/lib/types.ts". Điều này ĐÃ LỖI THỜI — từ 2026-11-12 Frontend có đủ
+ * 7 giá trị. Test dưới đây chốt lại điều đó.
  */
 @DisplayName("TC-16: du 7 nhom trang thai")
 class StatusLabelTest extends BaseE2ETest {
 
-    /** Nhan tieng Viet cua 6 trang thai o tab "Đã thực hiện", dung thu tu vong doi. */
+    /** Nhãn tiếng Việt của 6 trạng thái ở tab "Đã thực hiện", đúng thứ tự vòng đời. */
     private static final List<String> DONE_LABELS =
             List.of("Chưa đọc", "Đang đọc", "Đọc xong", "Đang duyệt", "Duyệt xong", "Đã hủy");
 
-    /** Nhan cua trang thai duy nhat o tab "Chờ". */
+    /** Nhãn của trạng thái duy nhất ở tab "Chờ". */
     private static final String PENDING_LABEL = "Chờ thực hiện";
 
     @Test
@@ -78,7 +78,7 @@ class StatusLabelTest extends BaseE2ETest {
     void tabsCoverSevenStatusesWithoutOverlap() {
         Worklist.login(page, Accounts.TECHNICIAN.username());
 
-        // Tab "Chờ" chi chua SCHEDULED.
+        // Tab "Chờ" chỉ chứa SCHEDULED.
         page.getByRole(AriaRole.TAB, new Page.GetByRoleOptions().setName(Pattern.compile("^Chờ \\("))).click();
         page.waitForTimeout(500);
         assertTrue(Worklist.rows(page).count() > 0, "Tab \"Chờ\" phai co du lieu seed");
@@ -87,7 +87,7 @@ class StatusLabelTest extends BaseE2ETest {
                     "Tab \"Chờ\" khong duoc chua ca o trang thai \"" + label + "\"");
         }
 
-        // Tab "Đã thực hiện" chua 6 trang thai con lai va KHONG chua SCHEDULED.
+        // Tab "Đã thực hiện" chứa 6 trạng thái còn lại và KHÔNG chứa SCHEDULED.
         page.getByRole(AriaRole.TAB, new Page.GetByRoleOptions().setName("Đã thực hiện").setExact(true)).click();
         page.waitForTimeout(500);
         assertEquals(0, Worklist.mainTable(page)
@@ -102,8 +102,8 @@ class StatusLabelTest extends BaseE2ETest {
     @Test
     @DisplayName("READING va READ cung hinh chot tron, phan biet bang mau (co chu y)")
     void readingAndReadShareShapeButDifferInColour() {
-        // Khong phai loi: 6 hinh cho 7 trang thai. Hai trang thai "đang đọc"/"đọc xong" cung la
-        // chot tron, khac mau. Chot lai de ai doi hinh thi biet minh dang doi quy uoc hien thi.
+        // Không phải lỗi: 6 hình cho 7 trạng thái. Hai trạng thái "đang đọc"/"đọc xong" cùng là
+        // chấm tròn, khác màu. Chốt lại để ai đổi hình thì biết mình đang đổi quy ước hiển thị.
         Worklist.login(page, Accounts.TECHNICIAN.username());
         page.getByRole(AriaRole.TAB, new Page.GetByRoleOptions().setName("Đã thực hiện").setExact(true)).click();
         page.waitForTimeout(600);
@@ -118,10 +118,10 @@ class StatusLabelTest extends BaseE2ETest {
     }
 
     /**
-     * Mau thuc te cua chot trang thai trong bang chinh.
+     * Màu thực tế của chấm trạng thái trong bảng chính.
      *
-     * <p>{@code StatusChip} la mot {@code <span>} co {@code style="color: …"} boc ca hinh chot
-     * lan nhan chu, nen mau lay o chinh the {@code span} do.
+     * <p>{@code StatusChip} là một {@code <span>} có {@code style="color: …"} bọc cả hình chấm
+     * lẫn nhãn chữ, nên màu lấy ở chính thẻ {@code span} đó.
      */
     private String chipColour(String label) {
         return (String) Worklist.mainTable(page)

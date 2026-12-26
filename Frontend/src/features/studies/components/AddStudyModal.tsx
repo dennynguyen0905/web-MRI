@@ -25,7 +25,7 @@ import { isScheduledInPast, toDateTimeLocalValue } from '../lib/scheduling'
  * Ba thay đổi theo góp ý của nhóm (2026-12-03):
  *
  * 1. **Không bắt nhập lại thông tin bác sĩ.** Khoa và tên bác sĩ chỉ định lấy thẳng từ phiên đăng
- *    nhập (`user`), hiện ở dạng chỉ đọc. Vẫn còn nút "Đổi" vì KTV/ADMIN cũng có quyền
+ *    nhập (`user`), hiện ở dạng chỉ đọc. Vẫn còn nút "Đổi" vì KTV cũng có quyền
  *    `patient.create` và có thể nhập hộ cho bác sĩ khác — khi đó tên người đăng nhập **không**
  *    phải tên bác sĩ chỉ định, không được ghi bừa.
  * 2. **Bệnh nhân đã biết thì hiện chứ không bắt gõ lại.** Mở từ nút "Thêm chỉ định" của panel bên
@@ -104,8 +104,8 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
     phoneLookupSeq.current += 1
   }, [open, patient, user])
 
-  // Khoa chỉ định mặc định = khoa của người đăng nhập, nhưng danh mục khoa nạp bất đồng bộ nên
-  // phải đợi nó về rồi mới gán được (và chỉ gán khi người dùng chưa tự chọn khoa khác).
+  // Khoa chỉ định mặc định = khoa của người đăng nhập (`emptyForm(user)` đã gán sẵn). Effect này chỉ
+  // gán lại khi form chưa có khoa và khoa đó có trong danh mục (danh mục khoa nạp bất đồng bộ).
   useEffect(() => {
     if (!open || !user.departmentId || departments.length === 0) return
     const mine = departments.find(d => d.id === user.departmentId)
@@ -175,10 +175,10 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
     setSearching(true)
     setError(null)
     try {
-      // Dung `q` (khop ma HOAC ho ten HOAC BHXH) thay vi chi `patientCode`. Truoc day o nay chi
-      // tim duoc theo ma, nen KTV tiep nhan lai mot benh nhan khong nho ma thi khong tim ra ho so
-      // cu va buoc phai tao moi -> sinh ho so trung nguoi (loi DUP-02 keo theo DUP-01).
-      // `doc/13` US-KTV-02 von yeu cau tim duoc theo ho ten.
+      // Dùng `q` (khớp mã HOẶC họ tên HOẶC BHXH) thay vì chỉ `patientCode`. Trước đây ô này chỉ
+      // tìm được theo mã, nên KTV tiếp nhận lại một bệnh nhân không nhớ mã thì không tìm ra hồ sơ
+      // cũ và buộc phải tạo mới -> sinh hồ sơ trùng người (lỗi DUP-02 kéo theo DUP-01).
+      // `doc/13` US-KTV-02 vốn yêu cầu tìm được theo họ tên.
       const page = await searchPatients({ q: form.searchCode.trim() || undefined })
       setSearchResults(page.items)
       if (page.items.length === 0) {
@@ -241,9 +241,9 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
       toast.error('Chưa lưu được hồ sơ bệnh nhân', blank)
       return
     }
-    // Chỉ gửi trường thực sự đổi: backend coi mọi trường khác null trong PATCH là "muốn sửa", và
-    // ngoài ADMIN/TECHNICIAN thì gửi trường định danh (họ tên, ngày sinh, giới tính, BHXH) là 403 —
-    // kể cả khi giá trị y nguyên. Gửi cả form thì BS lâm sàng chỉ sửa địa chỉ cũng bị từ chối (D24).
+    // Chỉ gửi trường thực sự đổi: ngoài TECHNICIAN thì đổi trường định danh (họ tên, ngày sinh, giới
+    // tính, BHXH) là 403 (D24). Backend chỉ tính là đổi khi giá trị khác hiện tại, nhưng mock chặn cả
+    // khi gửi lại y nguyên — gửi cả form thì BS lâm sàng chỉ sửa địa chỉ cũng bị mock từ chối.
     const before = patientFields(known)
     const changes: PatientUpdateInput = {}
     if (form.fullName.trim() !== before.fullName) changes.fullName = form.fullName.trim()
@@ -329,8 +329,8 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
       await createImagingOrder({
         patientId,
         // Mã LSVV KHÔNG còn do bác sĩ gõ. Thêm chỉ định vào ca đang chọn thì gửi lại đúng mã
-        // lần khám của ca đó; tạo mới hoàn toàn thì gửi `null` để backend tự cấp theo thứ tự
-        // trong ngày (giống mã bệnh nhân).
+        // lần khám của ca đó; tạo mới hoàn toàn thì gửi `null`: backend dùng lại mã lần khám trong
+        // ngày của bệnh nhân nếu có, chưa có thì cấp mã mới theo thứ tự trong ngày.
         visitCode: visitCode ?? null,
         orderingDepartmentId: Number(form.departmentId),
         orderingDoctorName: form.orderingDoctorName.trim(),
@@ -504,9 +504,9 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
           {/*
             Mã bệnh nhân KHÔNG còn là ô nhập. Nghiệp vụ tiếp nhận vốn cấp mã theo thứ tự bệnh nhân
             trong ngày, nên để người dùng gõ tay là vừa chậm vừa dễ trùng (409 PATIENT_DUPLICATE_CODE).
-            - `NEW`  — chưa có mã, hiện chữ "hệ thống tự cấp"; backend sinh lúc `POST /patients`.
+            - `NEW`  — chưa có mã, hiện chữ "Tự cấp khi lưu"; backend sinh lúc `POST /patients`.
             - `EDIT` — hồ sơ đã có mã, hiện chỉ đọc (`PATCH /patients/{id}` không đổi được mã).
-            Ba trường người dùng thật sự phải nhập (họ tên, điện thoại, giới tính) đưa lên trên cùng.
+            Các trường người dùng hay phải nhập (họ tên, điện thoại, giới tính, Mã BHXH) đưa lên trên cùng.
           */}
           <Row>
             <Field label="Họ tên *" span={2} error={fieldErrors.full_name}>
@@ -877,7 +877,7 @@ function Cell({ label, value }: { label: string; value: string }) {
 
 /**
  * Khối "Người chỉ định". Mặc định lấy từ phiên đăng nhập và **chỉ đọc** — bác sĩ không phải gõ lại
- * tên và khoa của chính mình. Nút "Đổi" dành cho trường hợp KTV/ADMIN nhập hộ bác sĩ khác.
+ * tên và khoa của chính mình. Nút "Đổi" dành cho trường hợp KTV nhập hộ bác sĩ khác.
  */
 function PrescriberBlock({
   editing, departmentName, doctorName, departmentId, departmentOptions, referenceLoading,

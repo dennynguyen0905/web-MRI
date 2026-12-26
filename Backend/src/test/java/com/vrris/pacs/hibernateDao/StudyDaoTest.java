@@ -35,17 +35,17 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Test tang DAO rieng (khong qua HTTP/MockMvc) tren MySQL 8 thuc qua Testcontainers, cung mau voi
- * PatientDaoTest/ImagingOrderDaoTest (doc/15-kien-truc-backend.md muc 1 - item 7).
+ * Test tầng DAO riêng (không qua HTTP/MockMvc) trên MySQL 8 thực qua Testcontainers, cùng mẫu với
+ * PatientDaoTest/ImagingOrderDaoTest (doc/15-kien-truc-backend.md mục 1 - item 7).
  *
- * search(): cac truong hop loc theo tab/time_field/department (gom nhanh con) da duoc test o tang
- * cao hon qua HTTP (StudyControllerTest), vi do la logic cua service (chuan hoa/mo rong truoc khi
- * xuong DAO) - o day chi test truc tiep dieu kien loc + join cua DAO (status/deviceIds/modality/
- * patientClass/patientCode/fullName/department qua join ImagingOrder/Patient/ServiceItem/Device).
+ * search(): các trường hợp lọc theo tab/time_field/department (gồm nhánh con) đã được test ở tầng
+ * cao hơn qua HTTP (StudyControllerTest), vì đó là logic của service (chuẩn hóa/mở rộng trước khi
+ * xuống DAO) - ở đây chỉ test trực tiếp điều kiện lọc + join của DAO (status/deviceIds/modality/
+ * patientClass/fullName/department qua join ImagingOrder/Patient/ServiceItem/Device).
  *
- * countByStatus() (IN-09): dung chung commonPredicates() voi search() (xem Javadoc StudyDaoImpl) -
- * o day chi can test group-by dung va mot dieu kien loc tieu bieu (deviceIds), vi cac dieu kien loc
- * con lai (modality/patientClass/department/...) da duoc test ky qua search() o tren, cung logic.
+ * countByStatus() (IN-09): dùng chung commonPredicates() với search() (xem Javadoc StudyDaoImpl) -
+ * ở đây chỉ cần test group-by đúng và một điều kiện lọc tiêu biểu (deviceIds), vì các điều kiện lọc
+ * còn lại (modality/patientClass/department/...) đã được test kỹ qua search() ở trên, cùng logic.
  */
 @Transactional
 class StudyDaoTest extends AbstractIntegrationTest {
@@ -173,12 +173,12 @@ class StudyDaoTest extends AbstractIntegrationTest {
         Long patientId = savePatient("TEST0004", "Benh nhan K04").getId();
         Long khoaRiengId = saveDepartment("K04", null).getId();
         Long orderRiengId = saveOrder("PH20261109003", patientId, khoaRiengId, PatientClass.OUTPATIENT).getId();
-        // Ca nay dat o khoa K04 qua chi dinh (order.ordering_department_id), khong gan may.
+        // Ca này đặt ở khoa K04 qua chỉ định (order.ordering_department_id), không gán máy.
         saveStudy("2026110900004", orderRiengId, serviceItemId, null, StudyStatus.SCHEDULED);
 
         Long khoaMayId = saveDepartment("K05", null).getId();
         Long deviceRiengId = saveDevice("CT02", khoaMayId, Modality.CT).getId();
-        // Ca nay chi dinh o K01 (departmentId mac dinh cua seed()) nhung may lai thuoc K05.
+        // Ca này chỉ định ở K01 (departmentId mặc định của seed()) nhưng máy lại thuộc K05.
         saveStudy("2026110900005", orderAId, serviceItemId, deviceRiengId, StudyStatus.SCHEDULED);
 
         StudyDao.SearchResult matchKhoaRieng = studyDao.search(criteriaWithDepartments(Set.of(khoaRiengId)));

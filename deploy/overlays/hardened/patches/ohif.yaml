@@ -1,10 +1,10 @@
-# OHIF Viewer o production: Service ClusterIP (khong LoadBalancer cong khai).
+# OHIF Viewer ở production: Service ClusterIP (không LoadBalancer công khai).
 #
-# [CHUA CHOT - CHAN tinh nang "Xem anh" tren production] OHIF la SPA chay trong trinh duyet va goi
-# DICOMweb thang toi Orthanc. Nguyen tac bat bien (AGENTS.md muc 3) chi cho mo OHIF/Orthanc "sau khi da
-# dang nhap RIS", ma RIS giu JWT trong sessionStorage, khong phai cookie - nen khong the dung auth-url cua
-# Ingress de bao ve OHIF bang phien dang nhap RIS. Can mot quyet dinh kien truc (doc/19 muc 4.4, lien
-# quan P-09/S-15). Trong luc cho: nhan vien noi bo xem anh qua "kubectl port-forward" (doc/19 muc 8.4).
+# [CHƯA CHỐT - CHẶN tính năng "Xem ảnh" trên production] OHIF là SPA chạy trong trình duyệt và gọi
+# DICOMweb thẳng tới Orthanc. Nguyên tắc bất biến (AGENTS.md mục 3) chỉ cho mở OHIF/Orthanc "sau khi đã
+# đăng nhập RIS". Backend đã có cookie xem ảnh và GET /viewer-access cho proxy hỏi (Docker Compose dùng
+# cách này, deploy/docker/viewer-gateway.conf), nhưng overlay staging/prod CHƯA có proxy tương đương sau
+# Ingress (doc/19 mục 4.4, Q19-03, liên quan P-09/S-15). Trong lúc chờ: xem ảnh qua "kubectl port-forward" (mục 8.4).
 apiVersion: v1
 kind: Service
 metadata:

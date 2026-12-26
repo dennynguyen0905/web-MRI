@@ -12,7 +12,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Unit test luat vai tro/dieu kien T2..T10 (doc/03-state-machine.md muc 2.2, 2.4, 2.5; doc/06 muc 4). */
+/** Unit test luật vai trò/điều kiện T2..T10 (doc/03-state-machine.md mục 2.2, 2.4, 2.5; doc/06 mục 4). */
 class TransitionPolicyTest {
 
     private static final long READER = 10L;
@@ -59,7 +59,7 @@ class TransitionPolicyTest {
     @Nested
     class VaiTro {
 
-        /** Bang 2.5 doc/03: vai tro nao duoc phep moi buoc (bo qua dieu kien - dung du lieu hop le). */
+        /** Bảng 2.5 doc/03: vai trò nào được phép mỗi bước (bỏ qua điều kiện - dùng dữ liệu hợp lệ). */
         @Test
         void CLINICIAN_khong_duoc_buoc_nao() {
             for (TransitionCode code : TransitionCode.values()) {
@@ -136,7 +136,7 @@ class TransitionPolicyTest {
 
         @Test
         void nguoi_dang_giu_khoa_mo_lai_ca_cua_chinh_minh() {
-            // reading_user_id trung voi nguoi goi -> khong phai xung dot khoa mem.
+            // reading_user_id trùng với người gọi -> không phải xung đột khóa mềm.
             assertAllowed(TransitionPolicy.check(TransitionCode.T3, actor(READER, UserRole.RADIOLOGIST),
                     study(UID, READER, null), null, null));
         }
@@ -223,7 +223,7 @@ class TransitionPolicyTest {
             assertViolation(TransitionPolicy.check(TransitionCode.T6, dual,
                             study(UID, READER, null), report("k", "c", READER), null),
                     TransitionPolicy.Kind.FORBIDDEN, "APPROVER_CANNOT_BE_READER");
-            // Nguoi tao bao cao (khac reading_user_id hien tai) cung khong duoc duyet.
+            // Người tạo báo cáo (khác reading_user_id hiện tại) cũng không được duyệt.
             TransitionPolicy.Actor author = actor(OTHER_READER, UserRole.APPROVER);
             assertViolation(TransitionPolicy.check(TransitionCode.T6, author,
                             study(UID, READER, null), report("k", "c", OTHER_READER), null),
@@ -246,7 +246,7 @@ class TransitionPolicyTest {
 
         @Test
         void T7_nguoi_vua_ADMIN_vua_APPROVER_van_duyet_duoc() {
-            // Chan ADMIN duyet chi ap cho ADMIN khong kiem APPROVER (TransitionPolicy muc T7).
+            // Chặn ADMIN duyệt chỉ áp cho ADMIN không kiêm APPROVER (TransitionPolicy mục T7).
             assertAllowed(TransitionPolicy.check(TransitionCode.T7,
                     actor(ADMIN, UserRole.ADMIN, UserRole.APPROVER),
                     study(UID, READER, ADMIN), report("k", "c", READER), null));
@@ -254,8 +254,8 @@ class TransitionPolicyTest {
 
         @Test
         void T7_nguoi_giu_duyet_nhung_chinh_la_nguoi_doc_tra_403() {
-            // Da qua buoc NOT_APPROVING_HOLDER (approving_user_id = chinh minh) nhung van bi chan
-            // vi nguoi duyet trung nguoi doc.
+            // Đã qua bước NOT_APPROVING_HOLDER (approving_user_id = chính mình) nhưng vẫn bị chặn
+            // vì người duyệt trùng người đọc.
             assertViolation(TransitionPolicy.check(TransitionCode.T7, actor(APPROVER, UserRole.APPROVER),
                             study(UID, APPROVER, APPROVER), report("k", "c", APPROVER), null),
                     TransitionPolicy.Kind.FORBIDDEN, "APPROVER_CANNOT_BE_READER");

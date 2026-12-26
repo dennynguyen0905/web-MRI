@@ -28,22 +28,22 @@ public interface HisGateway {
             String hisOrderId,          // ORC-2
             String patientCode,         // PID-3 (PI)
             String socialInsuranceNo,   // PID-3 (BHXH), nullable
-            String fullName,            // PID-5, da ghep
+            String fullName,            // PID-5, đã ghép
             LocalDate dateOfBirth,      // PID-7, nullable
-            DobPrecision dobPrecision,  // suy tu do dai PID-7
-            String gender,              // PID-8, da chuan hoa M|F|O|U
+            DobPrecision dobPrecision,  // suy từ độ dài PID-7
+            String gender,              // PID-8, đã chuẩn hóa M|F|O|U
             String address,             // PID-11, nullable
             String phone,               // PID-13, nullable
             String visitCode,           // PV1-19, nullable
-            String patientClass,        // PV1-2, da chuan hoa INPATIENT|OUTPATIENT
-            String pointOfCare,         // PV1-3 component 1 - ma khoa (department.code), nullable
+            String patientClass,        // PV1-2, đã chuẩn hóa INPATIENT|OUTPATIENT
+            String pointOfCare,         // PV1-3 component 1 - mã khoa (department.code), nullable
             String room,                // PV1-3 component 2, nullable
             String bed,                 // PV1-3 component 3, nullable
             String orderingDoctorName,  // PV1-8
             String clinicalDiagnosis,   // OBR-31, nullable
-            String serviceItemCode,     // OBR-4 component 1 - tra service_item theo code nay
+            String serviceItemCode,     // OBR-4 component 1 - tra service_item theo code này
             LocalDateTime scheduledAt,  // OBR-6
-            String messageControlId     // MSH-10 - danh cho kiem idempotency sau nay (H-03)
+            String messageControlId     // MSH-10 - dành cho kiểm idempotency sau này (H-03)
     ) {
     }
 }

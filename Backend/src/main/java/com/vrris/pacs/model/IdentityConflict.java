@@ -19,8 +19,8 @@ import java.time.LocalDateTime;
  *
  * Các trường enum lưu TÊN hằng vào cột VARCHAR, nên thêm giá trị mới không cần migration.
  *
- * Phần tự PHÁT HIỆN lệch dữ liệu lúc đồng bộ chỉ định CHƯA có; entity này hiện chỉ phục vụ đọc và xử
- * lý những dòng đã có.
+ * Phần tự PHÁT HIỆN lệch dữ liệu lúc đồng bộ chỉ định từ HIS CHƯA có. Dòng mới được tạo khi tải ảnh DICOM
+ * lên mà định danh lệch (StudyImageServiceImpl); entity cũng phục vụ đọc và xử lý các dòng đã có.
  */
 @Entity
 @Table(name = "identity_conflict")

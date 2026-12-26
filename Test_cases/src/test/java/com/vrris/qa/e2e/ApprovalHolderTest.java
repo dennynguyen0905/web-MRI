@@ -18,27 +18,27 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * HOLDER-01 — khoa mem: chi NGUOI DANG GIU CA moi thao tac duoc tren ca do.
+ * HOLDER-01 — khóa mềm: chỉ NGƯỜI ĐANG GIỮ CA mới thao tác được trên ca đó.
  *
- * <p><b>Loi da gap (2026-12-05).</b> Dang nhap bang tai khoan BS duyet, bam "Duyệt" tren mot ca
- * dang duyet thi hien:
+ * <p><b>Lỗi đã gặp (2026-12-05).</b> Đăng nhập bằng tài khoản BS duyệt, bấm "Duyệt" trên một ca
+ * đang duyệt thì hiện:
  * <pre>
  *   Duyệt: không thực hiện được
  *   • Bạn không đủ quyền thực hiện thao tác này.
  *     Chỉ người đã mở duyệt được duyệt ca chụp này.
  * </pre>
  *
- * <p><b>Nguyen nhan.</b> Khong phai loi cua vai tro hay cua luat. {@code rule/TransitionPolicy}
- * cua backend (va ban sao trong {@code mock/mockClient.ts}) chan T7/T8 khi nguoi bam khong phai
- * {@code approving_user}, va chan T4/T5 khi khong phai {@code reading_user} — dung nhu thiet ke
- * (SM, {@code doc/03-state-machine.md}). Loi nam o {@code PatientPanel}: no chi hoi VAI TRO
- * ({@code can(user, 'report.approve')}) chu khong hoi AI DANG GIU CA, nen moi BS duyet deu thay
- * nut "Duyệt" sang len tren MOI ca dang duyet — ke ca ca do dong nghiep khac mo duyet. Bam vao
- * thi chac chan an 403. Nut sang ma bam vao chac chan hong la loi cua giao dien.
+ * <p><b>Nguyên nhân.</b> Không phải lỗi của vai trò hay của luật. {@code rule/TransitionPolicy}
+ * của backend (và bản sao trong {@code mock/mockClient.ts}) chặn T7/T8 khi người bấm không phải
+ * {@code approving_user}, và chặn T4/T5 khi không phải {@code reading_user} — đúng như thiết kế
+ * (SM, {@code doc/03-state-machine.md}). Lỗi nằm ở {@code PatientPanel} lúc đó: nó chỉ hỏi VAI TRÒ
+ * ({@code can(user, 'report.approve')}) chứ không hỏi AI ĐANG GIỮ CA, nên mọi BS duyệt đều thấy
+ * nút "Duyệt" sáng lên trên MỌI ca đang duyệt — kể cả ca do đồng nghiệp khác mở duyệt. Bấm vào
+ * thì chắc chắn ăn 403. Nút sáng mà bấm vào chắc chắn hỏng là lỗi của giao diện.
  *
- * <p>Du lieu seed co du ca hai phia: ca dang duyet do {@code bsduyet} (id 5) mo, va ca do
- * {@code bsduyet2} (id 7) mo; tuong tu voi {@code bscdha} / {@code bscdha2} o trang thai dang
- * doc. Nho vay kiem duoc ca hai chieu cua luat.
+ * <p>Dữ liệu seed có đủ cả hai phía: ca đang duyệt do {@code bsduyet} (id 5) mở, và ca do
+ * {@code bsduyet2} (id 7) mở; tương tự với {@code bscdha} / {@code bscdha2} ở trạng thái đang
+ * đọc. Nhờ vậy kiểm được cả hai chiều của luật.
  */
 @DisplayName("HOLDER-01: chi nguoi dang giu ca moi thao tac duoc")
 class ApprovalHolderTest extends BaseE2ETest {
@@ -47,18 +47,18 @@ class ApprovalHolderTest extends BaseE2ETest {
     private static final String DANG_DOC = "Đang đọc";
     private static final String DA_DOC = "Đã đọc";
 
-    /** Nut trong panel ben phai — phai khoanh vung, xem Javadoc cua {@code Worklist.panel}. */
+    /** Nút trong panel bên phải — phải khoanh vùng, xem Javadoc của {@code Worklist.panel}. */
     private Locator button(String name) {
         return Worklist.panelButton(page, name);
     }
 
-    /** Nut cung ten trong hop thoai "Báo cáo kết quả" — duong di thu hai toi T7/T8. */
+    /** Nút cùng tên trong hộp thoại "Báo cáo kết quả" — đường đi thứ hai tới T7/T8. */
     private Locator reportModalButton(String name) {
         return page.getByRole(AriaRole.DIALOG).getByRole(AriaRole.BUTTON,
                 new Locator.GetByRoleOptions().setName(name).setExact(true));
     }
 
-    /** Bam nut chuyen trang thai roi xac nhan trong hop thoai (nut xac nhan cung ten). */
+    /** Bấm nút chuyển trạng thái rồi xác nhận trong hộp thoại (nút xác nhận cùng tên). */
     private void confirmTransition(String name, String reason) {
         button(name).click();
         Locator dlg = page.getByRole(AriaRole.DIALOG);
@@ -74,12 +74,12 @@ class ApprovalHolderTest extends BaseE2ETest {
         page.waitForTimeout(1200);
     }
 
-    /** Dong bao loi do {@code WorklistPage} dung khi mot buoc chuyen trang thai bi tu choi. */
+    /** Dòng báo lỗi do {@code WorklistPage} dựng khi một bước chuyển trạng thái bị từ chối. */
     private Locator transitionError() {
         return page.getByText(java.util.regex.Pattern.compile("không thực hiện được"));
     }
 
-    /* =============================================== T7 / T8 — luong duyet */
+    /* =============================================== T7 / T8 — luồng duyệt */
 
     @Nested
     @DisplayName("Ca do BS duyet KHAC mo duyet")
@@ -174,7 +174,7 @@ class ApprovalHolderTest extends BaseE2ETest {
         }
     }
 
-    /* ================================================ T4 / T5 — luong doc */
+    /* ================================================ T4 / T5 — luồng đọc */
 
     @Nested
     @DisplayName("Luong doc cung mot luat khoa mem")
@@ -210,7 +210,7 @@ class ApprovalHolderTest extends BaseE2ETest {
         }
     }
 
-    /* ======================================================= T6 — mo duyet */
+    /* ======================================================= T6 — mở duyệt */
 
     @Test
     @DisplayName("T6: BS duyet mo duyet duoc ca da doc xong (khong phai minh doc)")
@@ -225,19 +225,19 @@ class ApprovalHolderTest extends BaseE2ETest {
         confirmTransition("Mở ca để duyệt", null);
         assertEquals(0, transitionError().count());
 
-        // Mo duyet xong thi chinh minh la nguoi giu -> duyet duoc ngay.
+        // Mở duyệt xong thì chính mình là người giữ -> duyệt được ngay.
         assertEquals(Accounts.APPROVER.fullName(), Worklist.panelField(page, DANG_DUYET));
         assertThat(button("Duyệt")).isEnabled();
         shot("holder01-t6-roi-t7");
     }
 
-    /* ============================================ Duong di thu hai: ReportModal */
+    /* ============================================ Đường đi thứ hai: ReportModal */
 
     /**
-     * Hop thoai "Báo cáo kết quả" co nut "Duyệt"/"Trả lại để sửa" rieng, va app tu mo no sau T6.
-     * Day chinh la man hinh nguoi dung bao loi: thong bao noi len goc tren ben phai doc dung
+     * Hộp thoại "Báo cáo kết quả" có nút "Duyệt"/"Trả lại để sửa" riêng, và app tự mở nó sau T6.
+     * Đây chính là màn hình người dùng báo lỗi: thông báo nổi lên góc trên bên phải đọc đúng
      * <i>"Duyệt: không thực hiện được — Bạn không đủ quyền thực hiện thao tác này. Chỉ người đã
-     * mở duyệt được duyệt ca chụp này."</i> Sua mot minh PatientPanel la chua du.
+     * mở duyệt được duyệt ca chụp này."</i> Sửa một mình PatientPanel là chưa đủ.
      */
     @Nested
     @DisplayName("Hop thoai \"Báo cáo kết quả\" cung phai theo luat")

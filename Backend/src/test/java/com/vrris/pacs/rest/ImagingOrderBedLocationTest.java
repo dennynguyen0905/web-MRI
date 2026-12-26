@@ -22,8 +22,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Buong / giuong khi tao va sua chi dinh (doc/17-quan-ly-buong-giuong.md muc 3-4): chi chon trong danh
- * muc, dung quy tac dat ten, thuoc khoa chi dinh, chi benh nhan noi tru, chi ADMIN/CLINICIAN duoc chon.
+ * Buồng / giường khi tạo và sửa chỉ định (doc/17-quan-ly-buong-giuong.md mục 3-4): chỉ chọn trong danh
+ * mục, đúng quy tắc đặt tên, thuộc khoa chỉ định, chỉ bệnh nhân nội trú, chỉ ADMIN/CLINICIAN được chọn.
  */
 class ImagingOrderBedLocationTest extends AbstractBedIntegrationTest {
 
@@ -95,7 +95,7 @@ class ImagingOrderBedLocationTest extends AbstractBedIntegrationTest {
                 "SELECT is_occupied FROM bed WHERE code = ?", Boolean.class, bedCode));
     }
 
-    /* ------------------------------------------------------------------------------- tao */
+    /* ------------------------------------------------------------------------------- tạo */
 
     @Test
     void create_noi_tru_chon_buong_giuong_hop_le_xep_benh_nhan_vao_giuong() throws Exception {
@@ -167,7 +167,7 @@ class ImagingOrderBedLocationTest extends AbstractBedIntegrationTest {
 
     @Test
     void create_ma_sai_quy_tac_dat_ten_tra_422() throws Exception {
-        // Dung cac gia tri kieu cu gan tay trong du lieu demo truoc 2026-12-04.
+        // Dùng các giá trị kiểu cũ gán tay trong dữ liệu demo trước 2026-12-04.
         create(clinician, orderBody(patientA, noi, "INPATIENT", "P101", "3"))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("ROOM_CODE_INVALID"));
@@ -198,11 +198,11 @@ class ImagingOrderBedLocationTest extends AbstractBedIntegrationTest {
 
     @Test
     void create_buong_thuoc_khoa_khac_tra_422_ROOM_NOT_IN_DEPARTMENT() throws Exception {
-        // Buong 301 thuoc khoa Ngoai, chi dinh lai ghi khoa Noi.
+        // Buồng 301 thuộc khoa Ngoại, chỉ định lại ghi khoa Nội.
         create(clinician, orderBody(patientA, noi, "INPATIENT", "301", "301.1"))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("ROOM_NOT_IN_DEPARTMENT"));
-        // Dung khoa thi duoc.
+        // Đúng khoa thì được.
         create(clinician, orderBody(patientA, ngoai, "INPATIENT", "301", "301.1"))
                 .andExpect(status().isCreated());
     }
@@ -242,7 +242,7 @@ class ImagingOrderBedLocationTest extends AbstractBedIntegrationTest {
         create(ktv, orderBody(patientA, noi, "INPATIENT", null, null)).andExpect(status().isCreated());
     }
 
-    /* ------------------------------------------------------------------------------- sua */
+    /* ------------------------------------------------------------------------------- sửa */
 
     @Test
     void update_chi_gui_giuong_moi_la_chuyen_giuong_trong_buong_hien_tai() throws Exception {
@@ -318,7 +318,7 @@ class ImagingOrderBedLocationTest extends AbstractBedIntegrationTest {
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("ORDER_LOCATION_ONLY_INPATIENT"));
 
-        // Doi sang noi tru va gan giuong cung luc thi duoc.
+        // Đổi sang nội trú và gán giường cùng lúc thì được.
         body.put("patient_class", "INPATIENT");
         update(clinician, orderId, body)
                 .andExpect(status().isOk())
@@ -344,7 +344,7 @@ class ImagingOrderBedLocationTest extends AbstractBedIntegrationTest {
 
         assertThat(occupied("203.1")).isFalse();
         assertThat(countOpenAssignments()).isZero();
-        assertThat(countAssignments()).isEqualTo(1); // dot nam cu van con trong lich su, da dong
+        assertThat(countAssignments()).isEqualTo(1); // đợt nằm cũ vẫn còn trong lịch sử, đã đóng
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT is_full FROM room WHERE code = '203'", Boolean.class)).isFalse();
         assertThat(jdbcTemplate.queryForObject(
@@ -353,8 +353,8 @@ class ImagingOrderBedLocationTest extends AbstractBedIntegrationTest {
 
     @Test
     void update_chuyen_sang_ngoai_tru_khong_tra_giuong_cua_chi_dinh_khac() throws Exception {
-        // Benh nhan A nam 201.1 theo chi dinh dau; chi dinh thu hai cua A (ngoai tru, khong giuong) sua sang ngoai tru
-        // khong duoc dong dot nam cua chi dinh dau.
+        // Bệnh nhân A nằm 201.1 theo chỉ định đầu; chỉ định thứ hai của A (ngoại trú, không giường) sửa sang ngoại trú
+        // không được đóng đợt nằm của chỉ định đầu.
         createOk(patientA, "201", "201.1");
         String json = create(clinician, orderBody(patientA, noi, "OUTPATIENT", null, null))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();

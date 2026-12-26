@@ -44,14 +44,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * /studies/{studyId}/reports (IN-10) - xem Javadoc rest.ReportController/service.ReportService.
+ * /studies/{studyId}/reports (IN-10) - xem Javadoc service.ReportService.
  *
- * "Mo lai ca da duyet (T9) tao version bao cao moi": T9 (chuyen trang thai APPROVED -> READING) la
- * viec cua tinh nang chuyen trang thai (chua co, KAN-B9) - IN-10 KHONG tao version qua endpoint
- * nay (xem Javadoc saveCurrentReportDraft). multiVersion_* duoi day MO PHONG trang thai SAU KHI
- * T9 da xay ra (seed truc tiep 2 ban ghi report qua ReportDao, giong cach T8/T9 se tao) de kiem
- * GET/PUT xu ly dung nhieu version: ban APPROVED cu khong doi, ban DRAFT moi la "hien hanh" va chi
- * ban nay bi PUT sua (khop SM-04, doc/03-state-machine.md).
+ * "Mở lại ca đã duyệt (T9) tạo version báo cáo mới": T9 (chuyển trạng thái APPROVED -> READING) là
+ * việc của tính năng chuyển trạng thái (StudyTransitionService, KAN-B9) - IN-10 KHÔNG tạo version qua
+ * endpoint này (xem Javadoc ReportService). multiVersion_* dưới đây MÔ PHỎNG trạng thái SAU KHI
+ * T9 đã xảy ra (seed trực tiếp 2 bản ghi report qua ReportDao, giống cách T9 tạo) để kiểm
+ * GET/PUT xử lý đúng nhiều version: bản APPROVED cũ không đổi, bản DRAFT mới là "hiện hành" và chỉ
+ * bản này bị PUT sửa (khớp SM-04, doc/03-state-machine.md).
  */
 @Transactional
 class ReportControllerTest extends AbstractIntegrationTest {
@@ -257,7 +257,7 @@ class ReportControllerTest extends AbstractIntegrationTest {
 
     @Test
     void put_tra_409_khi_ca_khong_o_READING() throws Exception {
-        // reading_user_id van la holder (vi du con lai tu truoc) nhung status khong con la READING.
+        // reading_user_id vẫn là holder (ví dụ còn lại từ trước) nhưng status không còn là READING.
         Study study = studyDao.findById(studyId).orElseThrow();
         study.setStatus(StudyStatus.READ);
         study.setReadingUserId(holderUserId);

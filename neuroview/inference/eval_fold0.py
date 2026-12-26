@@ -1,7 +1,7 @@
-"""Do Dice va IoU tren fold 0 cua BraTS 2023 GLI — dung tap validation luc train.
+"""Đo Dice và IoU trên fold 0 của BraTS 2023 GLI — đúng tập validation lúc train.
 
-Giai nen tung ca truc tiep tu zip (khong bung ca 12GB), chay inference, so voi nhan that.
-Xuat CSV chi tiet tung ca + bang tong ket WT/TC/ET.
+Giải nén từng ca trực tiếp từ zip (không bung cả 12GB), chạy inference, so với nhãn thật.
+Xuất CSV chi tiết từng ca + bảng tổng kết WT/TC/ET.
 
     python eval_fold0.py --ckpt ../Model/model_epoch30_dice0.9017.pt
 """
@@ -29,12 +29,12 @@ REGIONS = ["WT", "TC", "ET"]
 
 
 def gt_regions(seg: np.ndarray) -> list[np.ndarray]:
-    """Nhan BraTS 1=NCR 2=ED 3=ET -> 3 mask vung chong nhau."""
+    """Nhãn BraTS 1=NCR 2=ED 3=ET -> 3 mask vùng chồng nhau."""
     return [np.isin(seg, [1, 2, 3]), np.isin(seg, [1, 3]), seg == 3]
 
 
 def dice_iou(pred: np.ndarray, gt: np.ndarray) -> tuple[float, float]:
-    """Quy uoc BraTS: ca hai rong -> 1.0; chi mot ben rong -> 0.0."""
+    """Quy ước BraTS: cả hai rỗng -> 1.0; chỉ một bên rỗng -> 0.0."""
     inter = float(np.logical_and(pred, gt).sum())
     sp, sg = float(pred.sum()), float(gt.sum())
     if sp == 0 and sg == 0:
@@ -45,7 +45,7 @@ def dice_iou(pred: np.ndarray, gt: np.ndarray) -> tuple[float, float]:
 
 
 def extract_case(zf: zipfile.ZipFile, case_id: str, dest: Path) -> Path:
-    """Bung 5 file cua mot ca ra thu muc tam."""
+    """Bung 5 file của một ca ra thư mục tạm."""
     out = dest / case_id
     out.mkdir(parents=True, exist_ok=True)
     prefix = f"ASNR-MICCAI-BraTS2023-GLI-Challenge-TrainingData/{case_id}/"

@@ -9,11 +9,11 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Cac thao tac dung chung tren man worklist — ban Java cua {@code fixtures/login.ts} cu.
+ * Các thao tác dùng chung trên màn worklist — bản Java của {@code fixtures/login.ts} cũ.
  */
 public final class Worklist {
 
-    /** Cac nut chuyen trang thai T2-T10 co the hien trong PatientPanel. */
+    /** Các nút chuyển trạng thái T2-T10 có thể hiện trong PatientPanel. */
     public static final List<String> TRANSITION_BUTTONS = List.of(
             "Đánh dấu đã có ảnh", "Hủy ca", "Mở ca để đọc", "Chốt đọc", "Bỏ dở",
             "Giải phóng khóa", "Mở ca để duyệt", "Duyệt", "Trả lại để sửa", "Mở lại ca");
@@ -24,11 +24,10 @@ public final class Worklist {
     private Worklist() {}
 
     /**
-     * Dang nhap qua form that (khong tiem token) de di dung luong {@code RequireAuth}.
+     * Đăng nhập qua form thật (không tiêm token) để đi đúng luồng {@code RequireAuth}.
      *
-     * <p>Hai o nhap o {@code LoginPage.tsx} khong co {@code id}/{@code name}/{@code aria-label},
-     * chi co {@code placeholder} — nen o day dung placeholder. Diem yeu a11y nay da ghi trong
-     * bao cao loi.
+     * <p>Hai ô nhập được chọn theo {@code placeholder} ({@code LoginPage.tsx} nay đã có
+     * {@code id}/{@code name}/nhãn cho cả hai ô).
      */
     public static void login(Page page, String username) {
         loginRaw(page, username);
@@ -36,9 +35,9 @@ public final class Worklist {
     }
 
     /**
-     * Dang nhap va DUNG LAI o trang mac dinh cua vai tro do, khong di tiep.
+     * Đăng nhập và DỪNG LẠI ở trang mặc định của vai trò đó, không đi tiếp.
      *
-     * Dung khi test can kiem chinh trang dich (vi du ADMIN phai vao trung tam quan tri).
+     * Dùng khi test cần kiểm chính trang đích (ví dụ ADMIN phải vào trung tâm quản trị).
      */
     public static void loginRaw(Page page, String username) {
         page.navigate("/");
@@ -50,13 +49,13 @@ public final class Worklist {
     }
 
     /**
-     * Dua ve man worklist du dang dung o dau.
+     * Đưa về màn worklist dù đang đứng ở đâu.
      *
-     * <p>Tu 2026-12-09 ADMIN khong con vao thang worklist: {@code defaultRouteForUser} day ho sang
-     * trung tam quan tri {@code /admin}. Worklist van mo duoc (route {@code /worklist} con nguyen,
-     * trang admin co nut "Giám sát Worklist"), nhung moi test worklist dang nhap bang ADMIN se cho
-     * mai mot cai bang khong bao gio hien. Ham nay nuot khac biet do de cac test khac khong phai
-     * biet vai tro nao vao trang nao.
+     * <p>Từ 2026-12-09 ADMIN không còn vào thẳng worklist: {@code defaultRouteForUser} đẩy họ sang
+     * trung tâm quản trị {@code /admin}. Worklist vẫn mở được (route {@code /worklist} còn nguyên,
+     * trang admin có nút "Giám sát Worklist"), nhưng mọi test worklist đăng nhập bằng ADMIN sẽ chờ
+     * mãi một cái bảng không bao giờ hiện. Hàm này nuốt khác biệt đó để các test khác không phải
+     * biết vai trò nào vào trang nào.
      */
     public static void goToWorklist(Page page) {
         if (page.url().contains("/admin")) {
@@ -73,17 +72,17 @@ public final class Worklist {
     }
 
     /**
-     * Bang worklist CHINH.
+     * Bảng worklist CHÍNH.
      *
-     * <p>Trang co 2 bang: bang chinh va bang "phieu lien quan" trong panel ben phai. Hai bang
-     * dung trung nhieu tieu de ({@code Họ tên}, {@code Trạng thái}), nen moi assert ve cot phai
-     * khoanh vung bang chinh, neu khong se dinh loi strict mode.
+     * <p>Trang có 2 bảng: bảng chính và bảng "phiếu liên quan" nằm dưới nó. Hai bảng
+     * dùng trùng nhiều tiêu đề ({@code Họ tên}, {@code Trạng thái}), nên mọi assert về cột phải
+     * khoanh vùng bảng chính, nếu không sẽ dính lỗi strict mode.
      */
     public static Locator mainTable(Page page) {
         return page.getByRole(AriaRole.TABLE).first();
     }
 
-    /** Tieu de cot cua bang chinh. */
+    /** Tiêu đề cột của bảng chính. */
     public static Locator column(Page page, String name) {
         return mainTable(page).getByRole(AriaRole.COLUMNHEADER,
                 new Locator.GetByRoleOptions().setName(name).setExact(true));
@@ -94,12 +93,12 @@ public final class Worklist {
     }
 
     /**
-     * Chon mot hang dung trang thai can kiem roi mo PatientPanel.
+     * Chọn một hàng đúng trạng thái cần kiểm rồi mở PatientPanel.
      *
-     * <p>{@code SCHEDULED} nam o tab "Chờ"; 6 trang thai con lai nam o tab "Đã thực hiện" va phai
-     * tick checkbox trang thai tuong ung tren thanh loc.
+     * <p>{@code SCHEDULED} nằm ở tab "Chờ"; 6 trạng thái còn lại nằm ở tab "Đã thực hiện" và phải
+     * tick checkbox trạng thái tương ứng trên thanh lọc.
      *
-     * @return {@code false} khi khong co hang nao o trang thai do — test goi tu quyet dinh bo qua.
+     * @return {@code false} khi không có hàng nào ở trạng thái đó — test gọi tự quyết định bỏ qua.
      */
     public static boolean selectRowWithStatus(Page page, String statusLabel) {
         if ("Chờ thực hiện".equals(statusLabel)) {
@@ -108,11 +107,11 @@ public final class Worklist {
             page.getByRole(AriaRole.TAB,
                     new Page.GetByRoleOptions().setName("Đã thực hiện").setExact(true)).click();
             for (String other : DONE_TAB_STATUSES) {
-                // KHONG dung Pattern.quote() o day. Playwright chuyen java.util.regex.Pattern sang
-                // RegExp cua JavaScript bang cach gui nguyen chuoi mau sang trinh duyet, ma JS
-                // KHONG hieu cu phap \Q...\E cua Java -> mau tro thanh "QChua docE" va khong bao
-                // gio khop, test cho den het gio. Nhan trang thai khong co ky tu dac biet cua
-                // bieu thuc chinh quy nen ghep thang la an toan.
+                // KHÔNG dùng Pattern.quote() ở đây. Playwright chuyển java.util.regex.Pattern sang
+                // RegExp của JavaScript bằng cách gửi nguyên chuỗi mẫu sang trình duyệt, mà JS
+                // KHÔNG hiểu cú pháp \Q...\E của Java -> mẫu trở thành "QChưa đọcE" và không bao
+                // giờ khớp, test chờ đến hết giờ. Nhãn trạng thái không có ký tự đặc biệt của
+                // biểu thức chính quy nên ghép thẳng là an toàn.
                 Locator cb = page.getByRole(AriaRole.CHECKBOX,
                         new Page.GetByRoleOptions().setName(Pattern.compile("^" + other)));
                 boolean want = other.equals(statusLabel);
@@ -130,27 +129,27 @@ public final class Worklist {
     }
 
     /**
-     * Panel chi tiet ben phai.
+     * Panel chi tiết bên phải.
      *
-     * <p>Phai khoanh vung: sau T6 app tu mo hop thoai "Báo cáo kết quả", ma hop thoai do cung co
-     * nut "Duyệt"/"Trả lại để sửa" rieng. Khong khoanh thi {@code getByRole(BUTTON, "Duyệt")}
-     * khop 2 phan tu va dinh loi strict mode.
+     * <p>Phải khoanh vùng: sau T6 app tự mở hộp thoại "Báo cáo kết quả", mà hộp thoại đó cũng có
+     * nút "Duyệt"/"Trả lại để sửa" riêng. Không khoanh thì {@code getByRole(BUTTON, "Duyệt")}
+     * khớp 2 phần tử và dính lỗi strict mode.
      */
     public static Locator panel(Page page) {
         return page.locator("aside").last();
     }
 
-    /** Nut trong panel chi tiet, tim theo ten chinh xac. */
+    /** Nút trong panel chi tiết, tìm theo tên chính xác. */
     public static Locator panelButton(Page page, String name) {
         return panel(page).getByRole(AriaRole.BUTTON,
                 new Locator.GetByRoleOptions().setName(name).setExact(true));
     }
 
     /**
-     * Gia tri mot o thong tin trong PatientPanel, lay theo NHAN chu khong theo thu tu DOM.
+     * Giá trị một ô thông tin trong PatientPanel, lấy theo NHÃN chứ không theo thứ tự DOM.
      *
-     * <p>Vi du {@code panelField(page, "Đang duyệt")} tra ve ten bac si dang mo duyet ca.
-     * Tra ve {@code null} khi panel khong co o do.
+     * <p>Ví dụ {@code panelField(page, "Đang duyệt")} trả về tên bác sĩ đang mở duyệt ca.
+     * Trả về {@code null} khi panel không có ô đó.
      */
     public static String panelField(Page page, String label) {
         Locator cell = page.locator("[data-field=\"" + label + "\"]");
@@ -162,13 +161,13 @@ public final class Worklist {
     }
 
     /**
-     * Chon hang dau tien o trang thai {@code statusLabel} ma o {@code holderLabel} cua panel
-     * khop (hoac KHONG khop, tuy {@code shouldMatch}) voi {@code holderFullName}.
+     * Chọn hàng đầu tiên ở trạng thái {@code statusLabel} mà ô {@code holderLabel} của panel
+     * khớp (hoặc KHÔNG khớp, tùy {@code shouldMatch}) với {@code holderFullName}.
      *
-     * <p>Dung de dung hai tinh huong doi nhau cua luat khoa mem: ca do CHINH minh giu, va ca do
-     * NGUOI KHAC giu.
+     * <p>Dùng để dựng hai tình huống đối nhau của luật khóa mềm: ca do CHÍNH mình giữ, và ca do
+     * NGƯỜI KHÁC giữ.
      *
-     * @return {@code false} khi khong co hang nao thoa — test goi tu quyet dinh bo qua.
+     * @return {@code false} khi không có hàng nào thỏa — test gọi tự quyết định bỏ qua.
      */
     public static boolean selectRowByHolder(
             Page page, String statusLabel, String holderLabel, String holderFullName, boolean shouldMatch) {
@@ -188,7 +187,7 @@ public final class Worklist {
         return false;
     }
 
-    /** Cac nut chuyen trang thai dang hien trong PatientPanel, da sap xep. */
+    /** Các nút chuyển trạng thái đang hiện trong PatientPanel, đã sắp xếp. */
     public static List<String> visibleTransitionButtons(Page page) {
         List<String> found = new ArrayList<>();
         for (String name : TRANSITION_BUTTONS) {

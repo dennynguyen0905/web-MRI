@@ -1,14 +1,14 @@
-"""Sinh file JSON mo ta ca chup de OHIF mo THANG, khong phai keo tha file nua.
+"""Sinh file JSON mô tả ca chụp để OHIF mở THẲNG, không phải kéo thả file nữa.
 
-Vi sao: nguon 'dicomlocal' cua OHIF giu anh trong bo nho trinh duyet — tai lai
-trang la mat, moi lan demo lai phai keo 621 file vao. Nguon 'dicomjson' thi khac:
-no doc mot file JSON liet ke san cac chuoi anh, moi anh tro toi mot dia chi HTTP.
-Mo dia chi la co ca ngay.
+Vì sao: nguồn 'dicomlocal' của OHIF giữ ảnh trong bộ nhớ trình duyệt — tải lại
+trang là mất, mỗi lần demo lại phải kéo 621 file vào. Nguồn 'dicomjson' thì khác:
+nó đọc một file JSON liệt kê sẵn các chuỗi ảnh, mỗi ảnh trỏ tới một địa chỉ HTTP.
+Mở địa chỉ là có ca ngay.
 
-    python ohif/make_dicomjson.py            # 2 ca demo
+    python ohif/make_dicomjson.py            # mọi ca trong ohif/dicom_out
     python ohif/make_dicomjson.py --goc http://localhost:8080
 
-Chay xong thi bat may chu tinh:
+Chạy xong thì bật máy chủ tĩnh:
 
     python ohif/serve_dicom.py
 """
@@ -28,17 +28,17 @@ ROOT = Path(__file__).resolve().parents[1]
 DICOM_OUT = ROOT / "ohif" / "dicom_out"
 GOC_MAC_DINH = "http://localhost:8080"
 
-# PixelData khong bao gio duoc dua vao JSON: no la toan bo anh, nhet vao thi file
-# JSON phinh len hang tram MB va trinh duyet treo.
+# PixelData không bao giờ được đưa vào JSON: nó là toàn bộ ảnh, nhét vào thì file
+# JSON phình lên hàng trăm MB và trình duyệt treo.
 BO_QUA = {"PixelData", "FloatPixelData", "DoubleFloatPixelData"}
 
 
 def _tri(v):
-    """Doi gia tri pydicom sang kieu JSON hieu duoc."""
+    """Đổi giá trị pydicom sang kiểu JSON hiểu được."""
     if isinstance(v, Dataset):
         return _ds_sang_dict(v)
-    # Sequence phai xet rieng: no khong phai list hay MultiValue, va file SEG thi
-    # long rat nhieu tang sequence (mo ta tung vung, tung khung anh).
+    # Sequence phải xét riêng: nó không phải list hay MultiValue, và file SEG thì
+    # lồng rất nhiều tầng sequence (mô tả từng vùng, từng khung ảnh).
     if isinstance(v, (Sequence, MultiValue, list)):
         return [_tri(x) for x in v]
     if isinstance(v, PersonName):
@@ -48,7 +48,7 @@ def _tri(v):
     if isinstance(v, IS):
         return int(v)
     if isinstance(v, bytes):
-        return None                      # du lieu nhi phan: bo, OHIF khong can
+        return None                      # dữ liệu nhị phân: bỏ, OHIF không cần
     return v
 
 
@@ -75,12 +75,12 @@ def _doc_chuoi(series_dir: Path, goc: str, case: str) -> dict | None:
         if dau is None:
             dau = ds
         md = _ds_sang_dict(ds)
-        # OHIF can biet anh nen kieu gi de giai ma cho dung
+        # OHIF cần biết ảnh nén kiểu gì để giải mã cho đúng
         md["TransferSyntaxUID"] = str(ds.file_meta.TransferSyntaxUID)
         duong = f"{goc}/{case}/{series_dir.name}/{f.name}"
         instances.append({
             "metadata": md,
-            # tien to 'dicomweb:' bao cho OHIF biet day la mot file DICOM tron ven
+            # tiền tố 'dicomweb:' báo cho OHIF biết đây là một file DICOM trọn vẹn
             "url": f"dicomweb:{duong}",
         })
 
@@ -117,7 +117,7 @@ def dung_ca(case_dir: Path, goc: str) -> dict:
         "PatientName": mau.get("PatientName", ""),
         "PatientID": mau.get("PatientID", ""),
         "AccessionNumber": mau.get("AccessionNumber", ""),
-        # Thieu hai truong nay thi bang ben trai hien chu "NaN" thay vi so anh.
+        # Thiếu hai trường này thì bảng bên trái hiện chữ "NaN" thay vì số ảnh.
         "NumInstances": sum(len(s["instances"]) for s in chuoi),
         "Modalities": "\\".join(sorted({s["Modality"] for s in chuoi})),
         "series": chuoi,
@@ -141,9 +141,9 @@ def main() -> int:
         st = dung_ca(cd, goc)
         studies.append(st)
 
-        # Moi ca mot file rieng: mo file nao thi bang ben trai chi liet ke dung
-        # ca do. Dung chung mot file thi OHIF hien "Multiple Patients" va xo ca
-        # hai ca vao cung mot danh sach — nhin roi khi trinh bay.
+        # Mỗi ca một file riêng: mở file nào thì bảng bên trái chỉ liệt kê đúng
+        # ca đó. Dùng chung một file thì OHIF hiện "Multiple Patients" và xổ cả
+        # hai ca vào cùng một danh sách — nhìn rối khi trình bày.
         rieng = DICOM_OUT / f"{cd.name}.json"
         rieng.write_text(json.dumps({"studies": [st]}, ensure_ascii=False), encoding="utf8")
         print(f"    -> {rieng.name}  ({rieng.stat().st_size / 1024 / 1024:.1f} MB)"

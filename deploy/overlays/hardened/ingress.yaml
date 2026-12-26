@@ -1,9 +1,9 @@
-# Cua vao duy nhat tu Internet/mang benh vien: HTTPS -> ris-frontend (nginx tu proxy /api sang backend).
-# Yeu cau cum co: ingress-nginx (ingressClassName nginx) + cert-manager (ClusterIssuer). Host va
-# ClusterIssuer dat theo moi truong o deploy/overlays/<moi-truong>/patches/ingress.yaml.
+# Cửa vào duy nhất từ Internet/mạng bệnh viện: HTTPS -> ris-frontend (nginx tự proxy /api sang backend).
+# Yêu cầu cụm có: ingress-nginx (ingressClassName nginx) + cert-manager (ClusterIssuer). Host và
+# ClusterIssuer đặt theo môi trường ở deploy/overlays/<moi-truong>/patches/ingress.yaml.
 #
-# Cum demo Docker Desktop (doc/14 muc 4.4) KHONG dung Ingress - quyet dinh do giu nguyen cho base; o day
-# la moi truong khac (staging/prod tren cluster that), noi Ingress + TLS la bat buoc.
+# Cụm demo Docker Desktop (doc/14 mục 4.4) KHÔNG dùng Ingress - quyết định đó giữ nguyên cho base; ở đây
+# là môi trường khác (staging/prod trên cluster thật), nơi Ingress + TLS là bắt buộc.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -12,7 +12,7 @@ metadata:
   annotations:
     cert-manager.io/cluster-issuer: CHANGE_ME_CLUSTER_ISSUER
     nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
-    # Tai anh DICOM: khop client_max_body_size 2g cua nginx frontend va multipart 2GB cua backend.
+    # Tải ảnh DICOM: khớp client_max_body_size 2g của nginx frontend và multipart 2GB của backend.
     nginx.ingress.kubernetes.io/proxy-body-size: "2g"
     nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
     nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
@@ -35,8 +35,8 @@ spec:
                 port:
                   number: 8080
 ---
-# Rieng /api/v1/auth/login: gioi han toc do theo IP de chan do mat khau (brute force). ingress-nginx gop
-# hai Ingress cung host; path Exact thang path Prefix "/" cho dung duong dan nay.
+# Riêng /api/v1/auth/login: giới hạn tốc độ theo IP để chặn dò mật khẩu (brute force). ingress-nginx gộp
+# hai Ingress cùng host; path Exact thắng path Prefix "/" cho đúng đường dẫn này.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

@@ -11,7 +11,7 @@ import * as http from '@/shared/api/client'
 
 /* ------------------------------------------------------------------------------------------
  * Sửa thông tin lâm sàng + lịch sử phiên bản (V15). Mock server phải khớp `ClinicalSnapshotServiceImpl`:
- * ai được sửa (ADMIN + CLINICIAN chỉ ca của mình, D34), 409 khi base_version lệch, 400 khi sai dữ liệu,
+ * ai được sửa (chỉ CLINICIAN, ca của mình — D34; ADMIN chỉ xem), 409 khi base_version lệch, 400 khi sai dữ liệu,
  * mỗi lần sửa ghi một phiên bản mới (kèm bản gốc), tab chẩn đoán chức năng không bị đụng tới.
  *
  * Chỉ định 4 do 'BS. Lâm Sàng (demo)' (tài khoản `bslamsang`) chỉ định; chỉ định 1 do bác sĩ khác.

@@ -30,8 +30,8 @@ import java.util.stream.StreamSupport;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Khoa hai duong in vao cung mot file doi chieu: doc/mau-in/doi-chieu-hai-duong-in.json. Ky vong trong file viet
- * tay theo yeu cau, khong sinh tu code. Ban song sinh ben trinh duyet: features/printing/lib/parity.test.ts.
+ * Khóa hai đường in vào cùng một file đối chiếu: doc/mau-in/doi-chieu-hai-duong-in.json. Kỳ vọng trong file viết
+ * tay theo yêu cầu, không sinh từ code. Bản song sinh bên trình duyệt: features/printing/lib/parity.test.ts.
  */
 class PrintParityTest {
 
@@ -156,7 +156,7 @@ class PrintParityTest {
                     node.set("rows", JSON.valueToTree(t.rows()));
                 }
                 case PrintSheet.Empty ignored -> {
-                    // Chi co tieu de.
+                    // Chỉ có tiêu đề.
                 }
             }
         }

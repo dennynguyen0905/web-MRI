@@ -12,9 +12,9 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Du lieu gia cua HIS (his-mock/his-orders.json) phai theo quy tac dat ten buong/giuong cua danh muc RIS
- * (doc/17-quan-ly-buong-giuong.md muc 2): neu khong, mau demo se luon roi vao nhanh "khong anh xa duoc" va
- * che mat loi that. Seed buong/giuong cua V12 cung phai chua cac buong ma file nay nhac toi.
+ * Dữ liệu giả của HIS (his-mock/his-orders.json) phải theo quy tắc đặt tên buồng/giường của danh mục RIS
+ * (doc/17-quan-ly-buong-giuong.md mục 2): nếu không, mẫu demo sẽ luôn rơi vào nhánh "không ánh xạ được" và
+ * che mất lỗi thật. Seed buồng/giường của V12 cũng phải chứa các buồng mà file này nhắc tới.
  */
 class HisMockDataTest {
 
@@ -44,8 +44,8 @@ class HisMockDataTest {
 
     @Test
     void ca_noi_tru_cua_his_khop_dung_vi_tri_trong_seed_ris() {
-        // BN2608484 co san chi dinh noi tru o RIS (V7 + V12: buong 202, giuong 202.1, khoa Noi): HIS va RIS phai
-        // cung noi, neu khong ca "cap nhat tu HIS" luon bao lech vi tri.
+        // BN2608484 có sẵn chỉ định nội trú ở RIS (V13: buồng 202, giường 202.1, khoa Nội): HIS và RIS phải
+        // cùng nơi, nếu không ca "cập nhật từ HIS" luôn báo lệch vị trí.
         HisOrderSnapshot order = gateway.findOrder("HISO2026110500011").orElseThrow();
         assertThat(order.patientCode()).isEqualTo("BN2608484");
         assertThat(order.pointOfCare()).isEqualTo("NOI");

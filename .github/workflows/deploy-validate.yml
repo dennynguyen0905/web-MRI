@@ -1,23 +1,23 @@
 name: Deploy config validate
 
-# Kiem cau hinh trien khai truoc khi merge, KHONG can cum that:
-#   - kustomize render duoc base (cum demo) + staging + prod, va moi object dung schema Kubernetes (kubeconform).
-#   - nginx chap nhan cau hinh frontend sau envsubst (nginx -t).
-#   - script deploy/smoke-test khong co loi shell (shellcheck).
-# Xem doc/19-van-hanh-production.md muc 8.1.
+# Kiểm cấu hình triển khai trước khi merge, KHÔNG cần cụm thật:
+#   - kustomize render được base (cụm demo) + staging + prod, và mọi object đúng schema Kubernetes (kubeconform).
+#   - nginx chấp nhận cấu hình frontend sau envsubst (nginx -t).
+#   - script deploy/smoke-test không có lỗi shell (shellcheck).
+# Xem doc/19-van-hanh-production.md mục 8.1.
 on:
   push:
     paths:
       - "deploy/**"
       - ".github/workflows/deploy-validate.yml"
-  # pull_request KHONG loc "paths": check bat buoc cua branch protection (doc/19 muc 8.2) ma workflow bi loc
-  # duong dan bo qua thi treo "Expected - Waiting" mai, PR chi sua tai lieu se khong merge duoc.
+  # pull_request KHÔNG lọc "paths": check bắt buộc của branch protection (doc/19 mục 8.2) mà workflow bị lọc
+  # đường dẫn bỏ qua thì treo "Expected - Waiting" mãi, PR chỉ sửa tài liệu sẽ không merge được.
   pull_request:
 
 permissions:
   contents: read
 
-# Push moi len cung nhanh/PR thi huy lan chay cu; rieng main chay het de moi commit deu co ket qua.
+# Push mới lên cùng nhánh/PR thì hủy lần chạy cũ; riêng main chạy hết để mọi commit đều có kết quả.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Overlay can file secrets/*.env de render; dung file .example (gia tri mau, khong phai bi mat).
+      # Overlay cần file secrets/*.env để render; dùng file .example (giá trị mẫu, không phải bí mật).
       - name: Secret mau cho render
         run: |
           for e in staging prod; do
@@ -46,7 +46,7 @@ jobs:
           kubectl kustomize deploy/overlays/prod     > out/prod.yaml
           wc -l out/*.yaml
 
-      # Gia tri dev da commit (deploy/k8s/21-secret.yaml) KHONG duoc lot vao staging/prod.
+      # Giá trị dev đã commit (deploy/k8s/21-secret.yaml) KHÔNG được lọt vào staging/prod.
       - name: Khong co secret dev trong staging/prod
         run: |
           if grep -nE "dev_pw|dev-only-secret|cm9vdF9kZXZfcHc|cmlzX2Rldl9wdw" out/staging.yaml out/prod.yaml; then

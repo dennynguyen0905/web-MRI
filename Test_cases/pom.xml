@@ -26,16 +26,16 @@
     <maven.compiler.release>21</maven.compiler.release>
 
     <!--
-      1.63.0 la ban KHOP voi chromium-1243 da cai san trong container/CI image. Doi version thi
-      phai doi ca trinh duyet, neu khong Playwright se tu tai ban khac ve.
+      1.63.0 là bản KHỚP với chromium-1243 (cài sẵn trong container phát triển; GitHub CI tải bằng
+      `playwright@1.63.0 install`). Đổi version thì phải đổi cả trình duyệt.
     -->
     <playwright.version>1.63.0</playwright.version>
     <junit.version>5.11.4</junit.version>
     <surefire.version>3.5.2</surefire.version>
 
     <!--
-      Duong dan trinh duyet co san. De TRONG (mvn test -Dqa.chromium=) thi Playwright tim trinh
-      duyet trong PLAYWRIGHT_BROWSERS_PATH ben duoi; con muon no TU TAI ve thi phai bo luon bien
+      Đường dẫn trình duyệt có sẵn. Để TRỐNG (mvn test -Dqa.chromium=) thì Playwright tìm trình
+      duyệt trong PLAYWRIGHT_BROWSERS_PATH bên dưới; còn muốn nó TỰ TẢI về thì phải bỏ luôn biến
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD.
     -->
     <qa.chromium>/opt/pw-browsers/chromium</qa.chromium>
@@ -66,8 +66,9 @@
         <version>${surefire.version}</version>
         <configuration>
           <!--
-            Mot JVM, mot trinh duyet, mot dev server cho ca lan chay. Chay song song se lam cac
-            test chuyen trang thai dam nhau vi chung dung chung du lieu mock trong localStorage.
+            Một JVM, một dev server cho cả lần chạy (trình duyệt mở riêng cho từng lớp test). Chạy
+            nhiều JVM song song thì chúng dùng chung cổng dev server: JVM đã khởi động server mà
+            thoát trước sẽ tắt luôn server của JVM còn lại.
           -->
           <forkCount>1</forkCount>
           <reuseForks>true</reuseForks>
@@ -76,12 +77,12 @@
             <qa.port>${qa.port}</qa.port>
           </systemPropertyVariables>
           <environmentVariables>
-            <!-- Da co trinh duyet san; khong tai them ban thu hai. -->
+            <!-- Đã có trình duyệt sẵn; không tải thêm bản thứ hai. -->
             <PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD>1</PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD>
             <PLAYWRIGHT_BROWSERS_PATH>${qa.browsersPath}</PLAYWRIGHT_BROWSERS_PATH>
             <!--
-              Container chay voi locale POSIX. Thieu dong nay thi tieng Viet trong LOI BAO
-              THAT BAI in ra thanh "Ch?a ??c" — viec khop van dung, chi la khong doc noi.
+              Container chạy với locale POSIX. Thiếu dòng này thì tiếng Việt trong LỜI BÁO
+              THẤT BẠI in ra thành "Ch?a ??c" — việc khớp vẫn đúng, chỉ là không đọc nổi.
             -->
             <LANG>C.UTF-8</LANG>
             <LC_ALL>C.UTF-8</LC_ALL>

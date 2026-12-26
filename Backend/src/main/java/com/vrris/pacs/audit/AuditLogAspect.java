@@ -52,7 +52,7 @@ import java.util.Map;
  * Dòng này ghi bằng transaction riêng vì transaction nghiệp vụ sẽ rollback cùng exception; lỗi khi
  * ghi chỉ log cảnh báo, không che exception gốc. Các thất bại khác (404, 409, 422) không ghi.
  * Từ chối bởi @PreAuthorize ở controller xảy ra TRƯỚC khi vào service nên không đi qua aspect này,
- * trường hợp đó hiện chưa ghi được — nợ kỹ thuật đã biết.
+ * trường hợp đó do AccessDeniedAuditListener ghi.
  *
  * <p><b>Nguồn của patient_id:</b> CHỈ từ tham số method hoặc từ AuditContext, không suy luận.
  * entity_id: tham số, rồi AuditContext, rồi thuộc tính của giá trị trả về. Giá trị trước và sau khi
@@ -244,7 +244,7 @@ public class AuditLogAspect {
                     return method;
                 }
             } catch (NoSuchMethodException ignored) {
-                // Thu tiep ten con lai.
+                // Thử tiếp tên còn lại.
             }
         }
         return null;
@@ -287,7 +287,8 @@ public class AuditLogAspect {
         String remoteAddr = request.getRemoteAddr();
         String forwarded = request.getHeader("X-Forwarded-For");
         if (forwarded != null && !forwarded.isBlank() && isTrustedProxy(remoteAddr)) {
-            // IP đầu tiên là client thật; các IP sau là proxy.
+            // Lấy IP đầu tiên. Lưu ý: nginx nối thêm ($proxy_add_x_forwarded_for) chứ không ghi đè, nên giá trị này
+            // có thể do client tự đặt.
             return forwarded.split(",")[0].trim();
         }
         return remoteAddr;

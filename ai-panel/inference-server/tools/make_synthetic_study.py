@@ -22,19 +22,19 @@ from pydicom.uid import ExplicitVRLittleEndian, generate_uid
 
 MR_STORAGE = "1.2.840.10008.5.1.4.1.1.4"
 DESC = "PHANTOM TONG HOP - khong phai benh nhan"
-# (ten chuoi, SeriesNumber, do sang nen, do sang u, co thuoc doi quang)
+# (tên chuỗi, SeriesNumber, độ sáng nền, độ sáng u, có thuốc đối quang)
 SERIES = [
     ("T1", 1, 0.55, 0.45, False),
     ("T1 sau tiem thuoc", 2, 0.55, 0.95, True),
     ("T2", 3, 0.50, 0.85, False),
     ("T2 FLAIR", 4, 0.45, 0.95, False),
 ]
-# Luoi 1 mm, 160x192x144 (Rows*Cols = 30720, chia het cho 8)
+# Lưới 1 mm, 160x192x144 (Rows*Cols = 30720, chia hết cho 8)
 NX, NY, NZ = 192, 160, 144
 
 
 def phantom(base: float, tumor: float, seed: int) -> np.ndarray:
-    """(NZ, NY, NX) uint16: nao hinh elip (ngoai nao = 0 vi 'da tach so'), mot khoi cau bat thuong."""
+    """(NZ, NY, NX) uint16: não hình elip (ngoài não = 0 vì 'đã tách sọ'), một khối cầu bất thường."""
     rng = np.random.default_rng(seed)
     z, y, x = np.mgrid[0:NZ, 0:NY, 0:NX].astype(np.float32)
     brain = (((x - NX / 2) / 70) ** 2 + ((y - NY / 2) / 58) ** 2 + ((z - NZ / 2) / 55) ** 2) < 1

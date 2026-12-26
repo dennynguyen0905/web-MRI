@@ -1,5 +1,5 @@
-# Khi node bi drain (nang cap cum, bao tri), luon giu it nhat 1 pod backend va 1 pod frontend chay.
-# MySQL/Orthanc chi 1 replica nen KHONG dat PDB (minAvailable 1 voi 1 replica se chan drain mai mai).
+# Khi node bị drain (nâng cấp cụm, bảo trì), luôn giữ ít nhất 1 pod backend và 1 pod frontend chạy.
+# MySQL/Orthanc chỉ 1 replica nên KHÔNG đặt PDB (minAvailable 1 với 1 replica sẽ chặn drain mãi mãi).
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:

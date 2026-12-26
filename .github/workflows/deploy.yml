@@ -1,18 +1,18 @@
 name: Deploy
 
-# CD: staging tu dong sau khi "Build Docker images" xanh tren main; production chi chay tay
-# (workflow_dispatch) va phai qua phe duyet cua GitHub Environment "production".
-# Ca hai goi CUNG mot script voi nguoi van hanh: deploy/scripts/deploy.sh (render, kiem, apply, cho
-# rollout, smoke test, tu rollback). Xem doc/19-van-hanh-production.md muc 8.
+# CD: staging tự động sau khi "Build Docker images" xanh trên main; production chỉ chạy tay
+# (workflow_dispatch) và phải qua phê duyệt của GitHub Environment "production".
+# Cả hai gọi CÙNG một script với người vận hành: deploy/scripts/deploy.sh (render, kiểm, apply, chờ
+# rollout, smoke test, tự rollback). Xem doc/19-van-hanh-production.md mục 8.
 #
-# TAT mac dinh: chi chay khi repo dat bien vars.DEPLOY_ENABLED = 'true' (Settings -> Variables), de repo
-# chua co cum that khong bi do moi lan merge. Can cau hinh truoc (doc/19 muc 8.2):
-#   Environment "staging" va "production" (production: bat "Required reviewers").
-#   Moi environment co:
-#     secret  KUBE_CONFIG   - kubeconfig (ServiceAccount chi co quyen trong namespace cua moi truong)
-#     secret  MYSQL_ENV     - noi dung file secrets/mysql.env
-#     secret  BACKEND_ENV   - noi dung file secrets/backend.env
-#     var     SMOKE_URL     - (tuy chon) URL cong khai, vd https://ris.benhvien.local
+# TẮT mặc định: chỉ chạy khi repo đặt biến vars.DEPLOY_ENABLED = 'true' (Settings -> Variables), để repo
+# chưa có cụm thật không bị đỏ mỗi lần merge. Cần cấu hình trước (doc/19 mục 8.2):
+#   Environment "staging" và "production" (production: bật "Required reviewers").
+#   Mỗi environment có:
+#     secret  KUBE_CONFIG   - kubeconfig (ServiceAccount chỉ có quyền trong namespace của môi trường)
+#     secret  MYSQL_ENV     - nội dung file secrets/mysql.env
+#     secret  BACKEND_ENV   - nội dung file secrets/backend.env
+#     var     SMOKE_URL     - (tùy chọn) URL công khai, vd https://ris.benhvien.local
 on:
   workflow_run:
     workflows: ["Build Docker images"]
@@ -32,16 +32,16 @@ on:
 permissions:
   contents: read
 
-# Khong bao gio chay 2 lan deploy cung mot moi truong song song.
+# Không bao giờ chạy 2 lần deploy cùng một môi trường song song.
 concurrency:
   group: deploy-${{ inputs.environment || 'staging' }}
   cancel-in-progress: false
 
 jobs:
   deploy:
-    # workflow_run: "branches: [main]" o tren loc theo TEN nhanh cua lan chay goc, ma PR tu fork co nhanh cung
-    # ten "main" van lot qua. Phai kiem them event la push VA dung repo nay, neu khong ma cua nguoi la se chay
-    # voi KUBE_CONFIG va mat khau that.
+    # workflow_run: "branches: [main]" ở trên lọc theo TÊN nhánh của lần chạy gốc, mà PR từ fork có nhánh cũng
+    # tên "main" vẫn lọt qua. Phải kiểm thêm event là push VÀ đúng repo này, nếu không mã của người lạ sẽ chạy
+    # với KUBE_CONFIG và mật khẩu thật.
     if: >-
       vars.DEPLOY_ENABLED == 'true' &&
       ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
@@ -54,15 +54,15 @@ jobs:
     env:
       ENV_NAME: ${{ inputs.environment || 'staging' }}
     steps:
-      # Lay ca lich su + tag de doi "sha-abc1234"/"v1.2.0" ra dung commit.
+      # Lấy cả lịch sử + tag để đổi "sha-abc1234"/"v1.2.0" ra đúng commit.
       - uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0
           persist-credentials: false
 
-      # Manifest va image phai cung mot phien ban: checkout dung commit da build image. Gia tri tu ben ngoai di
-      # qua "env", KHONG chen thang ${{ }} vao script (chen thang = nguoi go tag chay duoc lenh tuy y).
+      # Manifest và image phải cùng một phiên bản: checkout đúng commit đã build image. Giá trị từ bên ngoài đi
+      # qua "env", KHÔNG chèn thẳng ${{ }} vào script (chèn thẳng = người gõ tag chạy được lệnh tùy ý).
       - name: Chon commit + tag
         id: ref
         env:
@@ -86,7 +86,7 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "Deploy $TAG (commit $SHA)" >> "$GITHUB_STEP_SUMMARY"
 
-      # Ghim SHA: buoc nay chay ngay truoc khi kubeconfig duoc ghi ra dia.
+      # Ghim SHA: bước này chạy ngay trước khi kubeconfig được ghi ra đĩa.
       - uses: azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e # v5.2.0
 
       - name: Kubeconfig + secret

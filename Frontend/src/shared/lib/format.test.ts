@@ -20,8 +20,8 @@ import {
  *
  * Tuổi hiển thị đúng theo `dob_precision`: dạng xấp xỉ có tiền tố "~" khi không biết chắc đã qua
  * sinh nhật, và KHÔNG BAO GIỜ ra chuỗi "0" cho bệnh nhân chỉ có năm sinh (`01-scope.md` mục 6
- * bước 10). Seed tương ứng: TEST0001=DAY, TEST0003=MONTH, TEST0002/TEST0008=YEAR,
- * TEST0005=ngày sinh NULL.
+ * bước 10). Seed tương ứng: BN2608436=DAY, BN2608484=MONTH, BN2608473/BN2608618=YEAR,
+ * BN2608553=ngày sinh NULL.
  */
 describe('TC-09: tuổi và ngày sinh theo dob_precision', () => {
   it('DAY: tuổi chính xác, không có tiền tố ~', () => {

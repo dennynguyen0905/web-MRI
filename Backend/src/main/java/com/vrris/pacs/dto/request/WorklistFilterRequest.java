@@ -11,10 +11,11 @@ import java.util.List;
  * String cạnh nhau rất dễ gọi sai thứ tự mà compiler không báo được.
  *
  * Giá trị null hoặc rỗng, kể cả danh sách rỗng, nghĩa là không lọc theo điều kiện đó. Các trường chọn
- * từ danh mục để là String thô vì tầng rest không phụ thuộc vào enum; service parse và trả 400 khi sai.
+ * từ danh mục để là String thô; service parse và trả 400 khi sai.
  *
  * Ba trường vị trí (orderingDepartmentId, room, bed) phục vụ cây khoa lâm sàng ở thanh bên trái: chúng
- * gộp thành MỘT điều kiện, ca khớp khi phiếu chỉ định thuộc bất kỳ khoa, buồng hoặc giường nào đã chọn.
+ * gộp thành MỘT điều kiện, ca khớp khi phiếu chỉ định thuộc bất kỳ khoa, buồng hoặc giường nào đã chọn,
+ * hoặc bệnh nhân đang nằm giường/buồng/khoa đó.
  */
 public record WorklistFilterRequest(
         String tab,

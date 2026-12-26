@@ -1,10 +1,10 @@
-// Vo Electron cho phan mem xem anh MRI — BV TUQD 108.
+// Vỏ Electron cho phần mềm xem ảnh MRI — BV TƯQĐ 108.
 //
-// Vi sao phai co mot may chu nho o day, khong mo thang file HTML:
-// giao dien dung web worker, WebAssembly va fetch. Mo bang duong dan tep
-// (file://) thi trinh duyet coi moi tep la mot nguon khac nhau, worker khong
-// nap duoc, anh khong hien ma cung khong bao loi gi ro rang. Bat mot may chu
-// tren chinh may nay la cach don gian nhat de moi thu cung mot nguon.
+// Vì sao phải có một máy chủ nhỏ ở đây, không mở thẳng file HTML:
+// giao diện dùng web worker, WebAssembly và fetch. Mở bằng đường dẫn tệp
+// (file://) thì trình duyệt coi mỗi tệp là một nguồn khác nhau, worker không
+// nạp được, ảnh không hiện mà cũng không báo lỗi gì rõ ràng. Bật một máy chủ
+// trên chính máy này là cách đơn giản nhất để mọi thứ cùng một nguồn.
 
 const { app, BrowserWindow, Menu, dialog, shell } = require('electron');
 const http = require('http');
@@ -14,8 +14,8 @@ const { spawn } = require('child_process');
 
 const LA_BAN_DONG_GOI = app.isPackaged;
 
-// Khi da dong goi, hai thu muc nay nam trong resources/ chu khong nam canh
-// main.js nua.
+// Khi đã đóng gói, hai thư mục này nằm trong resources/ chứ không nằm cạnh
+// main.js nữa.
 const GOC = LA_BAN_DONG_GOI ? process.resourcesPath : path.join(__dirname);
 const THU_MUC_GIAO_DIEN = path.join(GOC, 'giao_dien');
 const THU_MUC_DU_LIEU = path.join(GOC, 'du_lieu');
@@ -26,24 +26,24 @@ const AI_PY = path.join(__dirname, 'ai_build', 'chay_ai.py');
 function coAI() { return (fs.existsSync(AI_EXE) || fs.existsSync(AI_PY)) && fs.existsSync(AI_MODEL); }
 function goiAI(thamSo) { return fs.existsSync(AI_EXE) ? spawn(AI_EXE, thamSo, { windowsHide: true }) : spawn('python', [AI_PY, ...thamSo], { windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } }); }
 
-// Moi luot chay AI mot ban ghi, de giao dien hoi tien do. Khong chay hai luot
-// cung luc: may chi co ngan ay nhan, chay chong nhau thi ca hai cung cham.
+// Mỗi lượt chạy AI một bản ghi, để giao diện hỏi tiến độ. Không chạy hai lượt
+// cùng lúc: máy chỉ có ngần ấy nhân, chạy chồng nhau thì cả hai cùng chậm.
 const luotAI = new Map();
 let dangChayAI = null;
 
-// Cua so chinh — can de mo hop thoai chon thu muc gan dung vao no.
+// Cửa sổ chính — cần để mở hộp thoại chọn thư mục gắn đúng vào nó.
 let cuaSoChinh = null;
 
-// Thu muc anh tho ma nguoi dung DA chon qua hop thoai cua Windows. Trang web
-// khong duoc tu goi mot duong dan bat ky: no chi gui lai duong dan da nam trong
-// danh sach nay. Khong co hang rao nay thi mot trang bat ky co the bao phan mem
-// doc thu muc nao cung duoc.
+// Thư mục ảnh thô mà người dùng ĐÃ chọn qua hộp thoại của Windows. Trang web
+// không được tự gọi một đường dẫn bất kỳ: nó chỉ gửi lại đường dẫn đã nằm trong
+// danh sách này. Không có hàng rào này thì một trang bất kỳ có thể bảo phần mềm
+// đọc thư mục nào cũng được.
 const thuMucThoDaChon = new Set();
 
 const MODULE_HOP_LE = new Set(['t1n', 't1c', 't2w', 't2f']);
 
-// Bac si co the doi chuoi may chon san. Chi nhan dung bon khoa, va duong dan
-// phai nam trong thu muc da chon.
+// Bác sĩ có thể đổi chuỗi máy chọn sẵn. Chỉ nhận đúng bốn khóa, và đường dẫn
+// phải nằm trong thư mục đã chọn.
 function locChon(chon) {
   const ra = {};
   for (const [mod, duongDan] of Object.entries(chon || {})) {
@@ -77,12 +77,12 @@ const KIEU_TEP = {
 };
 
 function kieuTep(p) {
-  // File DICOM do minh sinh ra khong co duoi .dcm o mot so ca — mac dinh cho no
-  // la application/dicom con hon tra ve octet-stream roi trinh duyet doan sai.
+  // Đuôi không có trong bảng (kể cả tệp không có đuôi) thì trả về
+  // application/octet-stream.
   return KIEU_TEP[path.extname(p).toLowerCase()] || 'application/octet-stream';
 }
 
-// Chan duong dan kieu ../../ tro nguoc ra ngoai thu muc duoc phep.
+// Chặn đường dẫn kiểu ../../ trỏ ngược ra ngoài thư mục được phép.
 function trongThuMuc(goc, dich) {
   const r = path.relative(goc, dich);
   return r === '' || (!r.startsWith('..') && !path.isAbsolute(r));
@@ -100,8 +100,8 @@ function traTep(res, tep, req) {
   }
 
   const kieu = kieuTep(tep);
-  // Anh DICOM cua mot ca nang toi 70 MB va giao dien doi tung doan mot, nen
-  // phai tra loi duoc yeu cau dang "cho toi doan tu byte X den byte Y".
+  // Ảnh DICOM của một ca nặng tới 70 MB và giao diện đòi từng đoạn một, nên
+  // phải trả lời được yêu cầu dạng "cho tôi đoạn từ byte X đến byte Y".
   const range = req.headers.range;
   if (range) {
     const m = /bytes=(\d*)-(\d*)/.exec(range);
@@ -133,18 +133,18 @@ function traJson(res, ma, noiDung) {
   res.writeHead(ma, {
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': buf.length,
-    // Tien do phai la so that o thoi diem hoi, khong duoc lay tu bo nho dem.
+    // Tiến độ phải là số thật ở thời điểm hỏi, không được lấy từ bộ nhớ đệm.
     'Cache-Control': 'no-store',
   });
   res.end(buf);
 }
 
-// Ten ca do giao dien gui len. Chi cho chu, so, gach ngang va gach duoi —
-// khong co dau cham nen khong the viet '..' de tro nguoc ra ngoai du_lieu.
+// Tên ca do giao diện gửi lên. Chỉ cho chữ, số, gạch ngang và gạch dưới —
+// không có dấu chấm nên không thể viết '..' để trỏ ngược ra ngoài du_lieu.
 const TEN_CA_HOP_LE = /^[A-Za-z0-9_-]+$/;
 
-// Hoi chuong trinh AI xem mot thu muc anh THO co nhung chuoi nao. Chay vai giay
-// nen cho doi thang, khong can ban ghi tien do.
+// Hỏi chương trình AI xem một thư mục ảnh THÔ có những chuỗi nào. Chạy vài giây
+// nên chờ đợi thẳng, không cần bản ghi tiến độ.
 function khaoSatThuMucTho(duongDan) {
   return new Promise(resolve => {
     const tien = goiAI(['--khao-sat', '--tho', duongDan]);
@@ -156,7 +156,7 @@ function khaoSatThuMucTho(duongDan) {
     tien.stderr.on('data', m => (loi = (loi + m).slice(-2000)));
     tien.on('error', e => resolve({ loi: `Không chạy được chương trình AI: ${e.message}` }));
     tien.on('close', () => {
-      // Thu vien in lan ca dong khong phai JSON, nen lay dong JSON cuoi cung.
+      // Thư viện in lẫn cả dòng không phải JSON, nên lấy dòng JSON cuối cùng.
       const dong = ra.split(/\r?\n/).filter(d => d.trim().startsWith('{'));
       if (!dong.length) {
         resolve({ loi: `Không đọc được danh sách chuỗi. ${loi.slice(-300)}` });
@@ -171,8 +171,8 @@ function khaoSatThuMucTho(duongDan) {
   });
 }
 
-// yeuCau: { ca } cho ca da co trong du_lieu, hoac { tho, tenCa, chon } cho thu
-// muc anh tho lay thang tu may chup.
+// yeuCau: { ca } cho ca đã có trong du_lieu, hoặc { tho, tenCa, chon } cho thư
+// mục ảnh thô lấy thẳng từ máy chụp.
 function batDauChayAI(yeuCau) {
   const laTho = Boolean(yeuCau.tho);
   const ban = {
@@ -194,8 +194,8 @@ function batDauChayAI(yeuCau) {
        '--ckpt', AI_MODEL]
     : ['--ca', path.join(THU_MUC_DU_LIEU, yeuCau.ca),
        '--ckpt', AI_MODEL];
-  // Bac si chon de chuoi khac voi chuoi may doan: moi lua chon mot tham so
-  // rieng, khong ghep chuoi nen khong co chuyen chen lenh.
+  // Bác sĩ chọn đè chuỗi khác với chuỗi máy đoán: mỗi lựa chọn một tham số
+  // riêng, không ghép chuỗi nên không có chuyện chen lệnh.
   for (const [mod, duongDan] of Object.entries(yeuCau.chon || {})) {
     thamSo.push('--chon', `${mod}=${duongDan}`);
   }
@@ -207,11 +207,11 @@ function batDauChayAI(yeuCau) {
   tien.stdout.on('data', manh => {
     du += manh;
     const dong = du.split(/\r?\n/);
-    du = dong.pop();                      // doan cuoi co the chua tron dong
+    du = dong.pop();                      // đoạn cuối có thể chưa tròn dòng
     for (const d of dong) {
       const s = d.trim();
-      // Chuong trinh AI con in ca dong khong phai JSON (log cua thu vien).
-      // Bo qua chung thay vi coi la loi.
+      // Chương trình AI còn in cả dòng không phải JSON (log của thư viện).
+      // Bỏ qua chúng thay vì coi là lỗi.
       if (!s.startsWith('{')) {
         continue;
       }
@@ -250,8 +250,8 @@ function batDauChayAI(yeuCau) {
   });
 
   tien.on('close', ma => {
-    // Tien trinh chet giua chung ma chua kip bao loi qua stdout: van phai
-    // ket thuc ban ghi, neu khong giao dien quay vong mai.
+    // Tiến trình chết giữa chừng mà chưa kịp báo lỗi qua stdout: vẫn phải
+    // kết thúc bản ghi, nếu không giao diện quay vòng mãi.
     if (!ban.xong) {
       ban.xong = true;
       ban.loi = `Chương trình AI dừng bất thường (mã ${ma}). ${loiChuan.slice(-300)}`;
@@ -272,8 +272,8 @@ function xuLyAI(req, res, duongDan) {
     return;
   }
 
-  // Mo hop thoai chon thu muc cua Windows roi khao sat luon xem trong do co
-  // nhung chuoi nao. Gop hai viec vao mot de bac si chi cho mot lan.
+  // Mở hộp thoại chọn thư mục của Windows rồi khảo sát luôn xem trong đó có
+  // những chuỗi nào. Gộp hai việc vào một để bác sĩ chỉ chờ một lần.
   if (duongDan === '/api/ai/chon-thu-muc' && req.method === 'POST') {
     if (!coAI()) {
       traJson(res, 503, { loi: 'Bản cài này không kèm AI.' });
@@ -298,7 +298,7 @@ function xuLyAI(req, res, duongDan) {
     return;
   }
 
-  // /api/ai/<ma> — hoi tien do cua mot luot dang chay
+  // /api/ai/<ma> — hỏi tiến độ của một lượt chạy
   const khop = /^\/api\/ai\/([A-Za-z0-9_-]+)$/.exec(duongDan);
   if (khop) {
     const ban = luotAI.get(khop[1]);
@@ -344,8 +344,8 @@ function xuLyAI(req, res, duongDan) {
 
     let chay;
     if (yeuCau.tho) {
-      // Thu muc tho do nguoi dung tu chon qua hop thoai cua Windows, khong phai
-      // do trang web gui len, nen chi can chac chan la no co that.
+      // Đường dẫn do trang web gửi lên, nên chỉ nhận thư mục người dùng đã tự
+      // chọn qua hộp thoại của Windows.
       const tho = String(yeuCau.tho);
       if (!thuMucThoDaChon.has(tho)) {
         traJson(res, 400, { loi: 'Thư mục này chưa được chọn trong phần mềm' });
@@ -392,8 +392,8 @@ function batMayChu() {
         return;
       }
 
-      // Cau hinh phai duoc sua luc tra ve: dia chi may chu chi biet sau khi da
-      // xin duoc cong, khong ghi cung vao file duoc.
+      // Cấu hình phải được sửa lúc trả về: địa chỉ máy chủ chỉ biết sau khi đã
+      // xin được cổng, không ghi cứng vào file được.
       if (duongDan === '/app-config.js') {
         const goc = `http://127.0.0.1:${may.address().port}`;
         let noiDung = fs.readFileSync(path.join(THU_MUC_GIAO_DIEN, 'app-config.js'), 'utf8');
@@ -418,8 +418,8 @@ function batMayChu() {
           res.writeHead(404).end('khong tim thay');
           return;
         }
-        // File JSON mo ta ca chup chua dia chi cua tung anh, cung phai thay dau
-        // hieu __ORIGIN__ bang dia chi that giong nhu file cau hinh.
+        // File JSON mô tả ca chụp chứa địa chỉ của từng ảnh, cũng phải thay dấu
+        // hiệu __ORIGIN__ bằng địa chỉ thật giống như file cấu hình.
         if (tep.toLowerCase().endsWith('.json') && fs.existsSync(tep)) {
           const goc = `http://127.0.0.1:${may.address().port}`;
           const buf = Buffer.from(
@@ -429,9 +429,9 @@ function batMayChu() {
           res.writeHead(200, {
             'Content-Type': 'application/json; charset=utf-8',
             'Content-Length': buf.length,
-            // Chay AI xong la file nay doi (them chuoi mask moi). De trinh
-            // duyet dem lai thi tai lai trang van ra danh sach cu, mask vua
-            // sinh khong bao gio hien ra.
+            // Chạy AI xong là file này đổi (thêm chuỗi mask mới). Để trình
+            // duyệt đệm lại thì tải lại trang vẫn ra danh sách cũ, mask vừa
+            // sinh không bao giờ hiện ra.
             'Cache-Control': 'no-store',
           });
           res.end(buf);
@@ -448,8 +448,8 @@ function batMayChu() {
         return;
       }
 
-      // Giao dien tu quan ly duong dan trong trang (/viewer, /local...). Duong
-      // dan khong ung voi tep nao thi tra ve trang chinh de no tu xu ly.
+      // Giao diện tự quản lý đường dẫn trong trang (/viewer, /local...). Đường
+      // dẫn không ứng với tệp nào thì trả về trang chính để nó tự xử lý.
       if (!path.extname(duongDan)) {
         traTep(res, path.join(THU_MUC_GIAO_DIEN, 'index.html'), req);
         return;
@@ -458,8 +458,8 @@ function batMayChu() {
     });
 
     may.on('error', reject);
-    // Cong 0 = xin he dieu hanh mot cong con trong. Ghi cung mot so cong thi gap
-    // may dang chay thu khac la hong.
+    // Cổng 0 = xin hệ điều hành một cổng còn trống. Ghi cứng một số cổng thì gặp
+    // máy đang chạy thứ khác là hỏng.
     may.listen(0, '127.0.0.1', () => resolve(may));
   });
 }
@@ -494,9 +494,9 @@ function menuTiengViet(cuaSo, diaChi) {
         { label: 'Toàn màn hình', role: 'togglefullscreen' },
       ],
     },
-    // Truoc day co menu "Tro giup -> Gioi thieu". Thay Tinh yeu cau bo di
-    // 04/09/2026. Cau "phan mem phuc vu nghien cuu, chua duoc cap phep lam cong
-    // cu chan doan" van con trong tai lieu huong dan, muc 5.2.
+    // Trước đây có menu "Trợ giúp -> Giới thiệu". Thầy Tinh yêu cầu bỏ đi
+    // 04/09/2026. Câu "phần mềm phục vụ nghiên cứu, chưa được cấp phép làm công
+    // cụ chẩn đoán" vẫn còn trong tài liệu hướng dẫn, mục 5.2.
   ]);
 }
 
@@ -520,9 +520,9 @@ async function moCuaSo() {
   cuaSoChinh = cuaSo;
   Menu.setApplicationMenu(menuTiengViet(cuaSo, diaChi));
 
-  // Log cua giao dien nam trong cua so trinh duyet, khong ai nhin thay. Day
-  // nguoc ra cua so dong lenh de con go loi duoc khi phan mem da dong goi.
-  // Chi bat khi dat NEUROVIEW_LOG=1, ban phat cho benh vien khong in gi.
+  // Log của giao diện nằm trong cửa sổ trình duyệt, không ai nhìn thấy. Đẩy
+  // ngược ra cửa sổ dòng lệnh để còn gỡ lỗi được khi phần mềm đã đóng gói.
+  // Chỉ bật khi đặt NEUROVIEW_LOG=1, bản phát cho bệnh viện không in gì.
   if (process.env.NEUROVIEW_LOG === '1') {
     cuaSo.webContents.on('console-message', (_e, muc, tin, dong, nguon) => {
       const ten = ['debug', 'log', 'canh bao', 'loi'][muc] ?? String(muc);
@@ -530,14 +530,14 @@ async function moCuaSo() {
     });
   }
 
-  // Giu ten cua so. Trang web tu dat tieu de cua no ("OHIF Viewer") va Windows
-  // lay tieu de do lam ten cua so lan ten tren thanh tac vu.
+  // Giữ tên cửa sổ. Trang web tự đặt tiêu đề của nó ("OHIF Viewer") và Windows
+  // lấy tiêu đề đó làm tên cửa sổ lẫn tên trên thanh tác vụ.
   cuaSo.on('page-title-updated', e => e.preventDefault());
   cuaSo.once('ready-to-show', () => cuaSo.maximize());
   cuaSo.once('ready-to-show', () => cuaSo.show());
 
-  // Bat cu lien ket ra ngoai nao cung mo bang trinh duyet, khong mo de trong
-  // cua so phan mem.
+  // Bất cứ liên kết ra ngoài nào cũng mở bằng trình duyệt, không mở đè trong
+  // cửa sổ phần mềm.
   cuaSo.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url);
     return { action: 'deny' };

@@ -11,7 +11,7 @@
 # Chạy (từ gốc repo):
 #   cp deploy/compose/.env.live.example deploy/compose/.env.live     # rồi sửa giá trị (KHÔNG commit)
 #   docker compose --env-file deploy/compose/.env.live -f deploy/compose/docker-compose.live.yml up -d
-#   docker logs -f vr-ris-live-updater-1                       # xem nhat ky tu cap nhat
+#   docker logs -f vr-ris-live-updater-1                       # xem nhật ký tự cập nhật
 #
 # [LƯU Ý] Tag "main" là tag ĐỘNG - chấp nhận được cho bản demo tự cập nhật này. Staging/production dùng tag
 # bất biến (sha-..., vX.Y.Z) qua deploy/scripts/deploy.sh (doc/19 mục 8).
@@ -48,11 +48,12 @@ services:
       APP_CORS_ALLOWED_ORIGINS: ${PUBLIC_ORIGIN:-https://mri.dtree.dev}
       APP_PACS_BASE_URL: "http://host.docker.internal:8042"
       APP_NEUROVIEW_BASE_URL: "http://host.docker.internal:8899"
-      # Link "Xem ảnh" mở OHIF ở localhost - chỉ chạy được trên chính máy này (doc/19 mục 4.4).
+      # Link "Xem ảnh": mặc định http://localhost:8043 nhưng hiện không service Compose nào mở cổng đó (OHIF đi qua
+      # /api/xem-anh của docker-compose.full.yml) - stack này chưa xem được ảnh nếu không đặt APP_OHIF_BASE_URL khác.
       APP_OHIF_BASE_URL: ${APP_OHIF_BASE_URL:-http://localhost:8043}
       APP_OHIF_VIEWER_PATH: ${APP_OHIF_VIEWER_PATH:-/viewer/}
-      # Database van luu UTC (Hibernate tu doi); mui gio cua JVM quyet dinh gio tra ra API (doc/02 muc 4.7).
-      # De UTC thi moi moc gio tren giao dien cham 7 tieng.
+      # Database vẫn lưu UTC (Hibernate tự đổi); múi giờ của JVM quyết định giờ trả ra API (doc/02 mục 4.7).
+      # Để UTC thì mọi mốc giờ trên giao diện chậm 7 tiếng.
       TZ: Asia/Ho_Chi_Minh
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -131,24 +132,24 @@ services:
         bad=""
         log "theo doi $$B va $$F, moi $$UPDATE_INTERVAL_SECONDS giay"
         while true; do
-          # Kiem tra SAU mot chu ky: luc stack vua "up", backend/frontend co the chua tao xong.
+          # Kiểm tra SAU một chu kỳ: lúc stack vừa "up", backend/frontend có thể chưa tạo xong.
           sleep "$$UPDATE_INTERVAL_SECONDS"
           rb="$$(running backend)"; rf="$$(running frontend)"
-          # Giu image DANG CHAY bang tag rieng "<tag>-running" truoc khi pull. Bat buoc voi containerd image
-          # store (Docker Desktop): tag "<tag>" chuyen sang image moi thi image cu mat ten cuoi cung va bi xoa,
-          # khong con gi de quay ve.
+          # Giữ image ĐANG CHẠY bằng tag riêng "<tag>-running" trước khi pull. Bắt buộc với containerd image
+          # store (Docker Desktop): tag "<tag>" chuyển sang image mới thì image cũ mất tên cuối cùng và bị xóa,
+          # không còn gì để quay về.
           [ -n "$$rb" ] && docker tag "$$rb" "$$B-running"; [ -n "$$rf" ] && docker tag "$$rf" "$$F-running"
           if ! $$C pull -q backend frontend >/dev/null 2>&1; then
             log "khong keo duoc image (mang/GHCR/quyen) - giu ban dang chay"; continue
           fi
           nb="$$(img "$$B")"; nf="$$(img "$$F")"
-          [ "$$nb $$nf" = "$$bad" ] && continue   # ban da biet la loi - cho CI day ban sua
+          [ "$$nb $$nf" = "$$bad" ] && continue   # bản đã biết là lỗi - chờ CI đẩy bản sửa
           [ "$$nb" = "$$rb" ] && [ "$$nf" = "$$rf" ] && continue
           log "co image moi -> cap nhat"
           if $$C up -d --no-deps --wait backend && $$C up -d --no-deps --wait frontend; then
             log "cap nhat xong"; bad=""
             docker tag "$$B" "$$B-running"; docker tag "$$F" "$$F-running"
-            # Store co dien: image cu thanh <none> - xoa DUNG image do, khong prune toan may.
+            # Store cổ điển: image cũ thành <none> - xóa ĐÚNG image đó, không prune toàn máy.
             for id in $$rb $$rf; do [ "$$id" != "$$nb" ] && [ "$$id" != "$$nf" ] && docker rmi "$$id" >/dev/null 2>&1; done
           else
             bad="$$nb $$nf"

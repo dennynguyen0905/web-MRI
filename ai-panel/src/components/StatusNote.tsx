@@ -1,8 +1,7 @@
 /**
- * Thông báo kết quả một thao tác (handoff sang RIS, ghi audit log, xem gợi ý…) — dùng chung cho
- * `ActionButtons` và `ReadyState` để bác sĩ biết CHẮC thao tác đã ghi được hay chưa, không chỉ
- * "đã bấm nút". `kind` quyết định màu: 'success' khi mọi phần đều ghi được, 'warning' khi có
- * phần KHÔNG ghi được (ví dụ audit log không chuyển tiếp được tới RIS — xem risBridge.ts).
+ * Dòng thông báo kết quả một thao tác ngay trong panel — dùng chung cho `ErrorState` (lỗi khi thử phân tích lại)
+ * và `NotTriggeredState` (lỗi khi yêu cầu phân tích); kết quả handoff/audit của `ReadyState` thì hiện bằng
+ * toast (`ToastStack`). `kind` quyết định màu: 'success' hoặc 'warning'.
  */
 export type StatusNoteKind = 'success' | 'warning'
 

@@ -1,5 +1,5 @@
-# ris-frontend o production: 2 replica, probe /healthz, Service ClusterIP (vao qua Ingress, khong
-# LoadBalancer nhu cum demo Docker Desktop).
+# ris-frontend ở production: 2 replica, probe /healthz, Service ClusterIP (vào qua Ingress, không
+# LoadBalancer như cụm demo Docker Desktop).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -39,8 +39,8 @@ spec:
               path: /healthz
               port: 80
           securityContext:
-            # Anh nginx chinh thuc: tien trinh master chay root de bind cong 80 va doi sang user nginx cho
-            # worker - chi giu dung cac capability can cho viec do, bo het phan con lai.
+            # Ảnh nginx chính thức: tiến trình master chạy root để bind cổng 80 và đổi sang user nginx cho
+            # worker - chỉ giữ đúng các capability cần cho việc đó, bỏ hết phần còn lại.
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]

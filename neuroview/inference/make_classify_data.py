@@ -1,17 +1,17 @@
-"""Sinh bo du lieu phan loai 2D tu ca benh vien da co mask (ke hoach cua thay).
+"""Sinh bộ dữ liệu phân loại 2D từ ca bệnh viện đã có mask (kế hoạch của thầy).
 
-Y tuong: model phan vung da dinh vi dung khoi u ke ca voi loai u no chua hoc.
-Lay chinh mask do cat ra cac lat co u, gan nhan loai u lay tu ten ca ->
-duoc bo du lieu co nhan de train classifier, khoi phai khoanh vung thu cong.
+Ý tưởng: model phân vùng đã định vị đúng khối u kể cả với loại u nó chưa học.
+Lấy chính mask đó cắt ra các lát có u, gán nhãn loại u lấy từ tên ca ->
+được bộ dữ liệu có nhãn để train classifier, khỏi phải khoanh vùng thủ công.
 
-Xuat 2 dang cho moi lat:
-  full/  anh toan nao   -> classifier hoc them ngu canh (vi tri u trong nao)
-  crop/  cat quanh u    -> classifier chi nhin khoi u
+Xuất 2 dạng cho mỗi lát:
+  full/  ảnh toàn não   -> classifier học thêm ngữ cảnh (vị trí u trong não)
+  crop/  cắt quanh u    -> classifier chỉ nhìn khối u
 
     python make_classify_data.py --out ../classify_data
 
-CANH BAO BAO MAT: du lieu sinh ra VAN LA du lieu benh nhan. Chi giu tren may
-local, khong dua len server dung chung, khong commit vao git.
+CẢNH BÁO BẢO MẬT: dữ liệu sinh ra VẪN LÀ dữ liệu bệnh nhân. Chỉ giữ trên máy
+local, không đưa lên server dùng chung, không commit vào git.
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / "hospital_work"
 
-# Nhan loai u lay tu chan doan benh vien (ten file zip goc)
+# Nhãn loại u lấy từ chẩn đoán bệnh viện (tên file zip gốc)
 LABELS = {
     "Glioblastoma_1": "glioblastoma",
     "Glioma_1": "glioma",
@@ -37,20 +37,20 @@ LABELS = {
     "Carvenoma": "cavernoma",
     "Hemangioblastoma_1": "hemangioblastoma",
 }
-MIN_AREA = 50    # nguong tuyet doi: duoi muc nay chi la vai diem anh nhieu
-MIN_FRAC = 0.25  # nguong tuong doi: lat phai dat >=25% dien tich lat lon nhat cua ca do.
-                 # Khong co nguong nay thi cac lat dau/cuoi — noi mask chi cham ria u,
-                 # hoac cho mask phu bi ve rong — cho ra anh khong thay u, day nhieu
-                 # cho classifier. Kiem tra bang mat cho thay day la loi nang nhat.
-MARGIN = 16      # le mm quanh u khi cat
+MIN_AREA = 50    # ngưỡng tuyệt đối: dưới mức này chỉ là vài điểm ảnh nhiễu
+MIN_FRAC = 0.25  # ngưỡng tương đối: lát phải đạt >=25% diện tích lát lớn nhất của ca đó.
+                 # Không có ngưỡng này thì các lát đầu/cuối — nơi mask chỉ chạm rìa u,
+                 # hoặc chỗ mask phù bị vẽ rộng — cho ra ảnh không thấy u, dạy nhiễu
+                 # cho classifier. Kiểm tra bằng mắt cho thấy đây là lỗi nặng nhất.
+MARGIN = 16      # lề mm quanh u khi cắt
 SIZE = 224
 
 
-RGB_MODS = ("t1c", "t2f", "t2w")  # R = bat thuoc, G = phu/FLAIR, B = cau truc
+RGB_MODS = ("t1c", "t2f", "t2w")  # R = bắt thuốc, G = phù/FLAIR, B = cấu trúc
 
 
 def to_u8(sl: np.ndarray) -> np.ndarray:
-    """Cua so theo phan vi roi doi sang 8-bit."""
+    """Cửa sổ theo phân vị rồi đổi sang 8-bit."""
     v = sl[sl > 0]
     lo, hi = (float(np.percentile(v, 1)), float(np.percentile(v, 99))) if v.size else (0.0, 1.0)
     if hi <= lo:
@@ -59,13 +59,13 @@ def to_u8(sl: np.ndarray) -> np.ndarray:
 
 
 def to_img(slices: list[np.ndarray]) -> Image.Image:
-    """Mot chuoi -> anh xam; ba chuoi -> ghep thanh 3 kenh mau.
+    """Một chuỗi -> ảnh xám; ba chuỗi -> ghép thành 3 kênh màu.
 
-    Ly do phai ghep: u do thap khong bat thuoc thi VO HINH tren T1c. Ca Glioma_1 co
-    ET = 0.00 ml, anh T1c cua no khong nhin thay u dau ca — chi dung T1c se sinh ra
-    anh gan nhu trang tron nhung mang nhan 'glioma', day classifier hoc sai. Ghep
-    FLAIR vao kenh G thi u nao cung hien it nhat mot kenh. Anh 3 kenh cung dung
-    duoc thang voi backbone ImageNet ma khong phai nhan doi kenh xam.
+    Lý do phải ghép: u độ thấp không bắt thuốc thì VÔ HÌNH trên T1c. Ca Glioma_1 có
+    ET = 0.00 ml, ảnh T1c của nó không nhìn thấy u đâu cả — chỉ dùng T1c sẽ sinh ra
+    ảnh gần như trắng trơn nhưng mang nhãn 'glioma', dạy classifier học sai. Ghép
+    FLAIR vào kênh G thì u nào cũng hiện ít nhất một kênh. Ảnh 3 kênh cũng dùng
+    được thẳng với backbone ImageNet mà không phải nhân đôi kênh xám.
     """
     if len(slices) == 1:
         return Image.fromarray(to_u8(slices[0]))
