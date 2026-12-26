@@ -19,10 +19,10 @@ describe('buildWorklistPrintHtml', () => {
   it('một dòng cho mỗi ca, escape HTML, tuổi xấp xỉ "~", kết luận ưu tiên hơn chẩn đoán', () => {
     const html = buildWorklistPrintHtml({
       rows: [row({ conclusion: 'Bình thường' }), row({ name: 'B', dob: null, diagnosis: 'Theo dõi u', status: 'WEIRD' })],
-      tab: 'DONE',
+      tab: 'APPROVED',
       printedBy: 'KTV <A>',
     })
-    expect(html).toContain('Tab Đã thực hiện')
+    expect(html).toContain('Tab Duyệt xong')
     expect(html).toContain('Tổng số dòng: 2')
     expect(html).toContain('Bệnh nhân &lt;script&gt;')
     expect(html).not.toContain('<script>')
@@ -38,11 +38,11 @@ describe('buildWorklistPrintHtml', () => {
   })
 
   it('không có ca nào thì in một dòng thông báo; nhãn phạm vi theo tab', () => {
-    const pending = buildWorklistPrintHtml({ rows: [], tab: 'PENDING', printedBy: 'X' })
-    expect(pending).toContain('Tab Chờ thực hiện')
+    const pending = buildWorklistPrintHtml({ rows: [], tab: 'ACTION', printedBy: 'X' })
+    expect(pending).toContain('Tab Chờ chụp / Chờ đọc')
     expect(pending).toContain('Không có ca chụp nào khớp bộ lọc hiện tại.')
     expect(pending).toContain('Tổng số dòng: 0')
-    const all = buildWorklistPrintHtml({ rows: [row({ conclusion: null, diagnosis: null })], tab: 'ALL', printedBy: '' })
+    const all = buildWorklistPrintHtml({ rows: [row({ conclusion: null, diagnosis: null })], tab: 'EVERYTHING', printedBy: '' })
     expect(all).toContain('Toàn bộ danh sách')
     // Không có kết luận lẫn chẩn đoán, người in trống → gạch ngang
     expect(all).toContain('Người in: —')

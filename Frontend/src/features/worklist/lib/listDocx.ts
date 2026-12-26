@@ -1,6 +1,6 @@
 import { buildZip } from '@/shared/lib/zipStore'
-import type { WorklistRow, WorklistTab } from '@/shared/lib/types'
-import { LIST_COLUMNS, listScopeLabel } from './listColumns'
+import type { WorklistRow } from '@/shared/lib/types'
+import { LIST_COLUMNS, listScopeLabel, type ListScope } from './listColumns'
 
 /*
  * Tải danh sách ca chụp ra file Word (.docx, Office Open XML) — dựng ngay trong trình duyệt từ đúng các
@@ -41,7 +41,7 @@ function cell(text: string, widthTwip: number, opts: { bold?: boolean; center?: 
   }</w:tc>`
 }
 
-function documentXml(rows: WorklistRow[], tab: WorklistTab | 'ALL', exportedBy: string, stamp: string): string {
+function documentXml(rows: WorklistRow[], tab: ListScope, exportedBy: string, stamp: string): string {
   const widths = LIST_COLUMNS.map(c => Math.round((TABLE_WIDTH * c.width) / 100))
   const grid = widths.map(w => `<w:gridCol w:w="${w}"/>`).join('')
   const border = (side: string) => `<w:${side} w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>`
@@ -92,7 +92,7 @@ const ROOT_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 /** Dựng file .docx (dạng byte) của danh sách. */
 export function buildWorklistDocx(opts: {
   rows: WorklistRow[]
-  tab: WorklistTab | 'ALL'
+  tab: ListScope
   exportedBy: string
   now?: Date
 }): Uint8Array<ArrayBuffer> {
@@ -105,9 +105,19 @@ export function buildWorklistDocx(opts: {
   ])
 }
 
+/** Phần "phạm vi" trong tên file, không dấu, theo tab worklist hoặc toàn bộ danh sách. */
+const SCOPE_SLUG: Record<ListScope, string> = {
+  ALL: 'tat-ca',
+  ACTION: 'cho-chup-doc',
+  REVIEW: 'dang-duyet',
+  APPROVED: 'duyet-xong',
+  CANCELLED: 'da-huy',
+  EVERYTHING: 'toan-bo',
+}
+
 /** Tên file gợi ý: `danh-sach-ca-chup_<phạm vi>_<yyyyMMdd-HHmm>.docx`. */
-export function worklistDocxFileName(tab: WorklistTab | 'ALL', now: Date = new Date()): string {
+export function worklistDocxFileName(scope: ListScope, now: Date = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0')
-  const scope = tab === 'PENDING' ? 'cho' : tab === 'DONE' ? 'da-thuc-hien' : 'toan-bo'
-  return `danh-sach-ca-chup_${scope}_${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}.docx`
+  const slug = SCOPE_SLUG[scope]
+  return `danh-sach-ca-chup_${slug}_${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}.docx`
 }

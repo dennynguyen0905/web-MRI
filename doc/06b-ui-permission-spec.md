@@ -47,8 +47,8 @@ Thêm (2026-12-04): `bed.assign`, `bed.release` cho ADMIN và CLINICIAN (`17-qua
 
 | Component | File | Permission dùng | Tab/trạng thái mặc định theo vai trò | Trường khóa theo vai trò | Trạng thái |
 |---|---|---|---|---|---|
-| `WorklistPage` | `features/worklist/pages/WorklistPage.tsx` | `list.print` (nút "In/Tải danh sách"); gọi `openGated` với `clinical.view`, `report.print` | **Có (mới, T30):** `RADIOLOGIST` → tab "Đã thực hiện" lọc `UNREAD`; `APPROVER` → tab "Đã thực hiện" lọc `READ` hoặc `APPROVING` (tab có nhiều ca hơn theo `useStatusCounts`, mặc định `READ` nếu chưa tải xong số đếm); `CLINICIAN`/`TECHNICIAN`/`ADMIN` giữ tab "Chờ" (không đổi) | — | Đã code |
-| `StudyFilterBar` (thay `Sidebar` từ 2026-12-25) | `features/worklist/components/StudyFilterBar.tsx` | Không kiểm permission (chỉ là bộ lọc hiển thị theo `StudyFilters`, `WorklistPage` ghi đè `statuses` khi áp tab mặc định ở trên) | — | — | Đã code |
+| `WorklistPage` | `features/worklist/pages/WorklistPage.tsx` | `list.print` (nút "In/Tải danh sách"); gọi `openGated` với `clinical.view`, `report.print` | **Có (T30, đổi 2026-12-26 sang 5 tab):** `RADIOLOGIST`, `TECHNICIAN`, `CLINICIAN` → tab "Chờ chụp / Chờ đọc"; `APPROVER` → tab "Đang duyệt"; tài khoản chỉ có `ADMIN` → tab "Tất cả". Ưu tiên theo thứ tự `RADIOLOGIST` → `APPROVER` → `TECHNICIAN`/`CLINICIAN` → `ADMIN`. Tab đặt ngay khi khởi tạo, không chờ `useStatusCounts`. Sau khi chuyển trạng thái, ca ra khỏi tab đang xem thì trang tự sang tab chứa trạng thái mới và giữ dòng đang chọn (riêng T10 hủy: bỏ chọn, ở nguyên tab); ở tab "Tất cả" không nhảy tab | — | Đã code |
+| `StudyFilterBar` (thay `Sidebar` từ 2026-12-25) | `features/worklist/components/StudyFilterBar.tsx` | Không kiểm permission (chỉ là bộ lọc hiển thị theo `StudyFilters`, từ 2026-12-26 không còn checkbox trạng thái — trạng thái chỉ chọn qua 5 tab của `WorklistPage`) | — | — | Đã code |
 | `TopBar` | `features/worklist/components/TopBar.tsx` | `patient.create` (nút "Thêm bệnh nhân"), `config.system` (icon mở popover cấu hình, chỉ `ADMIN` mở được), **`conflict.resolve`** (icon cảnh báo mở route `/conflicts`, 2026-12-08) | — | — | Đã code |
 | `SystemConfigMenu` (trong `TopBar.tsx`) | `features/worklist/components/TopBar.tsx` | `list.print`, `report.approve` (nút "Duyệt toàn bộ danh sách" — H-05, [HOÃN], nút không có chức năng), `patient.create` | — | — | Giao diện có, nút chưa có chức năng (H-05) |
 | `PatientPanel` | `features/worklist/components/PatientPanel.tsx` | `patient.update` ("Cập nhật"), `order.sync` ("Cập nhật từ HIS"), `patient.create` ("Thêm chỉ định"), `clinical.view` ("Lâm sàng"), `report.print` ("In"), `study.viewImage` ("Xem ảnh chụp"), **`study.markReceived`** ("Đánh dấu đã có ảnh", T2) và **`study.cancel`** ("Hủy ca", T10) — hai nút sau chỉ dựng khi ca đang `SCHEDULED`; ở trạng thái đó "Xem ảnh chụp" và "Báo cáo" bị ẩn cho đỡ chật | — | — | Đã code |
@@ -98,9 +98,10 @@ buộc nhập lý do** trước khi gửi (SM-11), lý do được ghi vào `stu
    chọn **disable kèm tooltip** (giữ nguyên giá trị hiển thị, không ẩn), nhưng backend trả `403`
    hay chỉ bỏ qua trường khi `CLINICIAN` cố gọi thẳng API vẫn **chưa chốt** (`06-rbac-matrix.md`
    mục 5, `13-user-stories.md` mục 7 câu 2).
-2. Tab mặc định của `APPROVER` khi `useStatusCounts` chưa tải xong (lần đầu vào worklist, mạng
-   chậm): hiện tại giữ tab "Chờ" cho tới khi có số đếm rồi mới đổi sang `READ`/`APPROVING` — có
-   thể gây giật tab ngay sau khi đăng nhập. Chưa hỏi ý kiến nhóm UX, tạm chấp nhận vì tải worklist
-   vốn đã thường dưới 1 giây ở môi trường mock/dev.
+2. ~~Tab mặc định của `APPROVER` khi `useStatusCounts` chưa tải xong (lần đầu vào worklist, mạng
+   chậm): giữ tab "Chờ" cho tới khi có số đếm rồi mới đổi sang `READ`/`APPROVING`, có thể gây giật
+   tab~~ — **đã giải quyết 2026-12-26**: thanh trạng thái thu gọn còn 5 tab, `APPROVER` mở thẳng tab
+   "Đang duyệt" (`READ` + `APPROVING`) ngay lúc khởi tạo, không còn phụ thuộc số đếm nên không giật tab
+   (mục 2, dòng `WorklistPage`).
 3. ~~`study.release` qua T4: tách permission riêng hay dùng chung `report.write`~~ — code hiện tách riêng:
    `ADMIN` dùng `study.release`, người đang đọc dùng `report.write`. Còn chờ nhóm xác nhận cách này.

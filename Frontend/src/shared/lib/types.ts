@@ -29,7 +29,8 @@ export type ReportOrigin = 'MANUAL' | 'AI_DRAFT' | 'AI_DRAFT_EDITED'
 /** Loại mốc thời gian dùng để lọc worklist (`time_field` của `GET /studies`). */
 export type TimeField = 'SCHEDULED' | 'ORDERED' | 'COMPLETED'
 
-export type WorklistTab = 'PENDING' | 'DONE'
+/** Năm tab của worklist (`shared/lib/status.ts` — `WORKLIST_TABS`). */
+export type WorklistTab = 'ALL' | 'ACTION' | 'REVIEW' | 'APPROVED' | 'CANCELLED'
 
 export interface UserRef {
   id: number

@@ -4,7 +4,6 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
-import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.SelectOption;
 import com.vrris.qa.support.Accounts;
 import com.vrris.qa.support.BaseE2ETest;
@@ -45,10 +44,12 @@ class FiltersTest extends BaseE2ETest {
         return Integer.parseInt(matcher.group(1));
     }
 
-    /** Mở tab "Đã thực hiện" và chờ hàng đầu tiên hiện ra trước khi đếm. */
-    private void openDoneTab() {
-        page.getByRole(AriaRole.TAB,
-                new Page.GetByRoleOptions().setName("Đã thực hiện").setExact(true)).click();
+    /**
+     * Mở tab "Tất cả" (toàn bộ danh sách, không lọc trạng thái) và chờ hàng đầu tiên hiện ra
+     * trước khi đếm — để tổng các nhóm lọc so được với tổng toàn bộ.
+     */
+    private void openAllTab() {
+        Worklist.openTab(page, "Tất cả");
         assertThat(Worklist.mainTable(page).locator("tbody tr").first()).isVisible();
     }
 
@@ -74,9 +75,9 @@ class FiltersTest extends BaseE2ETest {
         @DisplayName("chon mot modality thi danh sach hep lai va khong rong hon tong")
         void filteringNarrowsList() {
             Worklist.login(page, Accounts.TECHNICIAN.username());
-            openDoneTab();
+            openAllTab();
             int total = totalStudyCount(page);
-            Assertions.assertTrue(total > 0, "tab Da thuc hien phai co du lieu seed");
+            Assertions.assertTrue(total > 0, "tab Tat ca phai co du lieu seed");
 
             // Tổng số ca theo từng modality không được vượt tổng khi không lọc.
             int sum = 0;
@@ -96,7 +97,7 @@ class FiltersTest extends BaseE2ETest {
         @DisplayName("bo chon loai may thi danh sach day lai")
         void clearingFilterRestoresList() {
             Worklist.login(page, Accounts.TECHNICIAN.username());
-            openDoneTab();
+            openAllTab();
             int total = totalStudyCount(page);
 
             modalitySelect(page).selectOption(new SelectOption().setLabel("CT"));
@@ -126,7 +127,7 @@ class FiltersTest extends BaseE2ETest {
         @DisplayName("Noi tru + Ngoai tru cong lai bang tong so ca")
         void patientClassPartitionsList() {
             Worklist.login(page, Accounts.TECHNICIAN.username());
-            openDoneTab();
+            openAllTab();
             int total = totalStudyCount(page);
 
             patientClassSelect(page).selectOption(new SelectOption().setLabel("Nội trú"));
@@ -149,7 +150,7 @@ class FiltersTest extends BaseE2ETest {
     @DisplayName("doi bo loc thi so trang quay ve 1")
     void changingFilterResetsPaging() {
         Worklist.login(page, Accounts.TECHNICIAN.username());
-        openDoneTab();
+        openAllTab();
         modalitySelect(page).selectOption(new SelectOption().setLabel("CT"));
         page.waitForTimeout(350);
         // Chỉ kiểm bảng vẫn hiện sau khi đổi bộ lọc; không kiểm số trang.

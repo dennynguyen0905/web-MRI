@@ -8,16 +8,18 @@ import {
 } from '@/shared/api/mappers'
 import type {
   Bed, Department, Device, Modality, Page, PatientClass, Room, ServiceItem, StatusCounts, StudyStatus,
-  TimeField, WorklistRow, WorklistTab,
+  TimeField, WorklistRow,
 } from '@/shared/lib/types'
 
 /** Bộ lọc worklist ở dạng kiểu miền; đổi sang query snake_case ngay dưới đây. */
 export interface WorklistFilters {
-  /** Bỏ trống nghĩa là lấy cả hai tab — dùng cho bảng "ca khác của cùng bệnh nhân". */
-  tab: WorklistTab | ''
   timeField: TimeField
   dateFrom: string
   dateTo: string
+  /**
+   * Trạng thái của tab đang xem (`tabStatuses`); rỗng nghĩa là không lọc trạng thái. Frontend không gửi
+   * tham số `tab` — mỗi tab worklist là một danh sách `status`.
+   */
   statuses: StudyStatus[]
   departmentIds: number[]
   deviceIds: number[]
@@ -37,7 +39,6 @@ export interface WorklistFilters {
 
 export function toWorklistQuery(f: WorklistFilters): WorklistQueryDto {
   return {
-    tab: f.tab || undefined,
     time_field: f.timeField,
     date_from: f.dateFrom || undefined,
     date_to: f.dateTo || undefined,

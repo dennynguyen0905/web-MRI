@@ -1,5 +1,5 @@
-import type { WorklistRow, WorklistTab } from '@/shared/lib/types'
-import { LIST_COLUMNS, listScopeLabel } from './listColumns'
+import type { WorklistRow } from '@/shared/lib/types'
+import { LIST_COLUMNS, listScopeLabel, type ListScope } from './listColumns'
 
 function esc(value: string | number | null | undefined): string {
   const s = value == null || value === '' ? '—' : String(value)
@@ -16,7 +16,7 @@ function esc(value: string | number | null | undefined): string {
  */
 export function buildWorklistPrintHtml(opts: {
   rows: WorklistRow[]
-  tab: WorklistTab | 'ALL'
+  tab: ListScope
   printedBy: string
 }): string {
   const { rows, tab, printedBy } = opts

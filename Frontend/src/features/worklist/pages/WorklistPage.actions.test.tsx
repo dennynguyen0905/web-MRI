@@ -6,6 +6,7 @@ import { mockDbForTests, resetMockState } from '@/shared/api/mock/mockClient'
 import { resetSystemConfig, updateSystemConfig } from '@/shared/lib/systemConfig'
 import { renderWithProviders, type SeedUsername } from '@/test/renderWithProviders'
 import { seedFirstPage } from '@/test/seed'
+import type { StudyStatus } from '@/shared/lib/types'
 import { WorklistPage } from './WorklistPage'
 
 const T = { timeout: 3000 }
@@ -39,6 +40,14 @@ async function selectByName(name: string, opts: { dbl?: boolean } = {}) {
 
 const studyStatus = (id: number) => mockDbForTests.studies.find(s => s.id === id)!.status
 
+const ACTION: StudyStatus[] = ['SCHEDULED', 'UNREAD', 'READING']
+/** Tab đang chọn (aria-selected) — so theo nhãn, bỏ phần số ca trong ngoặc. */
+const selectedTabLabel = () => screen.getAllByRole('tab')
+  .find(t => t.getAttribute('aria-selected') === 'true')!.textContent!.replace(/ \([^)]*\)$/, '')
+/** Dòng đang chọn trong bảng chính (nếu đang nằm trên trang đang xem). */
+const selectedRowText = () => bodyRows().find(r => r.getAttribute('aria-selected') === 'true')?.textContent ?? ''
+const expectTab = (label: string) => waitFor(() => expect(selectedTabLabel()).toBe(label), T)
+
 describe('WorklistPage: panel bệnh nhân, hộp thoại và chuyển trạng thái', () => {
   beforeEach(() => {
     resetMockState()
@@ -52,8 +61,8 @@ describe('WorklistPage: panel bệnh nhân, hộp thoại và chuyển trạng t
 
   it('chọn một ca thì panel hiện thông tin + các ca khác cùng bệnh nhân; đóng panel thì bỏ chọn', async () => {
     renderPage('ktv')
-    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(['SCHEDULED'])), T)
-    fireEvent.click(screen.getByRole('tab', { name: /Đã thực hiện/ }))
+    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(ACTION)), T)
+    fireEvent.click(screen.getByRole('tab', { name: /^Tất cả \(/ }))
     await selectByName('Nguyễn Văn Hùng')
     expect(field('Mã bệnh nhân')).toBe('BN2608436')
     // Bảng dưới liệt kê mọi ca của bệnh nhân này (id 1), qua nhiều đợt khám.
@@ -73,7 +82,7 @@ describe('WorklistPage: panel bệnh nhân, hộp thoại và chuyển trạng t
 
   it('KTV hủy ca chưa có ảnh (T10): bắt buộc nhập lý do, ca thành CANCELLED và bị bỏ chọn', async () => {
     renderPage('ktv')
-    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(['SCHEDULED'])), T)
+    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(ACTION)), T)
     await selectByName('Hoàng Văn Nam')
     expect(panelBtn('Đánh dấu đã có ảnh').disabled).toBe(true)
     fireEvent.click(panelBtn('Hủy ca'))
@@ -86,23 +95,31 @@ describe('WorklistPage: panel bệnh nhân, hộp thoại và chuyển trạng t
     expect(await screen.findByText('Hủy ca: thành công', {}, T)).toBeTruthy()
     expect(studyStatus(7)).toBe('CANCELLED')
     await waitFor(() => expect(screen.queryByTitle(PANEL_CLOSE)).toBeNull(), T)
+    // Ca hủy: bỏ chọn nhưng KHÔNG nhảy sang tab "Đã hủy".
+    await act(async () => { await new Promise(r => setTimeout(r, 200)) })
+    expect(selectedTabLabel()).toBe('Chờ chụp / Chờ đọc')
   })
 
   it('KTV đánh dấu đã có ảnh (T2) khi ca đã có StudyInstanceUID', async () => {
     mockDbForTests.studies.find(s => s.id === 7)!.study_instance_uid = '1.2.826.0.1.999.7'
     renderPage('ktv')
-    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(['SCHEDULED'])), T)
+    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(ACTION)), T)
     await selectByName('Hoàng Văn Nam')
     fireEvent.click(panelBtn('Đánh dấu đã có ảnh'))
     const d = await dialog('Xác nhận đã nhận đủ ảnh')
     fireEvent.click(within(d).getByRole('button', { name: 'Xác nhận đã nhận đủ ảnh' }))
     expect(await screen.findByText('Xác nhận đã nhận đủ ảnh: thành công', {}, T)).toBeTruthy()
     expect(studyStatus(7)).toBe('UNREAD')
+    // UNREAD vẫn thuộc tab "Chờ chụp / Chờ đọc": ở lại tab, ca vẫn được chọn và hiện trong bảng.
+    await waitFor(() => expect(selectedRowText()).toContain('Chưa đọc'), T)
+    expect(selectedRowText()).toContain('Hoàng Văn Nam')
+    expect(selectedTabLabel()).toBe('Chờ chụp / Chờ đọc')
+    expect(field('Họ tên')).toBe('Hoàng Văn Nam')
   })
 
   it('KTV mở rồi đóng lần lượt các hộp thoại từ panel và thanh trên', async () => {
     renderPage('ktv')
-    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(['SCHEDULED'])), T)
+    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(ACTION)), T)
     await selectByName('Hoàng Văn Nam')
 
     const openClose = async (button: () => HTMLElement, title: string) => {
@@ -128,7 +145,7 @@ describe('WorklistPage: panel bệnh nhân, hộp thoại và chuyển trạng t
 
   it('double-click một ca (cấu hình mặc định) thì mở hộp thoại lâm sàng', async () => {
     renderPage('ktv')
-    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(['SCHEDULED'])), T)
+    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(ACTION)), T)
     await selectByName('Hoàng Văn Nam', { dbl: true })
     expect((await screen.findAllByTitle('Đóng hộp thoại', {}, T)).length).toBeGreaterThan(0)
   })
@@ -138,7 +155,7 @@ describe('WorklistPage: panel bệnh nhân, hộp thoại và chuyển trạng t
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
     const reqSpy = vi.spyOn(api, 'request')
     renderPage('bscdha')
-    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(['UNREAD', 'READING', 'READ'])), T)
+    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(ACTION)), T)
     await selectByName('Bùi Thị Tuyết', { dbl: true })
     await waitFor(() => expect(open).toHaveBeenCalled(), T)
     expect(reqSpy.mock.calls.some(c => c[0].path === '/studies/6/viewer-link')).toBe(true)
@@ -149,7 +166,7 @@ describe('WorklistPage: panel bệnh nhân, hộp thoại và chuyển trạng t
   it('nút "Xem ảnh chụp" trong panel mở viewer', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue({} as Window)
     renderPage('bscdha')
-    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(['UNREAD', 'READING', 'READ'])), T)
+    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(ACTION)), T)
     await selectByName('Bùi Thị Tuyết')
     fireEvent.click(panelBtn('Xem ảnh chụp'))
     await waitFor(() => expect(open).toHaveBeenCalledWith(expect.any(String), '_blank'), T)
@@ -157,7 +174,7 @@ describe('WorklistPage: panel bệnh nhân, hộp thoại và chuyển trạng t
 
   it('BS CĐHA mở ca để đọc (T3): ca thành READING và tự mở hộp thoại Báo cáo kết quả', async () => {
     renderPage('bscdha')
-    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(['UNREAD', 'READING', 'READ'])), T)
+    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(ACTION)), T)
     await selectByName('Bùi Thị Tuyết')
     fireEvent.click(panelBtn('Mở ca để đọc'))
     const d = await dialog('Mở ca để đọc')
@@ -172,7 +189,7 @@ describe('WorklistPage: panel bệnh nhân, hộp thoại và chuyển trạng t
 
   it('BS CĐHA bỏ dở ca mình đang đọc (T4) với lý do: ca về UNREAD', async () => {
     renderPage('bscdha')
-    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(['UNREAD', 'READING', 'READ'])), T)
+    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(ACTION)), T)
     await selectByName('Dương Thị Bích Ngọc')
     fireEvent.click(panelBtn('Bỏ dở'))
     const d = await dialog('Bỏ dở')
@@ -184,7 +201,7 @@ describe('WorklistPage: panel bệnh nhân, hộp thoại và chuyển trạng t
 
   it('BS CĐHA mở hộp thoại Báo cáo từ panel', async () => {
     renderPage('bscdha')
-    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(['UNREAD', 'READING', 'READ'])), T)
+    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(ACTION)), T)
     await selectByName('Dương Thị Bích Ngọc')
     fireEvent.click(panelBtn('Báo cáo'))
     const d = await dialog('Báo cáo kết quả')
@@ -195,7 +212,7 @@ describe('WorklistPage: panel bệnh nhân, hộp thoại và chuyển trạng t
   it('BS CĐHA lưu nháp rồi chốt đọc trong hộp thoại Báo cáo: danh sách tải lại, ca thành READ', async () => {
     const reqSpy = vi.spyOn(api, 'request')
     renderPage('bscdha')
-    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(['UNREAD', 'READING', 'READ'])), T)
+    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(ACTION)), T)
     await selectByName('Dương Thị Bích Ngọc')
     fireEvent.click(panelBtn('Báo cáo'))
     const d = await dialog('Báo cáo kết quả')
@@ -213,7 +230,13 @@ describe('WorklistPage: panel bệnh nhân, hộp thoại và chuyển trạng t
     fireEvent.click(finish)
     expect(await screen.findByText('Lưu báo cáo chính thức: thành công', {}, T)).toBeTruthy()
     expect(studyStatus(27)).toBe('READ')
+    // READ rời tab "Chờ chụp / Chờ đọc": tự sang "Đang duyệt", ca vẫn được chọn, hộp thoại không bị đóng.
+    await expectTab('Đang duyệt')
     await waitFor(() => expect(field('Kết luận')).toBe('Không thấy bất thường'), T)
+    expect(field('Họ tên')).toBe('Dương Thị Bích Ngọc')
+    await act(async () => { await new Promise(r => setTimeout(r, 400)) })
+    expect(d.isConnected).toBe(true)
+    await waitFor(() => expect(bodyRows().every(r => /Đọc xong|Đang duyệt/.test(r.textContent ?? ''))).toBe(true), T)
   })
 
   it('danh sách tự làm mới khi đang gõ báo cáo: hộp thoại giữ nguyên, chữ chưa lưu không mất', async () => {
@@ -226,7 +249,7 @@ describe('WorklistPage: panel bệnh nhân, hộp thoại và chuyển trạng t
     }) as typeof window.setInterval)
     const reqSpy = vi.spyOn(api, 'request')
     renderPage('bscdha')
-    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(['UNREAD', 'READING', 'READ'])), T)
+    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(ACTION)), T)
     await selectByName('Dương Thị Bích Ngọc')
     fireEvent.click(panelBtn('Báo cáo'))
     const d = await dialog('Báo cáo kết quả')
@@ -245,13 +268,9 @@ describe('WorklistPage: panel bệnh nhân, hộp thoại và chuyển trạng t
     expect(conclusion().value).toBe('Đang gõ dở')
   })
 
-  it('mở ca xong nhưng lưu nháp lỗi, bộ lọc tự bật thêm "Đang đọc": chữ chưa lưu vẫn còn trong hộp thoại', async () => {
+  it('mở ca xong nhưng lưu nháp lỗi: vẫn ở tab "Chờ chụp / Chờ đọc", chữ chưa lưu vẫn còn trong hộp thoại', async () => {
     renderPage('bscdha')
-    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(['UNREAD', 'READING', 'READ'])), T)
-    const readingBox = () =>
-      within(screen.getByRole('tablist')).getByText('Đang đọc').closest('label')!.querySelector('input')!
-    fireEvent.click(readingBox())
-    expect(readingBox().checked).toBe(false)
+    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(ACTION)), T)
     await selectByName('Bùi Thị Tuyết')
     fireEvent.click(panelBtn('Báo cáo'))
     const d = await dialog('Báo cáo kết quả')
@@ -265,7 +284,7 @@ describe('WorklistPage: panel bệnh nhân, hộp thoại và chuyển trạng t
     fireEvent.click(within(d).getByRole('button', { name: 'Lưu nháp' }))
     expect(await screen.findByText('Lưu nháp: không thực hiện được', {}, T)).toBeTruthy()
     expect(studyStatus(6)).toBe('READING')
-    await waitFor(() => expect(readingBox().checked).toBe(true), T)
+    expect(selectedTabLabel()).toBe('Chờ chụp / Chờ đọc')
     await act(async () => { await new Promise(r => setTimeout(r, 400)) })
     expect(d.isConnected).toBe(true)
     expect(conclusion().value).toBe('Chưa lưu được')
@@ -273,8 +292,8 @@ describe('WorklistPage: panel bệnh nhân, hộp thoại và chuyển trạng t
 
   it('ADMIN giải phóng khóa đọc (T4 qua study.release): tiêu đề hộp thoại là "Giải phóng khóa đọc"', async () => {
     renderPage('admin')
-    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(['SCHEDULED'])), T)
-    fireEvent.click(screen.getByRole('tab', { name: /Đã thực hiện/ }))
+    await waitFor(() => expect(bodyRows().length).toBe(20), T)
+    expect(selectedTabLabel()).toBe('Tất cả')
     await selectByName('Dương Thị Bích Ngọc')
     fireEvent.click(panelBtn('Giải phóng khóa'))
     const d = await dialog('Giải phóng khóa đọc')
@@ -282,6 +301,10 @@ describe('WorklistPage: panel bệnh nhân, hộp thoại và chuyển trạng t
     fireEvent.click(within(d).getAllByRole('button', { name: 'Giải phóng khóa đọc' }).at(-1)!)
     expect(await screen.findByText('Giải phóng khóa đọc: thành công', {}, T)).toBeTruthy()
     expect(studyStatus(27)).toBe('UNREAD')
+    // Ở tab "Tất cả" thì không nhảy tab, ca vẫn được chọn.
+    await waitFor(() => expect(selectedRowText()).toContain('Chưa đọc'), T)
+    expect(selectedTabLabel()).toBe('Tất cả')
+    expect(field('Họ tên')).toBe('Dương Thị Bích Ngọc')
   })
 
   it('BS duyệt mở ca để duyệt (T6) thì tự mở Báo cáo; trả lại để sửa (T8) đưa ca về READING', async () => {
@@ -303,9 +326,9 @@ describe('WorklistPage: panel bệnh nhân, hộp thoại và chuyển trạng t
     fireEvent.click(within(d).getAllByRole('button', { name: 'Trả lại để sửa' }).at(-1)!)
     expect(await screen.findByText('Trả lại để sửa: thành công', {}, T)).toBeTruthy()
     expect(studyStatus(22)).toBe('READING')
-    // Trạng thái đích được bật thêm trong bộ lọc để ca không biến mất.
-    const readingBox = within(screen.getByRole('tablist')).getByText('Đang đọc').closest('label')!.querySelector('input')!
-    await waitFor(() => expect(readingBox.checked).toBe(true), T)
+    // Trả lại để sửa: ca về READING nên tự sang tab "Chờ chụp / Chờ đọc", vẫn được chọn để ca không biến mất.
+    await expectTab('Chờ chụp / Chờ đọc')
+    expect(field('Họ tên')).toBe('Lương Thị Thúy Hằng')
   })
 
   it('BS duyệt duyệt ca (T7) do chính mình đang mở duyệt', async () => {
@@ -318,11 +341,16 @@ describe('WorklistPage: panel bệnh nhân, hộp thoại và chuyển trạng t
     fireEvent.click(within(d).getAllByRole('button', { name: 'Duyệt' }).at(-1)!)
     await waitFor(() => expect(studyStatus(24)).not.toBe('APPROVING'), T)
     expect(studyStatus(24)).toBe('APPROVED')
+    // Duyệt xong: tự sang tab "Duyệt xong", ca vẫn được chọn.
+    await expectTab('Duyệt xong')
+    expect(field('Họ tên')).toBe('Lý Văn Phúc')
+    await waitFor(() => expect(bodyRows().every(r => (r.textContent ?? '').includes('Duyệt xong'))).toBe(true), T)
   })
 
   it('BS duyệt mở lại ca đã duyệt (T9)', async () => {
     renderPage('bsduyet')
     await waitFor(() => expect(bodyRows().length).toBeGreaterThan(0), T)
+    fireEvent.click(screen.getByRole('tab', { name: /^Duyệt xong \(/ }))
     await selectByName('Ngô Thị Mỹ Linh')
     fireEvent.click(panelBtn('Mở lại ca'))
     const d = await dialog('Mở lại ca')
@@ -330,11 +358,14 @@ describe('WorklistPage: panel bệnh nhân, hộp thoại và chuyển trạng t
     fireEvent.click(within(d).getAllByRole('button', { name: 'Mở lại ca' }).at(-1)!)
     expect(await screen.findByText('Mở lại ca: thành công', {}, T)).toBeTruthy()
     expect(studyStatus(35)).toBe('READING')
+    // Mở lại ca: về READING nên tự sang "Chờ chụp / Chờ đọc", ca vẫn được chọn.
+    await expectTab('Chờ chụp / Chờ đọc')
+    expect(field('Họ tên')).toBe('Ngô Thị Mỹ Linh')
   })
 
   it('đăng xuất từ menu tài khoản thì báo "Đã đăng xuất"', async () => {
     renderPage('ktv')
-    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(['SCHEDULED'])), T)
+    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(ACTION)), T)
     fireEvent.click(screen.getByText('ktv'))
     fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }))
     expect(await screen.findByText('Đã đăng xuất', {}, T)).toBeTruthy()
@@ -342,7 +373,7 @@ describe('WorklistPage: panel bệnh nhân, hộp thoại và chuyển trạng t
 
   it('KTV bấm "Danh sách lệch dữ liệu" thì chuyển sang /conflicts', async () => {
     renderWithProviders(<WorklistPage />, { username: 'ktv', route: '/worklist', path: '/worklist' })
-    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(['SCHEDULED'])), T)
+    await waitFor(() => expect(bodyRows().length).toBe(seedFirstPage(ACTION)), T)
     fireEvent.click(screen.getByTitle('Danh sách lệch dữ liệu HIS ↔ RIS'))
     expect(await screen.findByTestId('navigated-away')).toBeTruthy()
   })

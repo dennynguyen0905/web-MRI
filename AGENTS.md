@@ -83,12 +83,12 @@ Chỉ ghi lệnh đã chạy thử được trong phiên làm việc gần nhấ
 | Chạy backend (cần database đã bật) | `cd Backend && mvn spring-boot:run` | Chưa kiểm chứng trong phiên này — theo `Backend/README.md` |
 | Chạy frontend (dev) | `cd Frontend && npm install && npm run dev` | [OK] — mặc định gọi backend thật ở `localhost:8081`; không có backend thì thêm `VITE_API_MODE=mock` |
 | Build frontend | `cd Frontend && npm run build` | [OK] (2026-12-25: `tsc -b` và `vite build` không lỗi). [LƯU Ý] `Frontend/dist` có thể đang được `vite preview` phục vụ bản demo — chỉ cần kiểm biên dịch thì dùng `npx tsc -b` |
-| Lint frontend | `cd Frontend && npx eslint src` | [OK] (2026-12-26, 0 lỗi, 38 cảnh báo) |
-| Test frontend (vitest) | `cd Frontend && npm run test` | [OK] (2026-12-26, **1220/1220**) |
+| Lint frontend | `cd Frontend && npx eslint src` | [OK] (2026-12-26, 0 lỗi, 37 cảnh báo) |
+| Test frontend (vitest) | `cd Frontend && npm run test` | [OK] (2026-12-26, **1228/1228**) |
 | Chạy giao diện không cần backend | `cd Frontend && VITE_API_MODE=mock npm run dev` | [OK] — dữ liệu nằm trong trình duyệt, chép theo seed |
 | Thử phá cổng xem ảnh (sau khi sửa `viewer-gateway.conf`) | `RIS_USER=… RIS_PASSWORD=… python deploy/scripts/kiem-tra-cong-anh.py http://127.0.0.1:8091` | [OK] (2026-12-26, đúng hết ở máy và ở `mri.dtree.dev`) |
 | Bật cả hệ thống bằng Docker (RIS + Orthanc + OHIF) | `docker compose -f deploy/compose/docker-compose.full.yml up -d --build` | [OK] — RIS ở `localhost:8090`; hướng dẫn đầy đủ: `HUONG_DAN_CHAY_TOAN_BO.md` |
-| Kiểm thử giao diện E2E (Playwright, cần hệ thống đang chạy) | xem `Test_cases/README.md` | [OK] (2026-12-26, **140/140**, mock mode — tự bật dev server, không cần backend) |
+| Kiểm thử giao diện E2E (Playwright, cần hệ thống đang chạy) | xem `Test_cases/README.md` | [OK] (2026-12-26, **147/147**, mock mode — tự bật dev server, không cần backend) |
 | Kiểm workflow GitHub Actions trước khi push | `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest` | [OK] (2026-12-25, không phát hiện lỗi) |
 | Dựng + kiểm manifest staging/prod (không cần cụm) | `kubectl kustomize deploy/overlays/prod` (cần `deploy/overlays/prod/secrets/*.env`, tạo từ `.example`) | [OK] (2026-12-25, kubeconform strict 86/86 — `doc/19` mục 10) |
 | Deploy staging/prod | `IMAGE_REGISTRY=ghcr.io/<owner> deploy/scripts/deploy.sh staging <tag>` | Chưa kiểm chứng trên cụm thật — `doc/19` mục 8.3 |

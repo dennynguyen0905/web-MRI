@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ClinicalModal } from '@/features/clinical/components/ClinicalModal'
 import { PatientTimelineModal } from '@/features/history/components/PatientTimelineModal'
@@ -19,12 +19,11 @@ import { StudyTransitionDialog } from '@/features/studies/components/StudyTransi
 import { type Permission, can, deniedReason } from '@/shared/lib/auth'
 import { useSystemConfig } from '@/shared/lib/systemConfig'
 import { compactNumber } from '@/shared/lib/format'
-import { DONE_STATUSES, STATUS_META } from '@/shared/lib/status'
+import { WORKLIST_TABS, tabCount, tabOfStatus, tabStatuses } from '@/shared/lib/status'
 import { TRANSITIONS, type Transition } from '@/shared/lib/stateMachine'
-import type { StatusCounts, StudyStatus, TimeField, WorklistRow, WorklistTab } from '@/shared/lib/types'
-import { StatusGlyph } from '@/shared/ui/StatusChip'
+import type { RoleCode, StudyStatus, TimeField, WorklistRow, WorklistTab } from '@/shared/lib/types'
 import { useToast } from '@/shared/ui/Toast'
-import { Button, Checkbox, Select, cx } from '@/shared/ui/controls'
+import { Button, Select, cx } from '@/shared/ui/controls'
 import { Download, Printer, SlidersH, Warning } from '@/shared/ui/Icon'
 import { Pagination } from '../components/Pagination'
 import { PatientPanel } from '../components/PatientPanel'
@@ -43,11 +42,16 @@ import {
   DEFAULT_STUDY_FILTERS, activeFilterCount, imagingDepartmentName, modalitiesOf, type StudyFilters,
 } from '../lib/studyFilters'
 
-const PENDING_COLUMNS: ColumnKey[] = [
-  'index', 'patientCode', 'fullName', 'dob', 'age', 'gender', 'service', 'orderingDoctor',
+/**
+ * Tab "Chờ chụp / Chờ đọc" trộn ca chưa chụp (KTV) với ca chờ đọc / đang đọc (BS CĐHA) nên phải có cột
+ * Trạng thái; giữ Mã BN, Ngày sinh, Tuổi, Giới tính để KTV đối chiếu bệnh nhân trước khi chụp.
+ */
+const ACTION_COLUMNS: ColumnKey[] = [
+  'index', 'status', 'patientCode', 'fullName', 'dob', 'age', 'gender', 'service', 'orderingDoctor',
   'bodyPart', 'conclusion', 'groupCode', 'groupName', 'recordCode', 'specimenCode', 'archiveCode',
 ]
 
+/** Các tab còn lại: ca đã chụp, xem theo mốc thời gian chụp / đọc / kết thúc. */
 const DONE_COLUMNS: ColumnKey[] = [
   'index', 'status', 'patientInfo', 'service', 'scannedAt', 'startedAt', 'completedAt',
   'orderingDoctor', 'conclusion', 'bodyPart', 'groupCode', 'groupName', 'recordCode',
@@ -68,7 +72,6 @@ const EMPTY_COLUMN_FILTERS: ColumnFilters = {
 }
 
 const EXPORT_ALL_FILTERS: WorklistFilters = {
-  tab: '',
   timeField: 'SCHEDULED',
   dateFrom: '',
   dateTo: '',
@@ -88,6 +91,21 @@ const EXPORT_ALL_FILTERS: WorklistFilters = {
   sort: '',
 }
 
+/**
+ * Tab mặc định theo vai trò, đặt ngay khi khởi tạo state (không nhảy tab sau lần vẽ đầu). Thứ tự ưu tiên:
+ * - RADIOLOGIST → "Chờ chụp / Chờ đọc" (ca chưa đọc / đang đọc); chốt đọc xong ca tự sang "Đang duyệt".
+ * - APPROVER → "Đang duyệt" (ca đọc xong / đang duyệt); duyệt xong ca tự sang "Duyệt xong".
+ * - TECHNICIAN, CLINICIAN → "Chờ chụp / Chờ đọc".
+ * - Chỉ có ADMIN → "Tất cả".
+ */
+function defaultTabForRoles(roles: RoleCode[]): WorklistTab {
+  if (roles.includes('RADIOLOGIST')) return 'ACTION'
+  if (roles.includes('APPROVER')) return 'REVIEW'
+  if (roles.includes('TECHNICIAN') || roles.includes('CLINICIAN')) return 'ACTION'
+  if (roles.includes('ADMIN')) return 'ALL'
+  return 'ACTION'
+}
+
 export function WorklistPage() {
   const user = useCurrentUser()
   const { signOut, forbiddenMessage, reportForbidden, clearForbidden } = useAuth()
@@ -95,7 +113,7 @@ export function WorklistPage() {
   const toast = useToast()
   const { config: systemConfig } = useSystemConfig()
 
-  const [tab, setTab] = useState<WorklistTab>('PENDING')
+  const [tab, setTab] = useState<WorklistTab>(() => defaultTabForRoles(user.roles))
   const [topbar, setTopbar] = useState<TopBarState>(DEFAULT_TOPBAR)
   const [filters, setFilters] = useState<StudyFilters>(DEFAULT_STUDY_FILTERS)
   const [columnFilters, setColumnFilters] = useState<ColumnFilters>(EMPTY_COLUMN_FILTERS)
@@ -130,34 +148,14 @@ export function WorklistPage() {
   const reference = useReferenceData()
   const counts = useStatusCounts(refreshKey)
 
-  /* ------------------------- Tab mặc định theo vai trò (đăng nhập lần đầu) */
-  // RADIOLOGIST → bật sẵn các trạng thái trong luồng đọc (UNREAD, READING, READ) để khi mở ca đọc
-  // hoặc chốt đọc ca không bị biến mất khỏi danh sách. APPROVER → bật sẵn (READ, APPROVING, APPROVED).
-  const appliedRoleDefaultTab = useRef(false)
-  useEffect(() => {
-    if (appliedRoleDefaultTab.current) return
-    if (user.roles.includes('RADIOLOGIST')) {
-      appliedRoleDefaultTab.current = true
-      setTab('DONE')
-      setFilters(f => ({ ...f, statuses: ['UNREAD', 'READING', 'READ'] }))
-    } else if (user.roles.includes('APPROVER')) {
-      appliedRoleDefaultTab.current = true
-      setTab('DONE')
-      setFilters(f => ({ ...f, statuses: ['READ', 'APPROVING', 'APPROVED'] }))
-    } else {
-      appliedRoleDefaultTab.current = true
-    }
-  }, [user.roles])
-
   /* ------------------------------------------------- Bộ lọc gửi lên API */
 
   const worklistFilters = useMemo<WorklistFilters>(() => ({
-    tab,
     timeField: topbar.timeField,
     dateFrom: topbar.dateFrom,
     dateTo: topbar.dateTo,
-    // Tab "Chờ" chỉ có SCHEDULED nên không gửi kèm bộ lọc trạng thái của tab "Đã thực hiện".
-    statuses: tab === 'DONE' ? filters.statuses : [],
+    // Mỗi tab là một danh sách trạng thái; tab "Tất cả" không gửi `status`. Không gửi `tab`.
+    statuses: tabStatuses(tab),
     departmentIds: [],
     deviceIds: filters.deviceId ? [Number(filters.deviceId)] : [],
     modalities: modalitiesOf(filters.machineType),
@@ -183,8 +181,8 @@ export function WorklistPage() {
     [rows, selectedId],
   )
 
-  // Khi một ca vừa nạp ảnh / đổi trạng thái rời khỏi tab hiện tại (vd SCHEDULED -> UNREAD khi đang ở tab Chờ),
-  // vẫn tải chi tiết ca đó qua `GET /studies/{id}` để PatientPanel cập nhật ngay mà không cần ép nhảy tab hay bật filter.
+  // Ca đang chọn không nằm trên trang đang xem (vd vừa đổi trạng thái và tự sang tab mới nhưng ở trang sau,
+  // hoặc chọn từ bảng "ca khác của cùng bệnh nhân"): tải chi tiết qua `GET /studies/{id}` để PatientPanel vẫn đúng.
   const selectedFallback = useAsync<WorklistRow>(
     signal => fetchStudy(selectedId!, signal),
     [selectedId],
@@ -198,7 +196,7 @@ export function WorklistPage() {
 
   // Đổi bộ lọc thì danh sách về rỗng trong lúc tải. Giữ hàng đã tải của CHÍNH ca đang chọn tới khi có dữ
   // liệu mới, nếu không hộp thoại đang mở (Báo cáo…) bị đóng rồi mở lại và mất phần đang nhập — kể cả khi
-  // `ensureStatusVisible` tự bật thêm trạng thái vào bộ lọc sau khi chuyển trạng thái.
+  // `keepRowVisible` tự chuyển tab sau khi chuyển trạng thái.
   const [lastSelected, setLastSelected] = useState<WorklistRow | null>(null)
   if (loadedSelected && loadedSelected !== lastSelected) setLastSelected(loadedSelected)
   const keepLast = (worklist.loading || selectedFallback.loading) && lastSelected?.study.id === selectedId
@@ -211,7 +209,6 @@ export function WorklistPage() {
     async signal => {
       const page = await fetchWorklist({
         ...worklistFilters,
-        tab: '',
         statuses: [],
         deviceIds: [],
         modalities: [],
@@ -259,18 +256,26 @@ export function WorklistPage() {
 
   const refresh = useCallback(() => setRefreshKey(k => k + 1), [])
 
+  const selectTab = (next: WorklistTab) => {
+    setTab(next)
+    setPage(1)
+  }
+
   /**
-   * Đảm bảo trạng thái đích sau khi chuyển vẫn nằm trong bộ lọc hiển thị để ca đang thao tác
-   * không bị ẩn mất giữa luồng đọc / duyệt.
+   * Sau khi ca đổi trạng thái (chuyển trạng thái, lưu báo cáo, nạp ảnh), giữ ca đang thao tác trong tầm mắt:
+   * - đang ở "Tất cả" hoặc tab hiện tại vẫn chứa trạng thái mới → không làm gì;
+   * - ca vừa bị hủy (T10) → bỏ chọn, **không** nhảy sang tab "Đã hủy";
+   * - còn lại → sang tab chứa trạng thái mới (về trang 1) và giữ dòng đang chọn, ca không "biến mất".
    */
-  const ensureStatusVisible = useCallback((nextStatus?: StudyStatus) => {
-    if (!nextStatus || nextStatus === 'SCHEDULED') return
-    setFilters(f => (
-      f.statuses.includes(nextStatus)
-        ? f
-        : { ...f, statuses: [...f.statuses, nextStatus] }
-    ))
-  }, [])
+  const keepRowVisible = (nextStatus?: StudyStatus) => {
+    if (!nextStatus) return
+    if (tab === 'ALL' || tabStatuses(tab).includes(nextStatus)) return
+    if (nextStatus === 'CANCELLED') {
+      setSelectedId(null)
+      return
+    }
+    selectTab(tabOfStatus(nextStatus))
+  }
 
   const resetAll = () => {
     setTopbar(DEFAULT_TOPBAR)
@@ -332,7 +337,7 @@ export function WorklistPage() {
         rowCount: targetRows.length,
         patientId: uniquePatientIds.length === 1 ? uniquePatientIds[0] : null,
       })
-      const scope = all ? 'ALL' : tab
+      const scope = all ? 'EVERYTHING' : tab
       const now = new Date()
       const filename = worklistDocxFileName(scope, now)
       const bytes = buildWorklistDocx({ rows: targetRows, tab: scope, exportedBy: user.fullName, now })
@@ -368,7 +373,7 @@ export function WorklistPage() {
       })
       printHtml(buildWorklistPrintHtml({
         rows: targetRows,
-        tab: all ? 'ALL' : tab,
+        tab: all ? 'EVERYTHING' : tab,
         printedBy: user.fullName,
       }))
       toast.success('Đã mở hộp thoại in danh sách', [`${targetRows.length} ca chụp`])
@@ -423,7 +428,7 @@ export function WorklistPage() {
       <div className="flex min-h-0 flex-1">
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-app p-2 desktop:p-3">
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-line bg-white">
-            <div className="flex min-h-[38px] shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-2 py-1.5" role="tablist" aria-label="Chế độ xem worklist">
+            <div className="flex min-h-[38px] shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-2 py-1.5">
               <Button
                 variant="outline"
                 icon={<SlidersH size={13} />}
@@ -435,52 +440,10 @@ export function WorklistPage() {
                 Bộ lọc{filterCount > 0 && ` (${filterCount})`}
               </Button>
 
-              <TabButton
-                active={tab === 'PENDING'}
-                onClick={() => { setTab('PENDING'); setPage(1) }}
-              >
-                Chờ ({compactNumber(counts.data?.byStatus.SCHEDULED ?? 0)})
-              </TabButton>
-              <TabButton
-                active={tab === 'DONE'}
-                onClick={() => {
-                  setTab('DONE')
-                  if (filters.statuses.length === 0) {
-                    patchFilters({ statuses: [...DONE_STATUSES] })
-                  } else {
-                    setPage(1)
-                  }
-                }}
-              >
-                Đã thực hiện
-              </TabButton>
-
-              <span className="mx-1 hidden h-4 w-px bg-line desktop:inline-block" />
-
-              {/* Bộ lọc trạng thái ca chụp đưa lên thanh công cụ phía trên bảng worklist */}
-              <TopStatusFilterBar
+              <WorklistTabs
                 tab={tab}
-                statuses={filters.statuses}
-                counts={counts.data}
-                onToggleStatus={s => {
-                  if (tab === 'PENDING') {
-                    setTab('DONE')
-                    patchFilters({ statuses: [s] })
-                    return
-                  }
-                  const next = filters.statuses.includes(s)
-                    ? filters.statuses.filter(x => x !== s)
-                    : [...filters.statuses, s]
-                  patchFilters({ statuses: next })
-                }}
-                onToggleAll={checked => {
-                  if (tab === 'PENDING') {
-                    setTab('DONE')
-                    patchFilters({ statuses: [...DONE_STATUSES] })
-                    return
-                  }
-                  patchFilters({ statuses: checked ? [...DONE_STATUSES] : [] })
-                }}
+                countOf={t => tabCount(t, counts.data)}
+                onSelect={selectTab}
               />
 
               <div className="flex w-full flex-wrap items-center gap-1.5 lg:ml-auto lg:w-auto">
@@ -525,7 +488,8 @@ export function WorklistPage() {
             <WorklistTable
               rows={rows}
               loading={worklist.loading}
-              columns={tab === 'PENDING' ? PENDING_COLUMNS : DONE_COLUMNS}
+              columns={tab === 'ACTION' ? ACTION_COLUMNS : DONE_COLUMNS}
+              compactWidths={tab === 'ACTION'}
               selectedId={selectedId}
               onSelect={r => setSelectedId(r.study.id)}
               onOpen={r => {
@@ -639,7 +603,7 @@ export function WorklistPage() {
         row={selected}
         user={user}
         onChanged={nextStatus => {
-          ensureStatusVisible(nextStatus)
+          keepRowVisible(nextStatus)
           refresh()
         }}
       />
@@ -650,11 +614,8 @@ export function WorklistPage() {
         row={selected}
         user={user}
         onIngested={nextStatus => {
-          // Không tự động nhảy từ tab "Chờ" sang "Đã thực hiện" để tránh bật toàn bộ bộ lọc trạng thái ("Tất cả").
-          // Nếu đang sẵn ở tab "Đã thực hiện", chỉ đảm bảo đúng trạng thái đích đang hiển thị.
-          if (nextStatus && tab === 'DONE') {
-            ensureStatusVisible(nextStatus)
-          }
+          // Nạp ảnh xong ca thường thành UNREAD — vẫn ở tab "Chờ chụp / Chờ đọc"; trạng thái khác thì tự sang tab đúng.
+          keepRowVisible(nextStatus)
           refresh()
         }}
       />
@@ -666,13 +627,9 @@ export function WorklistPage() {
         onDone={result => {
           const code = pendingTransition?.code
           const nextStatus = result.study.status
-          // Với T2/T10, ca rời khỏi tab "Chờ" nên bỏ chọn ở tab "Chờ";
-          // Với các bước đọc/duyệt (T3..T9), giữ nguyên ca đang chọn và bật trạng thái đích trong bộ lọc.
-          if (code === 'T2' || code === 'T10') {
-            setSelectedId(null)
-          } else {
-            ensureStatusVisible(nextStatus)
-          }
+          // T2 (SCHEDULED → UNREAD) vẫn nằm trong tab "Chờ chụp / Chờ đọc" nên giữ nguyên ca đang chọn; T10 (hủy)
+          // thì bỏ chọn; các bước đọc / duyệt đưa ca sang tab chứa trạng thái mới (`keepRowVisible`).
+          keepRowVisible(nextStatus)
           refresh()
           // Khi mở ca để đọc (T3) hoặc mở ca để duyệt (T6), tự động mở cửa sổ Báo cáo kết quả.
           if (code === 'T3' || code === 'T6') {
@@ -684,72 +641,86 @@ export function WorklistPage() {
   )
 }
 
-function TopStatusFilterBar({
-  tab,
-  statuses,
-  counts,
-  onToggleStatus,
-  onToggleAll,
-}: {
+/**
+ * Thanh 5 tab trạng thái (WAI-ARIA tabs): ←/→ sang tab trước / sau (vòng tròn), Home / End về tab đầu / cuối.
+ * Tên truy cập của mỗi tab có dạng `<nhãn> (<số ca>)` — E2E dựa vào dạng này.
+ */
+function WorklistTabs({ tab, countOf, onSelect }: {
   tab: WorklistTab
-  statuses: StudyStatus[]
-  counts: StatusCounts | null
-  onToggleStatus: (status: StudyStatus) => void
-  onToggleAll: (checked: boolean) => void
+  countOf: (tab: WorklistTab) => number
+  onSelect: (tab: WorklistTab) => void
 }) {
-  const isDoneTab = tab === 'DONE'
-  const allOn = isDoneTab && DONE_STATUSES.every(s => statuses.includes(s))
+  const refs = useRef<Partial<Record<WorklistTab, HTMLButtonElement | null>>>({})
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const i = WORKLIST_TABS.findIndex(t => t.key === tab)
+    const n = WORKLIST_TABS.length
+    const target = e.key === 'ArrowRight' ? (i + 1) % n
+      : e.key === 'ArrowLeft' ? (i - 1 + n) % n
+        : e.key === 'Home' ? 0
+          : e.key === 'End' ? n - 1
+            : -1
+    if (target < 0) return
+    e.preventDefault()
+    const next = WORKLIST_TABS[target].key
+    onSelect(next)
+    refs.current[next]?.focus()
+  }
 
   return (
-    <div className="order-last flex w-full items-center gap-x-2.5 gap-y-1 overflow-x-auto whitespace-nowrap pb-0.5 lg:order-none lg:w-auto lg:flex-wrap lg:overflow-visible lg:pb-0">
-      {DONE_STATUSES.map(s => {
-        const checked = isDoneTab && statuses.includes(s)
-        const count = counts?.byStatus[s] ?? 0
-        return (
-          <div
-            key={s}
-            className="flex h-8 shrink-0 items-center gap-1 rounded px-1 transition-colors hover:bg-line-soft lg:h-6"
-          >
-            <Checkbox
-              checked={checked}
-              onChange={() => onToggleStatus(s)}
-              label={
-                <span className="inline-flex items-center gap-1 text-[11.5px] text-ink-2">
-                  <StatusGlyph status={s} />
-                  <span>{STATUS_META[s].label}</span>
-                  <span className="text-[10.5px] tabular-nums text-ink-4">({compactNumber(count)})</span>
-                </span>
-              }
-            />
-          </div>
-        )
-      })}
-
-      <div className="flex h-8 shrink-0 items-center gap-1 rounded px-1 transition-colors hover:bg-line-soft lg:h-6">
-        <Checkbox
-          checked={allOn}
-          onChange={v => onToggleAll(v)}
-          label={<span className="text-[11.5px] font-medium text-ink-2">Tất cả</span>}
-        />
-      </div>
+    <div
+      role="tablist"
+      aria-label="Chế độ xem worklist"
+      onKeyDown={onKeyDown}
+      className="order-last flex w-full items-center gap-1 overflow-x-auto whitespace-nowrap pb-0.5 lg:order-none lg:w-auto lg:overflow-visible lg:pb-0"
+    >
+      {WORKLIST_TABS.map(t => (
+        <TabButton
+          key={t.key}
+          ref={el => { refs.current[t.key] = el }}
+          active={tab === t.key}
+          muted={t.muted}
+          onClick={() => onSelect(t.key)}
+        >
+          {`${t.label} (${compactNumber(countOf(t.key))})`}
+        </TabButton>
+      ))}
     </div>
   )
 }
 
-function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+function TabButton({ active, muted = false, onClick, children, ref }: {
+  active: boolean
+  muted?: boolean
+  onClick: () => void
+  children: React.ReactNode
+  ref?: React.Ref<HTMLButtonElement>
+}) {
   return (
-    <button
-      role="tab"
-      // Trước đây tab đang chọn chỉ khác nhau ở màu nền, nên trình đọc màn hình và người mù màu
-      // không biết tab nào đang mở (lỗi A11Y-03).
-      aria-selected={active}
-      onClick={onClick}
-      className={cx(
-        'focus-ring h-9 rounded-md px-3.5 text-[12px] font-semibold transition-colors lg:h-7',
-        active ? 'bg-brand-600 text-white' : 'text-ink-3 hover:bg-line-soft hover:text-ink',
-      )}
-    >
-      {children}
-    </button>
+    <>
+      {/* "Đã hủy" tách khỏi bốn tab chính bằng vạch ngăn để khó bấm nhầm. */}
+      {muted && <span aria-hidden className="mx-1.5 inline-block h-4 w-px shrink-0 bg-line" />}
+      <button
+        ref={ref}
+        type="button"
+        role="tab"
+        // Trước đây tab đang chọn chỉ khác nhau ở màu nền, nên trình đọc màn hình và người mù màu
+        // không biết tab nào đang mở (lỗi A11Y-03).
+        aria-selected={active}
+        // Roving tabindex: phím Tab chỉ dừng ở tab đang chọn, sang tab khác bằng phím mũi tên.
+        tabIndex={active ? 0 : -1}
+        data-variant={muted ? 'muted' : 'default'}
+        onClick={onClick}
+        className={cx(
+          'focus-ring shrink-0 rounded-md transition-colors',
+          muted
+            // Giảm độ nổi bật: chữ nhỏ, xám nhạt, không đỏ; đang chọn thì nền xám trung tính, không dùng màu brand.
+            ? cx('h-8 px-2.5 text-[11px] font-medium lg:h-6', active ? 'bg-line-soft text-ink-2' : 'text-ink-4 hover:bg-line-soft hover:text-ink-3')
+            : cx('h-9 px-3.5 text-[12px] font-semibold lg:h-7', active ? 'bg-brand-600 text-white' : 'text-ink-3 hover:bg-line-soft hover:text-ink'),
+        )}
+      >
+        {children}
+      </button>
+    </>
   )
 }

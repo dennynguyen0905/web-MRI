@@ -200,7 +200,7 @@ Backend dựng **Buồng → Giường** cho mỗi **khoa lâm sàng** từ danh
 - **Khoa lâm sàng** = khoa gốc loại `KHOA` đang dùng, không có máy chụp nào trong nhánh (backend tự xác định, không
   cấu hình cứng tên khoa).
 - **`GET /wards`** trả cây kèm số buồng, số giường đang dùng, số giường đang có người, cờ hết chỗ, và **số ca chụp ở
-  từng nút** theo cùng bộ lọc với bảng worklist (tab, trạng thái, máy, thời gian, tìm kiếm). Chỉ số đếm, không có
+  từng nút** theo cùng bộ lọc với bảng worklist (trạng thái của tab đang chọn, máy, thời gian, tìm kiếm). Chỉ số đếm, không có
   dữ liệu định danh bệnh nhân. Quyền: như `GET /studies` (`doc/06`).
 - **Tích khoa / buồng / giường** thì `GET /studies` (và `status-counts`) nhận `ordering_department_id` / `room` / `bed`.
   Ba danh sách gộp **OR** thành một điều kiện vị trí, kết hợp **AND** với bộ lọc khác. Tích cấp trên bao trùm cấp dưới.

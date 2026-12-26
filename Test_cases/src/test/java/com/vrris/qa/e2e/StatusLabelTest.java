@@ -5,15 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.microsoft.playwright.Locator;
-import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import com.vrris.qa.support.Accounts;
 import com.vrris.qa.support.BaseE2ETest;
 import com.vrris.qa.support.Worklist;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -33,34 +32,59 @@ import org.junit.jupiter.api.Test;
 @DisplayName("TC-16: du 7 nhom trang thai")
 class StatusLabelTest extends BaseE2ETest {
 
-    /** Nhãn tiếng Việt của 6 trạng thái ở tab "Đã thực hiện", đúng thứ tự vòng đời. */
-    private static final List<String> DONE_LABELS =
-            List.of("Chưa đọc", "Đang đọc", "Đọc xong", "Đang duyệt", "Duyệt xong", "Đã hủy");
-
-    /** Nhãn của trạng thái duy nhất ở tab "Chờ". */
-    private static final String PENDING_LABEL = "Chờ thực hiện";
+    /** Nhãn tiếng Việt của đủ 7 trạng thái, đúng thứ tự vòng đời. */
+    private static final List<String> ALL_LABELS = List.of(
+            "Chờ thực hiện", "Chưa đọc", "Đang đọc", "Đọc xong", "Đang duyệt", "Duyệt xong", "Đã hủy");
 
     @Test
-    @DisplayName("tab \"Đã thực hiện\" liet ke du 6 trang thai, moi nhan tieng Viet khong rong")
-    void doneTabListsSixStatuses() {
-        Worklist.login(page, Accounts.TECHNICIAN.username());
-        page.getByRole(AriaRole.TAB, new Page.GetByRoleOptions().setName("Đã thực hiện").setExact(true)).click();
-        page.waitForTimeout(400);
+    @DisplayName("4 tab trang thai phu du 7 trang thai, khong trung nhau, nhan tieng Viet khong rong")
+    void statusTabsCoverSevenStatuses() {
+        List<String> flat = new ArrayList<>();
+        Worklist.TAB_STATUSES.values().forEach(flat::addAll);
+        assertEquals(7, flat.size(), "4 tab cong lai phai co dung 7 trang thai");
+        assertEquals(new HashSet<>(ALL_LABELS), new HashSet<>(flat),
+                "4 tab phai phu dung 7 trang thai, khong trung nhau");
 
-        for (String label : DONE_LABELS) {
-            assertThat(page.getByRole(AriaRole.CHECKBOX,
-                    new Page.GetByRoleOptions().setName(Pattern.compile("^" + label)))).isVisible();
+        Worklist.login(page, Accounts.TECHNICIAN.username());
+        for (String label : Worklist.TAB_STATUSES.keySet()) {
+            assertThat(Worklist.tab(page, label)).isVisible();
         }
-        shot("tc16-6-trang-thai-da-thuc-hien");
+        shot("tc16-5-tab-trang-thai");
     }
 
     @Test
-    @DisplayName("CANCELLED ton tai va co nhan \"Đã hủy\" (chot lai dong lo thoi cua doc/12)")
+    @DisplayName("CANCELLED ton tai va co tab \"Đã hủy\" (chot lai dong lo thoi cua doc/12)")
     void cancelledStatusExists() {
         Worklist.login(page, Accounts.TECHNICIAN.username());
-        page.getByRole(AriaRole.TAB, new Page.GetByRoleOptions().setName("Đã thực hiện").setExact(true)).click();
-        assertThat(page.getByRole(AriaRole.CHECKBOX,
-                new Page.GetByRoleOptions().setName(Pattern.compile("^Đã hủy")))).isVisible();
+        assertThat(Worklist.tab(page, "Đã hủy")).isVisible();
+    }
+
+    @Test
+    @DisplayName("tab \"Đã hủy\" giam do noi bat: data-variant=muted, dung cuoi, chon thi khong dung mau brand")
+    void cancelledTabIsMuted() {
+        Worklist.login(page, Accounts.TECHNICIAN.username());
+        Locator cancelled = Worklist.tab(page, "Đã hủy");
+        assertThat(cancelled).hasAttribute("data-variant", "muted");
+        for (String label : List.of("Tất cả", "Chờ chụp / Chờ đọc", "Đang duyệt", "Duyệt xong")) {
+            assertThat(Worklist.tab(page, label)).hasAttribute("data-variant", "default");
+        }
+        // Đứng cuối thanh tab.
+        assertThat(page.getByRole(AriaRole.TABLIST).getByRole(AriaRole.TAB).last())
+                .hasAttribute("data-variant", "muted");
+
+        // Khi chọn: nền của "Đã hủy" phải khác nền tab thường đang chọn (màu brand).
+        Worklist.openTab(page, "Duyệt xong");
+        String brandBg = (String) Worklist.tab(page, "Duyệt xong").evaluate("el => getComputedStyle(el).backgroundColor");
+        Worklist.openTab(page, "Đã hủy");
+        String mutedBg = (String) cancelled.evaluate("el => getComputedStyle(el).backgroundColor");
+        assertTrue(!brandBg.equals(mutedBg),
+                "tab Đã hủy dang chon khong duoc dung nen brand nhu tab thuong, cung la " + mutedBg);
+        // Chữ nhỏ hơn tab thường.
+        double mutedFont = ((Number) cancelled.evaluate("el => parseFloat(getComputedStyle(el).fontSize)")).doubleValue();
+        double normalFont = ((Number) Worklist.tab(page, "Duyệt xong")
+                .evaluate("el => parseFloat(getComputedStyle(el).fontSize)")).doubleValue();
+        assertTrue(mutedFont < normalFont, "chu tab Đã hủy phai nho hon tab thuong");
+        shot("tc16-tab-da-huy-giam-noi-bat");
     }
 
     @Test
@@ -74,29 +98,26 @@ class StatusLabelTest extends BaseE2ETest {
     }
 
     @Test
-    @DisplayName("hai tab phu kin 7 trang thai va khong chong lan nhau")
-    void tabsCoverSevenStatusesWithoutOverlap() {
+    @DisplayName("moi tab trang thai chi chua ca thuoc trang thai cua tab, \"Tất cả\" chua du")
+    void rowsInEachTabBelongToThatTab() {
         Worklist.login(page, Accounts.TECHNICIAN.username());
-
-        // Tab "Chờ" chỉ chứa SCHEDULED.
-        page.getByRole(AriaRole.TAB, new Page.GetByRoleOptions().setName(Pattern.compile("^Chờ \\("))).click();
-        page.waitForTimeout(500);
-        assertTrue(Worklist.rows(page).count() > 0, "Tab \"Chờ\" phai co du lieu seed");
-        for (String label : DONE_LABELS) {
-            assertEquals(0, Worklist.mainTable(page).getByText(label, new Locator.GetByTextOptions().setExact(true)).count(),
-                    "Tab \"Chờ\" khong duoc chua ca o trang thai \"" + label + "\"");
+        Set<String> seen = new HashSet<>();
+        for (var e : Worklist.TAB_STATUSES.entrySet()) {
+            Worklist.openTab(page, e.getKey());
+            List<String> statuses = Worklist.rowStatuses(page);
+            assertTrue(!statuses.isEmpty(), "tab \"" + e.getKey() + "\" phai co du lieu seed");
+            for (String st : statuses) {
+                assertTrue(e.getValue().contains(st),
+                        "tab \"" + e.getKey() + "\" khong duoc chua ca o trang thai \"" + st + "\"");
+            }
+            seen.addAll(statuses);
         }
+        // Tab "Chờ chụp / Chờ đọc" gộp cả ca chưa chụp lẫn ca chờ đọc.
+        assertTrue(seen.contains("Chờ thực hiện") && seen.contains("Chưa đọc"),
+                "tab Chờ chụp / Chờ đọc phai co ca Chờ thực hiện va Chưa đọc, thay: " + seen);
 
-        // Tab "Đã thực hiện" chứa 6 trạng thái còn lại và KHÔNG chứa SCHEDULED.
-        page.getByRole(AriaRole.TAB, new Page.GetByRoleOptions().setName("Đã thực hiện").setExact(true)).click();
-        page.waitForTimeout(500);
-        assertEquals(0, Worklist.mainTable(page)
-                        .getByText(PENDING_LABEL, new Locator.GetByTextOptions().setExact(true)).count(),
-                "Tab \"Đã thực hiện\" khong duoc chua ca o trang thai \"" + PENDING_LABEL + "\"");
-
-        Set<String> union = new HashSet<>(DONE_LABELS);
-        union.add(PENDING_LABEL);
-        assertEquals(7, union.size(), "Hai tab cong lai phai phu dung 7 trang thai, khong trung nhau");
+        Worklist.openTab(page, "Tất cả");
+        assertThat(Worklist.column(page, "Trạng thái")).isVisible();
     }
 
     @Test
@@ -104,8 +125,10 @@ class StatusLabelTest extends BaseE2ETest {
     void readingAndReadShareShapeButDifferInColour() {
         // Không phải lỗi: 6 hình cho 7 trạng thái. Hai trạng thái "đang đọc"/"đọc xong" cùng là
         // chấm tròn, khác màu. Chốt lại để ai đổi hình thì biết mình đang đổi quy ước hiển thị.
+        // Từ 2026-12-26 "Đang đọc" nằm ở tab "Chờ chụp / Chờ đọc", "Đọc xong" ở tab "Đang duyệt"
+        // -> mở tab "Tất cả" để thấy cả hai trên cùng một bảng.
         Worklist.login(page, Accounts.TECHNICIAN.username());
-        page.getByRole(AriaRole.TAB, new Page.GetByRoleOptions().setName("Đã thực hiện").setExact(true)).click();
+        Worklist.openTab(page, "Tất cả");
         page.waitForTimeout(600);
 
         String reading = chipColour("Đang đọc");

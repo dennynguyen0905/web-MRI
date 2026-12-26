@@ -20,7 +20,7 @@ async function loadSeedProps() {
   const [counts, worklist, users, devices, rooms, conflicts, audit] = await Promise.all([
     fetchStatusCounts(),
     fetchWorklist({
-      tab: '', timeField: 'SCHEDULED', dateFrom: '', dateTo: '', statuses: [],
+      timeField: 'SCHEDULED', dateFrom: '', dateTo: '', statuses: [],
       departmentIds: [], deviceIds: [], modalities: [], serviceItemIds: [], bodyParts: [], patientClass: '',
       patientCode: '', fullName: '', visitCode: '', orderCode: '', page: 1, pageSize: 200, sort: '',
     }),
