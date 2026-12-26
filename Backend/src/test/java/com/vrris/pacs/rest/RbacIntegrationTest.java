@@ -59,8 +59,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Bo kiem thu RBAC 5 vai tro (IN-14, doc/06-rbac-matrix.md muc 8).
- * Phu toan bo test case RBAC-01 -> RBAC-15 va cac quy tac chuyen trang thai T1-T10, gioi han row-level.
+ * Bộ kiểm thử RBAC 5 vai trò (IN-14, doc/06-rbac-matrix.md mục 8).
+ * Phủ test case RBAC-01 -> RBAC-16 (RBAC-14 mới kiểm định dạng lỗi 403, chưa kiểm audit_log), luồng chuyển
+ * trạng thái chính T2 -> T7, điều kiện T10 và giới hạn row-level.
  */
 @Transactional
 class RbacIntegrationTest extends AbstractIntegrationTest {
@@ -104,7 +105,7 @@ class RbacIntegrationTest extends AbstractIntegrationTest {
     private String radiologist1Token;
     private String radiologist2Token;
     private String approverToken;
-    private String dualRoleToken; // Co ca RADIOLOGIST va APPROVER de test "nguoi duyet != nguoi doc"
+    private String dualRoleToken; // Có cả RADIOLOGIST và APPROVER để test "người duyệt != người đọc"
 
     private AppUser adminUser;
     private AppUser clinicianUser;
@@ -382,7 +383,7 @@ class RbacIntegrationTest extends AbstractIntegrationTest {
     @Test
     @DisplayName("RBAC-10: Nguoi vua doc vua co vai tro APPROVER duyet ca minh doc -> T6/T7 tra 403")
     void rbac10_nguoi_vua_doc_vua_co_vai_tro_approver_duyet_ca_minh_doc_tra_403() throws Exception {
-        // study co readingUserId = dualUser.getId()
+        // study có readingUserId = dualUser.getId()
         Study study = createStudy("ACC_RBAC_10", StudyStatus.READ, "1.2.3.10", dualUser.getId(), null);
         createReport(study.getId(), 1, ReportStatus.FINAL, "KT", "KL", dualUser.getId());
 
@@ -464,11 +465,11 @@ class RbacIntegrationTest extends AbstractIntegrationTest {
     @Test
     @DisplayName("RBAC-15: Xuat danh sach yeu cau token hop le va tra CSV kem BOM")
     void rbac15_xuat_danh_sach_yeu_cau_auth_va_tra_csv() throws Exception {
-        // Chua co token -> 401
+        // Chưa có token -> 401
         mockMvc.perform(get("/patients/export"))
                 .andExpect(status().isUnauthorized());
 
-        // Co token -> 200 CSV UTF-8
+        // Có token -> 200 CSV UTF-8
         mockMvc.perform(get("/patients/export")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isOk())
@@ -540,10 +541,10 @@ class RbacIntegrationTest extends AbstractIntegrationTest {
     @Test
     @DisplayName("Luong chuyen trang thai chinh T2 -> T3 -> T5 -> T6 -> T7 thanh cong voi dung vai tro")
     void luong_chuyen_trang_thai_chinh_thanh_cong() throws Exception {
-        // 1. Tao ca SCHEDULED da co UID (T1 da xong)
+        // 1. Tạo ca SCHEDULED đã có UID (T1 đã xong)
         Study study = createStudy("ACC_FLOW_MAIN", StudyStatus.SCHEDULED, "1.2.840.10008.flow", null, null);
 
-        // 2. T2: SCHEDULED -> UNREAD boi TECHNICIAN
+        // 2. T2: SCHEDULED -> UNREAD bởi TECHNICIAN
         TransitionRequest t2Req = new TransitionRequest(StudyStatus.UNREAD, null, null);
         mockMvc.perform(post("/studies/" + study.getId() + "/transitions")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
@@ -552,7 +553,7 @@ class RbacIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.study.status").value("UNREAD"));
 
-        // 3. T3: UNREAD -> READING boi RADIOLOGIST 1
+        // 3. T3: UNREAD -> READING bởi RADIOLOGIST 1
         TransitionRequest t3Req = new TransitionRequest(StudyStatus.READING, null, null);
         mockMvc.perform(post("/studies/" + study.getId() + "/transitions")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + radiologist1Token)
@@ -562,7 +563,7 @@ class RbacIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.study.status").value("READING"))
                 .andExpect(jsonPath("$.study.reading_user_id").value(rad1User.getId()));
 
-        // Luu noi dung bao cao truoc khi chot doc
+        // Lưu nội dung báo cáo trước khi chốt đọc
         ReportWriteRequest reportReq = new ReportWriteRequest(
                 "Ky thuat chup T1, T2", "Khong thay bat thuong", "Binh thuong", "Ket luan ro rang", null
         );
@@ -572,7 +573,7 @@ class RbacIntegrationTest extends AbstractIntegrationTest {
                         .content(objectMapper.writeValueAsString(reportReq)))
                 .andExpect(status().isOk());
 
-        // 4. T5: READING -> READ boi RADIOLOGIST 1
+        // 4. T5: READING -> READ bởi RADIOLOGIST 1
         TransitionRequest t5Req = new TransitionRequest(StudyStatus.READ, null, null);
         mockMvc.perform(post("/studies/" + study.getId() + "/transitions")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + radiologist1Token)
@@ -581,7 +582,7 @@ class RbacIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.study.status").value("READ"));
 
-        // 5. T6: READ -> APPROVING boi APPROVER (khac rad1User)
+        // 5. T6: READ -> APPROVING bởi APPROVER (khác rad1User)
         TransitionRequest t6Req = new TransitionRequest(StudyStatus.APPROVING, null, null);
         mockMvc.perform(post("/studies/" + study.getId() + "/transitions")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + approverToken)
@@ -591,7 +592,7 @@ class RbacIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.study.status").value("APPROVING"))
                 .andExpect(jsonPath("$.study.approving_user_id").value(approverUser.getId()));
 
-        // 6. T7: APPROVING -> APPROVED boi APPROVER
+        // 6. T7: APPROVING -> APPROVED bởi APPROVER
         TransitionRequest t7Req = new TransitionRequest(StudyStatus.APPROVED, null, null);
         mockMvc.perform(post("/studies/" + study.getId() + "/transitions")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + approverToken)
@@ -600,7 +601,7 @@ class RbacIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.study.status").value("APPROVED"));
 
-        // Kiem tra lich su chuyen trang thai
+        // Kiểm tra lịch sử chuyển trạng thái
         mockMvc.perform(get("/studies/" + study.getId() + "/status-history")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + approverToken))
                 .andExpect(status().isOk())

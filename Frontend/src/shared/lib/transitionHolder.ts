@@ -71,7 +71,8 @@ export function holderBlockReason(code: string, ctx: HolderContext): string | un
         ? undefined
         : `${nameOf(study.approvingUser)} đang mở duyệt ca này — chỉ người đã mở duyệt mới trả lại được`
     default:
-      // T2, T3, T9, T10 không có khóa mềm — backend chỉ xét vai trò và trạng thái.
+      // T2, T3, T9, T10 không chặn theo khóa mềm ở đây. Backend vẫn kiểm thêm: T3 từ chối nếu ca đã có
+      // người đọc khác, T2/T10 xét ca đã có ảnh chưa, T9/T10 bắt buộc lý do.
       return undefined
   }
 }

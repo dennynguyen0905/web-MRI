@@ -4,6 +4,6 @@ metadata:
   name: backend-config
   namespace: vr-ris
 data:
-  # Origin that cua trinh duyet (phai khop host o patches/ingress.yaml). Khong localhost, khong "*" -
-  # ProductionConfigGuard cua backend tu choi khoi dong neu sai (Backend/.../rule/ProductionSecretPolicy).
+  # Origin thật của trình duyệt (phải khớp host ở patches/ingress.yaml). Không localhost, không "*" -
+  # ProductionConfigGuard của backend từ chối khởi động nếu sai (Backend/.../rule/ProductionSecretPolicy).
   APP_CORS_ALLOWED_ORIGINS: "https://ris.change-me.invalid"

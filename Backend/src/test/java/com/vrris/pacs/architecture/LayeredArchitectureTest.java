@@ -26,8 +26,8 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
 
 
 /**
- * R-05 (doc/15-kien-truc-backend.md muc 5): moi luat duoi day = 1 test. Vi pham lam `mvn verify`
- * do - day la co che thuc thi R-05, khong phai chi ghi trong tai lieu.
+ * R-05 (doc/15-kien-truc-backend.md mục 5): mỗi luật dưới đây = 1 test (riêng L8 tách thành l8a-l8d).
+ * Vi phạm làm `mvn verify` đỏ - đây là cơ chế thực thi R-05, không phải chỉ ghi trong tài liệu.
  */
 class LayeredArchitectureTest {
 
@@ -82,9 +82,9 @@ class LayeredArchitectureTest {
 
     @Test
     void l6_transactional_chi_trong_service_impl() {
-        // @Transactional cua Spring dat o METHOD (service.impl.*ServiceImpl), khong dat o class -
-        // phai dung methods(), khong dung classes() (classes().areAnnotatedWith chi bat annotation
-        // cap class va se bao "khong co class nao duoc kiem" neu dung nham o day).
+        // @Transactional của Spring đặt ở METHOD (service.impl.*ServiceImpl), không đặt ở class -
+        // phải dùng methods(), không dùng classes() (classes().areAnnotatedWith chỉ bắt annotation
+        // cấp class và sẽ báo "không có class nào được kiểm" nếu dùng nhầm ở đây).
         ArchRule rule = methods().that().areAnnotatedWith(Transactional.class)
                 .should().beDeclaredInClassesThat().resideInAPackage(BASE + ".service.impl..");
         rule.check(classes);
@@ -126,17 +126,17 @@ class LayeredArchitectureTest {
     }
 
     /**
-     * L10 (IN-14, "mac dinh tu choi" o doc/06 muc 1): MOI handler HTTP trong tang rest phai co
+     * L10 (IN-14, "mặc định từ chối" ở doc/06 mục 1): MỌI handler HTTP trong tầng rest phải có
      * @PreAuthorize.
      *
-     * Vi sao can luat nay: SecurityConfig chi phan biet "co token / khong token"
-     * (anyRequest().authenticated()), con vai tro chan o tung method bang @PreAuthorize. Nghia la
-     * them mot @GetMapping ma quen annotation thi endpoint do mo cho CA NAM vai tro, va khong co
-     * gi bao - mvn verify van xanh. Luat nay bien cai quen do thanh build do.
+     * Vì sao cần luật này: SecurityConfig chỉ phân biệt "có token / không token"
+     * (anyRequest().authenticated()), còn vai trò chặn ở từng method bằng @PreAuthorize. Nghĩa là
+     * thêm một @GetMapping mà quên annotation thì endpoint đó mở cho CẢ NĂM vai trò, và không có
+     * gì báo - mvn verify vẫn xanh. Luật này biến cái quên đó thành build đỏ.
      *
-     * AuthController chi can "da dang nhap" chu khong phan biet vai tro (doc/06 muc 3 cho ca 5
-     * vai tro). ClientLogController cung chi can dang nhap: moi vai tro deu co the bao loi cua
-     * chinh minh, va SecurityConfig bat buoc JWT cho moi request con lai.
+     * AuthController chỉ cần "đã đăng nhập" chứ không phân biệt vai trò (doc/06 mục 3 cho cả 5
+     * vai trò). ClientLogController cũng chỉ cần đăng nhập: mọi vai trò đều có thể báo lỗi của
+     * chính mình, và SecurityConfig bắt buộc JWT cho mọi request còn lại.
      */
     @Test
     void l10_moi_handler_rest_phai_co_preauthorize() {
@@ -150,7 +150,7 @@ class LayeredArchitectureTest {
         rule.check(classes);
     }
 
-    /** Vi ngu phap cua ArchUnit khong co san "method co mot trong cac annotation nay". */
+    /** Vì ngữ pháp của ArchUnit không có sẵn "method có một trong các annotation này". */
     private static final class CodeUnitPredicates {
         private CodeUnitPredicates() {
         }
@@ -187,9 +187,9 @@ class LayeredArchitectureTest {
 
     @Test
     void l9_khong_dung_interface_spring_data_jpa_repository() {
-        // R-05 quyet dinh 2: DAO tu viet, khong dung JpaRepository/CrudRepository/... Dung ten lop
-        // day du (khong import truc tiep) de ArchUnit khong bat buoc Spring Data phai co tren
-        // classpath test module nay.
+        // R-05 quyết định 2: DAO tự viết, không dùng JpaRepository/CrudRepository/... Dùng tên lớp
+        // đầy đủ (không import trực tiếp) để ArchUnit không bắt buộc Spring Data phải có trên
+        // classpath test module này.
         ArchRule rule = noClasses().should()
                 .implement("org.springframework.data.repository.Repository");
         rule.check(classes);

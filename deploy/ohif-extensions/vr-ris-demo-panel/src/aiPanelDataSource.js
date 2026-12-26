@@ -1,5 +1,5 @@
-// Lop du lieu (adapter) cho AI Panel - interface on dinh, cho AI Backend that cam vao sau nay (H-04).
-// KHONG goi API that o day. Du lieu mau chep nguyen van chuoi tieng Viet tu ai-panel.html (goc Figma).
+// Lớp dữ liệu (adapter) cho AI Panel - interface ổn định. Nguồn AI thật là HttpAiPanelDataSource (aiApi.js);
+// file này là bản MẪU (aiApiUrl = 'mock'), KHÔNG gọi API thật. Dữ liệu mẫu chép nguyên văn từ ai-panel.html (gốc Figma).
 //
 // interface AiPanelDataSource {
 //   getState(studyInstanceUID: string): Promise<AiPanelState>
@@ -31,10 +31,10 @@ const AI_PANEL_SAMPLE = {
       { label: 'Dày thành phế quản hai bên', level: 'medium' },
       { label: 'Tràn dịch màng phổi (T), lượng ít', level: 'low' },
     ],
-    // "key" la truong them cho nhiem vu noi AI Panel <-> ReportModal (xem risBridge.js): dung de
-    // anh xa nhap nhap sang dung truong form bao cao (technique/findings/diagnosis/conclusion/
-    // recommendation - dung ten o ReportDraft phia RIS), KHONG anh xa theo "title" hien thi (title
-    // la tieng Viet, co the doi UI copy ma khong lam vo mapping).
+    // "key" là trường thêm cho nhiệm vụ nối AI Panel <-> ReportModal (xem risBridge.js): dùng để
+    // ánh xạ khi nhập nháp sang đúng trường form báo cáo (technique/findings/diagnosis/conclusion/
+    // recommendation - đúng tên ở ReportDraft phía RIS), KHÔNG ánh xạ theo "title" hiển thị (title
+    // là tiếng Việt, có thể đổi UI copy mà không làm vỡ mapping).
     draft: [
       { key: 'technique', title: 'Kỹ thuật', text: 'Chụp X-quang ngực thẳng, tư thế đứng, hít sâu.' },
       { key: 'findings', title: 'Mô tả', text: 'Nốt mờ ranh giới rõ, đường kính khoảng 8mm ở thuỳ trên phổi phải. Thành phế quản hai bên dày nhẹ. Góc sườn hoành (T) hơi tù, nghi tràn dịch màng phổi lượng ít.' },
@@ -64,9 +64,9 @@ function clone(o) {
 }
 
 /**
- * Doc trang thai mong muon tu query string cua chinh trang OHIF, vd:
+ * Đọc trạng thái mong muốn từ query string của chính trang OHIF, vd:
  *   /viewer/1.2.3...?aiStatus=FAILED
- * Khong co hoac gia tri khong hop le -> mac dinh READY (de demo khong can them tham so).
+ * Không có hoặc giá trị không hợp lệ -> mặc định READY (để demo không cần thêm tham số).
  */
 function readRequestedStatus() {
   try {
@@ -87,7 +87,7 @@ export class MockAiPanelDataSource {
 
   // eslint-disable-next-line no-unused-vars
   async refresh(studyInstanceUID) {
-    // Mock: "lam moi" chi tra lai dung trang thai hien tai (khong doi du lieu) - that hon la random.
+    // Mock: "làm mới" chỉ trả lại đúng trạng thái hiện tại (không đổi dữ liệu) - thật hơn là random.
     return this.getState(studyInstanceUID);
   }
 }

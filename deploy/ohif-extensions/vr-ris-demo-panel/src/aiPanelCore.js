@@ -1,8 +1,8 @@
-// Port thuan JS/DOM tu ai-panel.html (xem file do o goc repo de biet nguon Figma + spec day du).
-// KHONG dung framework - renderAiPanel(root, state) ve lai toan bo markup tu 1 object state,
-// bindAiPanel(root, onChange) gan event delegation 1 lan va phat CustomEvent "ai-panel:*".
-// Day la ly do co che nay tranh duoc loi "Invalid hook call" giua 2 ban React (OHIF vs extension)
-// da gap voi vr-ris-demo-panel ban dau: khong co React o day, chi la DOM thuan.
+// Port thuần JS/DOM từ ai-panel.html (xem file đó ở gốc repo để biết nguồn Figma + spec đầy đủ).
+// KHÔNG dùng framework - renderAiPanel(root, state) vẽ lại toàn bộ markup từ 1 object state,
+// bindAiPanel(root, onEmit) gắn event delegation 1 lần và phát CustomEvent "ai-panel:*".
+// Đây là lý do cơ chế này tránh được lỗi "Invalid hook call" giữa 2 bản React (OHIF vs extension)
+// đã gặp với vr-ris-demo-panel bản đầu: không có React ở đây, chỉ là DOM thuần.
 
 export const ICON = {
   chevronDown: '<svg class="ai-panel__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
@@ -182,9 +182,9 @@ export function renderAiPanel(root, s) {
 }
 
 /**
- * Gan event delegation 1 lan; panel phat CustomEvent cho host app.
- * onEmit(name, detail) duoc goi cho MOI su kien ai-panel:* (kem ca nhung cai renderAiPanel da tu xu ly
- * nhu toggle-collapse/overlay-toggle) de host (OHIF extension) tu quyet dinh lam gi tiep (audit, bridge...).
+ * Gắn event delegation 1 lần; panel phát CustomEvent cho host app.
+ * onEmit(name, detail) được gọi cho MỌI sự kiện ai-panel:* (kèm cả những cái renderAiPanel đã tự xử lý
+ * như toggle-collapse/overlay-toggle) để host (OHIF extension) tự quyết định làm gì tiếp (audit, bridge...).
  */
 export function bindAiPanel(root, onEmit) {
   const emit = (name, detail = {}) => {
@@ -218,7 +218,7 @@ export function bindAiPanel(root, onEmit) {
         emit('run', { force: el.dataset.force === '1' });
         break;
       case 'accept':
-        // Kem s.draft (co key) de host (index.js) dung lam fields cho AI_DRAFT_APPLY - xem risBridge.js.
+        // Kèm s.draft (có key) để host (index.js) dùng làm fields cho AI_DRAFT_APPLY - xem risBridge.js.
         emit('accept', { draft: s.draft });
         break;
       case 'edit':

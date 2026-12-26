@@ -1,6 +1,7 @@
-# TUY CHON — tien xu ly anh THO cua may chup (chon chuoi, dong dang ky, 1 mm, tach so HD-BET).
-# Khong cai thi dich vu chi nhan ca da dong luoi + da tach so (xem README, "Tien xu ly").
-# Ma tien xu ly (neuroview/preprocess_dicom.py, tien_xu_ly.py) chep tu NeuroView; CHUA duoc chay thu
-# trong repo nay vi chua co ca MRI that — kiem tra tren du lieu that truoc khi tin.
+# -*- coding: utf-8 -*-
+# TÙY CHỌN — tiền xử lý ảnh THÔ của máy chụp (chọn chuỗi, đồng đăng ký, 1 mm, tách sọ HD-BET).
+# Không cài thì dịch vụ chỉ nhận ca đã đồng lưới + đã tách sọ (xem README, "Tiền xử lý").
+# Mã tiền xử lý (neuroview/preprocess_dicom.py, tien_xu_ly.py) chép từ NeuroView; CHƯA được chạy thử
+# trong repo này vì chưa có ca MRI thật — kiểm tra trên dữ liệu thật trước khi tin.
 dcm2niix
-HD_BET==2.0.1        # lan chay dau tu tai trong so ~120 MB ve ~/hd-bet_params (can mang)
+HD_BET==2.0.1        # lần chạy đầu tự tải trọng số ~120 MB về ~/hd-bet_params (cần mạng)

@@ -1,10 +1,10 @@
 ﻿import { describe, it, expect, vi } from 'vitest';
 import { buildColorLut, buildLabelmap, matchSlices, bestSlice, createOverlay } from './aiOverlay';
 
-// Mask 3 lat 2x2 (hang x cot), lat cach nhau 1 mm theo z.
+// Mask 3 lát 2x2 (hàng x cột), lát cách nhau 1 mm theo z.
 const mask = () => ({
   meta: { frames: 3, rows: 2, cols: 2, positions: [[0, 0, 0], [0, 0, 1], [0, 0, 2]] },
-  data: Uint8Array.from([0, 0, 0, 0, /* lat 1 */ 3, 3, 2, 0, /* lat 2 */ 1, 0, 0, 0]),
+  data: Uint8Array.from([0, 0, 0, 0, /* lát 1 */ 3, 3, 2, 0, /* lát 2 */ 1, 0, 0, 0]),
 });
 
 describe('matchSlices', () => {
@@ -70,7 +70,7 @@ describe('createOverlay (cornerstone gia)', () => {
     const f = fake([[0, 0, 0], [0, 0, 1], [0, 0, 2]]);
     const ov = createOverlay({ ...f, loadMask: async () => mask() });
     const r = await ov.setVisible(true, 'uid');
-    expect(r.drawn).toBe(1); // so O XEM da ve (1 element), khong phai so lat
+    expect(r.drawn).toBe(1); // số Ô XEM đã vẽ (1 element), không phải số lát
     expect(f.calls.labelmap).toHaveLength(1);
     expect(f.cfg.fillAlpha).toBe(0.65);
     expect(f.cfg.renderFill).toBe(true);
@@ -79,7 +79,7 @@ describe('createOverlay (cornerstone gia)', () => {
     expect(f.cfg.fillAlpha).toBe(0.3);
 
     await ov.setVisible(false, 'uid');
-    expect(f.calls.labelmap).toHaveLength(2); // lan 2 = labelmap rong
+    expect(f.calls.labelmap).toHaveLength(2); // lần 2 = labelmap rỗng
     expect(Array.from(new Uint16Array(f.calls.labelmap[1][1])).every((v) => v === 0)).toBe(true);
     expect(f.cfg.fillAlpha).toBe(0.2);
     expect(ov.visible).toBe(false);

@@ -13,10 +13,10 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Bieu thuc @PreAuthorize phai la hang so chuoi luc bien dich (gioi han cua annotation Java), nen
- * RestSupport khong dung truc tiep enums.UserRole duoc. Test nay khoa hai ben voi nhau: moi 'ROLE_X'
- * trong RestSupport phai la mot UserRole co that - go sai ten vai tro thi test do, thay vi am tham
- * chan het moi nguoi o runtime.
+ * Biểu thức @PreAuthorize phải là hằng số chuỗi lúc biên dịch (giới hạn của annotation Java), nên
+ * RestSupport không dùng trực tiếp enums.UserRole được. Test này khóa hai bên với nhau: mọi 'ROLE_X'
+ * trong RestSupport phải là một UserRole có thật - gõ sai tên vai trò thì test đỏ, thay vì âm thầm
+ * chặn hết mọi người ở runtime.
  */
 class RestSupportRoleConsistencyTest {
 

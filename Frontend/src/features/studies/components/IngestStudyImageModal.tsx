@@ -37,7 +37,7 @@ interface Props {
 }
 
 /**
- * Hộp thoại nghiệp vụ "Nạp ảnh chụp vào hồ sơ bệnh nhân" (phân quyền `study.markReceived`: KTV / Admin).
+ * Hộp thoại nghiệp vụ "Nạp ảnh chụp vào hồ sơ bệnh nhân" (phân quyền `study.markReceived`: chỉ KTV).
  *
  * Duyệt trực tiếp thư mục dữ liệu MRI trên máy local qua máy chủ NeuroView (`http://127.0.0.1:8899`),
  * chuẩn hóa 4 chuỗi xung vào kho hồ sơ, gán `study_instance_uid` thật vào ca chụp và tự động chuyển

@@ -2,9 +2,9 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
 /**
- * Cấu hình test riêng (không dùng chung vite.config.ts) để tránh nạp plugin Tailwind/React dev
- * server không cần cho test thuần logic — chỉ cần alias "@" giống vite.config.ts.
- * Test hiện có: kênh postMessage AI Panel (OHIF) ↔ ReportModal (`src/features/reports/integration`).
+ * Cấu hình test riêng (không dùng chung vite.config.ts) để tránh nạp plugin Tailwind/React và proxy
+ * dev server mà test không cần — chỉ cần alias "@" giống vite.config.ts.
+ * Test gồm cả logic thuần lẫn component/trang chạy trên jsdom (file `*.test.ts`, `*.test.tsx` trong `src/`).
  */
 export default defineConfig({
   test: {

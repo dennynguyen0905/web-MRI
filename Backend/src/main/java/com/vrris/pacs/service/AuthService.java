@@ -16,6 +16,6 @@ public interface AuthService {
     /** Thông tin người đang đăng nhập, suy từ token. Chưa đăng nhập hoặc token không hợp lệ: 401. */
     CurrentUserResponse getCurrentUser();
 
-    /** Không cần xử lý phía server vì JWT là stateless; frontend tự xóa token. */
+    /** Service không phải làm gì vì JWT là stateless, frontend tự xóa token; cookie xem ảnh do AuthController xóa. */
     void logout();
 }

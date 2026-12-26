@@ -18,10 +18,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * TC-17 (loc loai may) va TC-19 (loc loai benh nhan) — {@code doc/12} muc 3.1, IN-12.
+ * TC-17 (lọc loại máy) và TC-19 (lọc loại bệnh nhân) — {@code doc/12} mục 3.1, IN-12.
  *
- * <p>Hai bo loc nay nam o hang loc ngay tren bang worklist (StudyFilterBar), moi {@code <select>} co
- * aria-label rieng.
+ * <p>Hai bộ lọc này nằm ở hàng lọc ngay trên bảng worklist (StudyFilterBar), mỗi {@code <select>} có
+ * aria-label riêng.
  */
 @DisplayName("Bo loc worklist (TC-17 / TC-19)")
 class FiltersTest extends BaseE2ETest {
@@ -45,7 +45,7 @@ class FiltersTest extends BaseE2ETest {
         return Integer.parseInt(matcher.group(1));
     }
 
-    /** Mo tab "Da thuc hien" va cho hang dau tien hien ra truoc khi dem. */
+    /** Mở tab "Đã thực hiện" và chờ hàng đầu tiên hiện ra trước khi đếm. */
     private void openDoneTab() {
         page.getByRole(AriaRole.TAB,
                 new Page.GetByRoleOptions().setName("Đã thực hiện").setExact(true)).click();
@@ -78,7 +78,7 @@ class FiltersTest extends BaseE2ETest {
             int total = totalStudyCount(page);
             Assertions.assertTrue(total > 0, "tab Da thuc hien phai co du lieu seed");
 
-            // Tong so ca theo tung modality khong duoc vuot tong khi khong loc.
+            // Tổng số ca theo từng modality không được vượt tổng khi không lọc.
             int sum = 0;
             for (String m : List.of("X-quang", "CT", "MRI", "Siêu âm")) {
                 modalitySelect(page).selectOption(new SelectOption().setLabel(m));
@@ -87,7 +87,7 @@ class FiltersTest extends BaseE2ETest {
                 Assertions.assertTrue(n <= total, "loc modality " + m + " khong duoc ra nhieu hon tong");
                 sum += n;
             }
-            // Moi ca chi thuoc dung mot modality -> tong cac nhom bang tong chung.
+            // Mỗi ca chỉ thuộc đúng một modality -> tổng các nhóm bằng tổng chung.
             Assertions.assertEquals(total, sum, "tong cac nhom modality phai bang tong so ca");
             shot("tc17-loc-modality");
         }
@@ -137,7 +137,7 @@ class FiltersTest extends BaseE2ETest {
             page.waitForTimeout(350);
             int outpatient = totalStudyCount(page);
 
-            // Seed co ca hai loai (don 2, 3 la INPATIENT; con lai OUTPATIENT) nen ca hai phai > 0.
+            // Seed có cả đơn INPATIENT lẫn OUTPATIENT nên cả hai phải > 0.
             Assertions.assertTrue(inpatient > 0, "seed phai co ca noi tru");
             Assertions.assertTrue(outpatient > 0, "seed phai co ca ngoai tru");
             Assertions.assertEquals(total, inpatient + outpatient, "hai loai cong lai phai bang tong");
@@ -152,7 +152,7 @@ class FiltersTest extends BaseE2ETest {
         openDoneTab();
         modalitySelect(page).selectOption(new SelectOption().setLabel("CT"));
         page.waitForTimeout(350);
-        // Khong co phan trang hien ra khi it du lieu; kiem rang danh sach khong rong va khong loi.
+        // Chỉ kiểm bảng vẫn hiện sau khi đổi bộ lọc; không kiểm số trang.
         assertThat(Worklist.mainTable(page)).isVisible();
     }
 }

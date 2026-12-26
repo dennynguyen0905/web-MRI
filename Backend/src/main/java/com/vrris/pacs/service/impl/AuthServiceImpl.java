@@ -32,8 +32,8 @@ import static com.vrris.pacs.service.impl.ServiceSupport.currentUser;
  *
  * Chính sách khóa: sai 5 lần thì khóa 15 phút theo tên đăng nhập. Bộ đếm đặt trong bộ nhớ nên mất khi
  * khởi động lại và KHÔNG chia sẻ giữa nhiều replica — nếu tăng số replica thì phải chuyển sang CSDL
- * hoặc Redis. Bản ghi tự hết hạn sau khoảng khóa kể từ lần sai cuối, và số tên đăng nhập được theo dõi
- * bị giới hạn để bộ đếm không phình vô hạn khi bị thử hàng loạt.
+ * hoặc Redis. Bản ghi tự hết hạn sau khoảng khóa kể từ lần sai cuối; khi số tên đăng nhập đang theo dõi
+ * đạt 10.000 thì dọn các bản ghi đã hết hạn (không phải trần cứng: bản ghi còn hạn vẫn được giữ).
  */
 @Service
 public class AuthServiceImpl implements AuthService {
@@ -110,7 +110,7 @@ public class AuthServiceImpl implements AuthService {
         return toCurrentUserResponse(user);
     }
 
-    /** JWT là stateless nên server không cần xử lý gì; frontend tự xóa token. */
+    /** Service không làm gì vì JWT là stateless; frontend tự xóa token, AuthController xóa cookie xem ảnh. */
     @Override
     public void logout() {
         // Stateless JWT: frontend xóa token, token tự hết hạn theo TTL.
@@ -160,7 +160,7 @@ public class AuthServiceImpl implements AuthService {
             loginAttempts.entrySet().removeIf(e -> e.getValue().isExpired(now));
         }
         loginAttempts.compute(key(username), (k, current) -> {
-            // Bản ghi đã hết hạn (hết khóa, hoặc không sai thêm trong 15 phút): đếm lại từ đầu.
+            // Bản ghi đã hết hạn (không còn bị khóa và không sai thêm trong 15 phút): đếm lại từ đầu.
             AttemptInfo base = current == null || current.isExpired(now) ? null : current;
             int count = (base == null ? 0 : base.failedCount()) + 1;
             Instant lockedUntil = count >= MAX_FAILED_ATTEMPTS

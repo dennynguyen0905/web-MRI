@@ -23,7 +23,7 @@ export interface Column {
   render: (row: WorklistRow, index: number) => ReactNode
 }
 
-/** Các cột bật/tắt được trong popover "Cột hiển thị". */
+/** Các cột tùy chọn, bật/tắt qua `useOptionalColumns().toggle` (chưa có giao diện chọn cột nên đang theo `defaultOn`). */
 export const OPTIONAL_COLUMNS: { key: ColumnKey; label: string; defaultOn: boolean }[] = [
   { key: 'orderingDoctor', label: 'Bác sĩ chỉ định', defaultOn: true },
   { key: 'service', label: 'Chỉ định', defaultOn: true },

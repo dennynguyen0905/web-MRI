@@ -23,16 +23,16 @@ from monai.inferers import sliding_window_inference
 from monai.networks.nets import SegResNetDS
 from monai.transforms import NormalizeIntensity
 
-# Thu tu kenh PHAI khop voi datalist luc train (xem prepare_data.py):
+# Thứ tự kênh PHẢI khớp với datalist lúc train (xem prepare_data.py):
 #   FLAIR(t2f) -> T1(t1n) -> T1c(t1c) -> T2(t2w)
 MODALITIES = ["t2f", "t1n", "t1c", "t2w"]
 
-# Tham so kien truc — lay tu work_s3/segresnet_0/configs/hyper_parameters.yaml
+# Tham số kiến trúc — lấy từ work_s3/segresnet_0/configs/hyper_parameters.yaml
 NET_KWARGS = dict(
     spatial_dims=3,
     init_filters=32,
     blocks_down=[1, 2, 2, 4, 4],
-    norm="instance",          # config ghi INSTANCE_NVFUSER; state_dict giong InstanceNorm
+    norm="instance",          # config ghi INSTANCE_NVFUSER; state_dict giống InstanceNorm
     in_channels=len(MODALITIES),
     out_channels=3,           # WT, TC, ET
     dsdepth=4,
@@ -40,7 +40,7 @@ NET_KWARGS = dict(
 
 
 # ---------------------------------------------------------------------------
-# Nap model
+# Nạp model
 # ---------------------------------------------------------------------------
 def build_model(ckpt: Path, device: str) -> SegResNetDS:
     net = SegResNetDS(**NET_KWARGS)
@@ -52,7 +52,7 @@ def build_model(ckpt: Path, device: str) -> SegResNetDS:
             if key in obj and isinstance(obj[key], dict):
                 sd = obj[key]
                 break
-    # bo tien to cua DataParallel/DDP neu co
+    # bỏ tiền tố của DataParallel/DDP nếu có
     sd = {(k[7:] if k.startswith("module.") else k): v for k, v in sd.items()}
 
     missing, unexpected = net.load_state_dict(sd, strict=False)
@@ -75,10 +75,10 @@ def build_model(ckpt: Path, device: str) -> SegResNetDS:
 
 
 # ---------------------------------------------------------------------------
-# Doc du lieu mot ca
+# Đọc dữ liệu một ca
 # ---------------------------------------------------------------------------
 def find_modalities(case_dir: Path) -> dict[str, Path]:
-    """Tim 4 file modality trong thu muc ca (ten kieu BraTS-GLI-00000-000-t2f.nii.gz)."""
+    """Tìm 4 file modality trong thư mục ca (tên kiểu BraTS-GLI-00000-000-t2f.nii.gz)."""
     found = {}
     for mod in MODALITIES:
         hits = sorted(case_dir.glob(f"*-{mod}.nii*")) or sorted(case_dir.glob(f"*{mod}.nii*"))
@@ -89,7 +89,7 @@ def find_modalities(case_dir: Path) -> dict[str, Path]:
 
 
 def load_case(case_dir: Path) -> tuple[np.ndarray, np.ndarray, nib.Nifti1Header]:
-    """Tra ve (volume [4,D,H,W] float32, affine, header) cua anh dau tien."""
+    """Trả về (volume [4,D,H,W] float32, affine, header) của ảnh đầu tiên."""
     files = find_modalities(case_dir)
     vols, affine, header = [], None, None
     for mod in MODALITIES:
@@ -108,7 +108,7 @@ def load_case(case_dir: Path) -> tuple[np.ndarray, np.ndarray, nib.Nifti1Header]
 
 
 def foreground_bbox(vol: np.ndarray, margin: int = 8) -> tuple[slice, slice, slice]:
-    """Bbox vung khac 0 (nao sau khi skull-strip) — giong crop_foreground luc train."""
+    """Bbox vùng khác 0 (não sau khi skull-strip) — giống crop_foreground lúc train."""
     mask = vol.max(axis=0) > 0
     if not mask.any():
         return (slice(None),) * 3
@@ -126,12 +126,12 @@ def foreground_bbox(vol: np.ndarray, margin: int = 8) -> tuple[slice, slice, sli
 # ---------------------------------------------------------------------------
 @torch.no_grad()
 def predict(net, vol: np.ndarray, device: str, roi, sw_batch: int, overlap: float) -> np.ndarray:
-    """Tra ve xac suat 3 kenh [3,D,H,W] tren toan bo khoi (da ghep lai sau crop)."""
+    """Trả về xác suất 3 kênh [3,D,H,W] trên toàn bộ khối (đã ghép lại sau crop)."""
     bbox = foreground_bbox(vol)
     crop = vol[(slice(None), *bbox)]
     print(f"  crop foreground: {vol.shape[1:]} -> {crop.shape[1:]}")
 
-    # z-score tren voxel khac 0, tung kenh — khop normalize_mode: meanstd luc train
+    # z-score trên voxel khác 0, từng kênh — khớp normalize_mode: meanstd lúc train
     crop = NormalizeIntensity(nonzero=True, channel_wise=True)(crop)
 
     x = torch.as_tensor(np.ascontiguousarray(crop))[None].to(device)
@@ -154,12 +154,12 @@ def predict(net, vol: np.ndarray, device: str, roi, sw_batch: int, overlap: floa
 
 
 def to_brats_labels(probs: np.ndarray, thr: float = 0.5) -> np.ndarray:
-    """3 kenh sigmoid chong nhau (WT,TC,ET) -> nhan BraTS 1=NCR, 2=ED, 3=ET."""
+    """3 kênh sigmoid chồng nhau (WT,TC,ET) -> nhãn BraTS 1=NCR, 2=ED, 3=ET."""
     wt, tc, et = probs[0] > thr, probs[1] > thr, probs[2] > thr
     seg = np.zeros(wt.shape, dtype=np.uint8)
-    seg[wt] = 2      # phu, se bi ghi de o vung loi
-    seg[tc] = 1      # loi hoai tu
-    seg[et] = 3      # bat thuoc — uu tien cao nhat
+    seg[wt] = 2      # phù, sẽ bị ghi đè ở vùng lõi
+    seg[tc] = 1      # lõi hoại tử
+    seg[et] = 3      # bắt thuốc — ưu tiên cao nhất
     return seg
 
 

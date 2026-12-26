@@ -10,7 +10,7 @@ public interface ImagingOrderDao extends BaseDao<ImagingOrder, Long> {
 
     Optional<ImagingOrder> findByOrderCode(String orderCode);
 
-    /** Dùng khi cần suy số order_code tiếp theo trong ngày. */
+    /** Đếm số chỉ định có order_code bắt đầu bằng tiền tố (service cấp số qua DailySequenceDao). */
     long countByOrderCodeStartingWith(String prefix);
 
     Optional<ImagingOrder> findByVisitCode(String visitCode);

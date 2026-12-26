@@ -14,8 +14,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Test tang DAO rieng (khong qua HTTP/MockMvc) tren MySQL 8 thuc qua Testcontainers - item 7 cua
- * yeu cau skeleton (doc/15-kien-truc-backend.md muc 1).
+ * Test tầng DAO riêng (không qua HTTP/MockMvc) trên MySQL 8 thực qua Testcontainers - item 7 của
+ * yêu cầu skeleton (doc/15-kien-truc-backend.md mục 1).
  */
 @Transactional
 class DepartmentDaoTest extends AbstractIntegrationTest {

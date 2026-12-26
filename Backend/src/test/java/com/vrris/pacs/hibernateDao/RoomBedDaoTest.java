@@ -17,8 +17,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Test tang DAO + rang buoc schema V11 tren MySQL 8 that: thu tu danh sach, loc theo khoa / con cho,
- * CHECK quy tac dat ten, UNIQUE "mot giuong / mot benh nhan chi co mot dot dang nam".
+ * Test tầng DAO + ràng buộc schema V11 trên MySQL 8 thật: thứ tự danh sách, lọc theo khoa / còn chỗ,
+ * CHECK quy tắc đặt tên, UNIQUE "một giường / một bệnh nhân chỉ có một đợt đang nằm".
  */
 class RoomBedDaoTest extends AbstractBedIntegrationTest {
 
@@ -37,9 +37,9 @@ class RoomBedDaoTest extends AbstractBedIntegrationTest {
 
     @Test
     void findActive_sap_theo_tang_roi_ma_va_loc_theo_khoa() {
-        saveRoom(noi.getId(), "1103", 1);   // tang 11 - phai dung SAU tang 2 du "1103" < "201" theo chuoi
+        saveRoom(noi.getId(), "1103", 1);   // tầng 11 - phải đứng SAU tầng 2 dù "1103" < "201" theo chuỗi
         saveRoom(noi.getId(), "201", 1);
-        saveRoom(noi.getId(), "110", 1);    // tang 1 phong 10
+        saveRoom(noi.getId(), "110", 1);    // tầng 1 phòng 10
         saveRoom(ngoai.getId(), "301", 1);
 
         List<Room> all = roomDao.findActive(null, false);
@@ -104,7 +104,7 @@ class RoomBedDaoTest extends AbstractBedIntegrationTest {
         Bed bed = bed("201.1");
         assertThat(bed.getIsOccupied()).isFalse();
 
-        // Mo phong giao dich khac vua commit: doi thang xuong DB, entity trong context van cu.
+        // Mô phỏng giao dịch khác vừa commit: đổi thẳng xuống DB, entity trong context vẫn cũ.
         jdbcTemplate.update("UPDATE bed SET is_occupied = 1 WHERE id = ?", bed.getId());
 
         assertThat(bedDao.findByIdForUpdate(bed.getId())).get().extracting(Bed::getIsOccupied).isEqualTo(true);
@@ -123,7 +123,7 @@ class RoomBedDaoTest extends AbstractBedIntegrationTest {
         BedAssignment closed = assignment(b1.getId(), patientA.getId());
         closed.setReleasedAt(LocalDateTime.now());
         bedAssignmentDao.save(closed);
-        bedAssignmentDao.flush();   // dong dot cu truoc: benh nhan A chi duoc co mot dot dang mo
+        bedAssignmentDao.flush();   // đóng đợt cũ trước: bệnh nhân A chỉ được có một đợt đang mở
         assignment(b2.getId(), patientA.getId());
         bedAssignmentDao.flush();
 
@@ -142,7 +142,7 @@ class RoomBedDaoTest extends AbstractBedIntegrationTest {
         assignment(b.getId(), patientA.getId());
         bedAssignmentDao.flush();
 
-        // INSERT cua khoa IDENTITY chay ngay khi save, nen loi UNIQUE nem ra o day.
+        // INSERT của khóa IDENTITY chạy ngay khi save, nên lỗi UNIQUE ném ra ở đây.
         assertThatThrownBy(() -> assignment(b.getId(), patientB.getId()))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("uk_bed_assignment_open_bed");
@@ -172,7 +172,7 @@ class RoomBedDaoTest extends AbstractBedIntegrationTest {
         bedAssignmentDao.save(first);
         bedAssignmentDao.flush();
 
-        // Khong nem loi: dot cu da dong nen giuong 201.1 va benh nhan A khong con bi giu.
+        // Không ném lỗi: đợt cũ đã đóng nên giường 201.1 và bệnh nhân A không còn bị giữ.
         assignment(b1.getId(), patientB.getId());
         assignment(b2.getId(), patientA.getId());
         bedAssignmentDao.flush();
@@ -189,7 +189,7 @@ class RoomBedDaoTest extends AbstractBedIntegrationTest {
         assertThatThrownBy(() -> jdbcTemplate.update(
                 "INSERT INTO room (code, floor_no, department_id) VALUES ('P101', 1, ?)", noi.getId()))
                 .hasMessageContaining("ck_room_code");
-        // 301 la tang 3 nhung khai floor_no = 2 -> ck_room_floor
+        // 301 là tầng 3 nhưng khai floor_no = 2 -> ck_room_floor
         assertThatThrownBy(() -> jdbcTemplate.update(
                 "INSERT INTO room (code, floor_no, department_id) VALUES ('301', 2, ?)", noi.getId()))
                 .hasMessageContaining("ck_room_floor");

@@ -1,19 +1,19 @@
-// Ve mask AI len anh dang xem trong OHIF.
+// Vẽ mask AI lên ảnh đang xem trong OHIF.
 //
-// Image ohif/viewer:v4.12.51 la dong OHIF 2.x: cornerstone + cornerstone-tools 4.x (da xac nhan tren viewer
-// that: window.cornerstoneTools.BrushTool, getModule('segmentation')). Mask ve duoi dang labelmap 3D cua
-// cornerstone-tools — cung co che nhu khi bac si tu to mau bang Brush, khong dung API noi bo cua OHIF.
+// Image ohif/viewer:v4.12.51 là dòng OHIF 2.x: cornerstone + cornerstone-tools 4.x (đã xác nhận trên viewer
+// thật: window.cornerstoneTools.BrushTool, getModule('segmentation')). Mask vẽ dưới dạng labelmap 3D của
+// cornerstone-tools — cùng cơ chế như khi bác sĩ tự tô màu bằng Brush, không dùng API nội bộ của OHIF.
 //
-// Mask den tu dich vu AI (aiApi.fetchMask), da nam tren luoi chuoi T1c goc trong PACS. 4 chuoi cua ca
-// dung cho model cung mot luoi nen overlay khop ca T1/T2/FLAIR: khop THEO VI TRI LAT (ImagePositionPatient),
-// khong theo SOPInstanceUID. Chuoi khac luoi (vd. MRA) khong du lat khop -> khong ve, bao cho bac si.
+// Mask đến từ dịch vụ AI (aiApi.fetchMask), đã nằm trên lưới chuỗi T1c gốc trong PACS. 4 chuỗi của ca
+// dùng cho model cùng một lưới nên overlay khớp cả T1/T2/FLAIR: khớp THEO VỊ TRÍ LÁT (ImagePositionPatient),
+// không theo SOPInstanceUID. Chuỗi khác lưới (vd. MRA) không đủ lát khớp -> không vẽ, báo cho bác sĩ.
 
-const LUT_INDEX = 77;            // bang mau rieng, khong dung chung voi bang mac dinh cua OHIF
-const MIN_MATCH_RATIO = 0.5;     // it nhat nua so lat cua chuoi dang xem phai khop vi tri voi mask
+const LUT_INDEX = 77;            // bảng màu riêng, không dùng chung với bảng mặc định của OHIF
+const MIN_MATCH_RATIO = 0.5;     // ít nhất nửa số lát của chuỗi đang xem phải khớp vị trí với mask
 
 /**
- * Bang mau cua cornerstone-tools 4.x: doan so i dung LUT[i-1] (da do tren viewer that — chen them mot muc
- * trong suot o dau thi moi mau lech mot bac). Doan 1 xanh duong (hoai tu), 2 xanh la (phu), 3 do (bat thuoc).
+ * Bảng màu của cornerstone-tools 4.x: đoạn số i dùng LUT[i-1] (đã đo trên viewer thật — chèn thêm một mục
+ * trong suốt ở đầu thì mọi màu lệch một bậc). Đoạn 1 xanh dương (hoại tử), 2 xanh lá (phù), 3 đỏ (bắt thuốc).
  */
 export function buildColorLut() {
   return [[60, 130, 255, 255], [60, 200, 90, 255], [255, 70, 60, 255]];
@@ -22,8 +22,8 @@ export function buildColorLut() {
 const toXyz = (p) => (Array.isArray(p) ? p : [p.x, p.y, p.z]);
 
 /**
- * Voi moi anh trong chuoi dang xem, tim lat cua mask co vi tri gan nhat (mm). Tra mang chi so lat, -1 = khong khop.
- * Dung sai = nua khoang cach lat (toi thieu 0,5 mm) de chuoi lech nua lat khong bi gan nham sang lat ke ben.
+ * Với mỗi ảnh trong chuỗi đang xem, tìm lát của mask có vị trí gần nhất (mm). Trả mảng chỉ số lát, -1 = không khớp.
+ * Dung sai = nửa khoảng cách lát (tối thiểu 0,5 mm) để chuỗi lệch nửa lát không bị gán nhầm sang lát kề bên.
  */
 export function matchSlices(maskPositions, imagePositions) {
   const sp = maskPositions.length > 1 ? Math.hypot(...maskPositions[1].map((v, i) => v - maskPositions[0][i])) : 1;
@@ -39,7 +39,7 @@ export function matchSlices(maskPositions, imagePositions) {
   });
 }
 
-/** Xep mask thanh bo dem labelmap theo THU TU CHUOI dang xem (anh i <-> offset i*rows*cols). */
+/** Xếp mask thành bộ đệm labelmap theo THỨ TỰ CHUỖI đang xem (ảnh i <-> offset i*rows*cols). */
 export function buildLabelmap(mask, map) {
   const { rows, cols } = mask.meta;
   const rc = rows * cols;
@@ -59,7 +59,7 @@ export function buildLabelmap(mask, map) {
   return { buffer, perFrame, matched: map.filter((k) => k >= 0).length };
 }
 
-/** Lat co nhieu voxel mask nhat (de nhay toi do khi bat overlay). */
+/** Lát có nhiều voxel mask nhất (để nhảy tới đó khi bật overlay). */
 export function bestSlice(mask) {
   const rc = mask.meta.rows * mask.meta.cols;
   let best = 0, bc = -1;
@@ -73,8 +73,8 @@ export function bestSlice(mask) {
 }
 
 /**
- * Bo dieu khien overlay dung chung (singleton): giu trang thai bat/tat + do trong suot giua cac lan mo/dong
- * panel, vi labelmap van dang ve tren anh khi component panel bi huy.
+ * Bộ điều khiển overlay dùng chung (singleton): giữ trạng thái bật/tắt + độ trong suốt giữa các lần mở/đóng
+ * panel, vì labelmap vẫn đang vẽ trên ảnh khi component panel bị hủy.
  */
 export function createOverlay({ cornerstone, cornerstoneTools, loadMask }) {
   const seg = () => cornerstoneTools.getModule('segmentation');
@@ -87,8 +87,8 @@ export function createOverlay({ cornerstone, cornerstoneTools, loadMask }) {
     } catch (e) { return null; }
   }
 
-  // Cau hinh cornerstone-tools la TOAN CUC (anh huong ca net to tay cua bac si) nen KHONG tat renderFill/
-  // renderOutline de an overlay: tat = xoa labelmap cua minh (clearAll) va tra lai do trong suot ban dau.
+  // Cấu hình cornerstone-tools là TOÀN CỤC (ảnh hưởng cả nét tô tay của bác sĩ) nên KHÔNG tắt renderFill/
+  // renderOutline để ẩn overlay: tắt = xóa labelmap của mình (clearAll) và trả lại độ trong suốt ban đầu.
   const KEYS = ['fillAlpha', 'fillAlphaInactive', 'outlineAlpha', 'outlineAlphaInactive'];
   let orig = null;
   function configure() {
@@ -105,7 +105,7 @@ export function createOverlay({ cornerstone, cornerstoneTools, loadMask }) {
     }
   }
 
-  /** Xoa mask khoi cac o da ve (ghi de bang labelmap rong cung kich thuoc). */
+  /** Xóa mask khỏi các ô đã vẽ (ghi đè bằng labelmap rỗng cùng kích thước). */
   function clearAll() {
     st.applied.forEach((info) => {
       seg().setters.labelmap3DByFirstImageId(info.first, new Uint16Array(info.len).buffer, 0, [], info.n,
@@ -115,11 +115,11 @@ export function createOverlay({ cornerstone, cornerstoneTools, loadMask }) {
   }
 
   function redrawAll() {
-    cornerstone.getEnabledElements().forEach((e) => { try { cornerstone.updateImage(e.element); } catch (err) { /* element dang huy */ } });
+    cornerstone.getEnabledElements().forEach((e) => { try { cornerstone.updateImage(e.element); } catch (err) { /* element đang hủy */ } });
   }
 
   function ensureBrush(el) {
-    // Brush duoc OHIF them san; labelmap chi hien khi tool nay khong o che do disabled.
+    // Brush được OHIF thêm sẵn; labelmap chỉ hiện khi tool này không ở chế độ disabled.
     const tool = cornerstoneTools.getToolForElement && cornerstoneTools.getToolForElement(el, 'Brush');
     if (!tool) {
       cornerstoneTools.addToolForElement(el, cornerstoneTools.BrushTool);
@@ -129,7 +129,7 @@ export function createOverlay({ cornerstone, cornerstoneTools, loadMask }) {
     }
   }
 
-  /** Gan mask vao mot element neu chuoi dang xem khop luoi. Tra so lat khop (0 = khong ve). */
+  /** Gắn mask vào một element nếu chuỗi đang xem khớp lưới. Trả số lát khớp (0 = không vẽ). */
   function applyTo(el) {
     if (!st.mask) return 0;
     const stack = stackOf(el);
@@ -143,7 +143,7 @@ export function createOverlay({ cornerstone, cornerstoneTools, loadMask }) {
     if (matched / stack.imageIds.length < MIN_MATCH_RATIO) return 0;
     const first = stack.imageIds[0];
     const done = st.applied.get(el);
-    if (done && done.first === first) return matched; // da ve cho chuoi nay
+    if (done && done.first === first) return matched; // đã vẽ cho chuỗi này
     ensureBrush(el);
     seg().setters.colorLUT(LUT_INDEX, buildColorLut());
     seg().setters.labelmap3DByFirstImageId(first, buffer.buffer, 0, [], stack.imageIds.length, perFrame, LUT_INDEX);
@@ -154,7 +154,7 @@ export function createOverlay({ cornerstone, cornerstoneTools, loadMask }) {
   function attach(el) {
     if (st.attached.has(el)) return;
     st.attached.add(el);
-    // Doi chuoi trong cung o xem (bac si bam chuoi khac) -> ve lai neu dang bat.
+    // Đổi chuỗi trong cùng ô xem (bác sĩ bấm chuỗi khác) -> vẽ lại nếu đang bật.
     el.addEventListener('cornerstonenewimage', () => {
       if (!st.visible) return;
       const before = st.applied.get(el);
@@ -189,7 +189,7 @@ export function createOverlay({ cornerstone, cornerstoneTools, loadMask }) {
     }
   }
 
-  // Element moi duoc bat (doi layout) -> gan listener de theo doi doi chuoi.
+  // Element mới được bật (đổi layout) -> gắn listener để theo dõi đổi chuỗi.
   if (cornerstone.events && cornerstone.events.addEventListener) {
     cornerstone.events.addEventListener('cornerstoneelementenabled', (ev) => {
       if (ev.detail && ev.detail.element) attach(ev.detail.element);
@@ -199,7 +199,7 @@ export function createOverlay({ cornerstone, cornerstoneTools, loadMask }) {
   return {
     get visible() { return st.visible; },
     get opacity() { return st.opacity; },
-    /** Bat/tat. Tra { drawn: so o xem da ve }. Throw neu khong tai duoc mask. */
+    /** Bật/tắt. Trả { drawn: số ô xem đã vẽ }. Throw nếu không tải được mask. */
     async setVisible(on, uid) {
       if (on && (!st.mask || st.uid !== uid)) {
         clearAll();
@@ -223,10 +223,10 @@ export function createOverlay({ cornerstone, cornerstoneTools, loadMask }) {
       configure();
       redrawAll();
     },
-    /** Ca moi -> bo mask cu. */
+    /** Ca mới -> bỏ mask cũ. */
     forget() {
       st.visible = false;
-      try { clearAll(); configure(); redrawAll(); } catch (e) { /* chua co viewer */ }
+      try { clearAll(); configure(); redrawAll(); } catch (e) { /* chưa có viewer */ }
       st.mask = null; st.uid = null; st.applied.clear();
     },
   };

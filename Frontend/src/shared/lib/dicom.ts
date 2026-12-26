@@ -8,7 +8,7 @@
  *   - cảnh báo khi người dùng chọn lẫn file của bệnh nhân / ca khác (nhiều StudyInstanceUID),
  *   - cảnh báo khi modality không phải MR,
  *   - đếm số chuỗi (series) và số ảnh (instance) để hiện bảng xem trước.
- * PACS mới là nguồn sự thật: backend đọc lại header khi nhận file và trả về UID chính thức.
+ * PACS mới là nguồn sự thật: backend hỏi PACS tag định danh của ảnh vừa nạp và trả về UID chính thức.
  */
 
 import { readFileHead } from './fileBytes'
@@ -58,7 +58,7 @@ export interface DicomHeader {
   instanceNumber: string | null
   accessionNumber: string | null
   studyDate: string | null
-  /** Có `patient_id`/tên không, chỉ để đối chiếu — **không** hiển thị đầy đủ ra UI. */
+  /** PatientID trong file, chỉ để đối chiếu (có lẫn nhiều bệnh nhân không) — **không** hiển thị ra UI. */
   patientId: string | null
   transferSyntaxUid: string | null
 }

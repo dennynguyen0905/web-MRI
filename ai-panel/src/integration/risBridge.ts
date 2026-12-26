@@ -6,42 +6,20 @@ import type { ReportDraftFields } from '@/types/reportDraft'
  * ============================================================================================
  *
  * Nhiệm vụ yêu cầu: 3 nút hành động ở AI Panel phải CHÉP nội dung nháp sang form báo cáo
- * chính của RIS (`ReportModal`). AI Panel chạy BÊN TRONG OHIF; OHIF và RIS là hai app, hai
- * origin khác nhau trong triển khai hiện tại (`deploy/compose/docker-compose.full.yml`:
- * ris-frontend ở cổng 8080, ohif-viewer ở cổng 8043) — KHÔNG có chung store trong trình duyệt
- * (không dùng được localStorage/BroadcastChannel vì đó chỉ hoạt động cùng origin).
+ * chính của RIS (`ReportModal`). AI Panel chạy BÊN TRONG OHIF; OHIF và RIS là hai app ở hai tab
+ * riêng — KHÔNG có chung store trong trình duyệt.
  *
- * Cơ chế khả dĩ nhất giữa hai tab là `postMessage` qua `window.opener` — NHƯNG đã kiểm tra
- * code RIS thật (`Frontend/src/features/studies/api/viewerApi.ts`):
+ * Cơ chế giữa hai tab là `postMessage` qua `window.opener`. Hiện trạng của RIS
+ * (`Frontend/src/features/studies/api/viewerApi.ts`): mở OHIF bằng `window.open(url, '_blank')`,
+ * KHÔNG dùng `noopener`, nên tab OHIF có `window.opener`. Nhưng RIS chỉ nhận message
+ * `AI_DRAFT_APPLY` / `AI_DRAFT_DISMISS` (`Frontend/src/features/reports/integration/aiDraftBridge.ts`),
+ * do bản port chạy trong OHIF gửi (`deploy/ohif-extensions/vr-ris-demo-panel/src/risBridge.js`).
  *
- *     window.open(data.viewer_url, '_blank', 'noopener,noreferrer')
- *
- * `noopener` (và `noreferrer`, vì theo đặc tả HTML, `noreferrer` cũng ép `noopener=true`) khiến
- * tab OHIF KHÔNG có `window.opener` — nghĩa là OHIF không có cách nào gọi `postMessage` ngược
- * về đúng tab RIS đã mở nó. Đây là lựa chọn bảo mật CÓ CHỦ ĐÍCH của RIS (chặn tab OHIF — nơi có
- * thể hiển thị nội dung AI sinh ra — điều khiển ngược lại tab RIS), không phải thiếu sót.
- *
- * File này KHÔNG tự ý đổi code RIS để "mở khoá" `window.opener` — đó là đổi một quyết định bảo
- * mật đã triển khai (IN-19/IN-23, "đã cài đặt code theo thiết kế"), ngoài phạm vi của nhiệm vụ
- * này (component độc lập), và đổi đánh đổi bảo mật (tab-nabbing) cần nhóm RIS xác nhận, không
- * phải quyết định tự ý ở đây.
- *
- * Vì vậy, `RisBridge` dưới đây implement theo đúng tinh thần "KHÔNG tự ý giả định có chung
- * store" của nhiệm vụ: nó CỐ GẮNG dùng `window.opener.postMessage` (sẽ chạy đúng NẾU/KHI RIS đổi
- * cờ `window.open`, hoặc nếu OHIF được nhúng qua `<iframe>` thay vì tab mới — một hướng khác
- * chưa được chọn), và khi không có `window.opener` (đúng tình trạng THẬT hôm nay), nó rơi về một
+ * File này (gói component độc lập, chạy demo) vẫn gửi kiểu message riêng
+ * `vr-ris-pacs/ai-panel-draft-handoff`, RIS hiện KHÔNG lắng nghe — `delivered: true` ở đây chỉ có
+ * nghĩa là đã gọi `postMessage`. Khi không có `window.opener` (trang mở trực tiếp), nó rơi về một
  * fallback rõ ràng là tạm (chép nội dung vào clipboard + thông báo cho bác sĩ) thay vì âm thầm
  * không làm gì hoặc giả vờ đã gửi thành công.
- *
- * BA HƯỚNG XỬ LÝ THẬT — cần nhóm chọn, KHÔNG quyết định thay ở đây:
- *   (a) RIS đổi `window.open(..., 'noopener,noreferrer')` → bỏ `noopener`/`noreferrer`, đổi lại
- *       là chấp nhận rủi ro tab-nabbing từ tab OHIF.
- *   (b) Thêm endpoint RIS backend để AI Panel POST nội dung nháp theo `study_instance_uid`, RIS
- *       (`ReportModal`) GET lại khi mở — đụng `doc/api/openapi.yaml`, chính doc/11-ai-design.md
- *       mục 11 đã ghi nhận khoảng hở này và nói rõ "việc sửa api/openapi.yaml thuộc người phụ
- *       trách file đó, không sửa trong lần này" — file này tuân theo đúng ranh giới đó.
- *   (c) Nhúng OHIF trong `<iframe>` của RIS thay vì mở tab mới — đổi kiến trúc deep-link hiện
- *       tại (IN-19/IN-23 đã làm theo hướng tab mới), cũng ngoài phạm vi ở đây.
  * ============================================================================================
  */
 
@@ -100,7 +78,7 @@ const RIS_AUDIT_MESSAGE_TYPE = 'vr-ris-pacs/ai-panel-audit'
 /**
  * Implementation duy nhất hôm nay — xem ghi chú đầu file về giới hạn `window.opener`.
  * `risOrigin` dùng để giới hạn `targetOrigin` của `postMessage` (không gửi cho "*") — truyền
- * đúng origin RIS (ví dụ `http://localhost:8080`), không hardcode trong file này.
+ * đúng origin RIS (ví dụ `http://localhost:8090`), không hardcode trong file này.
  */
 export function createWindowOpenerRisBridge(risOrigin: string): RisBridge {
   function tryPostMessage(type: string, payload: unknown): boolean {
@@ -120,8 +98,8 @@ export function createWindowOpenerRisBridge(risOrigin: string): RisBridge {
         return { delivered: true, channel: 'postMessage', message: 'Đã gửi nội dung sang tab RIS.' }
       }
 
-      // Fallback TẠM (xem ghi chú đầu file): không có window.opener hôm nay vì RIS mở OHIF với
-      // "noopener,noreferrer". Chép nội dung ra clipboard để bác sĩ tự dán — không giả vờ đã
+      // Fallback TẠM (xem ghi chú đầu file): không có window.opener (trang không được mở từ RIS)
+      // hoặc postMessage lỗi. Chép nội dung ra clipboard để bác sĩ tự dán — không giả vờ đã
       // gửi thành công.
       const text = formatDraftForClipboard(payload)
       const copied = await copyToClipboard(text)
@@ -137,8 +115,8 @@ export function createWindowOpenerRisBridge(risOrigin: string): RisBridge {
     logAiAction(action, detail) {
       const delivered = tryPostMessage(RIS_AUDIT_MESSAGE_TYPE, { action, ...detail })
       if (!delivered) {
-        // TODO(H-04 / endpoint audit AI): khi có cơ chế chuyển tiếp thật (xem 3 hướng đầu file),
-        // RIS lắng nghe message này và tự gọi API audit_log của nó bằng session bác sĩ hiện tại.
+        // TODO(H-04 / endpoint audit AI): RIS cần lắng nghe message này (xem ghi chú đầu file)
+        // và tự gọi API audit_log của nó bằng session bác sĩ hiện tại.
         console.debug('[AI Panel audit — stub, chưa chuyển tiếp được tới RIS]', action, detail)
       }
       return {

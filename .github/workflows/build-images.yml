@@ -1,13 +1,13 @@
 name: Build Docker images
 
-# Build 3 image (ris-backend, ris-frontend, ris-migrations), quet lo hong bang Trivy, va:
-#   - pull request / nhanh khac main : chi build + quet (khong day image di dau ca).
-#   - push len main                  : day len GHCR voi tag sha-<commit> (+ "main" de tham khao).
-#   - push tag vX.Y.Z                : day tag vX.Y.Z va tao GitHub Release.
-# Deploy KHONG nam o day - xem deploy.yml (staging tu dong sau khi workflow nay xanh tren main).
-# Xem doc/19-van-hanh-production.md muc 8.1.
+# Build 3 image (ris-backend, ris-frontend, ris-migrations), quét lỗ hổng bằng Trivy, và:
+#   - pull request / nhánh khác main : chỉ build + quét (không đẩy image đi đâu cả).
+#   - push lên main                  : đẩy lên GHCR với tag sha-<commit> (+ "main" để tham khảo).
+#   - push tag vX.Y.Z                : đẩy tag vX.Y.Z và tạo GitHub Release.
+# Deploy KHÔNG nằm ở đây - xem deploy.yml (staging tự động sau khi workflow này xanh trên main).
+# Xem doc/19-van-hanh-production.md mục 8.1.
 #
-# Cum demo Docker Desktop (doc/14 muc 8.2) van build image local nhu cu, khong can registry.
+# Cụm demo Docker Desktop (doc/14 mục 8.2) vẫn build image local như cũ, không cần registry.
 on:
   push:
     branches: ["**"]
@@ -17,15 +17,15 @@ on:
       - "Frontend/**"
       - "database/migrations/**"
       - "deploy/docker/**"
-      # Manifest/script deploy doi cung phai co image mang dung sha cua commit do: deploy.yml lay manifest va
-      # image tu CUNG mot commit. Thieu cac dong nay thi merge chi sua overlay khong bao gio len staging.
+      # Manifest/script deploy đổi cũng phải có image mang đúng sha của commit đó: deploy.yml lấy manifest và
+      # image từ CÙNG một commit. Thiếu các dòng này thì merge chỉ sửa overlay không bao giờ lên staging.
       - "deploy/k8s/**"
       - "deploy/overlays/**"
       - "deploy/scripts/**"
       - ".trivyignore"
       - ".github/workflows/build-images.yml"
-  # pull_request KHONG loc "paths": check bat buoc cua branch protection (doc/19 muc 8.2) ma workflow bi loc
-  # duong dan bo qua thi treo "Expected - Waiting" mai, PR chi sua tai lieu se khong merge duoc.
+  # pull_request KHÔNG lọc "paths": check bắt buộc của branch protection (doc/19 mục 8.2) mà workflow bị lọc
+  # đường dẫn bỏ qua thì treo "Expected - Waiting" mãi, PR chỉ sửa tài liệu sẽ không merge được.
   pull_request:
 
 permissions:
@@ -57,7 +57,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Ten image GHCR phai viet thuong; github.repository_owner co the co chu hoa.
+      # Tên image GHCR phải viết thường; github.repository_owner có thể có chữ hoa.
       - name: Ten image
         id: img
         run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${{ matrix.name }}" >> "$GITHUB_OUTPUT"
@@ -76,8 +76,8 @@ jobs:
 
       - uses: docker/setup-buildx-action@v4
 
-      # Build context PHAI la goc repo (".") - xem chu thich dau moi Dockerfile o deploy/docker/.
-      # Build lan 1: nap vao docker local de Trivy quet TRUOC khi day di.
+      # Build context PHẢI là gốc repo (".") - xem chú thích đầu mỗi Dockerfile ở deploy/docker/.
+      # Build lần 1: nạp vào docker local để Trivy quét TRƯỚC khi đẩy đi.
       - name: Build ${{ matrix.name }}
         uses: docker/build-push-action@v7
         with:
@@ -92,10 +92,10 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
-      # Chan image co lo hong CRITICAL DA CO BAN VA (ignore-unfixed) - lo hong chua co ban va khong lam do
-      # build vi nhom khong tu sua duoc. Bang day du (ca HIGH) in ra log de theo doi.
-      # Ghim trivy-action theo SHA, khong theo tag: thang 3/2026 cac tag cua action nay bi chiem quyen va ghi de
-      # bang ma doc (GHSA-69fq-xp46-6x23), tag "0.28.0" dung truoc day da bi go nen workflow khong chay duoc.
+      # Chặn image có lỗ hổng CRITICAL ĐÃ CÓ BẢN VÁ (ignore-unfixed) - lỗ hổng chưa có bản vá không làm đỏ
+      # build vì nhóm không tự sửa được. Bảng đầy đủ (cả HIGH) in ra log để theo dõi.
+      # Ghim trivy-action theo SHA, không theo tag: tháng 3/2026 các tag của action này bị chiếm quyền và ghi đè
+      # bằng mã độc (GHSA-69fq-xp46-6x23), tag "0.28.0" dùng trước đây đã bị gỡ nên workflow không chạy được.
       - name: Trivy - bao cao CRITICAL + HIGH
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -124,7 +124,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Build lan 2 dung lai cache cua lan 1 (gan nhu tuc thi), kem SBOM + provenance.
+      # Build lần 2 dùng lại cache của lần 1 (gần như tức thì), kèm SBOM + provenance.
       - name: Day ${{ matrix.name }} len GHCR
         if: env.PUSH == 'true'
         uses: docker/build-push-action@v7

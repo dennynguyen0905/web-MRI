@@ -53,9 +53,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * /patients/{id}/print-documents va /print-events (Task 5). Cung mau voi StudyControllerTest:
- * MockMvc that qua filter chain JWT thuc, MySQL thuc qua Testcontainers. Font cua phieu dong goi san
- * trong ung dung nen cac test dung PDF luon chay.
+ * /patients/{id}/print-documents và /print-events (Task 5). Cùng mẫu với StudyControllerTest:
+ * MockMvc thật qua filter chain JWT thực, MySQL thực qua Testcontainers. Font của phiếu đóng gói sẵn
+ * trong ứng dụng nên các test dựng PDF luôn chạy.
  */
 @Transactional
 class PrintControllerTest extends AbstractIntegrationTest {
@@ -116,9 +116,9 @@ class PrintControllerTest extends AbstractIntegrationTest {
     }
 
     /**
-     * Flyway trong test chi chay toi V6 (xem src/test/resources/application.yml) nen bang app_user
-     * rong - phai tu them mot nguoi dung truoc khi insert report, vi report.created_by_user_id co
-     * khoa ngoai toi app_user. Chua co model.AppUser nen them bang SQL.
+     * Flyway trong test chỉ chạy tới V6 (xem src/test/resources/application.yml) nên bảng app_user
+     * rỗng - phải tự thêm một người dùng trước khi insert report, vì report.created_by_user_id có
+     * khóa ngoại tới app_user. Lúc viết test này chưa có model.AppUser nên thêm bằng SQL.
      */
     private Long saveAppUser(String username, String fullName) {
         jdbcTemplate.update(
@@ -195,8 +195,8 @@ class PrintControllerTest extends AbstractIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + radiologistToken))
                 .andExpect(status().isOk());
 
-        // In la mang du lieu benh nhan ra khoi he thong -> bat buoc co dong audit (IN-15,
-        // doc/09 muc 2.2). Kiem ca patient_id vi do la khoa de truy vet theo benh nhan.
+        // In là mang dữ liệu bệnh nhân ra khỏi hệ thống -> bắt buộc có dòng audit (IN-15,
+        // doc/09 mục 2.2). Kiểm cả patient_id vì đó là khóa để truy vết theo bệnh nhân.
         Integer rows = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM audit_log WHERE action = 'PRINT' AND patient_id = ? "
                         + "AND entity_type = 'STUDY' AND entity_id = ? AND actor_username = 'bscdha'",
@@ -214,9 +214,9 @@ class PrintControllerTest extends AbstractIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
-    /* ------------------------------------------------- Bao cao phai da duyet */
+    /* ------------------------------------------------- Báo cáo phải đã duyệt */
 
-    /** NONE: chua co bao cao. REOPENED: da duyet roi mo lai, ban hien hanh la DRAFT version 2. */
+    /** NONE: chưa có báo cáo. REOPENED: đã duyệt rồi mở lại, bản hiện hành là DRAFT version 2. */
     @ParameterizedTest
     @ValueSource(strings = {"NONE", "DRAFT", "FINAL", "RETURNED", "REOPENED"})
     void bao_cao_chua_duyet_thi_ca_hai_endpoint_tra_422_va_khong_ghi_audit(String state) throws Exception {
@@ -244,7 +244,7 @@ class PrintControllerTest extends AbstractIntegrationTest {
         assertThat(printAuditRows()).isEqualTo(2);
     }
 
-    /* ----------------------------------------------------- Noi dung tren phieu */
+    /* ----------------------------------------------------- Nội dung trên phiếu */
 
     @Test
     void nguoi_ky_la_nguoi_doc_bao_cao_chu_khong_phai_nguoi_dang_in() throws Exception {
@@ -256,7 +256,7 @@ class PrintControllerTest extends AbstractIntegrationTest {
         assertThat(text).contains(squash("BÁC SĨ ĐỌC KẾT QUẢ(Ký, ghi rõ họ tên)" + READER_NAME));
     }
 
-    /** Cot DATETIME giu gio UTC: ghi thang bang SQL de khong di qua phep doi mui gio cua Hibernate. */
+    /** Cột DATETIME giữ giờ UTC: ghi thẳng bằng SQL để không đi qua phép đổi múi giờ của Hibernate. */
     @Test
     void thoi_gian_chi_dinh_luu_utc_in_ra_gio_viet_nam() throws Exception {
         entityManager.flush();
@@ -269,7 +269,7 @@ class PrintControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.order.ordered_at_utc").value("2026-10-30T18:10:00Z"));
     }
 
-    /** Duong in cua trinh duyet lay ten nguoi ky tu day. */
+    /** Đường in của trình duyệt lấy tên người ký từ đây. */
     @Test
     void bao_cao_hien_hanh_tra_kem_ten_nguoi_tao() throws Exception {
         mockMvc.perform(get("/studies/" + studyId + "/reports/current")
@@ -306,7 +306,7 @@ class PrintControllerTest extends AbstractIntegrationTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + radiologistToken);
     }
 
-    /** Chu tren trang dau cua file PDF, bo het khoang trang vi vi tri ngat dong khong phai dieu can kiem. */
+    /** Chữ trên trang đầu của file PDF, bỏ hết khoảng trắng vì vị trí ngắt dòng không phải điều cần kiểm. */
     private String pdfText(String section, String token) throws Exception {
         byte[] pdf = mockMvc.perform(document(section, token))
                 .andExpect(status().isOk())

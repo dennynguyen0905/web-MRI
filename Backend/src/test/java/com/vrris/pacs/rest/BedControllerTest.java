@@ -24,8 +24,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * POST /beds/{id}/assignments va /release (doc/17-quan-ly-buong-giuong.md muc 4): xep, chuyen, tra
- * giuong, co is_occupied / is_full, quyen bed.assign / bed.release, tranh chap giuong.
+ * POST /beds/{id}/assignments và /release (doc/17-quan-ly-buong-giuong.md mục 4): xếp, chuyển, trả
+ * giường, cờ is_occupied / is_full, quyền bed.assign / bed.release, tranh chấp giường.
  */
 class BedControllerTest extends AbstractBedIntegrationTest {
 
@@ -77,7 +77,7 @@ class BedControllerTest extends AbstractBedIntegrationTest {
                 "SELECT is_full FROM room WHERE id = ?", Boolean.class, room.getId()));
     }
 
-    /* ------------------------------------------------------------------------- xep giuong */
+    /* ------------------------------------------------------------------------- xếp giường */
 
     @Test
     void assign_thanh_cong_giuong_co_nguoi_phong_chua_day() throws Exception {
@@ -138,7 +138,7 @@ class BedControllerTest extends AbstractBedIntegrationTest {
         assertThat(countAssignments()).isEqualTo(1);
     }
 
-    /* ----------------------------------------------------------------------- chuyen giuong */
+    /* ----------------------------------------------------------------------- chuyển giường */
 
     @Test
     void assign_benh_nhan_dang_nam_giuong_khac_la_chuyen_giuong_cung_buong() throws Exception {
@@ -149,7 +149,7 @@ class BedControllerTest extends AbstractBedIntegrationTest {
 
         assertThat(occupied("201.1")).isFalse();
         assertThat(occupied("201.2")).isTrue();
-        // Lich su giu nguyen: 2 dot (1 da dong, 1 dang mo).
+        // Lịch sử giữ nguyên: 2 đợt (1 đã đóng, 1 đang mở).
         assertThat(countAssignments()).isEqualTo(2);
         assertThat(countOpenAssignments()).isEqualTo(1);
     }
@@ -160,7 +160,7 @@ class BedControllerTest extends AbstractBedIntegrationTest {
         assign(clinician, "201.2", patientB.getId()).andExpect(status().isOk());
         assertThat(full(room201)).isTrue();
 
-        // Benh nhan A sang phong 202: phong 201 het day, phong 202 chua day.
+        // Bệnh nhân A sang phòng 202: phòng 201 hết đầy, phòng 202 chưa đầy.
         assign(clinician, "202.1", patientA.getId()).andExpect(status().isOk());
 
         assertThat(full(room201)).isFalse();
@@ -183,7 +183,7 @@ class BedControllerTest extends AbstractBedIntegrationTest {
         assertThat(occupied("201.1")).isTrue();
     }
 
-    /* ----------------------------------------------------------------------------- tra giuong */
+    /* ----------------------------------------------------------------------------- trả giường */
 
     @Test
     void release_dong_dot_nam_va_dat_lai_co() throws Exception {
@@ -197,7 +197,7 @@ class BedControllerTest extends AbstractBedIntegrationTest {
         assertThat(occupied("201.1")).isFalse();
         assertThat(countOpenAssignments()).isZero();
         assertThat(countAssignments()).isEqualTo(1);
-        // Tra roi thi benh nhan va giuong deu dung lai duoc.
+        // Trả rồi thì bệnh nhân và giường đều dùng lại được.
         assign(clinician, "201.1", patientB.getId()).andExpect(status().isOk());
         assign(clinician, "202.1", patientA.getId()).andExpect(status().isOk());
     }
@@ -209,7 +209,7 @@ class BedControllerTest extends AbstractBedIntegrationTest {
                 .andExpect(jsonPath("$.code").value("BED_NOT_OCCUPIED"));
     }
 
-    /* ----------------------------------------------------------------------------- loi dau vao */
+    /* ----------------------------------------------------------------------------- lỗi đầu vào */
 
     @Test
     void tra_404_khi_giuong_khong_ton_tai() throws Exception {
@@ -244,7 +244,7 @@ class BedControllerTest extends AbstractBedIntegrationTest {
                 .andExpect(jsonPath("$.code").value("BED_INACTIVE"));
     }
 
-    /* ------------------------------------------------------------------------------- quyen */
+    /* ------------------------------------------------------------------------------- quyền */
 
     @Test
     void chi_ADMIN_va_CLINICIAN_duoc_xep_va_tra_giuong() throws Exception {

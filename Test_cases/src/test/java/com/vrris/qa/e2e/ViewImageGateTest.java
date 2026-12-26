@@ -14,15 +14,15 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * TC-15 ({@code doc/12} muc 3.1) / US-BSCDHA-02 / US-BSLS-04 / P-10:
- * ca chua co {@code study_instance_uid} thi khong duoc mo viewer rong.
+ * TC-15 ({@code doc/12} mục 3.1) / US-BSCDHA-02 / US-BSLS-04 / P-10:
+ * ca chưa có {@code study_instance_uid} thì không được mở viewer rỗng.
  *
- * <p>❓ {@code P-10} ({@code doc/07-pacs-dicom.md} muc 6.2) CHUA CHOT la "an" hay "disable". Code
- * hien tai lam CA HAI, tuy trang thai — test duoi day khoa lai hanh vi dang chay de nhom co co so
- * chot:
+ * <p>❓ {@code P-10} ({@code doc/07-pacs-dicom.md} mục 6.2) CHƯA CHỐT là "ẩn" hay "disable". Code
+ * hiện tại làm CẢ HAI, tùy trạng thái — test dưới đây khóa lại hành vi đang chạy để nhóm có cơ sở
+ * chốt:
  * <ul>
- *   <li>{@code SCHEDULED} -> nut BI AN hoan toan</li>
- *   <li>khac -> nut HIEN nhung DISABLED, title "Chưa có ảnh chụp"</li>
+ *   <li>{@code SCHEDULED} -> nút BỊ ẨN hoàn toàn</li>
+ *   <li>khác -> nút HIỆN nhưng DISABLED, title "Chưa có ảnh chụp"</li>
  * </ul>
  */
 @DisplayName("TC-15: chan mo viewer khi chua co anh")
@@ -56,7 +56,7 @@ class ViewImageGateTest extends BaseE2ETest {
             assertThat(btn).hasAttribute("title", "Chưa có ảnh chụp");
             shot("tc15-unread-disable");
         } else {
-            // Co UID -> bam duoc. Khong mo tab moi trong test de khong treo.
+            // Có UID -> bấm được. Không mở tab mới trong test để không treo.
             assertThat(btn).isEnabled();
         }
     }

@@ -33,9 +33,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 4 endpoint /patients (doc/api/openapi.yaml): danh sach/tim, xem, tao (chan trung patient_code -
- * IN-01), sua. Cung mau voi DepartmentControllerTest - MockMvc that qua filter chain JWT thuc,
- * MySQL thuc qua Testcontainers (AbstractIntegrationTest).
+ * Các endpoint /patients (doc/api/openapi.yaml): danh sách/tìm, xem, tạo (chặn trùng patient_code -
+ * IN-01), sửa, xuất CSV. Cùng mẫu với DepartmentControllerTest - MockMvc thật qua filter chain JWT thực,
+ * MySQL thực qua Testcontainers (AbstractIntegrationTest).
  */
 @Transactional
 class PatientControllerTest extends AbstractIntegrationTest {
@@ -125,8 +125,8 @@ class PatientControllerTest extends AbstractIntegrationTest {
     }
 
     /**
-     * Tiep nhan khong phai go ma benh nhan: khong gui patient_code thi he thong cap ma theo thu tu
-     * trong ngay (rule.PatientCodeGenerator) - "BN" + YYMMDD + 3 chu so tang dan.
+     * Tiếp nhận không phải gõ mã bệnh nhân: không gửi patient_code thì hệ thống cấp mã theo thứ tự
+     * trong ngày (rule.PatientCodeGenerator) - "BN" + YYMMDD + 3 chữ số tăng dần.
      */
     @Test
     void create_tu_cap_patient_code_tang_dan_khi_khong_gui_ma() throws Exception {
@@ -157,10 +157,10 @@ class PatientControllerTest extends AbstractIntegrationTest {
 
         String firstCode = objectMapper.readTree(first).get("patient_code").asText();
         String secondCode = objectMapper.readTree(second).get("patient_code").asText();
-        // "BN" + YYMMDD + 3 chu so = 11 ky tu, phan sau tien to la so.
+        // "BN" + YYMMDD + 3 chữ số = 11 ký tự, phần sau tiền tố là số.
         org.assertj.core.api.Assertions.assertThat(firstCode).hasSize(11);
         org.assertj.core.api.Assertions.assertThat(firstCode.substring(2)).containsOnlyDigits();
-        // Cung tien to ngay, so thu tu sau lon hon so truoc dung mot.
+        // Cùng tiền tố ngày, số thứ tự sau lớn hơn số trước đúng một.
         org.assertj.core.api.Assertions.assertThat(secondCode.substring(0, 8)).isEqualTo(firstCode.substring(0, 8));
         org.assertj.core.api.Assertions.assertThat(Integer.parseInt(secondCode.substring(8)))
                 .isEqualTo(Integer.parseInt(firstCode.substring(8)) + 1);
@@ -201,8 +201,8 @@ class PatientControllerTest extends AbstractIntegrationTest {
     }
 
     /**
-     * Thieu truong bat buoc THAT (ho ten) van la 400. Luu y: thieu patient_code KHONG con la loi -
-     * he thong tu cap ma, xem create_tu_cap_patient_code_tang_dan_khi_khong_gui_ma.
+     * Thiếu trường bắt buộc THẬT (họ tên) vẫn là 400. Lưu ý: thiếu patient_code KHÔNG còn là lỗi -
+     * hệ thống tự cấp mã, xem create_tu_cap_patient_code_tang_dan_khi_khong_gui_ma.
      */
     @Test
     void create_tra_400_khi_thieu_truong_bat_buoc() throws Exception {
@@ -401,7 +401,7 @@ class PatientControllerTest extends AbstractIntegrationTest {
         assertThat(auditCount).isEqualTo(1);
     }
 
-    /* ------------------------------------------------------------------ Trung so dien thoai */
+    /* ------------------------------------------------------------------ Trùng số điện thoại */
 
     @Test
     void list_loc_theo_phone_tra_ho_so_dung_so_du_khac_dinh_dang() throws Exception {
@@ -428,7 +428,7 @@ class PatientControllerTest extends AbstractIntegrationTest {
     void create_cho_qua_khi_chi_trung_so_dien_thoai_khac_nguoi() throws Exception {
         savePerson("TEST0201", "Nguyen Van Gia M", LocalDate.of(1980, 1, 1), "0912345678");
 
-        // Cha con dung chung mot so: khac ho ten va ngay sinh -> chi canh bao mem o frontend, khong chan.
+        // Cha con dùng chung một số: khác họ tên và ngày sinh -> chỉ cảnh báo mềm ở frontend, không chặn.
         mockMvc.perform(post("/patients")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -440,7 +440,7 @@ class PatientControllerTest extends AbstractIntegrationTest {
     void create_tra_409_khi_trung_so_dien_thoai_ho_ten_va_ngay_sinh() throws Exception {
         savePerson("TEST0201", "Nguyễn Văn Giả M", LocalDate.of(1980, 1, 1), "0912 345 678");
 
-        // Khac dinh dang so (+84), khong dau, khac hoa thuong van la cung mot nguoi.
+        // Khác định dạng số (+84), không dấu, khác hoa thường vẫn là cùng một người.
         mockMvc.perform(post("/patients")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + technicianToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -475,7 +475,7 @@ class PatientControllerTest extends AbstractIntegrationTest {
 
     @Test
     void update_khong_chan_oan_khi_sua_dia_chi_cua_ho_so_da_trung_tu_truoc() throws Exception {
-        // Hai ho so da trung bo ba tu truoc (du lieu cu): sua dia chi khong dung toi ba truong nen khong bi chan.
+        // Hai hồ sơ đã trùng bộ ba từ trước (dữ liệu cũ): sửa địa chỉ không đụng tới ba trường nên không bị chặn.
         savePerson("TEST0201", "Nguyen Van Gia M", LocalDate.of(1980, 1, 1), "0912345678");
         Long dupId = savePerson("TEST0202", "Nguyen Van Gia M", LocalDate.of(1980, 1, 1), "0912345678").getId();
 

@@ -25,8 +25,8 @@ import java.time.Duration;
 import java.util.Base64;
 
 /**
- * Cài đặt {@link PacsGateway} qua REST của Orthanc: {@code POST /instances} (body là file DICOM thô)
- * và {@code GET /studies/{id}}.
+ * Cài đặt {@link PacsGateway} qua REST của Orthanc: {@code POST /instances} (body là file DICOM thô),
+ * {@code GET /studies/{id}} và {@code POST /tools/find}.
  *
  * Chọn REST thay vì STOW-RS vì Orthanc trả ngay id study/series và tag định danh, nên backend không cần
  * thư viện DICOM riêng để đọc header (doc/07 mục 5.3, câu P-19). Orthanc là bên đọc và kiểm file.

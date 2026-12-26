@@ -36,9 +36,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * /identity-conflicts (doc/api/openapi.yaml) - IN-05 (04-his-ris-reconciliation.md muc 2, 4;
- * doc/06-rbac-matrix.md RBAC-11; RC-15/RC-18 cua 04-his-ris-reconciliation.md muc 7). Cung mau voi
- * ImagingOrderControllerTest: MockMvc thuc qua filter chain JWT thuc, MySQL thuc qua Testcontainers.
+ * /identity-conflicts (doc/api/openapi.yaml) - IN-05 (04-his-ris-reconciliation.md mục 2, 4;
+ * doc/06-rbac-matrix.md RBAC-11; RC-15/RC-18 của 04-his-ris-reconciliation.md mục 7). Cùng mẫu với
+ * ImagingOrderControllerTest: MockMvc thực qua filter chain JWT thực, MySQL thực qua Testcontainers.
  */
 @Transactional
 class IdentityConflictControllerTest extends AbstractIntegrationTest {
@@ -280,7 +280,7 @@ class IdentityConflictControllerTest extends AbstractIntegrationTest {
         assertThat(unchanged.getResolution()).isEqualTo(ConflictResolution.PENDING);
     }
 
-    /* ------------------------------- resolve: du lieu xau phai ra 4xx, khong phai 500 */
+    /* ------------------------------- resolve: dữ liệu xấu phải ra 4xx, không phải 500 */
 
     @Test
     void resolve_takeHis_tra_422_khi_his_value_null() throws Exception {
@@ -335,8 +335,8 @@ class IdentityConflictControllerTest extends AbstractIntegrationTest {
     }
 
     /**
-     * Ap so dien thoai tu HIS lam ho so nay thanh ban sao cua ho so khac (cung ho ten va ngay sinh) thi
-     * bi chan 409 - cung quy tac voi tao/sua benh nhan, khong de duong xu ly lech lot qua.
+     * Áp số điện thoại từ HIS làm hồ sơ này thành bản sao của hồ sơ khác (cùng họ tên và ngày sinh) thì
+     * bị chặn 409 - cùng quy tắc với tạo/sửa bệnh nhân, không để đường xử lý lệch lọt qua.
      */
     @Test
     void resolve_takeHis_tra_409_khi_so_dien_thoai_moi_lam_trung_nguoi_khac() throws Exception {
@@ -356,9 +356,9 @@ class IdentityConflictControllerTest extends AbstractIntegrationTest {
     }
 
     /**
-     * Test lop nay @Transactional nen UPDATE khong tu flush truoc rollback -> rang buoc DB (NOT NULL,
-     * UNIQUE, do dai) khi sua patient KHONG duoc kiem neu khong flush tay. Flush + doc lai bang JDBC
-     * (cung connection cua transaction test) de chac chan cau UPDATE that su hop le voi MySQL.
+     * Test lớp này @Transactional nên UPDATE không tự flush trước rollback -> ràng buộc DB (NOT NULL,
+     * UNIQUE, độ dài) khi sửa patient KHÔNG được kiểm nếu không flush tay. Flush + đọc lại bằng JDBC
+     * (cùng connection của transaction test) để chắc chắn câu UPDATE thật sự hợp lệ với MySQL.
      */
     @Test
     void resolve_takeHis_flush_xuong_db_thanh_cong_va_ghi_before_null() throws Exception {
@@ -373,8 +373,8 @@ class IdentityConflictControllerTest extends AbstractIntegrationTest {
         String before = jdbcTemplate.queryForObject(
                 "SELECT before_value FROM audit_log WHERE action = 'UPDATE' AND entity_type = 'IDENTITY_CONFLICT' "
                         + "AND entity_id = ? ORDER BY id DESC LIMIT 1", String.class, conflict.getId());
-        // Gia tri cu null: khong con ghi chuoi "null" gia (String.valueOf(null)) nhu truoc; ObjectMapper
-        // cua app cau hinh non_null nen key "value" bi bo qua.
+        // Giá trị cũ null: không còn ghi chuỗi "null" giả (String.valueOf(null)) như trước; ObjectMapper
+        // của app cấu hình non_null nên key "value" bị bỏ qua.
         assertThat(before).contains("\"field_name\": \"phone\"").doesNotContain("\"null\"");
     }
 

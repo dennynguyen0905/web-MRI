@@ -83,7 +83,7 @@ export function PatientPanel({
       : undefined
 
   /*
-   * Tải ảnh lên PACS: cùng vai trò với `study_instance_uid` (KTV/Admin, `doc/06-rbac-matrix.md`
+   * Tải ảnh lên PACS: cùng vai trò với `study_instance_uid` (chỉ KTV, `doc/06-rbac-matrix.md`
    * mục 5) nên dùng lại `study.markReceived` thay vì thêm quyền mới — ma trận quyền của Frontend
    * bị `auth.test.ts` khóa vào `doc/06b` mục 1, thêm quyền mới phải sửa cả tài liệu (chưa chốt).
    * Ca đã hủy thì PACS không nhận thêm ảnh; ca đã duyệt xong thì bổ sung ảnh phải mở lại ca (T9).
@@ -105,8 +105,8 @@ export function PatientPanel({
   const reportReadyForT5 = Boolean(technique?.trim() && conclusion?.trim())
 
   /*
-   * KHOA MEM: ai dang giu ca. Luat o `shared/lib/transitionHolder.ts` — dung chung voi
-   * `ReportModal`, de hai man hinh khong lech nhau. Backend van la noi chot.
+   * KHÓA MỀM: ai đang giữ ca. Luật ở `shared/lib/transitionHolder.ts` — dùng chung với
+   * `ReportModal`, để hai màn hình không lệch nhau. Backend vẫn là nơi chốt.
    */
   const holderCtx = { user, study: row.study, reportAuthor: report?.createdBy ?? null }
   const readingHolder = row.study.readingUser
@@ -145,7 +145,7 @@ export function PatientPanel({
         <Gated user={user} need="patient.history" icon={<Clock size={12} />} onClick={onHistory}>Lịch sử khám</Gated>
 
         {/*
-          Nút tải ảnh đứng ngay trước "Đánh dấu đã có ảnh"/"Xem ảnh chụp" vì đó là thứ tự thao tác
+          Nút tải ảnh đứng trước "Đánh dấu đã có ảnh"/"Xem ảnh chụp" vì đó là thứ tự thao tác
           thật: có ảnh trong PACS trước, rồi mới chuyển trạng thái hoặc mở viewer.
         */}
         {canUpload && (
@@ -349,8 +349,8 @@ export function PatientPanel({
         </Group>
 
         {/*
-          Ai dang giu ca. Khong co dong nay thi nut "Duyệt"/"Chốt đọc" bi khoa ma nguoi dung
-          khong hieu vi sao — phai ro chuot vao nut moi doc duoc ly do.
+          Ai đang giữ ca. Không có dòng này thì nút "Duyệt"/"Chốt đọc" bị khóa mà người dùng
+          không hiểu vì sao — phải rê chuột vào nút mới đọc được lý do.
         */}
         {(status === 'READING' || status === 'APPROVING') && (
           <Group>
@@ -426,7 +426,7 @@ function Field({ label, value, strong, multiline, hint }: {
   hint?: string
 }) {
   return (
-    // `data-field` de bo kiem thu doc duoc gia tri theo nhan, khong phai do theo thu tu DOM.
+    // `data-field` để bộ kiểm thử đọc được giá trị theo nhãn, không phải dò theo thứ tự DOM.
     <div data-field={label} className="flex gap-2 text-[11.5px] leading-snug desktop:text-[12px]">
       <span className="w-[92px] shrink-0 text-ink-4 desktop:w-[104px]">{label}</span>
       <span className={multiline ? 'flex-1 break-words' : 'flex-1 truncate'} title={hint ?? value}>

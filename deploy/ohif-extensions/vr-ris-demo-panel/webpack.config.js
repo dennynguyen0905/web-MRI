@@ -6,9 +6,9 @@ module.exports = {
   output: {
     path: path.resolve(__dirname, 'dist'),
     filename: 'vr-ris-demo-panel.bundle.js',
-    // Khong dung output.library: anh ohif/viewer nay KHONG expose window.React/window.ReactDOM
-    // (da kiem tra truc tiep trong bundle, xem doc/07-pacs-dicom.md) nen extension phai dong goi
-    // theo kieu "chay va tu gan bien global" (side-effect), khong phai UMD module chuan.
+    // Không dùng output.library: ảnh ohif/viewer này KHÔNG expose window.React/window.ReactDOM
+    // (đã kiểm tra trực tiếp trong bundle, xem doc/07-pacs-dicom.md) nên extension phải đóng gói
+    // theo kiểu "chạy và tự gắn biến global" (side-effect), không phải UMD module chuẩn.
   },
   module: {
     rules: [

@@ -1,13 +1,13 @@
-"""Gop ket qua cua nhieu model tu cac file eval_*.csv -> bang so sanh cho bao cao.
+"""Gộp kết quả của nhiều model từ các file eval_*.csv -> bảng so sánh cho báo cáo.
 
     python report_compare.py --csv "Model cu (30 ep):eval_cu.csv" \
                              --csv "Model moi GLI (79 ep):eval_moi_gli.csv" \
                              --csv "Model GLI+MEN (89 ep):eval_gli_men.csv" \
                              --md ../report/ket_qua/ket_qua_theo_kich_thuoc.md
 
-Hai cach chia nhom, vi hai cach tra loi hai cau hoi khac nhau:
-  - theo WT (toan bo khoi u)  -> "u to hay u nho" theo nghia kich thuoc ton thuong
-  - theo ET (vung bat thuoc)  -> "khoi u be" theo nghia lam sang; day moi la cho model yeu
+Hai cách chia nhóm, vì hai cách trả lời hai câu hỏi khác nhau:
+  - theo WT (toàn bộ khối u)  -> "u to hay u nhỏ" theo nghĩa kích thước tổn thương
+  - theo ET (vùng bắt thuốc)  -> "khối u bé" theo nghĩa lâm sàng; đấy mới là chỗ model yếu
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def load(path: Path) -> list[dict]:
 
 
 def table(models: list[tuple[str, list[dict]]], bins, key: str, metric: str) -> list[list[str]]:
-    """Mot bang: hang = nhom kich thuoc, cot = tung model."""
+    """Một bảng: hàng = nhóm kích thước, cột = từng model."""
     head = ["Nhóm", "Số ca"] + [n for n, _ in models]
     out = [head]
     ref = models[0][1]
@@ -88,7 +88,7 @@ def main() -> None:
             print("  " + "  ".join(c.ljust(14) for c in r))
         text.append(f"### {title}\n\n{as_md(rows)}\n")
 
-    # Cac ca kem nhat cua model cuoi cung (thuong la model moi nhat)
+    # Các ca kém nhất của model cuối cùng (thường là model mới nhất)
     name, rows = models[-1]
     worst = sorted(rows, key=lambda x: x["dice_ET"])[:8]
     w = [["Ca", "ET thật (ml)", "WT thật (ml)", "Dice ET", "Dice TB"]]

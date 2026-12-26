@@ -1,4 +1,4 @@
-"""`python -m app` — chay dich vu voi cau hinh tu bien moi truong (xem config.py)."""
+"""`python -m app` — chạy dịch vụ với cấu hình từ biến môi trường (xem config.py)."""
 import uvicorn
 
 from .config import get_settings

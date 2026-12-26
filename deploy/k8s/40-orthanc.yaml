@@ -1,7 +1,7 @@
-# Orthanc (PACS). Thuoc tuan 7 / IN-19 (doc/01-scope.md) - viet san manifest tu bay gio vi
-# doc/14-devops-trien-khai.md (muc nay) la noi dinh nghia quy uoc trien khai, khong phai vi da
-# dung toi trong 8 tuan dau. Anh: orthancteam/orthanc:26.9.1 - DA pull va xac nhan ton tai tren
-# Docker Hub trong phien lam viec tao file nay (khong doan tag).
+# Orthanc (PACS). Thuộc tuần 7 / IN-19 (doc/01-scope.md) - viết sẵn manifest từ bây giờ vì
+# doc/14-devops-trien-khai.md (mục này) là nơi định nghĩa quy ước triển khai, không phải vì đã
+# dùng tới trong 8 tuần đầu. Ảnh: orthancteam/orthanc:26.9.1 - ĐÃ pull và xác nhận tồn tại trên
+# Docker Hub trong phiên làm việc tạo file này (không đoán tag).
 apiVersion: v1
 kind: Service
 metadata:
@@ -11,20 +11,20 @@ metadata:
     app.kubernetes.io/name: orthanc
     app.kubernetes.io/part-of: vr-ris-pacs
 spec:
-  # type: LoadBalancer, KHONG phai ClusterIP - khac voi ris-backend. Ly do: ca hai noi goi Orthanc
-  # deu la tien trinh CHAY TREN MAY HOST, khong phai tu trong cum:
-  #   (1) OHIF la SPA chay trong trinh duyet nguoi dung - no tu goi DICOMweb bang JavaScript phia
-  #       trinh duyet, KHONG qua backend hay mot Service noi bo nao ca (doc/07-pacs-dicom.md muc 1,
-  #       "OHIF -- DICOMweb --> PACS"). Trinh duyet khong resolve duoc DNS noi bo cum
-  #       ("orthanc.vr-ris.svc...") nen phai dung dia chi browser-reachable.
-  #   (2) May gia lap chup (dcm4che storescu/echoscu, doc/07-pacs-dicom.md muc 5.1) chay tren CHINH
-  #       may dev, goi vao cong DICOM thuan (4242), khong di qua HTTP/Ingress duoc (socket thuan).
-  # Tren Docker Desktop, LoadBalancer = bind vao "localhost" cua chinh may dang chay (khong co IP
-  # cong khai) - day la co che thoa dung nguyen tac bat bien "Orthanc khong duoc expose ra
-  # Internet, chi trong cum k8s local" (README muc 0): "localhost" chi may dang chay Docker Desktop
-  # mo duoc, khong ai tu ben ngoai mang do toi duoc. ⚠️ Ly luan nay CHI dung cho Docker Desktop -
-  # tren k8s cloud thuc, LoadBalancer se co IP cong khai va VI PHAM nguyen tac nay (xem
-  # doc/14-devops-trien-khai.md muc 4, doc/09-bao-mat-toan-ven-du-lieu.md muc 5.2, P-09/S-15 ❓).
+  # type: LoadBalancer, KHÔNG phải ClusterIP - khác với ris-backend. Lý do: ngoài backend (gọi nội bộ
+  # http://orthanc:8042), hai nơi còn lại gọi Orthanc đều là tiến trình CHẠY TRÊN MÁY HOST:
+  #   (1) OHIF là SPA chạy trong trình duyệt người dùng - nó tự gọi DICOMweb bằng JavaScript phía
+  #       trình duyệt, KHÔNG qua backend hay một Service nội bộ nào cả (doc/07-pacs-dicom.md mục 1,
+  #       "OHIF -- DICOMweb --> PACS"). Trình duyệt không resolve được DNS nội bộ cụm
+  #       ("orthanc.vr-ris.svc...") nên phải dùng địa chỉ browser-reachable.
+  #   (2) Máy giả lập chụp (dcm4che storescu/echoscu, doc/07-pacs-dicom.md mục 5.1) chạy trên CHÍNH
+  #       máy dev, gọi vào cổng DICOM thuần (4242), không đi qua HTTP/Ingress được (socket thuần).
+  # Trên Docker Desktop, LoadBalancer = bind vào "localhost" của chính máy đang chạy (không có IP
+  # công khai) - đây là cơ chế thỏa đúng nguyên tắc bất biến "Orthanc không được expose ra
+  # Internet, chỉ trong cụm k8s local" (README mục 0): "localhost" chỉ máy đang chạy Docker Desktop
+  # mở được, không ai từ bên ngoài máy đó tới được. ⚠️ Lý luận này CHỈ đúng cho Docker Desktop -
+  # trên k8s cloud thực, LoadBalancer sẽ có IP công khai và VI PHẠM nguyên tắc này (xem
+  # doc/14-devops-trien-khai.md mục 4, doc/09-bao-mat-toan-ven-du-lieu.md mục 5.2, P-09/S-15 ❓).
   type: LoadBalancer
   selector:
     app.kubernetes.io/name: orthanc
@@ -82,7 +82,7 @@ spec:
             initialDelaySeconds: 20
             periodSeconds: 10
           resources:
-            # Anh DICOM (CR/CT) nang hon file tinh thong thuong - de nhieu hon mysql mot chut.
+            # Ảnh DICOM (CR/CT) nặng hơn file tĩnh thông thường - để nhiều hơn mysql một chút.
             requests:
               cpu: 250m
               memory: 512Mi
@@ -100,4 +100,4 @@ spec:
         accessModes: ["ReadWriteOnce"]
         resources:
           requests:
-            storage: 5Gi # du cho 1-2 study CR/CT mau (IN-19) + biên dự phòng.
+            storage: 5Gi # đủ cho 1-2 study CR/CT mẫu (IN-19) + biên dự phòng.

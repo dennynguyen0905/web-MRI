@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Buong con cho hay het cho (doc/17-quan-ly-buong-giuong.md muc 4). */
+/** Buồng còn chỗ hay hết chỗ (doc/17-quan-ly-buong-giuong.md mục 3.1). */
 class RoomOccupancyRuleTest {
 
     @Test
@@ -22,7 +22,7 @@ class RoomOccupancyRuleTest {
 
     @Test
     void isFull_buong_khong_co_giuong_dang_dung_khong_phai_het_cho() {
-        // Khong co cho de xep nhung cung khong duoc bao "day": tranh nham voi buong day that.
+        // Không có chỗ để xếp nhưng cũng không được báo "đầy": tránh nhầm với buồng đầy thật.
         assertThat(RoomOccupancyRule.isFull(0, 0)).isFalse();
     }
 

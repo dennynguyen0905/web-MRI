@@ -1,4 +1,4 @@
-# JSON patch ap cho CA HAI Ingress cua deploy/overlays/hardened/ingress.yaml (target kind: Ingress).
+# JSON patch áp cho CẢ HAI Ingress của deploy/overlays/hardened/ingress.yaml (target kind: Ingress).
 - op: replace
   path: /spec/rules/0/host
   value: ris.change-me.invalid

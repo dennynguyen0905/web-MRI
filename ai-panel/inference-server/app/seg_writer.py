@@ -1,12 +1,12 @@
-"""Ghi mask AI thanh DICOM SEG gan vao chuoi T1c goc (doc/11 muc 3.1).
+"""Ghi mask AI thành DICOM SEG gắn vào chuỗi T1c gốc (doc/11 mục 3.1).
 
-Y tuong lay tu `nifti_to_seg.py` cua NeuroView (nhan, mau, ma SNOMED giu nguyen de bac si thay cung
-mot bang chu giai), nhung KHAC o dau vao: o day mask da nam dung luoi cua chuoi T1c goc tren PACS
-(frame k <-> tep k theo thu tu SimpleITK), nen khong can chuyen vi/xoay nhu ban Electron.
+Ý tưởng lấy từ `nifti_to_seg.py` của NeuroView (nhãn, màu, mã SNOMED giữ nguyên để bác sĩ thấy cùng
+một bảng chú giải), nhưng KHÁC ở đầu vào: ở đây mask đã nằm đúng lưới của chuỗi T1c gốc trên PACS
+(frame k <-> tệp k theo thứ tự SimpleITK), nên không cần chuyển vị/xoay như bản Electron.
 
-Gioi han da biet (chua xu ly): neu Rows*Columns khong chia het cho 8 thi SEG dang BINARY bi
-dcmjs (thu vien doc DICOM cua trinh duyet) doc lech bit — NeuroView tranh bang cach dem cot khi tu sinh
-anh, dieu khong lam duoc voi anh may chup that. Ham tra ve `bit_aligned=False` de cho biet.
+Giới hạn đã biết (chưa xử lý): nếu Rows*Columns không chia hết cho 8 thì SEG dạng BINARY bị
+dcmjs (thư viện đọc DICOM của trình duyệt) đọc lệch bit — NeuroView tránh bằng cách đệm cột khi tự sinh
+ảnh, điều không làm được với ảnh máy chụp thật. Hàm trả về `bit_aligned=False` để cho biết.
 """
 from __future__ import annotations
 
@@ -20,17 +20,17 @@ from pydicom.uid import generate_uid
 
 SCT = "SCT"
 CATEGORY = Code("49755003", SCT, "Morphologically Abnormal Structure")
-# (nhan BraTS, ten hien thi, ma SNOMED, mau) — PHAI khop chu giai mau cua NeuroView.
+# (nhãn BraTS, tên hiển thị, mã SNOMED, màu) — PHẢI khớp chú giải màu của NeuroView.
 REGIONS = [
     (1, "Hoại tử / không bắt thuốc", Code("6574001", SCT, "Necrosis"), "#3c82ff"),
     (2, "Phù quanh u", Code("79654002", SCT, "Edema"), "#3cc85a"),
     (3, "Bắt thuốc (ET)", Code("108369006", SCT, "Neoplasm"), "#ff463c"),
 ]
-CHARSET = "ISO_IR 192"   # UTF-8, de giu dau tieng Viet
+CHARSET = "ISO_IR 192"   # UTF-8, để giữ dấu tiếng Việt
 
 
 def _hex_to_cielab(hex_color: str) -> hd.color.CIELabColor:
-    """sRGB -> CIELab (D65) — chep tu NeuroView/nifti_to_seg.py."""
+    """sRGB -> CIELab (D65) — chép từ NeuroView/nifti_to_seg.py."""
     h = hex_color.lstrip("#")
     rgb = np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], dtype=np.float64) / 255.0
     lin = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
@@ -48,7 +48,7 @@ def _hex_to_cielab(hex_color: str) -> hd.color.CIELabColor:
 def write_seg(mask_zyx: np.ndarray, source_files: list[Path], out_path: Path, *,
               description: str, series_number: int = 98,
               model_name: str = "SegResNetDS", model_version: str = "1.0") -> dict:
-    """`mask_zyx`: uint8 (so_lat, rows, cols), nhan 0..3, da nam dung thu tu `source_files`."""
+    """`mask_zyx`: uint8 (số lát, rows, cols), nhãn 0..3, đã nằm đúng thứ tự `source_files`."""
     src = [pydicom.dcmread(str(f)) for f in source_files]
     if mask_zyx.shape[0] != len(src):
         raise ValueError(f"so lat lech: mask {mask_zyx.shape[0]} vs anh {len(src)}")
@@ -59,7 +59,7 @@ def write_seg(mask_zyx: np.ndarray, source_files: list[Path], out_path: Path, *,
     present = [n for n, *_ in REGIONS if int((mask_zyx == n).sum()) > 0]
     if not present:
         raise ValueError("mask rong, khong co nhan nao")
-    renum = {old: i + 1 for i, old in enumerate(present)}      # SEG bat buoc so doan lien tuc
+    renum = {old: i + 1 for i, old in enumerate(present)}      # SEG bắt buộc số đoạn liên tục
     relabelled = np.zeros_like(mask_zyx)
     for old, new in renum.items():
         relabelled[mask_zyx == old] = new
@@ -91,7 +91,7 @@ def write_seg(mask_zyx: np.ndarray, source_files: list[Path], out_path: Path, *,
         omit_empty_frames=True,
     )
     seg.SpecificCharacterSet = CHARSET
-    for item in seg.SegmentSequence:     # dcmjs khong ke thua bang ma tu goc xuong item
+    for item in seg.SegmentSequence:     # dcmjs không kế thừa bảng mã từ gốc xuống item
         item.SpecificCharacterSet = CHARSET
 
     out_path.parent.mkdir(parents=True, exist_ok=True)

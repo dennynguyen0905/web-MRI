@@ -1,14 +1,14 @@
-"""Cham diem model theo KICH THUOC KHOI U — tra loi cau hoi cua thay ve "khoi u be".
+"""Chấm điểm model theo KÍCH THƯỚC KHỐI U — trả lời câu hỏi của thầy về "khối u bé".
 
-Chay tren fold 0 cua BraTS 2023 GLI (tap validation luc train). Voi moi ca:
-  - do Dice / IoU cho WT, TC, ET
-  - do the tich khoi u that (ml) tu nhan bac si
-roi chia ca theo nhom the tich va bao Dice trung binh tung nhom.
+Chạy trên fold 0 của BraTS 2023 GLI (tập validation lúc train). Với mỗi ca:
+  - đo Dice / IoU cho WT, TC, ET
+  - đo thể tích khối u thật (ml) từ nhãn bác sĩ
+rồi chia ca theo nhóm thể tích và báo Dice trung bình từng nhóm.
 
     python eval_by_size.py --ckpt ../Model/model/model.pt
     python eval_by_size.py --ckpt ../Model/model_epoch30_dice0.9017.pt --out eval_cu.csv
 
-Chay lai duoc: ca da co trong file CSV se duoc bo qua, nen dut giua chung khong mat gi.
+Chạy lại được: ca đã có trong file CSV sẽ được bỏ qua, nên đứt giữa chừng không mất gì.
 """
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ ZIP = ROOT / "Dataset" / "ASNR-MICCAI-BraTS2023-GLI-Challenge-TrainingData.zip"
 DATALIST = ROOT / "brats_auto3dseg" / "datalist_gli.json"
 REGIONS = ["WT", "TC", "ET"]
 
-# Nguong chia nhom (ml) — moc 5 ml lay theo phan tich truoc do: 37% ca duoi 5 ml
+# Ngưỡng chia nhóm (ml) — mốc 5 ml lấy theo phân tích trước đó: 37% ca dưới 5 ml
 BINS = [(0, 5, "rat nho  (<5 ml)"),
         (5, 20, "nho      (5-20 ml)"),
         (20, 50, "vua      (20-50 ml)"),
@@ -40,12 +40,12 @@ BINS = [(0, 5, "rat nho  (<5 ml)"),
 
 
 def gt_regions(seg: np.ndarray) -> list[np.ndarray]:
-    """Nhan BraTS 1=NCR 2=ED 3=ET -> 3 mask vung chong nhau."""
+    """Nhãn BraTS 1=NCR 2=ED 3=ET -> 3 mask vùng chồng nhau."""
     return [np.isin(seg, [1, 2, 3]), np.isin(seg, [1, 3]), seg == 3]
 
 
 def dice_iou(pred: np.ndarray, gt: np.ndarray) -> tuple[float, float]:
-    """Quy uoc BraTS: ca hai rong -> 1.0; chi mot ben rong -> 0.0."""
+    """Quy ước BraTS: cả hai rỗng -> 1.0; chỉ một bên rỗng -> 0.0."""
     inter = float(np.logical_and(pred, gt).sum())
     sp, sg = float(pred.sum()), float(gt.sum())
     if sp == 0 and sg == 0:
@@ -74,7 +74,7 @@ def group_of(vol_ml: float) -> str:
 
 
 def report(rows: list[dict]) -> None:
-    """In bang tong ket: toan bo + chia theo nhom the tich."""
+    """In bảng tổng kết: toàn bộ + chia theo nhóm thể tích."""
     def block(title: str, sel: list[dict]) -> None:
         if not sel:
             return
@@ -128,11 +128,11 @@ def main() -> None:
     if args.limit:
         ids = ids[: args.limit]
 
-    # chay lai duoc: doc lai nhung ca da cham
+    # chạy lại được: đọc lại những ca đã chấm
     rows: list[dict] = []
     if args.out.exists():
-        # utf-8-sig: file duoc ghi kem BOM, doc bang utf-8 thuong thi ten cot dau
-        # thanh "﻿case" -> vong lap duoi se goi float() vao ma ca va chet
+        # utf-8-sig: file được ghi kèm BOM, đọc bằng utf-8 thường thì tên cột đầu
+        # thành "﻿case" -> vòng lặp dưới sẽ gọi float() vào mã ca và chết
         with open(args.out, encoding="utf-8-sig") as fh:
             for r in csv.DictReader(fh):
                 rows.append({k: (v if k in ("case", "nhom") else float(v)) for k, v in r.items()})
@@ -172,7 +172,7 @@ def main() -> None:
                 row["nhom"] = group_of(row["wt_ml"])
                 rows.append(row)
 
-                # ghi ngay sau moi ca -> dut giua chung khong mat du lieu
+                # ghi ngay sau mỗi ca -> đứt giữa chừng không mất dữ liệu
                 with open(args.out, "w", newline="", encoding="utf-8-sig") as fh:
                     w = csv.DictWriter(fh, fieldnames=list(rows[0]))
                     w.writeheader()

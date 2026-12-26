@@ -1,11 +1,11 @@
-# Lop "hardened" - cau hinh production dung chung cho staging va prod. Xem doc/19-van-hanh-production.md.
+# Lớp "hardened" - cấu hình production dùng chung cho staging và prod. Xem doc/19-van-hanh-production.md.
 #
-# KHONG apply truc tiep thu muc nay: no co y khong co Secret that (xem patches/no-dev-secrets.yaml).
-# Dung:   deploy/scripts/deploy.sh staging|prod <image-tag>
-# hoac:   kubectl apply -k deploy/overlays/staging   (sau khi tao secrets/*.env, xem README trong do)
+# KHÔNG apply trực tiếp thư mục này: nó cố ý không có Secret thật (xem patches/no-dev-secrets.yaml).
+# Dùng:   deploy/scripts/deploy.sh staging|prod <image-tag>
+# hoặc:   kubectl apply -k deploy/overlays/staging   (sau khi tạo secrets/*.env, xem doc/19 mục 3)
 #
-# Base van la deploy/k8s (cum demo Docker Desktop, doc/14) - KHONG sua base cho production. Moi khac
-# biet nam o day duoi dang patch, de "kubectl apply -k deploy/k8s" cua nhom giu nguyen hanh vi cu.
+# Base vẫn là deploy/k8s (cụm demo Docker Desktop, doc/14) - KHÔNG sửa base cho production. Mọi khác
+# biệt nằm ở đây dưới dạng patch, để "kubectl apply -k deploy/k8s" của nhóm giữ nguyên hành vi cũ.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 

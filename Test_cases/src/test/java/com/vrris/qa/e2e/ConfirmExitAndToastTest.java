@@ -14,12 +14,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Hai quy tac chung cua moi thao tac lon tren giao dien (yeu cau 2026-12-04):
+ * Hai quy tắc chung của mọi thao tác lớn trên giao diện (yêu cầu 2026-12-04):
  * <ol>
- *   <li>Thao tac xong (luu, tao, chuyen trang thai...) thi hien thong bao <b>goc tren ben phai</b>,
- *       tu tat sau khoang <b>4 giay</b>.</li>
- *   <li>Dang sua do ma bam thoat (nut X, phim Esc, bam ra ngoai, nut "Huy") thi hien hop thoai hoi
- *       "Thoat ma khong luu?"; chua sua gi thi dong ngay, khong hoi.</li>
+ *   <li>Thao tác xong (lưu, tạo, chuyển trạng thái...) thì hiện thông báo <b>góc trên bên phải</b>,
+ *       tự tắt sau khoảng <b>4 giây</b>.</li>
+ *   <li>Đang sửa dở mà bấm thoát (nút X, phím Esc, bấm ra ngoài, nút "Hủy") thì hiện hộp thoại hỏi
+ *       "Thoát mà không lưu?"; chưa sửa gì thì đóng ngay, không hỏi.</li>
  * </ol>
  */
 @DisplayName("Thong bao 4 giay + hoi truoc khi thoat luc dang sua")
@@ -42,7 +42,7 @@ class ConfirmExitAndToastTest extends BaseE2ETest {
         assertThat(updateDialog()).isVisible();
     }
 
-    /* ---------------------------------------------------------------- Hoi truoc khi thoat */
+    /* ---------------------------------------------------------------- Hỏi trước khi thoát */
 
     @Test
     @DisplayName("chua sua gi: Esc dong ngay, khong hoi")
@@ -66,30 +66,30 @@ class ConfirmExitAndToastTest extends BaseE2ETest {
         assertThat(confirmDialog()).isVisible();
         assertThat(confirmDialog()).containsText("Thoát mà không lưu?");
 
-        // Esc lan nua chi tat hop xac nhan (o lai sua), khong dong hop thoai ben duoi.
+        // Esc lần nữa chỉ tắt hộp xác nhận (ở lại sửa), không đóng hộp thoại bên dưới.
         page.keyboard().press("Escape");
         assertThat(confirmDialog()).hasCount(0);
         assertThat(updateDialog()).isVisible();
         assertThat(updateDialog().getByPlaceholder(PHONE_PLACEHOLDER)).hasValue("0911222333");
 
-        // 2. Nut X
+        // 2. Nút X
         page.getByLabel("Đóng hộp thoại").click();
         assertThat(confirmDialog()).isVisible();
-        // Chup anh SAU cac lan bam Esc: o Chromium headless, chup man hinh lam phim bam ke tiep bi nuot.
+        // Chụp ảnh SAU các lần bấm Esc: ở Chromium headless, chụp màn hình làm phím bấm kế tiếp bị nuốt.
         shot("confirm-thoat-dang-sua");
         confirmDialog().getByRole(AriaRole.BUTTON,
                 new Locator.GetByRoleOptions().setName("Tiếp tục sửa")).click();
         assertThat(confirmDialog()).hasCount(0);
         assertThat(updateDialog()).isVisible();
 
-        // 3. Bam ra ngoai (lop nen)
+        // 3. Bấm ra ngoài (lớp nền)
         page.mouse().click(5, 5);
         assertThat(confirmDialog()).isVisible();
         confirmDialog().getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Thoát")).click();
         assertThat(updateDialog()).isHidden();
         assertThat(confirmDialog()).hasCount(0);
 
-        // Mo lai: khong con cau hoi cu bat len, va du lieu cu khong con.
+        // Mở lại: không còn câu hỏi cũ bật lên, và dữ liệu cũ không còn.
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Cập nhật").setExact(true)).click();
         assertThat(updateDialog()).isVisible();
         assertThat(confirmDialog()).hasCount(0);
@@ -114,12 +114,12 @@ class ConfirmExitAndToastTest extends BaseE2ETest {
         Locator dlg = page.getByRole(AriaRole.DIALOG);
         assertThat(dlg).isVisible();
 
-        // Chua nhap gi (khoa/bac si mac dinh khong tinh): dong ngay.
+        // Chưa nhập gì (khoa/bác sĩ mặc định không tính): đóng ngay.
         page.keyboard().press("Escape");
         assertThat(dlg).isHidden();
 
         page.getByTitle("Thêm bệnh nhân").click();
-        // Ma benh nhan nay do he thong cap, khong con o nhap -> go ho ten de form "co thay doi".
+        // Mã bệnh nhân nay do hệ thống cấp, không còn ô nhập -> gõ họ tên để form "có thay đổi".
         page.getByLabel("Họ tên *").fill("Nguoi Dang Nhap Do");
         page.keyboard().press("Escape");
         assertThat(confirmDialog()).isVisible();
@@ -148,7 +148,7 @@ class ConfirmExitAndToastTest extends BaseE2ETest {
         assertThat(confirmDialog()).containsText("Bỏ thao tác này?");
     }
 
-    /* ---------------------------------------------------------------- Thong bao 4 giay */
+    /* ---------------------------------------------------------------- Thông báo 4 giây */
 
     @Test
     @DisplayName("luu thong tin: toast xanh o goc tren ben phai, tu tat sau ~4 giay")
@@ -161,7 +161,7 @@ class ConfirmExitAndToastTest extends BaseE2ETest {
         Locator toast = page.locator("[data-testid=toast][data-tone=success]");
         assertThat(toast).isVisible();
         assertThat(toast).containsText("Đã cập nhật thông tin");
-        assertThat(updateDialog()).isHidden(); // luu xong thi hop thoai dong, khong hoi
+        assertThat(updateDialog()).isHidden(); // lưu xong thì hộp thoại đóng, không hỏi
 
         var box = toast.boundingBox();
         double viewportWidth = page.viewportSize().width;
@@ -173,8 +173,8 @@ class ConfirmExitAndToastTest extends BaseE2ETest {
         assertThat(toast).isHidden(new com.microsoft.playwright.assertions.LocatorAssertions.IsHiddenOptions()
                 .setTimeout(8_000));
         double seconds = (System.nanoTime() - started) / 1e9;
-        // Da troi san mot phan thoi gian tu luc toast hien (assert + chup anh), nen chi can nho hon 4s,
-        // va khong qua gan 0 (khong bi tat som).
+        // Đã trôi sẵn một phần thời gian từ lúc toast hiện (assert + chụp ảnh), nên chỉ cần nhỏ hơn 4s,
+        // và không quá gần 0 (không bị tắt sớm).
         assertTrue(seconds < 4.5, "toast phai tat khong muon hon ~4s, thuc te con " + seconds + "s");
     }
 

@@ -300,8 +300,8 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
      * Cấp visit_code kế tiếp của ngày.
      *
      * Cùng cách làm với order_code và patient_code: số thứ tự lấy nguyên tử từ bảng daily_sequence,
-     * bỏ qua mã đã bị dùng (dữ liệu seed hoặc mã nhập tay từ HIS) thay vì để ràng buộc vỡ thành lỗi
-     * 500. Hết số trong ngày thì trả 409.
+     * bỏ qua mã đã bị dùng (dữ liệu seed hoặc mã nhập tay từ HIS) để không gộp nhầm hai lần khám vào
+     * một mã (cột visit_code không có ràng buộc UNIQUE). Hết số trong ngày thì trả 409.
      */
     private String nextVisitCode(LocalDate date) {
         String key = VisitCodeGenerator.sequenceKey(date);

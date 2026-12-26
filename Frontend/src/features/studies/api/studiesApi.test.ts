@@ -97,7 +97,7 @@ describe('mappers: đồng bộ DTO Backend ↔ Frontend', () => {
 })
 
 /* ------------------------------------------------------------------------------------------
- * Mock server chuyển trạng thái — phải khớp `StudyServiceImpl.transition` của backend (mã lỗi,
+ * Mock server chuyển trạng thái — phải khớp `StudyTransitionServiceImpl.transition` của backend (mã lỗi,
  * HTTP status, vai trò, người giữ ca). Mỗi test bắt đầu lại từ seed (`resetMockState`).
  *
  * Seed dùng ở đây (`shared/api/mock/seed.ts`):
@@ -548,7 +548,7 @@ describe('mock: trùng số điện thoại khớp backend', () => {
       client.request({ method: 'PATCH', path: `/patients/${other.id}`, body: { phone: '0912345678' } }),
       409, 'PATIENT_SUSPECTED_DUPLICATE_PHONE')
 
-    // Hồ sơ trùng từ trước (dữ liệu cũ): chỉ sửa địa chỉ, không đụng ba trường → không bị chặn oan.
+    // Chỉ sửa địa chỉ, không đụng ba trường (số điện thoại, họ tên, ngày sinh) → không bị chặn.
     const dup = await client.request<{ id: number }>({
       method: 'POST', path: '/patients', body: person({ phone: '0977777777', date_of_birth: '1980-01-01', full_name: 'Bản Sao' }),
     })

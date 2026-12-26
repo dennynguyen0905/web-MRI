@@ -21,8 +21,8 @@ public interface BedDao extends BaseDao<Bed, Long> {
     /**
      * Đọc giường KÈM khóa ghi, lấy dữ liệu mới nhất đã commit.
      *
-     * Phải gọi SAU KHI đã khóa buồng của giường đó, và trước đó chưa từng đọc entity này bằng truy vấn
-     * thường trong cùng giao dịch, nếu không MySQL có thể trả bản cũ từ snapshot.
+     * Phải gọi SAU KHI đã khóa buồng của giường đó. Entity đã đọc trước đó trong cùng giao dịch cũng được
+     * nạp lại (refresh) nên không bị bản cũ.
      */
     Optional<Bed> findByIdForUpdate(Long id);
 

@@ -28,16 +28,16 @@ from pathlib import Path
 import pydicom
 import SimpleITK as sitk
 
-# Chuoi khong bao gio dung lam dau vao cho model
+# Chuỗi không bao giờ dùng làm đầu vào cho model
 EXCLUDE = re.compile(
     r"localizer|scout|calibration|survey|dwi|adc|trace|diffusion|swi|tof|"
     r"screen\s*save|posdisp|mpr\b|dynamic|perfusion|asl|mip|\bnd$|^col:|^pjn:|"
     r"apparent\s*diffusion|t2\*|stir",
     re.I,
 )
-# 'tiem' = tieng Viet, may Philips o benh vien ghi 'T1W_TIEM' cho anh sau tiem thuoc
+# 'tiem' = tiếng Việt, máy Philips ở bệnh viện ghi 'T1W_TIEM' cho ảnh sau tiêm thuốc
 CONTRAST = re.compile(r"\+\s*c\b|\bc\s*\+|post|gad|gd\b|contrast|\+gd|tiem|tiêm", re.I)
-# 'w' o cuoi: T1W / T2W (Philips). Khong co 'w?' thi \bt1\b truot het cac chuoi nay.
+# 'w' ở cuối: T1W / T2W (Philips). Không có 'w?' thì \bt1\b trượt hết các chuỗi này.
 T1_HINT = re.compile(r"\bt1w?\b|bravo|mprage|mp-rage|spgr|lava|vibe|fspgr|tfe", re.I)
 T2_HINT = re.compile(r"\bt2w?\b|tse|fse|frfse", re.I)
 FLAIR_HINT = re.compile(r"flair", re.I)
@@ -45,13 +45,13 @@ AXIAL_HINT = re.compile(r"\bax\b|axial|_tra\b|transverse", re.I)
 
 
 def normalize(desc: str) -> str:
-    """Dau '_' la ky tu chu trong regex nen '\\bt2\\b' KHONG khop 'T2_AXIAL'.
-    Doi '_' va '-' thanh khoang trang de cac mau \\b hoat dong dung."""
+    """Dấu '_' là ký tự chữ trong regex nên '\\bt2\\b' KHÔNG khớp 'T2_AXIAL'.
+    Đổi '_' và '-' thành khoảng trắng để các mẫu \\b hoạt động đúng."""
     return re.sub(r"[_\-]+", " ", desc).strip()
 
 
 def classify(desc: str, has_contrast_tag: bool) -> str | None:
-    """Doan modality tu SeriesDescription. Tra ve t1n / t1c / t2w / t2f hoac None."""
+    """Đoán modality từ SeriesDescription. Trả về t1n / t1c / t2w / t2f hoặc None."""
     desc = normalize(desc)
     if EXCLUDE.search(desc):
         return None
@@ -59,7 +59,7 @@ def classify(desc: str, has_contrast_tag: bool) -> str | None:
     is_flair = bool(FLAIR_HINT.search(desc))
     has_ce = bool(CONTRAST.search(desc)) or has_contrast_tag
 
-    # "SAG T1 FLAIR" la T1, khong phai FLAIR -> xet T1 truoc
+    # "SAG T1 FLAIR" là T1, không phải FLAIR -> xét T1 trước
     if is_t1:
         return "t1c" if has_ce else "t1n"
     if is_flair:
@@ -70,16 +70,16 @@ def classify(desc: str, has_contrast_tag: bool) -> str | None:
 
 
 def score(info: dict) -> tuple:
-    """Uu tien: nhieu lat -> lat mong -> huong axial. Dung de chon giua cac chuoi trung loai."""
+    """Ưu tiên: từ 40 lát trở lên -> hướng axial -> nhiều lát -> lát mỏng. Dùng để chọn giữa các chuỗi trùng loại."""
     return (info["n"] >= 40, info["axial"], info["n"], -info["thick"])
 
 
 def survey(case_dir: Path) -> dict[str, dict]:
-    """Quet moi chuoi con, phan loai, chon chuoi tot nhat cho tung modality."""
+    """Quét mọi chuỗi con, phân loại, chọn chuỗi tốt nhất cho từng modality."""
     found: dict[str, list[dict]] = {}
     for sub in sorted(p for p in case_dir.rglob("*") if p.is_dir()):
-        # Nhieu may chup ghi tep KHONG co duoi .dcm. Chi loc theo "*.dcm" thi ca
-        # do thanh ra khong co chuoi nao — im lang, khong bao loi gi.
+        # Nhiều máy chụp ghi tệp KHÔNG có đuôi .dcm. Chỉ lọc theo "*.dcm" thì ca
+        # đó thành ra không có chuỗi nào — im lặng, không báo lỗi gì.
         files = sorted(sub.glob("*.dcm"))
         if not files:
             files = sorted(p for p in sub.iterdir() if p.is_file())
@@ -104,10 +104,10 @@ def survey(case_dir: Path) -> dict[str, dict]:
 
 
 def dcm_to_nifti(series_dir: Path, out_dir: Path, tag: str) -> Path:
-    """Goi dcm2niix. Tra ve file .nii.gz sinh ra."""
+    """Gọi dcm2niix. Trả về file .nii.gz sinh ra."""
     import dcm2niix
     out_dir.mkdir(parents=True, exist_ok=True)
-    # encoding/errors: dcm2niix in ky tu ngoai cp1252 -> thread doc output se vo neu khong dat
+    # encoding/errors: dcm2niix in ký tự ngoài cp1252 -> thread đọc output sẽ vỡ nếu không đặt
     subprocess.run(
         [dcm2niix.bin, "-z", "y", "-f", tag, "-o", str(out_dir), "-b", "n", str(series_dir)],
         capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
@@ -115,7 +115,7 @@ def dcm_to_nifti(series_dir: Path, out_dir: Path, tag: str) -> Path:
     hits = sorted(out_dir.glob(f"{tag}*.nii.gz"))
     if not hits:
         raise RuntimeError(f"dcm2niix khong sinh duoc NIfTI cho {series_dir.name}")
-    return max(hits, key=lambda p: p.stat().st_size)   # ban day du nhat
+    return max(hits, key=lambda p: p.stat().st_size)   # bản đầy đủ nhất
 
 
 def resample_iso(img: sitk.Image, spacing: float = 1.0, is_label: bool = False) -> sitk.Image:
@@ -132,7 +132,7 @@ def resample_iso(img: sitk.Image, spacing: float = 1.0, is_label: bool = False) 
 
 
 def register(moving: sitk.Image, fixed: sitk.Image) -> sitk.Image:
-    """Dong dang ky cung (rigid, 6 bac tu do) — dung cho anh cung mot benh nhan."""
+    """Đồng đăng ký cứng (rigid, 6 bậc tự do) — dùng cho ảnh cùng một bệnh nhân."""
     f = sitk.Cast(fixed, sitk.sitkFloat32)
     m = sitk.Cast(moving, sitk.sitkFloat32)
     init = sitk.CenteredTransformInitializer(
@@ -157,11 +157,11 @@ def register(moving: sitk.Image, fixed: sitk.Image) -> sitk.Image:
 
 
 def skull_strip(t1c_path: Path, work: Path, device: str = "cuda") -> Path:
-    """HD-BET tren T1c -> tra ve file mask nao (0/1).
+    """HD-BET trên T1c -> trả về file mask não (0/1).
 
-    May benh vien khong co card do hoa nen phai chay duoc ca tren CPU. Tren CPU
-    thi tat luon TTA (test time augmentation): HD-BET khuyen nghi vay, no bo 8
-    lan suy luan lap lai nen nhanh len nhieu ma mask gan nhu khong doi.
+    Máy bệnh viện không có card đồ họa nên phải chạy được cả trên CPU. Trên CPU
+    thì tắt luôn TTA (test time augmentation): HD-BET khuyến nghị vậy, nó bỏ 8
+    lần suy luận lặp lại nên nhanh lên nhiều mà mask gần như không đổi.
     """
     out = work / "bet.nii.gz"
     lenh = ["hd-bet", "-i", str(t1c_path), "-o", str(out), "-device", device,
@@ -244,9 +244,9 @@ def main() -> None:
             sitk.WriteImage(imgs["t1c"], str(reg_t1c))
             mask = sitk.ReadImage(str(skull_strip(reg_t1c, tmp, args.device)))
             mask = sitk.Cast(mask > 0, sitk.sitkFloat32)
-            # HD-BET ghi mask qua float32 nen ma tran huong lech ~1e-7 so voi anh goc,
-            # vuot dung sai 1e-6 cua SimpleITK -> "Inputs do not occupy the same physical
-            # space". Cung mot luoi diem nen chi can ap lai thong tin khong gian cua anh.
+            # HD-BET ghi mask qua float32 nên thông tin không gian lệch đi chút ít so với
+            # ảnh gốc, vượt dung sai của SimpleITK -> "Inputs do not occupy the same physical
+            # space". Cùng một lưới điểm nên chỉ cần áp lại thông tin không gian của ảnh.
             if mask.GetSize() == imgs["t1c"].GetSize():
                 mask.CopyInformation(imgs["t1c"])
             else:

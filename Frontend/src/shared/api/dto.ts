@@ -277,7 +277,7 @@ export interface PatientTimelineStudyDto {
   modality: Modality
   service_name: string
   status: StudyStatus
-  /** true/false nếu hỏi được PACS; vắng mặt nếu PACS không trả lời. */
+  /** false nếu ca chưa có StudyInstanceUID, còn lại true/false theo PACS; vắng mặt nếu không hỏi được PACS. */
   has_image?: boolean | null
   scheduled_at?: string | null
   completed_at?: string | null
@@ -339,17 +339,17 @@ export interface WorklistQueryDto {
 }
 
 /**
- * Phản hồi của `POST /studies/{id}/images` — RIS chuyển file DICOM sang PACS (STOW-RS / REST của
- * Orthanc) rồi trả lại **đúng UID mà PACS ghi nhận**, không trả ảnh (R-02).
+ * Phản hồi của `POST /studies/{id}/images` — RIS chuyển file DICOM sang PACS (REST `POST /instances`
+ * của Orthanc) rồi trả lại **đúng UID mà PACS ghi nhận**, không trả ảnh (R-02).
  *
  * Backend đã cài (`StudyImageServiceImpl`, 2026-12-12; xem `doc/07-pacs-dicom.md` mục 5.3). Mock
  * server cài đúng hình dạng dưới đây nên luồng cũng chạy được ở chế độ `mock`.
  */
 export interface StudyImageUploadResultDto {
   study_id: number
-  /** UID chính thức do PACS trả về; RIS ghi vào `studies.study_instance_uid`. */
+  /** UID chính thức do PACS trả về; RIS ghi vào `study.study_instance_uid`. */
   study_instance_uid: string | null
-  /** Số ảnh (SOP Instance) PACS đã nhận trong lần tải này. */
+  /** Số ảnh (SOP Instance) đã gắn vào ca trong lần tải này; ảnh lệch định danh không tính, nằm ở `rejected`. */
   instances_received: number
   /** Số chuỗi ảnh (series) phân biệt được. */
   series_received: number
@@ -357,7 +357,7 @@ export interface StudyImageUploadResultDto {
   pacs_series_ids?: string[]
   /** File không được gắn vào ca (PACS từ chối, hoặc lệch định danh với ca), kèm lý do. */
   rejected: { filename: string; reason: string }[]
-  /** Trạng thái ca sau khi nhận ảnh (backend có thể tự chuyển T2 hoặc để người dùng bấm). */
+  /** Trạng thái ca sau khi nhận ảnh; backend không tự chuyển T2 ở bước này. */
   study_status?: StudyStatus
 }
 

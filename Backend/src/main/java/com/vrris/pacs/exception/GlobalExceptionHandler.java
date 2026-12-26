@@ -38,7 +38,7 @@ import java.util.stream.Collectors;
  * mã 4xx bên dưới.
  *
  * <p>Về log: lỗi 5xx ghi mức error kèm stack trace, để còn dấu vết điều tra; lỗi 4xx do người dùng
- * ghi mức debug hoặc warn, không kèm stack trace và không để chi tiết SQL lọt ra response.
+ * ghi mức debug, info hoặc warn, không kèm stack trace và không để chi tiết SQL lọt ra response.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {

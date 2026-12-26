@@ -1,5 +1,5 @@
-# Moi bien KHONG bi mat o day. Xem bang day du (bien nao dung o dau, lay gia tri tu dau) o
-# doc/14-devops-trien-khai.md muc 6.
+# Mọi biến KHÔNG bí mật ở đây. Xem bảng đầy đủ (biến nào dùng ở đâu, lấy giá trị từ đâu) ở
+# doc/14-devops-trien-khai.md mục 6.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -7,7 +7,7 @@ metadata:
   namespace: vr-ris
 data:
   MYSQL_DATABASE: vr_ris
-  MYSQL_USER: ris # ten dang nhap khong phai bi mat, chi MYSQL_PASSWORD moi vao Secret.
+  MYSQL_USER: ris # tên đăng nhập không phải bí mật, chỉ MYSQL_PASSWORD mới vào Secret.
   TZ: UTC
 ---
 apiVersion: v1
@@ -17,20 +17,18 @@ metadata:
   namespace: vr-ris
 data:
   SPRING_PROFILES_ACTIVE: k8s
-  # Theo dung quy uoc relaxed binding cua Spring Boot: SPRING_DATASOURCE_URL <-> spring.datasource.url.
-  # sslMode=REQUIRED: MySQL bat require_secure_transport (deploy/k8s/10-mysql.yaml, doc/09 muc 5.3).
+  # Theo đúng quy ước relaxed binding của Spring Boot: SPRING_DATASOURCE_URL <-> spring.datasource.url.
+  # sslMode=REQUIRED: MySQL bật require_secure_transport (deploy/k8s/10-mysql.yaml, doc/09 mục 5.3).
   SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/vr_ris?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&sslMode=REQUIRED"
   SPRING_DATASOURCE_USERNAME: ris
-  # Database van luu UTC; mui gio cua JVM quyet dinh gio tra ra API (doc/02 muc 4.7). Khong de UTC.
+  # Database vẫn lưu UTC; múi giờ của JVM quyết định giờ trả ra API (doc/02 mục 4.7). Không để UTC.
   TZ: Asia/Ho_Chi_Minh
-  # ❓ CHUA CO CODE DOC BIEN NAY (app.ohif.base-url khong ton tai trong application.yml nao hien
-  # tai) - dat truoc trong ConfigMap de khi code IN-19/IN-23 (doc/01-scope.md, tuan 6-7) khong phai
-  # sua lai manifest, chi can doc @ConfigurationProperties. Gia tri la URL trinh duyet (localhost)
-  # toi Service OHIF LoadBalancer, KHONG phai DNS noi bo cum - vi OHIF chay trong trinh duyet nguoi
-  # dung, khong phai tu backend goi sang (xem doc/14-devops-trien-khai.md muc 4 va
-  # doc/07-pacs-dicom.md muc 6.1, P-08).
+  # app.ohif.base-url (application.yml, StudyServiceImpl): base URL của trình xem ảnh trong link "Xem ảnh"
+  # (IN-19/IN-23). Giá trị là URL trình duyệt (localhost) tới Service OHIF LoadBalancer, KHÔNG phải DNS
+  # nội bộ cụm - vì OHIF chạy trong trình duyệt người dùng, không phải từ backend gọi sang (xem
+  # doc/14-devops-trien-khai.md mục 4 và doc/07-pacs-dicom.md mục 6.1, P-08).
   APP_OHIF_BASE_URL: "http://localhost:8043"
-  # Orthanc REST (Service "orthanc" trong cung namespace) de backend day anh DICOM sang PACS.
+  # Orthanc REST (Service "orthanc" trong cùng namespace) để backend đẩy ảnh DICOM sang PACS.
   APP_PACS_BASE_URL: "http://orthanc:8042"
 ---
 apiVersion: v1
@@ -39,9 +37,9 @@ metadata:
   name: frontend-config
   namespace: vr-ris
 data:
-  # Doc boi nginx qua envsubst luc container khoi dong (deploy/docker/frontend.nginx.conf.template).
-  # "ris-backend" la ten Service noi bo (DNS trong namespace vr-ris) - dung voi gia tri ENV mac dinh
-  # trong deploy/docker/frontend.Dockerfile, ghi lai o day de ro rang, khong phai vi can doi.
+  # Đọc bởi nginx qua envsubst lúc container khởi động (deploy/docker/frontend.nginx.conf.template).
+  # "ris-backend" là tên Service nội bộ (DNS trong namespace vr-ris) - đúng với giá trị ENV mặc định
+  # trong deploy/docker/frontend.Dockerfile, ghi lại ở đây để rõ ràng, không phải vì cần đổi.
   BACKEND_UPSTREAM: "ris-backend:8080"
 ---
 apiVersion: v1
@@ -50,15 +48,15 @@ metadata:
   name: orthanc-config
   namespace: vr-ris
 data:
-  # Orthanc doc file JSON cau hinh qua bien ORTHANC__<TEN_KHOA> (orthancteam/orthanc image) hoac
-  # mount thang file orthanc.json - dung cach mount file de giu nguyen cau truc JSON long nhau,
-  # de doc/sua hon la danh sach bien dep (xem Secret cho DicomAet/RegisteredUsers).
-  # Khong khai bao "DicomModalities" (danh sach AE duoc phep goi NGUOC ra, dung cho C-FIND/C-MOVE
-  # chu dong tu Orthanc) - khong can trong 8 tuan vi RIS chua lam MWL (H-01). May gia lap (dcm4che
-  # storescu tren may host, xem doc/07-pacs-dicom.md muc 5.1) chi GOI VAO Orthanc (C-STORE), duoc
-  # "DicomAlwaysAllowStore": true cho phep du khong whitelist AE - day la lua chon (1) o
-  # doc/07-pacs-dicom.md muc 3.1/6.3 (chi dua vao mang noi bo cum, khong bat xac thuc Orthanc) -
-  # don gian nhat, du cho do an; ❓ giu nguyen de xuat nay cho P-02.
+  # Orthanc đọc file JSON cấu hình qua biến ORTHANC__<TEN_KHOA> (orthancteam/orthanc image) hoặc
+  # mount thẳng file orthanc.json - dùng cách mount file để giữ nguyên cấu trúc JSON lồng nhau,
+  # dễ đọc/sửa hơn là danh sách biến dẹp (DicomAet khai báo ngay trong file này; không bật xác thực).
+  # Không khai báo "DicomModalities" (danh sách AE được phép gọi NGƯỢC ra, dùng cho C-FIND/C-MOVE
+  # chủ động từ Orthanc) - không cần trong 8 tuần vì RIS chưa làm MWL (H-01). Máy giả lập (dcm4che
+  # storescu trên máy host, xem doc/07-pacs-dicom.md mục 5.1) chỉ GỌI VÀO Orthanc (C-STORE), được
+  # "DicomAlwaysAllowStore": true cho phép dù không whitelist AE - đây là lựa chọn (1) ở
+  # doc/07-pacs-dicom.md mục 3.1/6.3 (chỉ dựa vào mạng nội bộ cụm, không bật xác thực Orthanc) -
+  # đơn giản nhất, đủ cho đồ án; ❓ giữ nguyên đề xuất này cho P-02.
   orthanc.json: |
     {
       "Name": "VRRIS_PACS",

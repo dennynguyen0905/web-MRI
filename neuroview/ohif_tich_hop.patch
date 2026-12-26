@@ -19,16 +19,16 @@ index cd71c33..9140eef 100644
      displaySetService,
    } = servicesManager.services as AppTypes.Services;
  
-+  // Chay AI xong thi phan mem tai lai trang de doc danh sach chuoi moi. Nhung
-+  // OHIF khong tu dat mask len anh: nguoi dung phai tim nut NAP tren o hinh nho
-+  // ben trai. Bac si cho ca phut roi nhin man hinh khong khac gi truoc do se
-+  // tuong la hong. Doan nay nap ho.
++  // Chạy AI xong thì phần mềm tải lại trang để đọc danh sách chuỗi mới. Nhưng
++  // OHIF không tự đặt mask lên ảnh: người dùng phải tìm nút NẠP trên ô hình nhỏ
++  // bên trái. Bác sĩ chờ cả phút rồi nhìn màn hình không khác gì trước đó sẽ
++  // tưởng là hỏng. Đoạn này nạp hộ.
 +  //
-+  // Dau hieu de lai trong sessionStorage vi tai lai trang la mat sach bien
-+  // trong bo nho; sessionStorage song qua lan tai lai va tu mat khi dong app.
++  // Dấu hiệu để lại trong sessionStorage vì tải lại trang là mất sạch biến
++  // trong bộ nhớ; sessionStorage sống qua lần tải lại và tự mất khi đóng app.
 +  const DAU_HIEU_NAP_AI = 'neuroview_nap_ai';
 +
-+  // Ten tieng Viet cua bon chuoi, de bao loi cho bac si doc chu khong in 't2f'.
++  // Tên tiếng Việt của bốn chuỗi, để báo lỗi cho bác sĩ đọc chứ không in 't2f'.
 +  const TEN_CHUOI: Record<string, string> = {
 +    t1n: 'T1',
 +    t1c: 'T1 sau tiêm thuốc',
@@ -37,10 +37,10 @@ index cd71c33..9140eef 100644
 +  };
 +
 +  /**
-+   * Hoi tien do mot luot chay AI cho den khi xong.
++   * Hỏi tiến độ một lượt chạy AI cho đến khi xong.
 +   *
-+   * `caMoi` chi co khi chay tu anh tho: luc do ket qua la mot ca hoan toan moi
-+   * nen phai chuyen sang dia chi cua ca do, tai lai trang cu thi van ra ca cu.
++   * `caMoi` chỉ có khi chạy từ ảnh thô: lúc đó kết quả là một ca hoàn toàn mới
++   * nên phải chuyển sang địa chỉ của ca đó, tải lại trang cũ thì vẫn ra ca cũ.
 +   */
 +  async function _theoDoiAI(
 +    ma: string,
@@ -59,8 +59,8 @@ index cd71c33..9140eef 100644
 +      duration: 15000,
 +    });
 +
-+    // Hoi tien do hai giay mot lan. Chi bao khi DOI BUOC, khong bao moi lan
-+    // hoi — bao lien tuc thi man hinh day thong bao, khong doc duoc gi.
++    // Hỏi tiến độ hai giây một lần. Chỉ báo khi ĐỔI BƯỚC, không báo mỗi lần
++    // hỏi — báo liên tục thì màn hình đầy thông báo, không đọc được gì.
 +    let buocTruoc = '';
 +    for (;;) {
 +      await new Promise(nghi => setTimeout(nghi, 2000));
@@ -69,7 +69,7 @@ index cd71c33..9140eef 100644
 +      try {
 +        tin = await (await fetch(`${goc}/api/ai/${ma}`)).json();
 +      } catch {
-+        continue;                       // mat mot nhip hoi thi hoi lai
++        continue;                       // mất một nhịp hỏi thì hỏi lại
 +      }
 +
 +      if (tin.loi) {
@@ -95,19 +95,19 @@ index cd71c33..9140eef 100644
 +          type: 'success',
 +          duration: 8000,
 +        });
-+        // Phai tai lai: danh sach chuoi duoc doc mot lan luc mo ca, khong tai
-+        // lai thi mask vua sinh co nam tren dia cung khong hien ra. Dau hieu
-+        // duoi day de `_tuNapKetQuaAI()` dat mask len anh ngay sau khi tai
-+        // lai, khong bat nguoi dung tu tim nut NAP.
++        // Phải tải lại: danh sách chuỗi được đọc một lần lúc mở ca, không tải
++        // lại thì mask vừa sinh có nằm trên đĩa cũng không hiện ra. Dấu hiệu
++        // dưới đây để `_tuNapKetQuaAI()` đặt mask lên ảnh ngay sau khi tải
++        // lại, không bắt người dùng tự tìm nút NẠP.
 +        try {
 +          window.sessionStorage.setItem(DAU_HIEU_NAP_AI, '98');
 +        } catch {
-+          /* chan luu tru thi van tai lai, chi la phai nap tay */
++          /* chặn lưu trữ thì vẫn tải lại, chỉ là phải nạp tay */
 +        }
 +        setTimeout(() => {
 +          if (caMoi) {
-+            // Phai dat lai ca DUONG DAN chu khong chi doi tham so: nguoi dung co
-+            // the dang dung o trang chu, doi moi tham so thi van khong mo ca nao.
++            // Phải đặt lại cả ĐƯỜNG DẪN chứ không chỉ đổi tham số: người dùng có
++            // thể đang đứng ở trang chủ, đổi mỗi tham số thì vẫn không mở ca nào.
 +            const duong = window.location.pathname.includes('dicomjson')
 +              ? window.location.pathname
 +              : '/segmentation/dicomjson';
@@ -137,27 +137,27 @@ index cd71c33..9140eef 100644
 +    try {
 +      soChuoi = window.sessionStorage.getItem(DAU_HIEU_NAP_AI);
 +      if (soChuoi) {
-+        // Xoa ngay: nap hut mot lan roi thoi, khong de lan mo sau lai di tim.
++        // Xoá ngay: nạp hụt một lần rồi thôi, không để lần mở sau lại đi tìm.
 +        window.sessionStorage.removeItem(DAU_HIEU_NAP_AI);
 +      }
 +    } catch {
-+      return;                             // trinh duyet chan luu tru thi thoi
++      return;                             // trình duyệt chặn lưu trữ thì thôi
 +    }
 +    if (!soChuoi) {
 +      return;
 +    }
 +
-+    // Phai cho ba thu xep hang xong moi goi duoc, va chung xong khong cung luc:
-+    //   1. Danh sach chuoi doc ve  -> moi thay duoc mask
-+    //   2. Luoi khung nhin dung    -> truoc do `getActiveViewportId()` tra ve
-+    //      'default', mot cai ten giu cho; goi hydrate luc ay thi no lang le
-+    //      `return` vi khong tim thay khung, KHONG nem loi nao
-+    //   3. Anh nap vao khung xong  -> goi som hon thi Cornerstone keu
-+    //      "segmentation is not in state yet" va mask khong len
++    // Phải chờ ba thứ xếp hàng xong mới gọi được, và chúng xong không cùng lúc:
++    //   1. Danh sách chuỗi đọc về  -> mới thấy được mask
++    //   2. Lưới khung nhìn dựng    -> trước đó `getActiveViewportId()` trả về
++    //      'default', một cái tên giữ chỗ; gọi hydrate lúc ấy thì nó lặng lẽ
++    //      `return` vì không tìm thấy khung, KHÔNG ném lỗi nào
++    //   3. Ảnh nạp vào khung xong  -> gọi sớm hơn thì Cornerstone kêu
++    //      "segmentation is not in state yet" và mask không lên
 +    //
-+    // Vi vay: cho den khi khung co du lieu anh, goi, roi KIEM LAI. Chua len thi
-+    // goi lai, toi da ba lan. Nguoi dung bam tay thi luon dung vi luc ho bam
-+    // moi thu da yen vi tu lau.
++    // Vì vậy: chờ đến khi khung có dữ liệu ảnh, gọi, rồi KIỂM LẠI. Chưa lên thì
++    // gọi lại, tối đa ba lần. Người dùng bấm tay thì luôn đúng vì lúc họ bấm
++    // mọi thứ đã yên vị từ lâu.
 +    const hetHan = Date.now() + 90000;
 +    let lanGoi = 0;
 +    let lanGoiGanNhat = 0;
@@ -174,7 +174,7 @@ index cd71c33..9140eef 100644
 +        return;
 +      }
 +      if (moi.isHydrated) {
-+        clearInterval(dong);         // da len roi, khong lam gi them
++        clearInterval(dong);         // đã lên rồi, không làm gì thêm
 +        return;
 +      }
 +
@@ -183,10 +183,10 @@ index cd71c33..9140eef 100644
 +        ? cornerstoneViewportService.getCornerstoneViewport(viewportId)
 +        : null;
 +      if (!khung || !khung.getImageData?.()) {
-+        return;                      // anh chua nap xong
++        return;                      // ảnh chưa nạp xong
 +      }
 +
-+      // Goi xong phai cho no lam viec, dung goi don dap moi giay.
++      // Gọi xong phải chờ nó làm việc, đừng gọi dồn dập mỗi giây.
 +      if (lanGoi > 0 && Date.now() - lanGoiGanNhat < 5000) {
 +        return;
 +      }
@@ -194,14 +194,14 @@ index cd71c33..9140eef 100644
 +      lanGoi += 1;
 +      lanGoiGanNhat = Date.now();
 +
-+      // KHONG goi thang `hydrateSecondaryDisplaySet`. Chuoi SEG chi duoc TAI
-+      // DU LIEU khi no duoc dat vao mot khung nhin; goi hydrate truoc do thi
-+      // Cornerstone keu "segmentation is not in state yet" va mask khong len.
++      // KHÔNG gọi thẳng `hydrateSecondaryDisplaySet`. Chuỗi SEG chỉ được TẢI
++      // DỮ LIỆU khi nó được đặt vào một khung nhìn; gọi hydrate trước đó thì
++      // Cornerstone kêu "segmentation is not in state yet" và mask không lên.
 +      //
-+      // Dat chuoi vao khung giong het nhu keo tha o giao dien, roi de OHIF tu
-+      // di duong cua no: tai SEG -> `promptHydrateSEG` -> dat mask len anh.
-+      // Vi `disableConfirmationPrompts` dang bat trong config/desktop.js nen
-+      // buoc hoi bi bo qua, mask len thang.
++      // Đặt chuỗi vào khung giống hệt như kéo thả ở giao diện, rồi để OHIF tự
++      // đi đường của nó: tải SEG -> `promptHydrateSEG` -> đặt mask lên ảnh.
++      // Vì `disableConfirmationPrompts` đang bật trong config/desktop.js nên
++      // bước hỏi bị bỏ qua, mask lên thẳng.
 +      commandsManager.runCommand('setDisplaySetsForViewports', {
 +        viewportsToUpdate: [
 +          { viewportId, displaySetInstanceUIDs: [moi.displaySetInstanceUID] },
@@ -254,9 +254,9 @@ index cd71c33..9140eef 100644
 +      }
 +      const { segmentationId } = segmentations[0];
 +
-+      // Neu ket qua phan doan moi chi duoc xem tam (chua bam "Nạp") thi khung
-+      // anh nam trong mot nhom cong cu rieng cua lop phu, khong co cong cu xoay
-+      // lan thuoc do 3D. Bao ngay cho nguoi dung, keo ho tuong may hong.
++      // Nếu kết quả phân đoạn mới chỉ được xem tạm (chưa bấm "Nạp") thì khung
++      // ảnh nằm trong một nhóm công cụ riêng của lớp phủ, không có công cụ xoay
++      // lẫn thước đo 3D. Báo ngay cho người dùng, kẻo họ tưởng máy hỏng.
 +      const nhomCongCu = ToolGroupManager.getToolGroupForViewport(viewport.id);
 +      if (nhomCongCu && !nhomCongCu.hasTool('TrackballRotate')) {
 +        uiNotificationService.show({
@@ -271,8 +271,8 @@ index cd71c33..9140eef 100644
 +
 +      const representations = segmentationService.getSegmentationRepresentations(viewport.id) || [];
 +      if (!representations.some(rep => rep.type === SegmentationRepresentations.Surface)) {
-+        // Lan dau mat khoang mot phut vi phai dung luoi tu mask, bao cho nguoi
-+        // dung biet keo ho tuong treo may.
++        // Lần đầu mất khoảng một phút vì phải dựng lưới từ mask, báo cho người
++        // dùng biết kẻo họ tưởng treo máy.
 +        uiNotificationService.show({
 +          title: 'Tách khối u',
 +          message: 'Đang dựng hình khối u, mất khoảng một phút…',
@@ -286,7 +286,7 @@ index cd71c33..9140eef 100644
 +
 +      const actors = viewport.getActors();
 +      const getClass = entry => entry.actor?.getClassName?.();
-+      // Khoi nao la vtkVolume (dung dam may), mat 3D tung vung u la vtkActor.
++      // Khối não là vtkVolume (dựng đám mây), mặt 3D từng vùng u là vtkActor.
 +      const brainActors = actors.filter(entry => getClass(entry) === 'vtkVolume');
 +      const brainVisible = brainActors.some(entry => entry.actor.getVisibility());
 +      brainActors.forEach(entry => entry.actor.setVisibility(!brainVisible));
@@ -296,8 +296,8 @@ index cd71c33..9140eef 100644
 +        .forEach(entry => {
 +          const property = entry.actor.getProperty();
 +          const [r, g, b] = property.getColor();
-+          // Ba vung long nhau nhu vo hanh: phu boc ngoai, hoai tu va vung bat
-+          // thuoc nam trong. Khong lam mo lop phu thi chi thay mot mau xanh la.
++          // Ba vùng lồng nhau như vỏ hành: phù bọc ngoài, hoại tử và vùng bắt
++          // thuốc nằm trong. Không làm mờ lớp phù thì chỉ thấy một màu xanh lá.
 +          const isEdema = g > r && g > b;
 +          property.setOpacity(brainVisible ? (isEdema ? 0.28 : 0.9) : 1);
 +        });
@@ -307,11 +307,11 @@ index cd71c33..9140eef 100644
 +    },
 +
 +    /**
-+     * Xoa so do vua ve tren khoi 3D.
++     * Xoá số đo vừa vẽ trên khối 3D.
 +     *
-+     * Cac so do nay khong nam trong bang so do ben phai (chung khong gan voi lat
-+     * anh nao), nen bam chuot phai vao duong do khong ra menu xoa. Nut nay la
-+     * duong xoa duy nhat: moi lan bam xoa mot duong, bam tiep thi xoa het.
++     * Các số đo này không nằm trong bảng số đo bên phải (chúng không gắn với lát
++     * ảnh nào), nên bấm chuột phải vào đường đo không ra menu xoá. Nút này là
++     * đường xoá duy nhất: mỗi lần bấm xoá một đường, bấm tiếp thì xoá hết.
 +     */
 +    neuroviewXoaSoDo3D: () => {
 +      const trangThai = cornerstoneTools.annotation.state;
@@ -340,22 +340,22 @@ index cd71c33..9140eef 100644
 +      }
 +    },
 +    /**
-+     * Gop vi tri, kich thuoc va the tich cua tung khoi u thanh mot cau ket luan.
++     * Gộp vị trí, kích thước và thể tích của từng khối u thành một câu kết luận.
 +     *
-+     * Thay Tinh yeu cau 10/09: "trong truong hop co tumor thi dua ra
-+     * notification: du doan co tumor o vi tri (toa do) co kich thuoc x,y,z, the
-+     * tich". Va truong hop khong co u thi bao khong phat hien.
++     * Thầy Tinh yêu cầu 10/09: "trong trường hợp có tumor thì đưa ra
++     * notification: dự đoán có tumor ở vị trí (toạ độ) có kích thước x,y,z, thể
++     * tích". Và trường hợp không có u thì báo không phát hiện.
 +     *
-+     * **Chi viet "khong phat hien khoi u", khong viet "khong phat hien bat
-+     * thuong".** Mo hinh chi duoc huan luyen tim u than kinh dem va u mang nao;
-+     * no khong nhin ra xuat huyet, nhoi mau, teo nao. Mot cau phu dinh rong hon
-+     * la sai ve mat lam sang, va phan mem chua duoc cap phep lam cong cu chan
-+     * doan.
++     * **Chỉ viết "không phát hiện khối u", không viết "không phát hiện bất
++     * thường".** Mô hình chỉ được huấn luyện tìm u thần kinh đệm và u màng não;
++     * nó không nhìn ra xuất huyết, nhồi máu, teo não. Một câu phủ định rộng hơn
++     * là sai về mặt lâm sàng, và phần mềm chưa được cấp phép làm công cụ chẩn
++     * đoán.
 +     */
 +    neuroviewChayAI: async () => {
-+      // Ten ca lay tu dia chi trang: phan mem mo ca bang
-+      // ?url=<goc>/du_lieu/<ten ca>.json. Doc tu day chac hon la doan theo
-+      // metadata, vi metadata khong giu ten thu muc tren dia.
++      // Tên ca lấy từ địa chỉ trang: phần mềm mở ca bằng
++      // ?url=<goc>/du_lieu/<ten ca>.json. Đọc từ đây chắc hơn là đoán theo
++      // metadata, vì metadata không giữ tên thư mục trên đĩa.
 +      const dc = new URLSearchParams(window.location.search).get('url') || '';
 +      const tenCa = dc.split('/').pop()?.replace(/\.json$/i, '') || '';
 +
@@ -398,16 +398,16 @@ index cd71c33..9140eef 100644
 +    },
 +
 +    /**
-+     * Chay AI tren mot thu muc anh THO lay thang tu may chup.
++     * Chạy AI trên một thư mục ảnh THÔ lấy thẳng từ máy chụp.
 +     *
-+     * Khac `neuroviewChayAI` o cho phai chay them nam buoc tien xu ly truoc khi
-+     * den model, va ket qua sinh ra mot CA MOI trong phan mem chu khong dap vao
-+     * ca dang mo.
++     * Khác `neuroviewChayAI` ở chỗ phải chạy thêm năm bước tiền xử lý trước khi
++     * đến model, và kết quả sinh ra một CA MỚI trong phần mềm chứ không đắp vào
++     * ca đang mở.
 +     *
-+     * Buoc chon chuoi bat buoc phai cho bac si xac nhan. Do la cho duy nhat
-+     * trong ca day chuyen co the sai am tham: ca nao khong co T1 thuong thi may
-+     * vo lay mot chuoi T1 khac roi chay tiep nhu khong co chuyen gi, den cuoi
-+     * moi biet ket qua hong.
++     * Bước chọn chuỗi bắt buộc phải cho bác sĩ xác nhận. Đó là chỗ duy nhất
++     * trong cả dây chuyền có thể sai âm thầm: ca nào không có T1 thường thì máy
++     * vớ lấy một chuỗi T1 khác rồi chạy tiếp như không có chuyện gì, đến cuối
++     * mới biết kết quả hỏng.
 +     */
 +    neuroviewChayAITho: async () => {
 +      const goc = window.location.origin;
@@ -446,7 +446,7 @@ index cd71c33..9140eef 100644
 +        return;
 +      }
 +
-+      // Cho bac si nhin bon chuoi may dinh dung truoc khi bat may chay vai phut.
++      // Cho bác sĩ nhìn bốn chuỗi máy định dùng trước khi bắt máy chạy vài phút.
 +      const bang = ['t1n', 't1c', 't2w', 't2f']
 +        .map(m => khao.chon[m])
 +        .filter(Boolean)
@@ -494,8 +494,8 @@ index cd71c33..9140eef 100644
 +
 +
 +    neuroviewKetLuan: () => {
-+      // Duoi nguong nay coi nhu khong co u: tranh truong hop mo hinh nha ra vai
-+      // diem anh le ma app lai bao co u.
++      // Dưới ngưỡng này coi như không có u: tránh trường hợp mô hình nhả ra vài
++      // điểm ảnh lẻ mà app lại báo có u.
 +      const NGUONG_ML = 0.1;
 +
 +      const cacBanDo = segmentationService.getSegmentations() || [];
@@ -617,12 +617,12 @@ index 124b507..05d6153 100644
 -      volume: 'Volume',
 -      lesionGlycolysis: 'Lesion Glycolysis',
 -      center: 'Center',
-+      // Cac muc hien ra dung theo thu tu liet ke o day.
++      // Các mục hiện ra đúng theo thứ tự liệt kê ở đây.
 +      //
-+      // Da dua **the tich** len dau: ban goc de no gan cuoi, duoi ca do lech va
-+      // do nhon, trong khi day moi la con so bac si doc truoc tien. Cac muc
-+      // thong ke tin hieu day xuong duoi, rieng Lesion Glycolysis la cua anh PET
-+      // nen de sau cung.
++      // Đã đưa **thể tích** lên đầu: bản gốc để nó gần cuối, dưới cả độ lệch và
++      // độ nhọn, trong khi đây mới là con số bác sĩ đọc trước tiên. Các mục
++      // thống kê tín hiệu đẩy xuống dưới, riêng Lesion Glycolysis là của ảnh PET
++      // nên để sau cùng.
 +      volume: 'Thể tích',
 +      kichThuoc: 'Kích thước (x · y · z)',
 +      duongCheo: 'Đường chéo lớn nhất',
@@ -631,10 +631,10 @@ index 124b507..05d6153 100644
 +      mean: 'Giá trị trung bình',
 +      stdDev: 'Độ lệch chuẩn',
 +      median: 'Trung vị',
-+      // `minLPS`/`maxLPS` cua Cornerstone la toa do diem anh **toi nhat** va
-+      // **sang nhat**, KHONG phai bien cua khoi u. Nhan cu ghi "Toa do nho
-+      // nhat / lon nhat" khien bac si de hieu nham thanh hop bao. Kich thuoc
-+      // that nam o muc `kichThuoc` ngay tren.
++      // `minLPS`/`maxLPS` của Cornerstone là toạ độ điểm ảnh **tối nhất** và
++      // **sáng nhất**, KHÔNG phải biên của khối u. Nhãn cũ ghi "Toạ độ nhỏ
++      // nhất / lớn nhất" khiến bác sĩ dễ hiểu nhầm thành hộp bao. Kích thước
++      // thật nằm ở mục `kichThuoc` ngay trên.
 +      min: 'Giá trị nhỏ nhất',
 +      minLPS: 'Vị trí điểm tối nhất',
 +      max: 'Giá trị lớn nhất',
@@ -655,14 +655,14 @@ index 0eea2c1..5f34036 100644
   * `segmentationEditing.jsonc`).
   */
  const segmentationToolbarButtons: Button[] = [
-+  // Nut rieng cua NeuroView: tach khoi u ra khoi nao trong khung nhin 3D.
++  // Nút riêng của NeuroView: tách khối u ra khỏi não trong khung nhìn 3D.
 +  {
 +    id: 'NeuroViewTumorOnly',
 +    uiType: 'ohif.toolButton',
 +    props: {
-+      // Truoc dung 'tool-3d-rotate' — trung y het bieu tuong nut "Xoay khối 3D"
-+      // nen nguoi dung bam nham: dinh tat thuoc do de xoay lai thi lai an hien
-+      // khoi nao. Doi sang bieu tuong hinh khoi cho khac han.
++      // Trước dùng 'tool-3d-rotate' — trùng y hệt biểu tượng nút "Xoay khối 3D"
++      // nên người dùng bấm nhầm: định tắt thước đo để xoay lại thì lại ẩn hiện
++      // khối não. Đổi sang biểu tượng hình khối cho khác hẳn.
 +      icon: 'tool-seg-shape',
 +      label: 'Tách khối u',
 +      tooltip: 'Ẩn khối não, chỉ hiện khối u trong khung 3D',
@@ -670,8 +670,8 @@ index 0eea2c1..5f34036 100644
 +      evaluate: 'evaluate.action',
 +    },
 +  },
-+  // Thuoc do lam viec truc tiep tren khoi 3D. Chi bat duoc khi khung dang chon
-+  // la khung ba chieu, vi chi nhom cong cu `volume3d` moi co cong cu nay.
++  // Thước đo làm việc trực tiếp trên khối 3D. Chỉ bật được khi khung đang chọn
++  // là khung ba chiều, vì chỉ nhóm công cụ `volume3d` mới có công cụ này.
 +  {
 +    id: 'NeuroViewLength3D',
 +    uiType: 'ohif.toolButton',
@@ -686,8 +686,8 @@ index 0eea2c1..5f34036 100644
 +      },
 +    },
 +  },
-+  // Duong xoa duy nhat cho so do tren khoi 3D: chung khong vao bang so do nen
-+  // bam chuot phai khong ra menu xoa.
++  // Đường xoá duy nhất cho số đo trên khối 3D: chúng không vào bảng số đo nên
++  // bấm chuột phải không ra menu xoá.
 +  {
 +    id: 'NeuroViewClearLength3D',
 +    uiType: 'ohif.toolButton',
@@ -700,8 +700,8 @@ index 0eea2c1..5f34036 100644
 +    },
 +  },
 +  {
-+    // Thay Tinh yeu cau 13/09: AI chay thang tren may, khong qua may chu nua.
-+    // Nut nay goi chuong trinh AI kem trong ban cai.
++    // Thầy Tinh yêu cầu 13/09: AI chạy thẳng trên máy, không qua máy chủ nữa.
++    // Nút này gọi chương trình AI kèm trong bản cài.
 +    id: 'NeuroViewChayAI',
 +    uiType: 'ohif.toolButton',
 +    props: {
@@ -713,8 +713,8 @@ index 0eea2c1..5f34036 100644
 +    },
 +  },
 +  {
-+    // Duong thu hai: doc thang thu muc anh cua may chup, phan mem tu xu ly roi
-+    // moi chay model. Ca sinh ra la mot ca moi trong phan mem.
++    // Đường thứ hai: đọc thẳng thư mục ảnh của máy chụp, phần mềm tự xử lý rồi
++    // mới chạy model. Ca sinh ra là một ca mới trong phần mềm.
 +    id: 'NeuroViewChayAITho',
 +    uiType: 'ohif.toolButton',
 +    props: {
@@ -726,8 +726,8 @@ index 0eea2c1..5f34036 100644
 +    },
 +  },
 +  {
-+    // Thay Tinh yeu cau 10/09: gop vi tri, kich thuoc, the tich thanh mot cau
-+    // ket luan hien ra man hinh.
++    // Thầy Tinh yêu cầu 10/09: gộp vị trí, kích thước, thể tích thành một câu
++    // kết luận hiện ra màn hình.
 +    id: 'NeuroViewKetLuan',
 +    uiType: 'ohif.toolButton',
 +    props: {
@@ -755,14 +755,14 @@ index 0eea2c1..5f34036 100644
      'MoreTools',
    ],
  
-+  // Chi hai cong cu do, khong lay ca chin cai nhu che do doc phim thong thuong:
-+  // benh vien chi can keo thuoc do mot doan va do hai chieu ngang doc cua khoi
-+  // u. Cac cong cu con lai (elip, chu nhat, duong cong tron...) de day chi lam
-+  // roi thanh cong cu.
++  // Chỉ hai công cụ đo, không lấy cả chín cái như chế độ đọc phim thông thường:
++  // bệnh viện chỉ cần kéo thước đo một đoạn và đo hai chiều ngang dọc của khối
++  // u. Các công cụ còn lại (elip, chữ nhật, đường cong tròn...) để đây chỉ làm
++  // rối thanh công cụ.
 +  //
-+  // Ca hai chi lam viec tren khung cat lat. Thuoc do cho khoi ba chieu la nut
-+  // rieng `NeuroViewLength3D` dat thang tren thanh cong cu: khi dang xem khung
-+  // 3D thi ca nhom nay xam het, de trong day thi khong ai nghi den viec mo ra.
++  // Cả hai chỉ làm việc trên khung cắt lát. Thước đo cho khối ba chiều là nút
++  // riêng `NeuroViewLength3D` đặt thẳng trên thanh công cụ: khi đang xem khung
++  // 3D thì cả nhóm này xám hết, để trong đây thì không ai nghĩ đến việc mở ra.
 +  MeasurementTools: ['Length', 'Bidirectional'],
 +
    [TOOLBAR_SECTIONS.viewportActionMenu.topLeft]: ['orientationMenu', 'dataOverlayMenu'],
@@ -773,10 +773,10 @@ index 99b1987..935fdc9 100644
 --- a/extensions/cornerstone/src/customizations/viewportDownloadWarningCustomization.tsx
 +++ b/extensions/cornerstone/src/customizations/viewportDownloadWarningCustomization.tsx
 @@ -1,6 +1,10 @@
-+// Dong chu de len anh xem truoc trong hop "Chup man hinh". Thay Tinh yeu cau
-+// 04/09/2026 bo di: anh chup ra de dua vao bao cao va bai trinh bay, co dong
-+// chu nay in de giua anh thi khong dung duoc. Cau canh bao tuong duong da nam
-+// trong tai lieu huong dan va trong hop thoai luc mo phan mem.
++// Dòng chữ đè lên ảnh xem trước trong hộp "Chụp màn hình". Thầy Tinh yêu cầu
++// 04/09/2026 bỏ đi: ảnh chụp ra để đưa vào báo cáo và bài trình bày, có dòng
++// chữ này in đè giữa ảnh thì không dùng được. Câu cảnh báo tương đương đã nằm
++// trong tài liệu hướng dẫn và trong hộp thoại lúc mở phần mềm.
  export default {
    'viewportDownload.warningMessage': {
 -    enabled: true,
@@ -888,21 +888,21 @@ index 15e02f2..ebe2a51 100644
  }
  
 +/**
-+ * NeuroView: tinh the tich ngay khi nap xong mask.
++ * NeuroView: tính thể tích ngay khi nạp xong mask.
 + *
-+ * Ban goc chi tinh thong ke khi nguoi dung **sua** mask (ve, tay). Mask cua minh
-+ * la do model sinh ra roi doc tu file DICOM SEG — khong ai sua gi ca — nen bang
-+ * so lieu trong rong, re chuot len khong hien gi.
++ * Bản gốc chỉ tính thống kê khi người dùng **sửa** mask (vẽ, tẩy). Mask của mình
++ * là do model sinh ra rồi đọc từ file DICOM SEG — không ai sửa gì cả — nên bảng
++ * số liệu trống rỗng, rê chuột lên không hiện gì.
 + *
-+ * Ma bac si thi can biet the tich ngay khi mo ca ra, khong phai ve them mot net
-+ * moi co so. Nen o day nghe su kien "nap xong" va tinh luon.
++ * Mà bác sĩ thì cần biết thể tích ngay khi mở ca ra, không phải vẽ thêm một nét
++ * mới có số. Nên ở đây nghe sự kiện "nạp xong" và tính luôn.
 + */
 +export function setupSegmentationLoadedStatsHandler({
 +  segmentationService,
 +  customizationService,
 +}) {
-+  // Vong thu lai ben duoi co cho `await`, trong khoang do nguoi dung co the da
-+  // dong ca. Co co nay de dung lai, khong ghi de len trang thai moi.
++  // Vòng thử lại bên dưới có chờ `await`, trong khoảng đó người dùng có thể đã
++  // đóng ca. Có cờ này để dừng lại, không ghi đè lên trạng thái mới.
 +  let isLoadedStatsUnsubscribed = false;
 +
 +  const { unsubscribe: rawUnsubscribe } = segmentationService.subscribe(
@@ -918,9 +918,9 @@ index 15e02f2..ebe2a51 100644
 +
 +      const readableText = customizationService.getCustomization('panelSegmentation.readableText');
 +
-+      // Lan goi dau tien thuong ve rong: `getStatistics` chay tren web worker,
-+      // ma worker con dang khoi tao va khoi anh nen cung chua nap xong. Khong
-+      // phai loi, chi la goi som. Nen thu lai vai lan, gian dan ra.
++      // Lần gọi đầu tiên thường về rỗng: `getStatistics` chạy trên web worker,
++      // mà worker còn đang khởi tạo và khối ảnh nền cũng chưa nạp xong. Không
++      // phải lỗi, chỉ là gọi sớm. Nên thử lại vài lần, giãn dần ra.
 +      for (const doi of [1500, 3000, 5000, 8000]) {
 +        await new Promise(r => setTimeout(r, doi));
 +
@@ -976,7 +976,7 @@ index 42a4598..5c4c88d 100644
      segmentationService,
    });
  
-+  // NeuroView: tinh the tich ngay khi nap xong mask (xem giai thich trong
++  // NeuroView: tính thể tích ngay khi nạp xong mask (xem giải thích trong
 +  // segmentationHandlers.ts).
 +  const { unsubscribe: unsubscribeSegmentationLoadedStats } = setupSegmentationLoadedStatsHandler({
 +    segmentationService,
@@ -1011,9 +1011,9 @@ index ffc1dbc..4aae4c1 100644
    const updatedSegmentation = cloneDeep(segmentation);
    let hasUpdates = false;
  
-+  // Hop bao that su cua tung khoi. Cornerstone khong tinh muc nay: `minLPS` va
-+  // `maxLPS` cua no la toa do diem anh toi nhat / sang nhat, khong phai bien
-+  // cua khoi, nen khong dung lam kich thuoc duoc. Xem `neuroviewHopBao.ts`.
++  // Hộp bao thật sự của từng khối. Cornerstone không tính mục này: `minLPS` và
++  // `maxLPS` của nó là toạ độ điểm ảnh tối nhất / sáng nhất, không phải biên
++  // của khối, nên không dùng làm kích thước được. Xem `neuroviewHopBao.ts`.
 +  let hopBao: ReturnType<typeof tinhHopBao> = null;
 +  try {
 +    hopBao = tinhHopBao(segmentationId, segmentIndices);
@@ -1028,7 +1028,7 @@ index ffc1dbc..4aae4c1 100644
          }
        }
  
-+      // Kich thuoc ba chieu, lay tu hop bao tu tinh o tren.
++      // Kích thước ba chiều, lấy từ hộp bao tự tính ở trên.
 +      const hop = hopBao?.[index];
 +      if (hop && readableText.kichThuoc) {
 +        namedStats.kichThuoc = {
@@ -1051,8 +1051,8 @@ index ffc1dbc..4aae4c1 100644
 +
        // Update the segment's cachedStats with namedStats
        updatedSegmentation.segments[index].cachedStats.namedStats = namedStats;
-+      // Giu lai hop bao nguyen ban de cau ket luan dung, khong phai doc nguoc
-+      // tu chuoi da lam tron tren giao dien.
++      // Giữ lại hộp bao nguyên bản để câu kết luận dùng, không phải đọc ngược
++      // từ chuỗi đã làm tròn trên giao diện.
 +      if (hop) {
 +        updatedSegmentation.segments[index].cachedStats.neuroviewHopBao = hop;
 +      }
@@ -1068,9 +1068,9 @@ index ef47e9b..0d90c48 100644
      initialize: async ({ query, url }) => {
        if (!url) {
 -        url = query.get('url');
-+        // Neu khong ai truyen ?url= thi dung dia chi ghi san trong cau hinh.
-+        // Nho vay mo thang localhost:3000 la co ngay danh sach ca, khong phai
-+        // nho mot duong dan dai. Truyen ?url= van de len duoc nhu cu.
++        // Nếu không ai truyền ?url= thì dùng địa chỉ ghi sẵn trong cấu hình.
++        // Nhờ vậy mở thẳng localhost:3000 là có ngay danh sách ca, không phải
++        // nhớ một đường dẫn dài. Truyền ?url= vẫn đè lên được như cũ.
 +        url = query.get('url') || dicomJsonConfig.url;
        }
        const evaluatedUrl = resolveConfigFetchPolicy(url, {
@@ -1271,11 +1271,11 @@ index da9f989..89fc274 100644
    ) as Types.MenuComponentCustomization;
  
 -  const menuOptions = [
-+  // Thay Tinh yeu cau 04/09/2026: bo han menu banh rang trong ban giao cho benh
-+  // vien. Hop "Gioi thieu" cua OHIF hien ten va so phien ban cua OHIF, lech han
-+  // voi so phien ban cua phan mem minh; hai muc con lai cho doi giao dien va
-+  // phim tat, benh vien khong dung den ma bam nham thi hong hien thi.
-+  // Dat `showHeaderSettingsMenu: false` trong tep cau hinh de tat.
++  // Thầy Tinh yêu cầu 04/09/2026: bỏ hẳn menu bánh răng trong bản giao cho bệnh
++  // viện. Hộp "Giới thiệu" của OHIF hiện tên và số phiên bản của OHIF, lệch hẳn
++  // với số phiên bản của phần mềm mình; hai mục còn lại cho đổi giao diện và
++  // phím tắt, bệnh viện không dùng đến mà bấm nhầm thì hỏng hiển thị.
++  // Đặt `showHeaderSettingsMenu: false` trong tệp cấu hình để tắt.
 +  const menuOptions =
 +    appConfig.showHeaderSettingsMenu === false
 +      ? []
@@ -1322,10 +1322,10 @@ index 18cf14e..56f6181 100644
  
  const beginTrackingMessage = i18n.t('MeasurementTable:Track measurements for this series?');
 -const trackNewSeriesMessage = i18n.t('Do you want to add this measurement to the existing report?');
-+// Cac cau nay nam trong bo dich `MeasurementTable`, phai ghi ro ten bo dich thi
-+// i18next moi tim ra. Thieu tien to thi no tim trong bo mac dinh, khong thay, va
-+// hien nguyen cau tieng Anh — hop thoai "Do you want to open this Segmentation?"
-+// bi tieng Anh trong ban quay 06/09 chinh la vi thieu cho nay.
++// Các câu này nằm trong bộ dịch `MeasurementTable`, phải ghi rõ tên bộ dịch thì
++// i18next mới tìm ra. Thiếu tiền tố thì nó tìm trong bộ mặc định, không thấy, và
++// hiện nguyên câu tiếng Anh — hộp thoại "Do you want to open this Segmentation?"
++// bị tiếng Anh trong bản quay 06/09 chính là vì thiếu chỗ này.
 +const trackNewSeriesMessage = i18n.t(
 +  'MeasurementTable:Do you want to add this measurement to the existing report?'
 +);
@@ -1361,11 +1361,11 @@ index cb94ce3..9061320 100644
        {
          toolName: toolNames.SegmentBidirectional,
        },
-+      // Thuoc do tay. Che do phan doan cua OHIF khong bat san hai cong cu nay —
-+      // no coi day la che do VE vung, khong phai che do DO. Thay Tinh yeu cau
-+      // 05/09/2026: demo phai co cho "do kich thuoc tuy y cac vi tri tren khoi
-+      // u", tuc bac si tu keo thuoc o cho minh muon chu khong chi doc so tong.
-+      // Khong khai bao o day thi nut tren thanh cong cu hien ra nhung bi mo.
++      // Thước đo tay. Chế độ phân đoạn của OHIF không bật sẵn hai công cụ này —
++      // nó coi đây là chế độ VẼ vùng, không phải chế độ ĐO. Thầy Tinh yêu cầu
++      // 05/09/2026: demo phải có chỗ "đo kích thước tuỳ ý các vị trí trên khối
++      // u", tức bác sĩ tự kéo thước ở chỗ mình muốn chứ không chỉ đọc số tổng.
++      // Không khai báo ở đây thì nút trên thanh công cụ hiện ra nhưng bị mờ.
 +      { toolName: toolNames.Length },
 +      { toolName: toolNames.Bidirectional },
        {
@@ -1375,8 +1375,8 @@ index cb94ce3..9061320 100644
          bindings: [{ mouseButton: Enums.MouseBindings.Auxiliary }],
        },
      ],
-+    // Thuoc do rieng cho khung ba chieu. Thuoc do thuong khong dung duoc o day
-+    // vi khung 3D khong co mat phang anh de chieu diem chuot xuong.
++    // Thước đo riêng cho khung ba chiều. Thước đo thường không dùng được ở đây
++    // vì khung 3D không có mặt phẳng ảnh để chiếu điểm chuột xuống.
 +    passive: [{ toolName: toolNames.NeuroViewLength3D }],
    };
  
@@ -1391,10 +1391,10 @@ index 2055f3e..472d933 100644
    routerBasename: null,
 -  // whiteLabeling: {},
 +
-+  // Ten don vi hien o goc trai tren cung, thay cho logo OHIF.
++  // Tên đơn vị hiện ở góc trái trên cùng, thay cho logo OHIF.
 +  //
-+  // Dat bang chu chu khong dung anh logo that: minh khong co file logo goc do
-+  // benh vien cap, ma tu ve lai mot cai gan giong thi khong nen.
++  // Đặt bằng chữ chứ không dùng ảnh logo thật: mình không có file logo gốc do
++  // bệnh viện cấp, mà tự vẽ lại một cái gần giống thì không nên.
 +  whiteLabeling: {
 +    createLogoComponentFn: React =>
 +      React.createElement(
@@ -1420,19 +1420,19 @@ index 2055f3e..472d933 100644
      },
    ],
 -  defaultDataSourceName: 'ohif',
-+  // Tat dai bang "Phan mem nay chi dung cho muc dich nghien cuu" o day man hinh.
-+  // Doi lai thanh 'always' de hien lai. Khi nao dua cho benh vien dung that thi
-+  // nen bat: phan mem chua duoc cap phep lam cong cu chan doan.
++  // Tắt dải băng "Phần mềm này chỉ dùng cho mục đích nghiên cứu" ở đáy màn hình.
++  // Đổi lại thành 'always' để hiện lại. Khi nào đưa cho bệnh viện dùng thật thì
++  // nên bật: phần mềm chưa được cấp phép làm công cụ chẩn đoán.
 +  investigationalUseDialog: { option: 'never' },
 +
-+  // NeuroView: mac dinh doc file tu may nay, khong goi ra may chu demo cong khai
-+  // cua OHIF tren AWS. Truoc day mo localhost:3000 la no tai danh sach 81 ca mau
-+  // qua Internet — cham, va do la du lieu cua nguoi khac chu khong phai ca cua
-+  // minh. Van vao duoc nguon cu bang ?dataSources=ohif neu can doi chieu.
++  // NeuroView: mặc định đọc file từ máy này, không gọi ra máy chủ demo công khai
++  // của OHIF trên AWS. Trước đây mở localhost:3000 là nó tải danh sách 81 ca mẫu
++  // qua Internet — chậm, và đó là dữ liệu của người khác chứ không phải ca của
++  // mình. Vẫn vào được nguồn cũ bằng ?dataSources=ohif nếu cần đối chiếu.
 +  defaultDataSourceName: 'dicomjson',
 +
-+  // Mo localhost:3000 la vao thang ca demo, khong qua bang danh sach.
-+  // Bo dong nay di thi quay lai hanh vi cu (hien danh sach ca).
++  // Mở localhost:3000 là vào thẳng ca demo, không qua bảng danh sách.
++  // Bỏ dòng này đi thì quay lại hành vi cũ (hiện danh sách ca).
 +  homeRedirect:
 +    '/segmentation/dicomjson' +
 +    '?url=http://localhost:8080/BraTS-GLI-01748-000.json' +
@@ -1447,13 +1447,13 @@ index 2055f3e..472d933 100644
 -        friendlyName: 'dicom json',
 +        friendlyName: 'Ca chụp trên máy này',
          name: 'json',
-+        // Danh sach ca do `ohif/make_dicomjson.py` sinh ra, phuc vu boi
-+        // `ohif/serve_dicom.py`. Ghi san o day de mo localhost:3000 la co ngay.
++        // Danh sách ca do `ohif/make_dicomjson.py` sinh ra, phục vụ bởi
++        // `ohif/serve_dicom.py`. Ghi sẵn ở đây để mở localhost:3000 là có ngay.
 +        url: 'http://localhost:8080/BraTS-GLI-01748-000.json',
-+        // Ha rao chan nguon ngoai — CHI cho dung mot dia chi tren chinh may nay.
-+        // Khi dua len may chu that phai xem lai dong nay; de nguyen mot dia chi
-+        // localhost thi tren may chu no khong tro vao dau ca, nhung dung bao gio
-+        // noi rong ra thanh dia chi ngoai Internet.
++        // Hạ rào chặn nguồn ngoài — CHỈ cho đúng một địa chỉ trên chính máy này.
++        // Khi đưa lên máy chủ thật phải xem lại dòng này; để nguyên một địa chỉ
++        // localhost thì trên máy chủ nó không trỏ vào đâu cả, nhưng đừng bao giờ
++        // nới rộng ra thành địa chỉ ngoài Internet.
 +        dangerouslyAllowedOriginsForAuthenticatedEnvironments: ['http://localhost:8080'],
        },
      },
@@ -1469,8 +1469,8 @@ index a24fd62..b1f9e51 100644
 -              <div className="flex items-center justify-center">
 -                <Icons.OHIFLogoColorDarkBackground className="h-18" />
 +              <div className="flex flex-col items-center justify-center leading-tight">
-+                {/* Dat ten don vi thay cho logo OHIF — trang nay cung len video
-+                    demo nen phai dong bo voi thanh tren cung. */}
++                {/* Đặt tên đơn vị thay cho logo OHIF — trang này cũng lên video
++                    demo nên phải đồng bộ với thanh trên cùng. */}
 +                <span className="text-primary text-3xl font-bold tracking-wide">BV TƯQĐ 108</span>
 +                <span className="text-muted-foreground text-sm">Phân tích ảnh MRI u não</span>
                </div>
@@ -1530,29 +1530,29 @@ index d1354f9..2dbb9a1 100644
      props: { children: WorkListComponent, servicesManager, extensionManager, commandsManager },
    };
  
-+  // NeuroView: cho phep cau hinh mot ca mo san o trang goc.
++  // NeuroView: cho phép cấu hình một ca mở sẵn ở trang gốc.
 +  //
-+  // Nguon 'dicomjson' khong lam duoc danh sach ca — no chi mo thang mot ca theo
-+  // dia chi. Neu de nguyen thi vao localhost:3000 se ra bang trong "Chua co ca
-+  // chup nao", nguoi dung tuong hong. Khai bao `homeRedirect` trong file cau
-+  // hinh thi trang goc di thang vao ca do.
++  // Nguồn 'dicomjson' không làm được danh sách ca — nó chỉ mở thẳng một ca theo
++  // địa chỉ. Nếu để nguyên thì vào localhost:3000 sẽ ra bảng trống "Chưa có ca
++  // chụp nào", người dùng tưởng hỏng. Khai báo `homeRedirect` trong file cấu
++  // hình thì trang gốc đi thẳng vào ca đó.
 +  const { homeRedirect, localModePath = 'viewer' } = window.config || {};
 +  const HomeRedirectRoute = homeRedirect && {
 +    path: '/',
 +    children: () => {
 +      const { search } = useLocation();
 +
-+      // Sau khi nguoi dung nap anh tu may (trang `/local`), OHIF chuyen ve
-+      // `/?StudyInstanceUIDs=...&datasources=dicomlocal` roi de trang danh sach
-+      // ca dan tiep vao che do xem. Neu chuyen huong thang ve `homeRedirect` o
-+      // day thi anh vua nap bi nuot mat, man hinh quay lai ca mau — ma khong
-+      // bao loi gi. Dung ngay chinh cho nay: co StudyInstanceUIDs tren dia chi
-+      // thi di thang vao che do xem, giu nguyen tham so.
++      // Sau khi người dùng nạp ảnh từ máy (trang `/local`), OHIF chuyển về
++      // `/?StudyInstanceUIDs=...&datasources=dicomlocal` rồi để trang danh sách
++      // ca dẫn tiếp vào chế độ xem. Nếu chuyển hướng thẳng về `homeRedirect` ở
++      // đây thì ảnh vừa nạp bị nuốt mất, màn hình quay lại ca mẫu — mà không
++      // báo lỗi gì. Dừng ngay chính chỗ này: có StudyInstanceUIDs trên địa chỉ
++      // thì đi thẳng vào chế độ xem, giữ nguyên tham số.
 +      const thamSo = new URLSearchParams(search);
 +      if (thamSo.has('StudyInstanceUIDs')) {
-+        // Nguon anh phai nam trong DUONG DAN, khong phai tham so. Duong dan
-+        // `/<che do>` khong co ten nguon thi OHIF quay ve `defaultDataSourceName`
-+        // — o ban nay la ca mau kem theo — nen anh vua nap khong hien ra.
++        // Nguồn ảnh phải nằm trong ĐƯỜNG DẪN, không phải tham số. Đường dẫn
++        // `/<che do>` không có tên nguồn thì OHIF quay về `defaultDataSourceName`
++        // — ở bản này là ca mẫu kèm theo — nên ảnh vừa nạp không hiện ra.
 +        const nguon = thamSo.get('datasources');
 +        const duong = nguon ? `/${localModePath}/${nguon}` : `/${localModePath}`;
 +        return (
@@ -1577,7 +1577,7 @@ index d1354f9..2dbb9a1 100644
    const allRoutes = [
      ...routes,
 -    ...(showStudyList ? [WorkListRoute] : []),
-+    // Route chuyen huong phai dung TRUOC route danh sach: hai cai cung path '/'.
++    // Route chuyển hướng phải đứng TRƯỚC route danh sách: hai cái cùng path '/'.
 +    ...(HomeRedirectRoute ? [HomeRedirectRoute] : []),
 +    ...(showStudyList && !HomeRedirectRoute ? [WorkListRoute] : []),
      ...(customRoutes?.routes || []),
@@ -1593,10 +1593,10 @@ index e5e4842..b168540 100644
    // order and from where user language should be detected
 -  order: ['querystring', 'cookie', 'localStorage', 'navigator', 'htmlTag', 'path', 'subdomain'],
 +  //
-+  // NeuroView: da bo 'navigator' va 'htmlTag'. Day la phan mem dung o Viet Nam
-+  // nen phai mo ra la tieng Viet, khong phu thuoc vao ngon ngu cai dat cua trinh
-+  // duyet. Nguoi dung van doi duoc trong phan cai dat — lua chon do luu vao
-+  // localStorage/cookie va van duoc uu tien truoc.
++  // NeuroView: đã bỏ 'navigator' và 'htmlTag'. Đây là phần mềm dùng ở Việt Nam
++  // nên phải mở ra là tiếng Việt, không phụ thuộc vào ngôn ngữ cài đặt của trình
++  // duyệt. Người dùng vẫn đổi được trong phần cài đặt — lựa chọn đó lưu vào
++  // localStorage/cookie và vẫn được ưu tiên trước.
 +  order: ['querystring', 'cookie', 'localStorage', 'path', 'subdomain'],
  
    // keys or params to lookup language from
@@ -1610,8 +1610,8 @@ index 50c29e6..7fa1ece 100644
  const envUseLocize = !!process.env.USE_LOCIZE;
  const envApiKeyAvailable = !!process.env.LOCIZE_API_KEY;
 -const DEFAULT_LANGUAGE = 'en-US';
-+// NeuroView: mac dinh tieng Viet. Khoa nao chua dich thi i18next tu lay ban
-+// 'en-US' nen khong bao gio hien ra ma khoa tran.
++// NeuroView: mặc định tiếng Việt. Khoá nào chưa dịch thì i18next tự lấy bản
++// 'en-US' nên không bao giờ hiện ra mã khoá trần.
 +const DEFAULT_LANGUAGE = 'vi';
  
  function initI18n(
@@ -1621,9 +1621,9 @@ index 50c29e6..7fa1ece 100644
        // for all options read: https://www.i18next.com/overview/configuration-options
        .init({
 -        fallbackLng: DEFAULT_LANGUAGE,
-+        // Tieng Viet truoc, roi den 'en-US': bang dich tieng Viet con thieu vai
-+        // bang (vi du MeasurementTable) nen phai co nac du phong, khong thi giao
-+        // dien hien ra ten khoa tho.
++        // Tiếng Việt trước, rồi đến 'en-US': bảng dịch tiếng Việt còn thiếu vài
++        // bảng (ví dụ MeasurementTable) nên phải có nấc dự phòng, không thì giao
++        // diện hiện ra tên khoá thô.
 +        fallbackLng: [DEFAULT_LANGUAGE, 'en-US'],
          saveMissing: apiKeyAvailable,
          debug: debugMode,
@@ -1633,9 +1633,9 @@ index 50c29e6..7fa1ece 100644
        // for all options read: https://www.i18next.com/overview/configuration-options
        .init({
 -        fallbackLng: DEFAULT_LANGUAGE,
-+        // Tieng Viet truoc, roi den 'en-US': bang dich tieng Viet con thieu vai
-+        // bang (vi du MeasurementTable) nen phai co nac du phong, khong thi giao
-+        // dien hien ra ten khoa tho.
++        // Tiếng Việt trước, rồi đến 'en-US': bảng dịch tiếng Việt còn thiếu vài
++        // bảng (ví dụ MeasurementTable) nên phải có nấc dự phòng, không thì giao
++        // diện hiện ra tên khoá thô.
 +        fallbackLng: [DEFAULT_LANGUAGE, 'en-US'],
          resources: locales,
          debug: debugMode,
@@ -2121,8 +2121,8 @@ index 35964b6..87c295c 100644
              {PatientInfo}
 -            <div className="border-muted mx-1.5 h-[25px] border-r"></div>
 -            <div className="flex-shrink-0">
-+            {/* Khong con muc nao thi an luon ca nut banh rang, khong de lai mot
-+                nut bam vao ra bang rong. */}
++            {/* Không còn mục nào thì ẩn luôn cả nút bánh răng, không để lại một
++                nút bấm vào ra bảng rỗng. */}
 +            {menuOptions?.length > 0 && (
 +              <>
 +                <div className="border-muted mx-1.5 h-[25px] border-r"></div>
@@ -2150,8 +2150,8 @@ index 4680f16..789fddd 100644
            <div className="flex flex-col">
              <div className="text-foreground text-[19px]">
 -              OHIF Viewer is{' '}
-+              {/* Phan dau cau viet cung trong ma nen khong di qua bang dich —
-+                  de nguyen thi ghep ra "OHIF Viewer is chỉ dùng cho…". */}
++              {/* Phần đầu câu viết cứng trong mã nên không đi qua bảng dịch —
++                  để nguyên thì ghép ra "OHIF Viewer is chỉ dùng cho…". */}
 +              Phần mềm này{' '}
                <span className="text-highlight">{t('for investigational use only')}</span>
              </div>
@@ -2177,8 +2177,8 @@ index af380d5..10234cf 100644
        }}
        theme="dark"
        richColors="true"
-+      // Thu vien sonner tu dat nhan tro nang "Notifications alt+T" bang tieng
-+      // Anh; day la cach duy nhat de doi no sang tieng Viet.
++      // Thư viện sonner tự đặt nhãn trợ năng "Notifications alt+T" bằng tiếng
++      // Anh; đây là cách duy nhất để đổi nó sang tiếng Việt.
 +      containerAriaLabel="Thông báo"
        toastOptions={{
          style: {
@@ -2286,7 +2286,7 @@ index dfb0fc0..88ba746 100644
    const mrn = data?.mrn;
  
 -  const nameContent = patientName ?? 'Select a study';
-+  // Chuoi nay ban goc viet cung, khong di qua bang dich. Sua thang tai day.
++  // Chuỗi này bản gốc viết cứng, không đi qua bảng dịch. Sửa thẳng tại đây.
 +  const nameContent = patientName ?? 'Chọn một ca chụp';
    const nameTitle =
      typeof patientName === 'string' || typeof patientName === 'number'

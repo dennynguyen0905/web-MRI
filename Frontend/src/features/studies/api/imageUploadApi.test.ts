@@ -7,7 +7,7 @@ import type { StudyImageUploadResultDto } from '@/shared/api/dto'
 /**
  * Khóa hành vi của `POST /studies/{id}/images` trong mock server — đây là bản mô tả chạy được của
  * contract mà backend phải cài (xem `doc/api/openapi.yaml`, operationId `uploadStudyImages`):
- * chỉ KTV/Admin, ca đã hủy thì từ chối, file không phải DICOM bị loại, và **không** tự chuyển
+ * chỉ KTV (ADMIN cũng bị 403), ca đã hủy thì từ chối, file không phải DICOM bị loại, và **không** tự chuyển
  * trạng thái ca (T2 vẫn do người dùng bấm, R-03).
  */
 

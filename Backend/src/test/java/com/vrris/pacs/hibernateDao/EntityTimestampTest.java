@@ -15,15 +15,15 @@ import java.time.LocalDateTime;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Khoa hanh vi cua {@code @PrePersist}/{@code @PreUpdate} tren model (them 2026-12-05).
+ * Khóa hành vi của {@code @PrePersist}/{@code @PreUpdate} trên model (thêm 2026-12-05).
  *
- * Truoc do moi service tu goi setCreatedAt/setUpdatedAt - quen mot cho la cot NOT NULL vo hoac
- * updated_at dung im. Nay entity tu dien, nen can test khoa lai 3 diem de khong ai "don dep" mat:
- * (1) khong set gi thi JPA dien ca hai cot; (2) co set san (test/seed dat moc rieng de kiem sap xep
- * theo created_at) thi KHONG bi ghi de; (3) sua ban ghi thi updated_at tu tang, created_at giu nguyen.
+ * Trước đó mỗi service tự gọi setCreatedAt/setUpdatedAt - quên một chỗ là cột NOT NULL vỡ hoặc
+ * updated_at đứng im. Nay entity tự điền, nên cần test khóa lại 3 điểm để không ai "dọn dẹp" mất:
+ * (1) không set gì thì JPA điền cả hai cột; (2) có set sẵn (test/seed đặt mốc riêng để kiểm sắp xếp
+ * theo created_at) thì KHÔNG bị ghi đè; (3) sửa bản ghi thì updated_at tự tăng, created_at giữ nguyên.
  *
- * Chay tren MySQL 8 that qua Testcontainers (R-05 quyet dinh 4) vi day la hanh vi cua tang JPA +
- * rang buoc NOT NULL cua schema, khong kiem duoc bang unit test.
+ * Chạy trên MySQL 8 thật qua Testcontainers (R-05 quyết định 4) vì đây là hành vi của tầng JPA +
+ * ràng buộc NOT NULL của schema, không kiểm được bằng unit test.
  */
 @Transactional
 class EntityTimestampTest extends AbstractIntegrationTest {

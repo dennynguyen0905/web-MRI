@@ -2,10 +2,10 @@
  * GIẢ ĐỊNH: trong một extension OHIF thật, `StudyInstanceUID` của ca đang mở lấy từ context nội
  * bộ của OHIF (`ServicesManager` / `useViewportGrid`, theo đúng yêu cầu mục B — "AI Panel lấy
  * StudyInstanceUID từ context study đang mở trong OHIF"), KHÔNG phải tự đọc URL. Vì gói này là
- * component độc lập (không vendor OHIF, xem README.md), nơi khả dĩ nhất để lấy cùng giá trị khi
- * chạy thật là query string `StudyInstanceUIDs` mà chính RIS đã ghép vào deep-link
- * (`doc/16-fe-viewer-entry-points.md` mục 0: "<OHIF_BASE_URL>/viewer?StudyInstanceUIDs=<uid>"),
- * OHIF cũng đọc chính tham số này để mở ca — nên tái dùng cùng nguồn cho chạy thử ngoài OHIF.
+ * component độc lập (không vendor OHIF, xem README.md), ở đây đọc query string `StudyInstanceUIDs`
+ * để chạy thử ngoài OHIF. LƯU Ý: deep-link RIS hiện tại là đường dẫn `<OHIF_BASE_URL>/viewer/<uid>`
+ * (`doc/07-pacs-dicom.md` mục 6.1), KHÔNG mang query này — khi cắm vào OHIF thật phải lấy UID từ
+ * context của OHIF hoặc từ đường dẫn.
  *
  * `aiPreviouslyReviewed` — cờ cho hành vi T9 (mục 5.3: ca mở lại không tự hiện lại gợi ý cũ) —
  * CHƯA có trong `GET /studies/{id}/viewer-link` thật (`doc/16` mục 3.1 chưa định nghĩa tham số

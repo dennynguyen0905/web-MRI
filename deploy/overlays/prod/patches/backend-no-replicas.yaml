@@ -1,4 +1,4 @@
-# HPA (hpa.yaml) quan ly so replica cua ris-backend. Bo "replicas" khoi manifest de moi lan
-# "kubectl apply" khong dat lai ve 2, gianh quyen voi HPA.
+# HPA (hpa.yaml) quản lý số replica của ris-backend. Bỏ "replicas" khỏi manifest để mỗi lần
+# "kubectl apply" không đặt lại về 2, giành quyền với HPA.
 - op: remove
   path: /spec/replicas

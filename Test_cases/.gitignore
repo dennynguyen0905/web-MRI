@@ -1,10 +1,10 @@
-# Bao cao loi va anh chup man hinh: tai lieu lam viec, KHONG commit (theo yeu cau nhom test).
-# CANH BAO: thu muc nay khong duoc git theo doi nen se mat khi container bi thu hoi.
-# Hay tai ve may sau moi phien lam viec.
+# Báo cáo lỗi và ảnh chụp màn hình: tài liệu làm việc, KHÔNG commit (theo yêu cầu nhóm test).
+# CẢNH BÁO: thư mục này không được git theo dõi nên sẽ mất khi container bị thu hồi.
+# Hãy tải về máy sau mỗi phiên làm việc.
 reports/
 
-# Ket qua build cua Maven
+# Kết quả build của Maven
 target/
 
-# Con sot lai tu thoi bo test con viet bang TypeScript (da chuyen sang Java 2026-12-03)
+# Còn sót lại từ thời bộ test còn viết bằng TypeScript (đã chuyển sang Java 2026-12-03)
 node_modules/

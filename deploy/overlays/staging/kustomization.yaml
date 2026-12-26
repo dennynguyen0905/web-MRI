@@ -1,11 +1,11 @@
-# Moi truong STAGING. Xem doc/19-van-hanh-production.md muc 2 va 8.
+# Môi trường STAGING. Xem doc/19-van-hanh-production.md mục 2 và 8.
 #
-# Truoc lan deploy dau tien:
-#   1. Tao secrets/mysql.env va secrets/backend.env tu file .example cung thu muc (KHONG commit - .gitignore).
-#   2. Sua host + ClusterIssuer o patches/ingress.yaml va APP_CORS_ALLOWED_ORIGINS o patches/backend-config.yaml.
-#      deploy/scripts/deploy.sh tu choi deploy khi con chuoi "change-me" trong manifest.
+# Trước lần deploy đầu tiên:
+#   1. Tạo secrets/mysql.env và secrets/backend.env từ file .example cùng thư mục (KHÔNG commit - .gitignore).
+#   2. Sửa host + ClusterIssuer ở patches/ingress.yaml và APP_CORS_ALLOWED_ORIGINS ở patches/backend-config.yaml.
+#      deploy/scripts/deploy.sh từ chối deploy khi còn chuỗi "change-me" trong manifest.
 #   3. Deploy:  deploy/scripts/deploy.sh staging <image-tag>
-#      (script gan image ghcr.io/... theo tag, apply, cho rollout, smoke test, tu rollback neu hong).
+#      (script gắn image ghcr.io/... theo tag, apply, chờ rollout, smoke test, tự rollback nếu hỏng).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
@@ -14,8 +14,8 @@ namespace: vr-ris-staging
 resources:
   - ../hardened
 
-# Secret sinh tu file .env cuc bo, co hau to hash trong ten: doi mat khau -> ten Secret doi -> Deployment
-# tham chieu toi no tu rollout lai, khong can "kubectl rollout restart" bang tay.
+# Secret sinh từ file .env cục bộ, có hậu tố hash trong tên: đổi mật khẩu -> tên Secret đổi -> Deployment
+# tham chiếu tới nó tự rollout lại, không cần "kubectl rollout restart" bằng tay.
 secretGenerator:
   - name: mysql-secret
     envs:

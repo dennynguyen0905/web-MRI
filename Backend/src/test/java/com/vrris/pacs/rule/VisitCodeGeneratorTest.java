@@ -26,7 +26,7 @@ class VisitCodeGeneratorTest {
     void sequenceKey_rieng_khong_dung_chung_voi_benh_nhan_hay_chi_dinh() {
         LocalDate date = LocalDate.of(2026, 12, 5);
         assertThat(VisitCodeGenerator.sequenceKey(date)).isEqualTo("VIS:VV261205");
-        // Ba bo dem phai tach nhau, neu khong ma LSVV se nhay so theo so benh nhan trong ngay.
+        // Ba bộ đếm phải tách nhau, nếu không mã LSVV sẽ nhảy số theo số bệnh nhân trong ngày.
         assertThat(VisitCodeGenerator.sequenceKey(date))
                 .isNotEqualTo(PatientCodeGenerator.sequenceKey(date))
                 .isNotEqualTo(OrderCodeGenerator.sequenceKey(date));

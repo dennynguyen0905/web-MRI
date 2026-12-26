@@ -106,7 +106,7 @@ export function EncounterCard({ encounter, current, user, onViewImage }: {
   )
 }
 
-/** Chip tổng quát cho cột ngày: "Đã thực hiện" khi mọi ca đã chụp xong, ngược lại "Đang xử lý". */
+/** Chip tổng quát cho cột ngày: "Đã thực hiện" khi mọi ca đã chụp xong, ngược lại "Chưa thực hiện". */
 function EncounterDone({ studies }: { studies: TimelineStudy[] }) {
   const done = studies.length > 0 && studies.every(s => s.completedAt || s.status === 'APPROVED')
   return (

@@ -15,10 +15,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * TC-16 ({@code doc/12} muc 3.1): worklist phai dem du 7 nhom trang thai, ke ca {@code CANCELLED}.
+ * TC-16 ({@code doc/12} mục 3.1): worklist phải đếm đủ 7 nhóm trạng thái, kể cả {@code CANCELLED}.
  *
- * <p>Phan bo giao dien: {@code SCHEDULED} la tab "Chờ" (co so dem tren tab); 6 trang thai con lai
- * la checkbox tren thanh loc, moi cai kem so dem.
+ * <p>Phân bố giao diện: {@code SCHEDULED} là tab "Chờ" (có số đếm trên tab); 6 trạng thái còn lại
+ * là checkbox trên thanh lọc, mỗi cái kèm số đếm.
  */
 @DisplayName("TC-16: dem du 7 nhom trang thai")
 class StatusCountsTest extends BaseE2ETest {
@@ -26,7 +26,7 @@ class StatusCountsTest extends BaseE2ETest {
     private static final List<String> DONE_LABELS =
             List.of("Chưa đọc", "Đang đọc", "Đọc xong", "Đang duyệt", "Duyệt xong", "Đã hủy");
 
-    /** So dem hien o dang {@code (12)} hoac {@code (1.2k)}. */
+    /** Số đếm hiện ở dạng {@code (12)} hoặc {@code (1.2k)}. */
     private static final Pattern COUNT = Pattern.compile("\\((\\d+(\\.\\d+)?k?)\\)");
 
     private void openDoneTab() {
@@ -51,8 +51,8 @@ class StatusCountsTest extends BaseE2ETest {
         Worklist.login(page, Accounts.TECHNICIAN.username());
         openDoneTab();
         for (String label : DONE_LABELS) {
-            // Thong diep goc: `thieu checkbox trang thai "<label>"` — Playwright Java khong cho
-            // gan message rieng cho assert tren Locator, nen ghi lai o day.
+            // Thông điệp gốc: `thiếu checkbox trạng thái "<label>"` — Playwright Java không cho
+            // gắn message riêng cho assert trên Locator, nên ghi lại ở đây.
             assertThat(page.getByRole(AriaRole.CHECKBOX,
                     new Page.GetByRoleOptions().setName(Pattern.compile("^" + label))))
                     .hasCount(1);
@@ -78,14 +78,14 @@ class StatusCountsTest extends BaseE2ETest {
     @Test
     @DisplayName("TC-16: trang thai CANCELLED co du lieu that -> dem du 7/7 nhom")
     void cancelledStatusHasRealSeedData() {
-        // Truoc 2026-11-26, `mock/seed.ts` khong co ca CANCELLED nao (loi DATA-01), nen bo loc
-        // "Đã hủy" luon rong va TC-16 chi kiem duoc 6/7 nhom. Nay seed da co ca id=12.
+        // Trước 2026-11-26, `mock/seed.ts` không có ca CANCELLED nào (lỗi DATA-01), nên bộ lọc
+        // "Đã hủy" luôn rỗng và TC-16 chỉ kiểm được 6/7 nhóm. Nay seed đã có ca id=12.
         Worklist.login(page, Accounts.TECHNICIAN.username());
         openDoneTab();
         Locator cancelled = page.locator("label").filter(new Locator.FilterOptions()
                 .setHasText(Pattern.compile("^Đã hủy\\s*\\("))).first();
-        // Bo dem nap bang mot loi goi API rieng (`useStatusCounts`) nen phai cho — doc innerText
-        // mot lan la test giong, de do oan. Thong diep goc: `bo loc "Đã hủy" phai dem duoc it nhat
+        // Bộ đếm nạp bằng một lời gọi API riêng (`useStatusCounts`) nên phải chờ — đọc innerText
+        // một lần là test giòn, dễ đỏ oan. Thông điệp gốc: `bộ lọc "Đã hủy" phải đếm được ít nhất
         // 1 ca`.
         assertThat(cancelled).hasText(Pattern.compile("Đã hủy\\s*\\([1-9]\\d*\\)"));
         shot("tc16-da-huy-co-du-lieu");
@@ -96,7 +96,7 @@ class StatusCountsTest extends BaseE2ETest {
     void cancelledFilterReturnsRows() {
         Worklist.login(page, Accounts.TECHNICIAN.username());
         assertTrue(Worklist.selectRowWithStatus(page, "Đã hủy"), "khong co ca CANCELLED trong seed");
-        // Ca da huy KHONG duoc bien mat khoi giao dien (`doc/12` TC-16).
+        // Ca đã hủy KHÔNG được biến mất khỏi giao diện (`doc/12` TC-16).
         assertThat(Worklist.rows(page)).not().hasCount(0);
         assertThat(Worklist.mainTable(page).getByText("Đã hủy").first()).isVisible();
         shot("tc16-loc-da-huy");

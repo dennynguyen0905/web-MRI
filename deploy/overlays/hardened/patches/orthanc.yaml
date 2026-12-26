@@ -1,14 +1,14 @@
-# Orthanc (PACS) o production. Xem doc/19-van-hanh-production.md muc 4.4.
+# Orthanc (PACS) ở production. Xem doc/19-van-hanh-production.md mục 4.4.
 #
-# 1) Service ClusterIP thay LoadBalancer: tren cluster that, LoadBalancer = IP cong khai = vi pham nguyen
-#    tac bat bien "Orthanc khong duoc mo cong khai" (AGENTS.md muc 3). Chi backend trong cum goi duoc.
-# 2) Bat xac thuc HTTP. Tai khoan lay tu backend-secret (APP_PACS_USERNAME/APP_PACS_PASSWORD) - cung cap
-#    gia tri backend dung de goi Orthanc, mot nguon duy nhat. Bien ORTHANC__* ghi de orthanc.json duoc
-#    mount tu ConfigMap (da kiem bang docker run orthancteam/orthanc:26.9.1: khong auth -> 401, co -> 200).
-# 3) Probe doi sang tcpSocket: /system doi xac thuc nen httpGet se nhan 401 va pod khong bao gio Ready.
+# 1) Service ClusterIP thay LoadBalancer: trên cluster thật, LoadBalancer = IP công khai = vi phạm nguyên
+#    tắc bất biến "Orthanc không được mở công khai" (AGENTS.md mục 3). Chỉ backend trong cụm gọi được.
+# 2) Bật xác thực HTTP. Tài khoản lấy từ backend-secret (APP_PACS_USERNAME/APP_PACS_PASSWORD) - cùng cặp
+#    giá trị backend dùng để gọi Orthanc, một nguồn duy nhất. Biến ORTHANC__* ghi đè orthanc.json được
+#    mount từ ConfigMap (đã kiểm bằng docker run orthancteam/orthanc:26.9.1: không auth -> 401, có -> 200).
+# 3) Probe đổi sang tcpSocket: /system đòi xác thực nên httpGet sẽ nhận 401 và pod không bao giờ Ready.
 #
-# [CHUA CHOT] Cong DICOM 4242 cho may chup that: xem doc/19 muc 4.4 (can Service noi bo rieng + whitelist
-# AE Title thay "DicomAlwaysAllowStore", lien quan cau P-02 o doc/07).
+# [CHƯA CHỐT] Cổng DICOM 4242 cho máy chụp thật: xem doc/19 mục 4.4 (cần Service nội bộ riêng + whitelist
+# AE Title thay "DicomAlwaysAllowStore", liên quan câu P-02 ở doc/07).
 apiVersion: v1
 kind: Service
 metadata:
@@ -44,7 +44,7 @@ spec:
                   key: APP_PACS_PASSWORD
             - name: ORTHANC__AUTHENTICATION_ENABLED
               value: "true"
-            # $(VAR) la cu phap mo rong bien cua Kubernetes (bien phai khai bao PHIA TREN trong danh sach).
+            # $(VAR) là cú pháp mở rộng biến của Kubernetes (biến phải khai báo PHÍA TRÊN trong danh sách).
             - name: ORTHANC__REGISTERED_USERS
               value: '{"$(PACS_USER)": "$(PACS_PASSWORD)"}'
           readinessProbe:
@@ -64,7 +64,7 @@ spec:
             limits:
               cpu: "2"
               memory: 3Gi
-  # [LUU Y] volumeClaimTemplates KHONG sua duoc tren StatefulSet da ton tai - chi co tac dung khi cai moi.
+  # [LƯU Ý] volumeClaimTemplates KHÔNG sửa được trên StatefulSet đã tồn tại - chỉ có tác dụng khi cài mới.
   volumeClaimTemplates:
     - metadata:
         name: data

@@ -1,29 +1,29 @@
-"""Chuan bi ca chup GOC cua benh vien de demo tren phan mem.
+"""Chuẩn bị ca chụp GỐC của bệnh viện để demo trên phần mềm.
 
-Vi sao can: thu muc `ohif/dicom_benhvien` dang dung de demo KHONG phai anh goc.
-No la DICOM sinh nguoc tu file NIfTI da qua tien xu ly — da chon 4 chuoi, dong
-dang ky, resample 1mm dang huong va tach so. Nhin len man hinh no giong het mot
-ca cua bo du lieu BraTS: bon chuoi bang nhau chan chan, nen den, khong con so.
-Thay Tinh nhin phat ra ngay va yeu cau 04/09/2026 chay lai demo bang file goc.
+Vì sao cần: thư mục `ohif/dicom_benhvien` đang dùng để demo KHÔNG phải ảnh gốc.
+Nó là DICOM sinh ngược từ file NIfTI đã qua tiền xử lý — đã chọn 4 chuỗi, đồng
+đăng ký, resample 1mm đẳng hướng và tách sọ. Nhìn lên màn hình nó giống hệt một
+ca của bộ dữ liệu BraTS: bốn chuỗi bằng nhau chằn chặn, nền đen, không còn sọ.
+Thầy Tinh nhìn phát ra ngay và yêu cầu 04/09/2026 chạy lại demo bằng file gốc.
 
-Script nay lam ba viec:
+Script này làm ba việc:
 
-  1. Giai nen ca goc tu `AI MRI 2026/*.zip`
-  2. **Khu dinh danh** — xem phan CAN_XOA ben duoi, ca goc con nguyen ten bac si
-     gioi thieu, ten khoa, so ho so, ngay sinh va toan bo the rieng cua Siemens
-  3. Dua mask AI ve dung luoi diem anh cua chuoi `t1 3d +c` roi ghi DICOM SEG
+  1. Giải nén ca gốc từ `AI MRI 2026/*.zip`
+  2. **Khử định danh** — xem phần CAN_XOA bên dưới, ca gốc còn nguyên tên bác sĩ
+     giới thiệu, tên khoa, số hồ sơ, ngày sinh và toàn bộ thẻ riêng của Siemens
+  3. Đưa mask AI về đúng lưới điểm ảnh của chuỗi `t1 3d +c` rồi ghi DICOM SEG
 
-Buoc 3 khong phai dang ky lai anh: buoc tien xu ly (`inference/preprocess_dicom.py`)
-resample t1c ve 1mm nhung GIU NGUYEN goc toa do va ma tran huong, nen mask van
-nam dung khong gian vat ly cua chuoi goc. Chi can lay mau lai theo lang gieng
-gan nhat la khop.
+Bước 3 không phải đăng ký lại ảnh: bước tiền xử lý (`inference/preprocess_dicom.py`)
+resample t1c về 1mm nhưng GIỮ NGUYÊN gốc tọa độ và ma trận hướng, nên mask vẫn
+nằm đúng không gian vật lý của chuỗi gốc. Chỉ cần lấy mẫu lại theo láng giềng
+gần nhất là khớp.
 
     python ohif/chuan_bi_ca_goc.py \
         --zip "AI MRI 2026/Glioblastoma 1.zip" \
         --mask hospital_work/Glioblastoma_1/Glioblastoma_1-seg-gli-men.nii.gz
 
-LUU Y: ket qua chi de tren may nay, chi dung quay demo. Khong day len may chu
-dung chung, khong goi vao ban cai .exe.
+LƯU Ý: kết quả chỉ để trên máy này, chỉ dùng quay demo. Không đẩy lên máy chủ
+dùng chung, không gói vào bản cài .exe.
 """
 from __future__ import annotations
 
@@ -45,28 +45,28 @@ from nifti_to_seg import CATEGORY, CHARSET, REGIONS, _hex_to_cielab
 ROOT = Path(__file__).resolve().parents[1]
 RA_MAC_DINH = ROOT / "ohif" / "dicom_benhvien_goc" / "Ca_BenhVien_01"
 
-# Chuoi dung lam nen cho mask. Phai dung chuoi ma buoc tien xu ly lay lam moc
-# (`REF_SERIES = t1c` trong preprocess_dicom.py), neu khong mask se lech.
+# Chuỗi dùng làm nền cho mask. Phải đúng chuỗi mà bước tiền xử lý lấy làm mốc
+# (preprocess_dicom.py đăng ký các chuỗi khác về t1c), nếu không mask sẽ lệch.
 MO_TA_CHUOI_NEN = "t1 3d +c"
 
 TEN_MOI = "BENH NHAN 01"
 MA_MOI = "BV-01"
 MO_TA_CA = "Ảnh chụp tại bệnh viện — u nguyên bào thần kinh đệm"
 
-# The phai xoa. Ca nay CHUA duoc khu dinh danh day du: ten benh nhan va ten benh
-# vien da bi ma hoa san, nhung ten bac si gioi thieu thi con nguyen chu, va the
-# (0012,0062) PatientIdentityRemoved ghi thang la 'NO'.
+# Thẻ phải xóa. Ca này CHƯA được khử định danh đầy đủ: tên bệnh nhân và tên bệnh
+# viện đã bị mã hóa sẵn, nhưng tên bác sĩ giới thiệu thì còn nguyên chữ, và thẻ
+# (0012,0062) PatientIdentityRemoved ghi thẳng là 'NO'.
 CAN_XOA = [
-    # nguoi
+    # người
     "ReferringPhysicianName", "PerformingPhysicianName", "OperatorsName",
     "PhysiciansOfRecord", "RequestingPhysician", "NameOfPhysiciansReadingStudy",
     "PatientBirthDate", "PatientSex", "PatientAge", "PatientSize",
     "PatientWeight", "OtherPatientIDs", "OtherPatientNames", "PatientComments",
     "PatientAddress", "PatientTelephoneNumbers",
-    # noi chup
+    # nơi chụp
     "InstitutionName", "InstitutionAddress", "InstitutionalDepartmentName",
     "StationName",
-    # so ho so
+    # số hồ sơ
     "AccessionNumber", "StudyID", "PerformedProcedureStepID",
     "PerformedProcedureStepDescription", "RequestedProcedureID",
     "ScheduledProcedureStepID", "DeviceSerialNumber",
@@ -79,10 +79,10 @@ def _phap_tuyen(ds: pydicom.Dataset) -> np.ndarray:
 
 
 def _sap_lat(ds_list: list[pydicom.Dataset]) -> list[pydicom.Dataset]:
-    """Sap cac lat theo vi tri that trong khong gian.
+    """Sắp các lát theo vị trí thật trong không gian.
 
-    Khong sap theo InstanceNumber: chuoi cua may Siemens co the danh so nguoc
-    hoac ngat quang. Chieu vi tri len phap tuyen cua lat cat moi la thu tu that.
+    Không sắp theo InstanceNumber: chuỗi của máy Siemens có thể đánh số ngược
+    hoặc ngắt quãng. Chiếu vị trí lên pháp tuyến của lát cắt mới là thứ tự thật.
     """
     n = _phap_tuyen(ds_list[0])
     return sorted(ds_list, key=lambda d: float(
@@ -90,7 +90,7 @@ def _sap_lat(ds_list: list[pydicom.Dataset]) -> list[pydicom.Dataset]:
 
 
 def khu_dinh_danh(ds: pydicom.Dataset) -> pydicom.Dataset:
-    ds.remove_private_tags()          # the rieng cua Siemens (CSA) co the chua PHI
+    ds.remove_private_tags()          # thẻ riêng của Siemens (CSA) có thể chứa PHI
 
     ds.PatientName = TEN_MOI
     ds.PatientID = MA_MOI
@@ -101,7 +101,7 @@ def khu_dinh_danh(ds: pydicom.Dataset) -> pydicom.Dataset:
         if ten in ds:
             ds.data_element(ten).value = ""
 
-    # Quet not: bat ky the nao con kieu ten nguoi thi xoa.
+    # Quét nốt các thẻ ở tầng ngoài cùng (không đi vào sequence): kiểu tên người thì xóa.
     for el in ds:
         if el.VR == "PN" and el.keyword not in ("PatientName",):
             el.value = ""
@@ -142,7 +142,7 @@ def _don(s: str) -> str:
 
 
 def dung_seg(files: list[Path], mask_path: Path, ra: Path) -> dict:
-    """Dua mask ve luoi cua chuoi goc roi ghi DICOM SEG."""
+    """Đưa mask về lưới của chuỗi gốc rồi ghi DICOM SEG."""
     src = _sap_lat([pydicom.dcmread(str(f)) for f in files])
 
     rows, cols = int(src[0].Rows), int(src[0].Columns)
@@ -153,8 +153,8 @@ def dung_seg(files: list[Path], mask_path: Path, ra: Path) -> dict:
             "nhau khong dem, nen thu vien doc DICOM cua trinh duyet se doc lech "
             "bit tu lat thu hai. Phai dem them cot nhu ham dem_cho_chan_8.")
 
-    # Doc lai chinh cac file da sap, de thu tu lat cua khoi anh trung dung thu
-    # tu minh se truyen cho highdicom.
+    # Đọc lại chính các file đã sắp, để thứ tự lát của khối ảnh trùng đúng thứ
+    # tự mình sẽ truyền cho highdicom.
     doc = sitk.ImageSeriesReader()
     doc.SetFileNames([str(f) for f in
                       [Path(d.filename) for d in src]])
@@ -164,8 +164,8 @@ def dung_seg(files: list[Path], mask_path: Path, ra: Path) -> dict:
     dem_goc = {n: int((sitk.GetArrayFromImage(mask) == n).sum())
                for n, *_ in REGIONS}
 
-    # Cung mot he toa do vat ly -> phep bien doi dong nhat. Lang gieng gan nhat
-    # de khong sinh ra gia tri nhan trung gian (vi du 1,5 giua nhan 1 va 2).
+    # Cùng một hệ tọa độ vật lý -> phép biến đổi đồng nhất. Láng giềng gần nhất
+    # để không sinh ra giá trị nhãn trung gian (ví dụ 1,5 giữa nhãn 1 và 2).
     lai = sitk.Resample(mask, nen, sitk.Transform(), sitk.sitkNearestNeighbor,
                         0, sitk.sitkUInt8)
     frames = sitk.GetArrayFromImage(lai).astype(np.uint8)
@@ -178,7 +178,7 @@ def dung_seg(files: list[Path], mask_path: Path, ra: Path) -> dict:
     if not co:
         raise SystemExit("mask rong sau khi doi luoi")
 
-    # DICOM SEG bat buoc so hieu vung lien tuc 1..N.
+    # DICOM SEG bắt buộc số hiệu vùng liên tục 1..N.
     danh_lai = {cu: i + 1 for i, cu in enumerate(co)}
     moi = np.zeros_like(frames)
     for cu, m in danh_lai.items():

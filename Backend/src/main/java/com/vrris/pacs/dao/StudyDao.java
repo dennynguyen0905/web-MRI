@@ -27,7 +27,7 @@ public interface StudyDao extends BaseDao<Study, Long> {
      */
     List<Study> findByOrderIds(Collection<Long> orderIds);
 
-    /** Dùng khi cần suy số accession_number tiếp theo trong ngày. */
+    /** Đếm số ca có accession_number bắt đầu bằng tiền tố (service cấp số qua DailySequenceDao). */
     long countByAccessionNumberStartingWith(String prefix);
 
     SearchResult search(SearchCriteria criteria);
@@ -51,11 +51,11 @@ public interface StudyDao extends BaseDao<Study, Long> {
      * timeField chọn cột đem so với dateFrom/dateTo: giờ hẹn chụp hoặc giờ kết thúc chụp trên ca chụp,
      * hoặc giờ chỉ định trên phiếu chỉ định.
      *
-     * Lọc theo khoa khớp cả khoa chỉ định của phiếu VÀ khoa của máy thực hiện, nếu ca có máy.
+     * Lọc theo khoa khớp khoa chỉ định của phiếu HOẶC khoa của máy thực hiện, nếu ca có máy.
      *
      * orderingDepartmentIds, rooms, beds là điều kiện "vị trí" của cây khoa lâm sàng: gộp bằng OR thành
      * một điều kiện — khớp khi khoa chỉ định của phiếu, buồng hoặc giường ghi trên phiếu nằm trong danh
-     * sách tương ứng. Cả ba null hoặc rỗng thì không lọc vị trí.
+     * sách tương ứng, hoặc bệnh nhân đang nằm giường/buồng/khoa đó. Cả ba null hoặc rỗng thì không lọc vị trí.
      */
     record FilterCriteria(Set<Long> departmentIds, List<Long> deviceIds, List<Modality> modalities,
                           PatientClass patientClass, String patientCode, String fullName, String visitCode,

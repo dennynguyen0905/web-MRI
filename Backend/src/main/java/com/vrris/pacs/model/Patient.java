@@ -22,9 +22,9 @@ import java.time.LocalDateTime;
  *
  * Các trường enum lưu TÊN hằng vào cột VARCHAR, nên thêm giá trị mới không cần migration.
  *
- * Bốn cột created_at, updated_at, created_by, updated_by do tầng service đặt trực tiếp, không dựa vào
- * giá trị mặc định của MySQL: như vậy tránh lệch dữ liệu do cache tầng một của Hibernate không tự đọc
- * lại giá trị do CSDL sinh.
+ * created_by, updated_by do tầng service đặt, created_at, updated_at do @PrePersist/@PreUpdate trong
+ * entity đặt, không dựa vào giá trị mặc định của MySQL: như vậy tránh lệch dữ liệu do cache tầng một của
+ * Hibernate không tự đọc lại giá trị do CSDL sinh.
  */
 @Entity
 @Table(name = "patient")

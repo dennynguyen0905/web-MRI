@@ -8,7 +8,7 @@ import java.time.LocalDate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Thuan JUnit 5, khong can Spring context - rule/ khong phu thuoc framework (R-05). */
+/** Thuần JUnit 5, không cần Spring context - rule/ không phụ thuộc framework (R-05). */
 class AgeCalculatorTest {
 
     @Test
@@ -23,7 +23,7 @@ class AgeCalculatorTest {
 
     @Test
     void xap_xi_khi_chi_biet_nam_sinh() {
-        // doc/02-erd.md muc 4.2: dob_precision = YEAR -> date_of_birth luu YYYY-01-01, tuoi xap xi.
+        // doc/02-erd.md mục 4.2: dob_precision = YEAR -> date_of_birth lưu YYYY-01-01, tuổi xấp xỉ.
         AgeCalculator.Result result = AgeCalculator.calculate(
                 LocalDate.of(1958, 1, 1), DobPrecision.YEAR, LocalDate.of(2026, 11, 5));
 
@@ -33,7 +33,7 @@ class AgeCalculatorTest {
 
     @Test
     void xap_xi_khi_chi_biet_thang_sinh_suy_luan_tu_quy_tac_nam() {
-        // Suy luan (chua co nguoi xac nhan rieng cho MONTH) - xem Javadoc AgeCalculator.
+        // Suy luận (chưa có người xác nhận riêng cho MONTH) - xem Javadoc AgeCalculator.
         AgeCalculator.Result result = AgeCalculator.calculate(
                 LocalDate.of(1958, 3, 1), DobPrecision.MONTH, LocalDate.of(2026, 11, 5));
 

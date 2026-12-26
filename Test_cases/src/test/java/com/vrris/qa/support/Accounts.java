@@ -4,11 +4,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 7 tai khoan seed V7/V8 ({@code doc/12} muc 3.2.1, doi chieu
+ * 7 tài khoản seed V7/V8 ({@code doc/12} mục 3.2.1, đối chiếu
  * {@code Frontend/src/shared/api/mock/seed.ts}).
  *
- * <p>Mat khau chung la mat khau demo cua du lieu gia, <b>khong</b> phai bi mat that — no nam san
- * trong ma nguon mock va hien ngay tren man dang nhap.
+ * <p>Mật khẩu chung là mật khẩu demo của dữ liệu giả, <b>không</b> phải bí mật thật — nó nằm sẵn
+ * trong mã nguồn mock và hiện ngay trên màn đăng nhập (chế độ mock).
  */
 public final class Accounts {
 
@@ -27,7 +27,7 @@ public final class Accounts {
     public static final List<Account> ALL =
             List.of(ADMIN, CLINICIAN, TECHNICIAN, RADIOLOGIST, RADIOLOGIST_2, APPROVER, APPROVER_2);
 
-    /** Benh nhan seed theo do chinh xac ngay sinh (TC-09). */
+    /** Bệnh nhân seed theo độ chính xác ngày sinh (TC-09). */
     public static final Map<String, Object> SEED_PATIENTS = Map.of(
             "dobDay", "BN2608436",
             "dobMonth", "BN2608484",

@@ -32,8 +32,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setUnauthenticatedHandler(() => {})
   }, [])
 
-  // Chỉ thử khôi phục phiên khi token được giữ lại qua lần tải trang; mặc định token nằm
-  // trong bộ nhớ nên tải lại là về trang login, đúng như `doc/09` mục 1.2 mô tả.
+  // Chỉ thử khôi phục phiên khi token được giữ lại qua lần tải trang. Mặc định (ngoài test) token nằm
+  // trong `sessionStorage`; đặt `VITE_PERSIST_SESSION=false` thì chỉ nằm trong bộ nhớ (`doc/09` mục 1.2).
   useEffect(() => {
     if (!sessionIsPersisted) return
     const controller = new AbortController()

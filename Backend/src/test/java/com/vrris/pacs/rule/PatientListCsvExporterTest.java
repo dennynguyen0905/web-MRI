@@ -45,9 +45,9 @@ class PatientListCsvExporterTest {
         String csv = new String(bytes, StandardCharsets.UTF_8);
 
         assertThat(csv).startsWith(PatientListCsvExporter.UTF8_BOM + "STT,Mã bệnh nhân,Mã HIS,Họ tên,");
-        // Benh nhan chi co nam sinh -> tuoi xap xi ~68, ngay sinh hien thi 1958
+        // Bệnh nhân chỉ có năm sinh -> tuổi xấp xỉ ~68, ngày sinh hiển thị 1958
         assertThat(csv).contains("1,TEST0001,HIS0001,Nguyễn Văn Giả A,1958,YEAR,~68,M,GIA0000000001,0900000001,\"Quận 1, TP.HCM\",2026-10-31 08:30");
-        // Benh nhan chua co ngay sinh -> tuoi la "—", KHONG bao gio la "0"
+        // Bệnh nhân chưa có ngày sinh -> tuổi là "—", KHÔNG bao giờ là "0"
         assertThat(csv).contains("2,TEST0002,,Lê Thị Giả B,,YEAR,—,F,,,,2026-10-31 09:00");
     }
 
@@ -98,8 +98,8 @@ class PatientListCsvExporterTest {
 
         String csv = new String(PatientListCsvExporter.exportPatients(rows, asOf), StandardCharsets.UTF_8);
 
-        // dob_precision null -> hieu la DAY: ngay sinh in du ngay, tuoi tinh chinh xac (36, khong phai ~36).
-        // Giới tính / ngày tạo null -> o trong, khong bao gio la chu "null".
+        // dob_precision null -> hiểu là DAY: ngày sinh in đủ ngày, tuổi tính chính xác (36, không phải ~36).
+        // Giới tính / ngày tạo null -> ô trống, không bao giờ là chữ "null".
         assertThat(csv).contains("1,TEST0003,HIS0003,Trần Thị Giả C,1990-05-10,DAY,36,,,,,\r\n");
         assertThat(csv).doesNotContain("null");
     }
@@ -118,7 +118,7 @@ class PatientListCsvExporterTest {
         String csv = new String(PatientListCsvExporter.exportStudies(rows, LocalDate.of(2026, 11, 7)),
                 StandardCharsets.UTF_8);
 
-        // Chua co ngay sinh -> tuoi "—"; enum null -> o trong.
+        // Chưa có ngày sinh -> tuổi "—"; enum null -> ô trống.
         assertThat(csv).contains("1,2026103100002,,PH20261031002,LSVV002,,TEST0004,Phạm Văn Giả D,,—,,,Chụp X-quang,,,,,,,,,\r\n");
         assertThat(csv).doesNotContain("null");
     }

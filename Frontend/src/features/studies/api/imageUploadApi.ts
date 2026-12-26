@@ -23,8 +23,8 @@ export interface UploadOptions {
   onPartial?: () => void
   /**
    * StudyInstanceUID đọc được từ header các file ở phía trình duyệt. Gửi kèm **chỉ để backend đối
-   * chiếu** (phát hiện chọn lẫn file của ca khác) — UID chính thức luôn là của PACS, không phải
-   * giá trị này (`doc/07-pacs-dicom.md`).
+   * chiếu** (lệch với UID được gắn cho ca thì backend chỉ ghi log cảnh báo) — UID chính thức luôn là
+   * của PACS, không phải giá trị này (`doc/07-pacs-dicom.md`).
    */
   expectedStudyInstanceUid?: string | null
 }

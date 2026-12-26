@@ -36,9 +36,10 @@ export function formatTimeShort(iso: string | null | undefined): string {
  * Hôm nay dạng `YYYY-MM-DD`, dùng cho thuộc tính `max` của `input[type=date]`.
  *
  * Lỗi L1: không có `max`, form nhận được ngày sinh ở tương lai (ví dụ 2030-01-01). Backend
- * hiện cũng chưa chặn (`PatientCreateRequest.dateOfBirth` thiếu `@PastOrPresent`) và
- * `rule/AgeCalculator` ném lỗi khi đọc lại bản ghi đó. Chặn ở form là lớp phòng vệ đầu tiên —
- * backend vẫn phải tự kiểm lại (AGENTS.md mục 4: "Frontend không phải lớp bảo vệ").
+ * hiện cũng chưa chặn ở request (`PatientCreateRequest.dateOfBirth` thiếu `@PastOrPresent`):
+ * `rule/AgeCalculator` chỉ ném lỗi lúc tính tuổi cho response, request bị rollback và người dùng
+ * nhận lỗi 500. Chặn ở form là lớp phòng vệ đầu tiên — backend vẫn phải tự kiểm lại
+ * (AGENTS.md mục 4: "Frontend không phải lớp bảo vệ").
  */
 export function todayInput(now = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
@@ -71,7 +72,7 @@ export function formatAge(patient: Pick<Patient, 'age' | 'ageApproximate'>): str
   return patient.ageApproximate ? `~${patient.age}` : String(patient.age)
 }
 
-/** Tính tuổi từ ngày sinh — chỉ dùng cho dữ liệu giả; bản thật lấy `age` từ API. */
+/** Tính tuổi từ ngày sinh — hiện chỉ test dùng; mock server có `ageOf` riêng, bản thật lấy `age` từ API. */
 export function calcAge(iso: string | null, precision: DobPrecision, now = new Date()): number | null {
   if (!iso) return null
   const d = parseApiDate(iso)

@@ -6,10 +6,10 @@
  * Nguyên tắc cứng (xem báo cáo cuối task nối kênh):
  *   - KHÔNG BAO GIỜ dùng targetOrigin "*".
  *   - OHIF_ORIGIN là địa chỉ của chính cửa sổ RIS đã mở (từ link backend trả về); không biết thì
- *     lấy cấu hình `VITE_OHIF_BASE_URL`. KHÔNG hard-code.
+ *     lấy cấu hình `VITE_OHIF_BASE_URL` (bỏ trống thì mặc định `http://127.0.0.1:8899`).
  *   - Chỉ tin message khi cả `event.origin` khớp allowlist VÀ `event.source` là một cửa sổ do
  *     chính RIS mở (`ohifWindowRegistry`) — sai thì bỏ qua im lặng (console.debug).
- *   - Không log nội dung nháp đầy đủ ra console (doc/11 mục 6.2) — chỉ log khoá trường.
+ *   - Không log nội dung nháp ra console (doc/11 mục 6.2).
  */
 import { isKnownOhifWindow, originOfOhifWindow } from '@/features/studies/lib/ohifWindowRegistry'
 import { resolveUrlForActiveHost } from '@/shared/lib/systemConfig'

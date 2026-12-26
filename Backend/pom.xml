@@ -7,8 +7,8 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <!-- 3.3.4 -> 3.5.16 (2026-12-25): ban 3.3.x da het ho tro OSS va Trivy bao 13 CVE CRITICAL trong
-             image backend (Tomcat CVE-2025-24813 RCE, Spring Security ...). Cung nhanh 3.x, khong doi stack. -->
+        <!-- 3.3.4 -> 3.5.16 (2026-12-25): bản 3.3.x đã hết hỗ trợ OSS và Trivy báo 13 CVE CRITICAL trong
+             image backend (Tomcat CVE-2025-24813 RCE, Spring Security ...). Cùng nhánh 3.x, không đổi stack. -->
         <version>3.5.16</version>
         <relativePath/>
     </parent>
@@ -28,34 +28,34 @@
         <openpdf.version>1.3.30</openpdf.version>
         <zxing.version>3.5.3</zxing.version>
         <logstash-encoder.version>8.0</logstash-encoder.version>
-        <!-- Ghi de Tomcat do Spring Boot 3.5.16 quan ly (10.1.55): Trivy 2026-12-25 bao 6 CVE CRITICAL da co ban va
-             trong nhanh 10.1 (CVE-2026-118028, -65182, -65905, ...). Cung nhanh 10.1 nen tuong thich. Bo dong nay
-             khi nang Spring Boot len ban da quan ly Tomcat >= 10.1.63. -->
+        <!-- Ghi đè Tomcat do Spring Boot 3.5.16 quản lý (10.1.55): Trivy 2026-12-25 báo 6 CVE CRITICAL đã có bản vá
+             trong nhánh 10.1 (CVE-2026-118028, -65182, -65905, ...). Cùng nhánh 10.1 nên tương thích. Bỏ dòng này
+             khi nâng Spring Boot lên bản đã quản lý Tomcat >= 10.1.63. -->
         <tomcat.version>10.1.63</tomcat.version>
-        <!-- true khi checkout khong co thu muc database/ ngang hang Backend/ (vi du CI chi checkout
-             Backend/) - xem plugin maven-resources-plugin o duoi va doc/14-devops-trien-khai.md muc 5. -->
+        <!-- true khi checkout không có thư mục database/ ngang hàng Backend/ (ví dụ CI chỉ checkout
+             Backend/) - xem plugin maven-resources-plugin ở dưới và doc/14-devops-trien-khai.md mục 5. -->
         <skipMigrationCopy>false</skipMigrationCopy>
         <spotless.version>2.43.0</spotless.version>
         <checkstyle.plugin.version>3.5.0</checkstyle.plugin.version>
         <checkstyle.version>10.18.1</checkstyle.version>
         <jacoco.version>0.8.12</jacoco.version>
         <sonar.plugin.version>4.0.0.4121</sonar.plugin.version>
-        <!-- Duong dan bao cao JaCoCo cho SonarQube doc. Khong co dong nay thi Sonar bao do phu 0%
-             du JaCoCo da chay. -->
+        <!-- Đường dẫn báo cáo JaCoCo cho SonarQube đọc. Không có dòng này thì Sonar báo độ phủ 0%
+             dù JaCoCo đã chạy. -->
         <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
         <sonar.projectKey>web-mri-backend</sonar.projectKey>
         <sonar.projectName>VR-RIS PACS - Backend</sonar.projectName>
         <sonar.java.source>21</sonar.java.source>
-        <!-- Nhung thu Sonar khong nen tinh vao do phu: lop khoi dong, ma MapStruct sinh, lop cau
-             hinh. Giong danh sach loai tru cua JaCoCo o duoi de hai ben ra cung mot con so. -->
+        <!-- Những thứ Sonar không nên tính vào độ phủ: lớp khởi động, mã MapStruct sinh, lớp cấu
+             hình. Giống danh sách loại trừ của JaCoCo ở dưới để hai bên ra cùng một con số. -->
         <sonar.coverage.exclusions>
             **/RisBackendApplication.java,
             **/*MapperImpl.java,
             **/config/**
         </sonar.coverage.exclusions>
-        <!-- Nguong phu test toi thieu. `mvn verify` do neu tut xuong duoi nguong nay.
-             Dat qua cao se khien nguoi ta viet test rong cho du so, nen chi nang khi da co test
-             that de nang. -->
+        <!-- Ngưỡng phủ test tối thiểu. `mvn verify` đỏ nếu tụt xuống dưới ngưỡng này.
+             Đặt quá cao sẽ khiến người ta viết test rỗng cho đủ số, nên chỉ nâng khi đã có test
+             thật để nâng. -->
         <jacoco.line.min>0.80</jacoco.line.min>
         <jacoco.branch.min>0.80</jacoco.branch.min>
     </properties>
@@ -66,9 +66,9 @@
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
         <dependency>
-            <!-- Dung cho EntityManager/Hibernate + @Transactional. KHONG tao interface extends
-                 JpaRepository/CrudRepository o dao tren bat ky entity nao (R-05 quyet dinh 2,
-                 kiem tra boi LayeredArchitectureTest.khong_dung_spring_data_jpa_repository). -->
+            <!-- Dùng cho EntityManager/Hibernate + @Transactional. KHÔNG tạo interface extends
+                 JpaRepository/CrudRepository ở dao trên bất kỳ entity nào (R-05 quyết định 2,
+                 luật LayeredArchitectureTest.l9_khong_dung_interface_spring_data_jpa_repository). -->
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
         </dependency>
@@ -81,29 +81,29 @@
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
         <dependency>
-            <!-- AOP cho AuditLogAspect (doc/15-kien-truc-backend.md muc 10). -->
+            <!-- AOP cho AuditLogAspect (doc/15-kien-truc-backend.md mục 10). -->
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-aop</artifactId>
         </dependency>
         <dependency>
-            <!-- /actuator/health cho k8s readiness/liveness probe (doc/14-devops-trien-khai.md muc 4) -
-                 KHONG co truoc 2026-11-05. Chi expose "health", khong expose toan bo be mat actuator
-                 (env, beans, ...) - xem config.ActuatorSecurityConfig va application.yml. -->
+            <!-- /actuator/health cho k8s readiness/liveness probe (doc/14-devops-trien-khai.md mục 4) -
+                 KHÔNG có trước 2026-11-05. Chỉ expose "health" (profile "prod" thêm "prometheus"), không expose toàn
+                 bộ bề mặt actuator (env, beans, ...) - xem security.SecurityConfig và application.yml. -->
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
 
-        <!-- Metrics dang Prometheus cho van hanh production (doc/19-van-hanh-production.md muc 6).
-             Endpoint /actuator/prometheus CHI mo o profile "prod", tren cong quan tri rieng (9091)
-             khong di qua nginx/Ingress - xem application-prod.yml. Phien ban do Spring Boot quan ly. -->
+        <!-- Metrics dạng Prometheus cho vận hành production (doc/19-van-hanh-production.md mục 6).
+             Endpoint /actuator/prometheus CHỈ mở ở profile "prod", trên cổng quản trị riêng (9091)
+             không đi qua nginx/Ingress - xem application-prod.yml. Phiên bản do Spring Boot quản lý. -->
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-registry-prometheus</artifactId>
             <scope>runtime</scope>
         </dependency>
 
-        <!-- Log JSON mot dong/su kien cho profile "prod" (logback-spring.xml), de Loki/ELK doc duoc
-             ma khong can regex. Spring Boot 3.3 chua co structured logging san (tu 3.4 moi co). -->
+        <!-- Log JSON một dòng/sự kiện cho profile "prod" (logback-spring.xml), để Loki/ELK đọc được
+             mà không cần regex. Chọn từ lúc còn Spring Boot 3.3, khi chưa có structured logging sẵn (từ 3.4 mới có). -->
         <dependency>
             <groupId>net.logstash.logback</groupId>
             <artifactId>logstash-logback-encoder</artifactId>
@@ -153,8 +153,8 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- OpenPDF: dung PDF phieu ket qua (Task 5). Ban fork LGPL/MPL cua iText 4, khong vuong
-             giay phep AGPL cua iText 5+. Font tieng Viet (Open Sans) dong goi san trong
+        <!-- OpenPDF: dựng PDF phiếu kết quả (Task 5). Bản fork LGPL/MPL của iText 4, không vướng
+             giấy phép AGPL của iText 5+. Font tiếng Việt (Open Sans) đóng gói sẵn trong
              src/main/resources/fonts/print, xem service/impl/PdfPrintFonts. -->
         <dependency>
             <groupId>com.github.librepdf</groupId>
@@ -162,7 +162,7 @@
             <version>${openpdf.version}</version>
         </dependency>
 
-        <!-- Ma QR doi chieu tren phieu in: OpenPDF 1.3.x chi co ma vach (Barcode128), khong co QR. Chi dung core. -->
+        <!-- Mã QR đối chiếu trên phiếu in: OpenPDF 1.3.x chỉ có mã vạch (Barcode128), không có QR. Chỉ dùng core. -->
         <dependency>
             <groupId>com.google.zxing</groupId>
             <artifactId>core</artifactId>
@@ -175,14 +175,14 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <!-- R-05 quyet dinh 4: ArchUnit kiem luat tang, chay cung `mvn verify`. -->
+            <!-- R-05 quyết định 4: ArchUnit kiểm luật tầng, chạy cùng `mvn verify`. -->
             <groupId>com.tngtech.archunit</groupId>
             <artifactId>archunit-junit5</artifactId>
             <version>${archunit.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
-            <!-- R-05 quyet dinh 4: test tang DAO/API tren MySQL 8 thuc qua container, KHONG dung H2. -->
+            <!-- R-05 quyết định 4: test tầng DAO/API trên MySQL 8 thực qua container, KHÔNG dùng H2. -->
             <groupId>org.testcontainers</groupId>
             <artifactId>junit-jupiter</artifactId>
             <scope>test</scope>
@@ -193,13 +193,14 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <!-- Khong con scope=test rieng: ca main va test deu can Flyway.
-                 - Test (src/test/resources/application.yml): chay V1..V6 tu filesystem:../database/migrations.
-                 - Main, profile "k8s" (application-k8s.yml, doc/14-devops-trien-khai.md muc 5): chay toan bo
-                   V1..V8 tu classpath:db/migration, duoc copy vao luc build boi maven-resources-plugin o duoi -
-                   KHONG commit thu muc src/main/resources/db/migration (xem doc/15-kien-truc-backend.md muc 3).
-                 - Main, profile mac dinh (dev local, application.yml): spring.flyway.enabled=false nhu cu,
-                   database/docker-compose.yml van la noi chay migration cho vong dev hang ngay. -->
+            <!-- Không còn scope=test riêng: cả main và test đều cần Flyway.
+                 - Test (src/test/resources/application.yml): chạy migration từ filesystem:../database/migrations
+                   tới target 6, rồi support.SchemaMigrationsAfterSeedConfig chạy tiếp các migration schema sau đó.
+                 - Main, profile "k8s" (application-k8s.yml, doc/14-devops-trien-khai.md mục 5): chạy toàn bộ
+                   migration từ classpath:db/migration, được copy vào lúc build bởi maven-resources-plugin ở dưới -
+                   KHÔNG commit thư mục src/main/resources/db/migration (xem doc/15-kien-truc-backend.md mục 3).
+                 - Main, profile mặc định (dev local, application.yml): spring.flyway.enabled=false như cũ,
+                   database/docker-compose.yml vẫn là nơi chạy migration cho vòng dev hằng ngày. -->
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-core</artifactId>
         </dependency>
@@ -227,25 +228,25 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
-            <!-- Dinh dang/import: `mvn spotless:apply` sua tai cho, `mvn verify` bao do neu con
-                 lech (goal check gan vao pha validate). Chi chuan hoa import + khoang trang cuoi
-                 dong, KHONG format lai toan bo code (tranh mot commit dong hang nghin dong). -->
+            <!-- Định dạng/import: `mvn spotless:apply` sửa tại chỗ, `mvn verify` báo đỏ nếu còn
+                 lệch (goal check gắn vào pha validate). Chỉ chuẩn hóa import + khoảng trắng cuối
+                 dòng, KHÔNG format lại toàn bộ code (tránh một commit động hàng nghìn dòng). -->
             <plugin>
                 <groupId>com.diffplug.spotless</groupId>
                 <artifactId>spotless-maven-plugin</artifactId>
                 <version>${spotless.version}</version>
                 <configuration>
                     <java>
-                        <!-- engine cleanthat-javaparser: engine mac dinh (google-java-format) khong
-                             chay duoc tren JDK 21 trong may nay (NoSuchFieldError endPositions). -->
+                        <!-- engine cleanthat-javaparser: engine mặc định (google-java-format) không
+                             chạy được trên JDK 21 trong máy này (NoSuchFieldError endPositions). -->
                         <removeUnusedImports>
                             <engine>cleanthat-javaparser-unnecessaryimport</engine>
                         </removeUnusedImports>
                         <trimTrailingWhitespace/>
                         <endWithNewline/>
-                        <!-- KHONG dat importOrder o day: thu tu import da duoc Checkstyle
-                             CustomImportOrder kiem (xem config/checkstyle.xml) - de spotless tu sap
-                             xep lai thi mot lan chay se doi thu tu cua ca tram file dang co. -->
+                        <!-- KHÔNG đặt importOrder ở đây: thứ tự import đã được Checkstyle
+                             CustomImportOrder kiểm (xem config/checkstyle.xml) - để spotless tự sắp
+                             xếp lại thì một lần chạy sẽ đổi thứ tự của cả trăm file đang có. -->
                     </java>
                 </configuration>
                 <executions>
@@ -258,8 +259,8 @@
                     </execution>
                 </executions>
             </plugin>
-            <!-- Checkstyle: bo luat toi thieu o config/checkstyle.xml (doc/15 muc 5 - kien truc do
-                 ArchUnit lo, day chi lo quy uoc viet code). Vi pham lam `mvn verify` do. -->
+            <!-- Checkstyle: bộ luật tối thiểu ở config/checkstyle.xml (doc/15 mục 5 - kiến trúc đã có
+                 ArchUnit lo, đây chỉ lo quy ước viết code). Vi phạm làm `mvn verify` đỏ. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-checkstyle-plugin</artifactId>
@@ -302,11 +303,11 @@
                 </configuration>
             </plugin>
             <plugin>
-                <!-- doc/14-devops-trien-khai.md muc 5: "tham chieu" thu muc database/migrations/ dang co,
-                     khong commit ban sao. Chi anh huong jar/image dung de chay voi profile "k8s" (Flyway
-                     main doc theo classpath:db/migration mac dinh); profile dev khong doi (flyway.enabled=false).
-                     Khong fail build khi database/migrations/ chua ton tai (vi du checkout chi Backend/) -
-                     skip="${skipMigrationCopy}" de CI/dev tu tat khi can. -->
+                <!-- doc/14-devops-trien-khai.md mục 5: "tham chiếu" thư mục database/migrations/ đang có,
+                     không commit bản sao. Chỉ ảnh hưởng jar/image dùng để chạy với profile "k8s" (Flyway
+                     main đọc theo classpath:db/migration mặc định); profile dev không đổi (flyway.enabled=false).
+                     Không fail build khi database/migrations/ chưa tồn tại (ví dụ checkout chỉ Backend/) -
+                     skip="${skipMigrationCopy}" để CI/dev tự tắt khi cần. -->
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-resources-plugin</artifactId>
                 <executions>
@@ -333,18 +334,18 @@
             </plugin>
 
             <!--
-                JaCoCo - do do phu cua test (IN-24).
+                JaCoCo - đo độ phủ của test (IN-24).
 
-                `prepare-agent` gan agent vao JVM cua surefire, `report` sinh bao cao sau khi test
-                chay xong, `check` lam build do khi tut duoi nguong o <properties>.
+                `prepare-agent` gắn agent vào JVM của surefire, `report` sinh báo cáo sau khi test
+                chạy xong, `check` làm build đỏ khi tụt dưới ngưỡng ở <properties>.
 
-                LUU Y QUAN TRONG VE CON SO: phan lon do phu den tu test integration dung
-                Testcontainers MySQL, nen **phai co Docker** moi do dung. Chay `mvn verify` tren may
-                khong co Docker thi 22 file test khong chay va con so bao cao se thap hon thuc te
-                rat nhieu - dung lay con so do di bao cao.
+                LƯU Ý QUAN TRỌNG VỀ CON SỐ: phần lớn độ phủ đến từ test integration dùng
+                Testcontainers MySQL, nên **phải có Docker** mới đo đúng. Chạy `mvn verify` trên máy
+                không có Docker thì các test đó lỗi, build đỏ ngay ở pha test (chưa tới bước báo cáo);
+                nếu ép bỏ qua lỗi test thì con số sẽ thấp hơn thực tế rất nhiều - đừng lấy đi báo cáo.
 
-                Bao cao HTML: target/site/jacoco/index.html
-                Bao cao XML (cho CI/SonarQube):  target/site/jacoco/jacoco.xml
+                Báo cáo HTML: target/site/jacoco/index.html
+                Báo cáo XML (cho CI/SonarQube):  target/site/jacoco/jacoco.xml
             -->
             <plugin>
                 <groupId>org.jacoco</groupId>
@@ -352,12 +353,12 @@
                 <version>${jacoco.version}</version>
                 <configuration>
                     <excludes>
-                        <!-- Lop khoi dong Spring Boot: chi co main(), khong co nhanh nao de kiem. -->
+                        <!-- Lớp khởi động Spring Boot: chỉ có main(), không có nhánh nào để kiểm. -->
                         <exclude>com/vrris/pacs/RisBackendApplication.class</exclude>
-                        <!-- MapStruct sinh ra luc build (*MapperImpl): do phu cua no la do phu cua
-                             chinh may sinh ma, khong noi gi ve chat luong test cua nhom. -->
+                        <!-- MapStruct sinh ra lúc build (*MapperImpl): độ phủ của nó là độ phủ của
+                             chính máy sinh mã, không nói gì về chất lượng test của nhóm. -->
                         <exclude>**/*MapperImpl.class</exclude>
-                        <!-- Lop cau hinh chi tao bean, khong chua logic nghiep vu. -->
+                        <!-- Lớp cấu hình chỉ tạo bean, không chứa logic nghiệp vụ. -->
                         <exclude>com/vrris/pacs/config/**</exclude>
                     </excludes>
                 </configuration>
@@ -405,17 +406,17 @@
             </plugin>
 
             <!--
-                SonarQube - phan tich chat luong ma nguon.
+                SonarQube - phân tích chất lượng mã nguồn.
 
-                CAN MOT MAY CHU SONARQUBE DANG CHAY. Chay:
+                CẦN MỘT MÁY CHỦ SONARQUBE ĐANG CHẠY. Chạy:
                     cd Backend
                     mvn clean verify sonar:sonar \
                         -Dsonar.host.url=http://localhost:9000 \
                         -Dsonar.token=$SONAR_TOKEN
 
-                Phai chay SAU `verify` trong cung mot lenh, vi Sonar doc
-                target/site/jacoco/jacoco.xml do JaCoCo vua sinh ra.
-                KHONG ghi token vao file nay - truyen qua bien moi truong hoac Secret cua CI.
+                Phải chạy SAU `verify` trong cùng một lệnh, vì Sonar đọc
+                target/site/jacoco/jacoco.xml do JaCoCo vừa sinh ra.
+                KHÔNG ghi token vào file này - truyền qua biến môi trường hoặc Secret của CI.
             -->
             <plugin>
                 <groupId>org.sonarsource.scanner.maven</groupId>

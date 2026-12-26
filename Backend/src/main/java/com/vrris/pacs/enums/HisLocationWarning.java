@@ -20,7 +20,7 @@ public enum HisLocationWarning {
     BED_NOT_IN_ROOM,
     /** Có giường nhưng không xác định được buồng. */
     BED_WITHOUT_ROOM,
-    /** Có buồng nhưng không có giường hợp lệ — RIS chỉ nhận khi đủ cả hai. */
+    /** HIS gửi buồng nhưng không gửi mã giường — RIS chỉ nhận khi đủ cả hai. */
     ROOM_WITHOUT_BED,
     /** Khoa theo mã HIS khác khoa đang quản lý buồng. */
     DEPARTMENT_ROOM_MISMATCH,

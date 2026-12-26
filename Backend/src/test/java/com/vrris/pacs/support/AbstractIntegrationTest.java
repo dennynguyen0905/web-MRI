@@ -7,14 +7,14 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.MySQLContainer;
 
 /**
- * Lop goc cho test chay tren MySQL 8 thuc qua Testcontainers (R-05 quyet dinh 4: khong dung H2).
+ * Lớp gốc cho test chạy trên MySQL 8 thực qua Testcontainers (R-05 quyết định 4: không dùng H2).
  *
  * "Singleton container" pattern (https://java.testcontainers.org/test_framework_integration/junit_5/#singleton-containers):
- * KHONG dung @Testcontainers/@Container - extension JUnit5 do quan ly lifecycle THEO TUNG TEST
- * CLASS (du field la static), nen se goi stop() sau khi het test cua class dau tien roi start()
- * lai (= container MOI, port MOI) cho class ke tiep, du cac class dung CHUNG field static nay.
- * Tu goi start() mot lan trong static initializer; KHONG goi stop() - container song het tien
- * trinh test, Testcontainers Ryuk don dep khi JVM ket thuc.
+ * KHÔNG dùng @Testcontainers/@Container - extension JUnit5 đó quản lý lifecycle THEO TỪNG TEST
+ * CLASS (dù field là static), nên sẽ gọi stop() sau khi hết test của class đầu tiên rồi start()
+ * lại (= container MỚI, port MỚI) cho class kế tiếp, dù các class dùng CHUNG field static này.
+ * Tự gọi start() một lần trong static initializer; KHÔNG gọi stop() - container sống hết tiến
+ * trình test, Testcontainers Ryuk dọn dẹp khi JVM kết thúc.
  */
 @SpringBootTest
 @AutoConfigureMockMvc

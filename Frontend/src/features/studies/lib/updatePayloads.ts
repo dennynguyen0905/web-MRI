@@ -31,12 +31,13 @@ const textOrNull = (v: string) => v.trim() || null
 /**
  * Dựng thân các lệnh `PATCH` từ form, **chỉ gồm trường thực sự đổi**.
  *
- * Bắt buộc như vậy vì backend coi mọi trường khác `null` trong `PATCH` là "muốn sửa":
- * - `PATCH /patients/{id}`: ngoài ADMIN/TECHNICIAN, gửi bất kỳ trường định danh nào (họ tên, ngày
- *   sinh, giới tính, BHXH) là bị 403 — kể cả khi giá trị y nguyên (`PatientServiceImpl.update`).
- * - `PATCH /studies/{id}`: gửi `study_instance_uid` khác null mà không phải ADMIN/TECHNICIAN là 403
+ * Bắt buộc như vậy vì backend coi mọi trường khác `null` trong `PATCH` là giá trị muốn ghi:
+ * - `PATCH /patients/{id}`: ngoài TECHNICIAN, đổi giá trị một trường định danh (họ tên, ngày sinh,
+ *   giới tính, BHXH) là bị 403; gửi lại y nguyên thì không bị chặn (`PatientServiceImpl.update`).
+ * - `PATCH /studies/{id}`: gửi `study_instance_uid` khác null mà không phải TECHNICIAN là 403
  *   (`StudyServiceImpl.update`).
- * Gửi cả form thì CLINICIAN chỉ sửa số điện thoại cũng bị từ chối.
+ * Gửi cả form thì CLINICIAN chỉ sửa số điện thoại cũng có thể bị từ chối (ví dụ ca đã có
+ * `study_instance_uid`).
  *
  * Lưu ý: xóa trắng một ô sẽ gửi `null`, mà backend hiểu `null` là "giữ nguyên" — hiện chưa xóa
  * được giá trị qua `PATCH` (giới hạn phía backend).

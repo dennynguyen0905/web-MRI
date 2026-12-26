@@ -7,29 +7,29 @@ import { createOverlay } from './aiOverlay';
 import { draftToFields, sendDraftApply, sendDraftDismiss, listenForAck } from './risBridge';
 import { showAiToast } from './aiPanelToast';
 
-// AI Panel that cho OHIF (tab thu 3 "AI" o cot phai, canh Segmentation/Measurements) - port tu
-// ai-panel.html (goc repo), xem khoi comment dau file do de biet nguon Figma + spec day du
-// (doc/11-ai-design.md muc 4-7). Markup/CSS/event la DOM thuan (aiPanelCore.js, aiPanelStyles.js),
-// KHONG dung hook React - tranh loi "Invalid hook call" giua ban React cua OHIF va ban React ma
-// chinh extension nay tu dong goi rieng (da gap va sua o ban demo truoc, xem doc/07-pacs-dicom.md
-// muc 6.4). Component React duoi day CHI la lop vo mong de OHIF mount/unmount dung cho; toan bo UI
-// that render qua renderAiPanel()/bindAiPanel() vao 1 div thuan.
+// AI Panel thật cho OHIF (tab thứ 3 "AI" ở cột phải, cạnh Segmentation/Measurements) - port từ
+// ai-panel.html (gốc repo), xem khối comment đầu file đó để biết nguồn Figma + spec đầy đủ
+// (doc/11-ai-design.md mục 4-7). Markup/CSS/event là DOM thuần (aiPanelCore.js, aiPanelStyles.js),
+// KHÔNG dùng hook React - tránh lỗi "Invalid hook call" giữa bản React của OHIF và bản React mà
+// chính extension này tự đóng gói riêng (đã gặp và sửa ở bản demo trước, xem doc/07-pacs-dicom.md
+// mục 6.4). Component React dưới đây CHỈ là lớp vỏ mỏng để OHIF mount/unmount đúng chỗ; toàn bộ UI
+// thật render qua renderAiPanel()/bindAiPanel() vào 1 div thuần.
 
 function getStudyInstanceUidFromUrl() {
-  // URL dang "/viewer/<uid>" (xac nhan 2026-11-09, xem doc/07-pacs-dicom.md muc 6.1) - uid la segment
+  // URL dạng "/viewer/<uid>" (xác nhận 2026-11-09, xem doc/07-pacs-dicom.md mục 6.1) - uid là segment
   // ngay sau "/viewer/".
   const m = window.location.pathname.match(/\/viewer\/([^/]+)/);
   return m ? decodeURIComponent(m[1]) : null;
 }
 
-// Nguon du lieu: dich vu AI cuc bo chay GPU (mac dinh). Dat window.VR_RIS_CONFIG.aiApiUrl = 'mock' trong
-// app-config.js de quay lai 5 trang thai mau (?aiStatus=...) khi khong co GPU/dich vu.
+// Nguồn dữ liệu: dịch vụ AI cục bộ chạy GPU (mặc định). Đặt window.VR_RIS_CONFIG.aiApiUrl = 'mock' trong
+// app-config.js để quay lại 5 trạng thái mẫu (?aiStatus=...) khi không có GPU/dịch vụ.
 function createDataSource() {
   return resolveAiApiBase() === 'mock' ? new MockAiPanelDataSource() : new HttpAiPanelDataSource();
 }
 
-// Overlay dung CHUNG giua cac lan mo/dong panel: labelmap van ve tren anh khi component bi huy, nen trang
-// thai bat/tat phai song lau hon component. Tao lazily vi cornerstone chi co sau khi viewer khoi dong.
+// Overlay dùng CHUNG giữa các lần mở/đóng panel: labelmap vẫn vẽ trên ảnh khi component bị hủy, nên trạng
+// thái bật/tắt phải sống lâu hơn component. Tạo lazily vì cornerstone chỉ có sau khi viewer khởi động.
 let sharedOverlay = null;
 function getOverlay(dataSource) {
   if (!sharedOverlay && window.cornerstone && window.cornerstoneTools && dataSource.fetchMask) {
@@ -42,16 +42,16 @@ function getOverlay(dataSource) {
   return sharedOverlay;
 }
 
-// STUB: RIS chua co endpoint ghi audit cho cac hanh dong AI (doc/11-ai-design.md muc 6 - 7 gia tri
-// audit_log.action moi cho AI la DE XUAT, chua co trong DB/migration that). Khong tu them endpoint/
-// migration o day - chi log ro de nhom thay duoc moi lan su kien nay xay ra.
+// STUB: RIS chưa có endpoint ghi audit cho các hành động AI (doc/11-ai-design.md mục 6 - 7 giá trị
+// audit_log.action mới cho AI là ĐỀ XUẤT, chưa có trong DB/migration thật). Không tự thêm endpoint/
+// migration ở đây - chỉ log rõ để nhóm thấy được mỗi lần sự kiện này xảy ra.
 function onAuditEvent(name, payload) {
   // eslint-disable-next-line no-console
   console.info('[ai-panel][audit-stub] ' + name, payload);
 }
 
-// Cau toast chung cho "audit stub" o tren - KHONG de bac si tuong nham la da ghi audit_log thuc su
-// (phan biet voi "da gui sang RIS", viec nay THAT lam duoc qua window.opener postMessage).
+// Câu toast chung cho "audit stub" ở trên - KHÔNG để bác sĩ tưởng nhầm là đã ghi audit_log thực sự
+// (phân biệt với "đã gửi sang RIS", việc này THẬT làm được qua window.opener postMessage).
 const AUDIT_STUB_NOTE = 'Audit log: CHƯA có endpoint ghi audit cho hành động AI ở RIS (doc/11-ai-design.md mục 6.2) — hành động chỉ mới log ở console, chưa vào audit_log.';
 
 class AiPanelHost extends React.Component {
@@ -97,13 +97,13 @@ class AiPanelHost extends React.Component {
   show(state) {
     if (!this.containerRef || this.unmounted) return;
     if (state.status === 'READY' && state.overlay) {
-      // Phan anh trang thai overlay THAT (dang ve tren anh) vao cong tac, de mo lai panel khong bi lech.
+      // Phản ánh trạng thái overlay THẬT (đang vẽ trên ảnh) vào công tắc, để mở lại panel không bị lệch.
       const ov = this.overlayCtl();
       if (ov) { state.overlay.on = ov.visible; state.overlay.opacity = ov.opacity; }
     }
     renderAiPanel(this.containerRef, state);
     if (!this.bound) {
-      this.bound = true; // gan event delegation DUNG MOT LAN (goi lai se nhan doi su kien)
+      this.bound = true; // gắn event delegation ĐÚNG MỘT LẦN (gọi lại sẽ nhân đôi sự kiện)
       bindAiPanel(this.containerRef, (name, detail) => this.handleEvent(name, detail));
     }
   }
@@ -114,18 +114,18 @@ class AiPanelHost extends React.Component {
 
   load() {
     this.dataSource.getState(this.studyInstanceUID).then((state) => {
-      // doc/11-ai-design.md muc 5.2.6: mo ca voi READY -> panel o dang thu gon, chua tu bung.
+      // doc/11-ai-design.md mục 5.2.6: mở ca với READY -> panel ở dạng thu gọn, chưa tự bung.
       if (state.status === 'READY') state.collapsed = true;
       this.show(state);
     });
   }
 
-  // Bac si bam "Chay phan tich AI": gui yeu cau roi TU hoi lai tien do (chi trong phien nay - mo ca da PENDING
-  // san thi van chi co nut "Lam moi", doc/11 muc 5.2.3). Dung sau khi xong hoac sau 10 phut.
+  // Bác sĩ bấm "Chạy phân tích AI": gửi yêu cầu rồi TỰ hỏi lại tiến độ (chỉ trong phiên này - mở ca đã PENDING
+  // sẵn thì vẫn chỉ có nút "Làm mới", doc/11 mục 5.2.3). Dừng sau khi xong hoặc sau 10 phút.
   async run(force) {
     this.stopPolling();
     const ov = this.overlayCtl();
-    if (ov) ov.forget(); // chay lai -> mask cu khong con dung
+    if (ov) ov.forget(); // chạy lại -> mask cũ không còn đúng
     this.show({ status: 'PENDING', collapsed: false, pendingText: 'Đang gửi yêu cầu…', progress: null, live: true });
     const started = Date.now();
     let state = await this.dataSource.run(this.studyInstanceUID, { force });
@@ -148,11 +148,11 @@ class AiPanelHost extends React.Component {
     switch (name) {
       case 'accept':
       case 'edit': {
-        // "Dung goi y nay" / "Sua truoc khi dung" -> chep draft vao form bao cao chinh (ReportModal)
-        // qua postMessage AI_DRAFT_APPLY, CHUA luu (luu luon o form chinh de server tinh
-        // report.origin - quy tac cung, khong tu them nut Luu o day). Can RIS mo OHIF bang
-        // window.open KHONG "noopener" moi co window.opener de gui nguoc - xem risBridge.js va
-        // bao cao cuoi cua task noi kenh nay.
+        // "Dùng gợi ý này" / "Sửa trước khi dùng" -> chép draft vào form báo cáo chính (ReportModal)
+        // qua postMessage AI_DRAFT_APPLY, CHƯA lưu (lưu luôn ở form chính để server tính
+        // report.origin - quy tắc cứng, không tự thêm nút Lưu ở đây). Cần RIS mở OHIF bằng
+        // window.open KHÔNG "noopener" mới có window.opener để gửi ngược - xem risBridge.js và
+        // báo cáo cuối của task nối kênh này.
         const fields = draftToFields(detail && detail.draft);
         const mode = name === 'accept' ? 'use' : 'edit';
         const sent = sendDraftApply(mode, this.studyInstanceUID, fields);
@@ -164,7 +164,7 @@ class AiPanelHost extends React.Component {
         } else {
           showAiToast('success', `Đã gửi nội dung nháp sang RIS ("${label}") — đang chờ bác sĩ lưu ở form báo cáo.\n${AUDIT_STUB_NOTE}`);
         }
-        // Khong ghi noi dung nhap day du vao audit (doc/11-ai-design.md muc 6.2) - chi khoa + so luong.
+        // Không ghi nội dung nháp đầy đủ vào audit (doc/11-ai-design.md mục 6.2) - chỉ khóa + số lượng.
         onAuditEvent(name, { studyInstanceUID: this.studyInstanceUID, fieldKeys: Object.keys(fields), sent });
         break;
       }
@@ -197,20 +197,20 @@ class AiPanelHost extends React.Component {
         onAuditEvent(name, detail);
         break;
       default:
-        // toggle-collapse — tuy chinh hien thi, khong phai hanh dong can bao audit/toast cho bac si.
+        // toggle-collapse — tùy chỉnh hiển thị, không phải hành động cần báo audit/toast cho bác sĩ.
         onAuditEvent(name, detail);
         break;
     }
   }
 
-  // Bat/tat ve mask THAT len anh. Loi (khong co mask, chuoi dang xem khac luoi) -> tra cong tac ve TAT va bao ro.
+  // Bật/tắt vẽ mask THẬT lên ảnh. Lỗi (không có mask, chuỗi đang xem khác lưới) -> trả công tắc về TẮT và báo rõ.
   async toggleOverlay(on) {
     const st = this.containerRef && this.containerRef.__state;
     const revert = (msg) => {
       showAiToast('warning', msg);
       if (st && st.overlay) { st.overlay.on = false; renderAiPanel(this.containerRef, st); }
     };
-    if (st && !(st.overlay && st.overlay.real)) return; // ban mau: khung minh hoa, khong co gi de ve
+    if (st && !(st.overlay && st.overlay.real)) return; // bản mẫu: khung minh họa, không có gì để vẽ
     const ov = this.overlayCtl();
     if (!ov) return revert('Không bật được vùng AI đánh dấu: viewer chưa sẵn sàng.');
     try {
@@ -220,7 +220,7 @@ class AiPanelHost extends React.Component {
       // eslint-disable-next-line no-console
       console.warn('[ai-panel] khong ve duoc overlay', e);
       const reason = e && e.reason;
-      // Mask thieu/hong -> hien nut "Chay lai phan tich AI" ngay trong panel (khoi phai tim lenh curl).
+      // Mask thiếu/hỏng -> hiện nút "Chạy lại phân tích AI" ngay trong panel (khỏi phải tìm lệnh curl).
       if (st && (reason === 'missing' || reason === 'decode')) st.overlay.canRerun = true;
       revert((e && e.userMessage) || 'Không tải được vùng AI đánh dấu từ dịch vụ AI.');
     }
@@ -233,8 +233,8 @@ class AiPanelHost extends React.Component {
 
 function getPanelModule() {
   return {
-    // "defaultContext" la BAT BUOC trong ban OHIF nay - thieu field nay lam crash CA toolbar chinh,
-    // khong chi panel moi (phat hien va ghi lai o doc/07-pacs-dicom.md muc 6.4).
+    // "defaultContext" là BẮT BUỘC trong bản OHIF này - thiếu field này làm crash CẢ toolbar chính,
+    // không chỉ panel mới (phát hiện và ghi lại ở doc/07-pacs-dicom.md mục 6.4).
     defaultContext: ['VIEWER'],
     menuOptions: [
       {

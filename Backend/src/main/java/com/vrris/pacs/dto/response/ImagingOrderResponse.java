@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * Một chỉ định chụp.
  *
- * Danh sách ca chụp do service ghép vào sau, không do mapper sinh: logic nghiệp vụ nằm ở service.
+ * Danh sách ca chụp do service lấy rồi truyền vào mapper, mapper không tự nạp: logic nghiệp vụ nằm ở service.
  *
  * orderedAt không kèm múi giờ (theo múi giờ của máy chủ); orderedAtUtc là cùng thời điểm đó ở dạng tuyệt đối, để
  * phiếu in của trình duyệt đổi đúng sang giờ Việt Nam.

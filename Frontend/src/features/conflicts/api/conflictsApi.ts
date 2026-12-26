@@ -19,7 +19,7 @@ export interface ConflictFilters {
   fieldName: string
   page: number
   pageSize: number
-  /** `detected_at:desc` (mặc định backend) hoặc `detected_at:asc`; trường khác backend không nhận. */
+  /** Theo openapi: `detected_at,asc|desc`; rỗng = backend tự xếp `detected_at` tăng dần. Trường khác backend không nhận. */
   sort: string
 }
 

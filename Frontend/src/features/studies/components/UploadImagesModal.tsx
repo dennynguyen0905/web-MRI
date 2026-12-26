@@ -140,8 +140,8 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
   }, [])
   const abort = useRef<AbortController | null>(null)
 
-  // Chỉ KTV/Admin được đặt `study_instance_uid` (`doc/06-rbac-matrix.md` mục 5) nên cũng chỉ hai
-  // vai trò này được đẩy ảnh; backend kiểm lại và trả 403.
+  // Chỉ KTV được đặt `study_instance_uid` (`doc/06-rbac-matrix.md` mục 5) nên cũng chỉ vai trò này
+  // được đẩy ảnh; backend kiểm lại và trả 403.
   const allowed = can(user, 'study.markReceived')
 
   const studyId = row?.study.id ?? null
@@ -182,8 +182,9 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
 
   /**
    * Chuyển một file NIfTI thành bộ ảnh DICOM — `addFiles` gọi hàm này tự động ngay khi đọc xong
-   * header NIfTI, không chờ người dùng bấm nút. Lỗi (nếu có) chỉ ghi `console.error`, không chặn
-   * người dùng bằng hộp thoại — dòng đó chuyển về `REJECTED` với lý do ngắn gọn trong bảng.
+   * header NIfTI, không chờ người dùng bấm nút. Lỗi (nếu có) ghi `console.error` và gửi về máy chủ
+   * (`reportClientError`), không chặn người dùng bằng hộp thoại — dòng đó chuyển về `REJECTED` với
+   * lý do ngắn gọn trong bảng.
    *
    * Danh tính (bệnh nhân, Accession Number, StudyInstanceUID) lấy từ **hồ sơ RIS của ca đang chọn**,
    * không lấy từ file — NIfTI không có các tag đó, và đó mới là thứ nối study trong PACS về ca chụp
@@ -302,10 +303,10 @@ export function UploadImagesModal({ open, onClose, row, user, onUploaded }: {
       const key = keyOf(file)
 
       /*
-       * NIfTI: đọc header trước (nhanh, chỉ 348 byte đầu) rồi tự chuyển sang DICOM ngay — người
-       * dùng không cần biết bước này, không phải bấm gì. Lỗi (nếu có) chỉ ghi console, không
-       * chặn bằng hộp thoại (một thể tích BraTS ra hơn 150 file, việc chuyển đổi chạy qua
-       * `convertEntry` ở trên).
+       * NIfTI: đọc file để lấy header (xem chú thích bên dưới) rồi tự chuyển sang DICOM ngay —
+       * người dùng không cần biết bước này, không phải bấm gì. Lỗi (nếu có) ghi console và gửi về
+       * máy chủ, không chặn bằng hộp thoại (một thể tích BraTS ra hơn 150 file, việc chuyển đổi
+       * chạy qua `convertEntry` ở trên).
        */
       try {
         // `.nii.gz` phải giải nén mới đọc được header, nên dùng luôn hàm đọc cả thể tích;

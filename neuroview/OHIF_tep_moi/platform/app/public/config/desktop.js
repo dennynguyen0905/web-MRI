@@ -1,21 +1,21 @@
 /** @type {AppTypes.Config} */
 
-// Cau hinh cho ban dong goi thanh phan mem cai dat tren may (Electron).
+// Cấu hình cho bản đóng gói thành phần mềm cài đặt trên máy (Electron).
 //
-// Khac ban dev o ba diem:
-//   1. Bo het cac nguon anh tren Internet cua OHIF (AWS CloudFront). Phan mem
-//      chay trong benh vien thi khong duoc phep tu goi ra ngoai.
-//   2. Dia chi may chu noi bo do tien trinh Electron cap luc chay, nen o day de
-//      dau hieu __ORIGIN__; may chu noi bo thay bang dia chi that khi tra file
-//      nay ve. Ghi cung mot so cong vao day la sai: cong do co the dang ban.
-//   3. Khong co homeRedirect — mo phan mem len la vao trang nhap anh, vi may o
-//      benh vien khong co san ca nao.
+// Khác bản dev ở ba điểm:
+//   1. Bỏ hết các nguồn ảnh trên Internet của OHIF (AWS CloudFront). Phần mềm
+//      chạy trong bệnh viện thì không được phép tự gọi ra ngoài.
+//   2. Địa chỉ máy chủ nội bộ do tiến trình Electron cấp lúc chạy, nên ở đây để
+//      dấu hiệu __ORIGIN__; máy chủ nội bộ thay bằng địa chỉ thật khi trả file
+//      này về. Ghi cứng một số cổng vào đây là sai: cổng đó có thể đang bận.
+//   3. Có homeRedirect — mở phần mềm lên là vào thẳng ca mẫu kèm theo, vì máy ở
+//      bệnh viện không có sẵn ca nào.
 window.config = {
   name: 'config/desktop.js',
   routerBasename: null,
 
-  // Ten don vi hien o goc trai tren cung, thay cho logo OHIF. Dat bang chu chu
-  // khong dung anh logo that: minh khong co file logo goc do benh vien cap.
+  // Tên đơn vị hiện ở góc trái trên cùng, thay cho logo OHIF. Đặt bằng chữ chứ
+  // không dùng ảnh logo thật: mình không có file logo gốc do bệnh viện cấp.
   whiteLabeling: {
     createLogoComponentFn: React =>
       React.createElement(
@@ -53,36 +53,36 @@ window.config = {
   },
   showErrorDetails: 'always',
 
-  // Tat dai bang "chi dung cho muc dich nghien cuu" o day man hinh cho gon khi
-  // demo. Khi nao ban giao cho benh vien dung that thi doi lai thanh 'always':
-  // phan mem chua duoc cap phep lam cong cu chan doan.
+  // Tắt dải băng "chỉ dùng cho mục đích nghiên cứu" ở đáy màn hình cho gọn khi
+  // demo. Khi nào bàn giao cho bệnh viện dùng thật thì đổi lại thành 'always':
+  // phần mềm chưa được cấp phép làm công cụ chẩn đoán.
   investigationalUseDialog: { option: 'never' },
 
-  // Bo hop thoai "Mo ket qua phan doan nay?" truoc khi dat mask len anh.
+  // Bỏ hộp thoại "Mở kết quả phân đoạn này?" trước khi đặt mask lên ảnh.
   //
-  // Hai ly do. Mot: nguoi dung bam NAP tren chuoi phan doan roi thi ho da noi
-  // ro y muon, hoi lai mot lan nua chi ton mot cu bam. Hai: sau khi bam nut
-  // Chay AI, phan mem tu dat ket qua len anh — con hoi thi bac si cho xong hai
-  // phut lai phai bam them mot nut nua moi thay gi.
+  // Hai lý do. Một: người dùng bấm NẠP trên chuỗi phân đoạn rồi thì họ đã nói
+  // rõ ý muốn, hỏi lại một lần nữa chỉ tốn một cú bấm. Hai: sau khi bấm nút
+  // Chạy AI, phần mềm tự đặt kết quả lên ảnh — còn hỏi thì bác sĩ chờ xong hai
+  // phút lại phải bấm thêm một nút nữa mới thấy gì.
   disableConfirmationPrompts: true,
 
-  // Bo nut banh rang o goc phai tren cung. Thay Tinh yeu cau 04/09/2026: hop
-  // "Gioi thieu" trong do la cua OHIF, hien ten OHIF Viewer va so phien ban
-  // 3.13.0 beta.89 — lech han voi so phien ban 1.0.0 cua phan mem minh, benh
-  // vien nhin vao khong hieu la phan mem nao. Hai muc con lai (Giao dien, Thiet
-  // lap phim tat) cung khong dung den.
+  // Bỏ nút bánh răng ở góc phải trên cùng. Thầy Tinh yêu cầu 04/09/2026: hộp
+  // "Giới thiệu" trong đó là của OHIF, hiện tên OHIF Viewer và số phiên bản
+  // 3.13.0 beta.89 — lệch hẳn với số phiên bản của phần mềm mình, bệnh
+  // viện nhìn vào không hiểu là phần mềm nào. Hai mục còn lại (Giao diện, Thiết
+  // lập phím tắt) cũng không dùng đến.
   showHeaderSettingsMenu: false,
 
-  // Che do xem dung khi nguoi dung nap anh tu may. Ban nay chi bat che do
-  // 'segmentation', khong co 'viewer', nen phai ghi ro — de mac dinh thi nap
-  // anh xong ra trang trang.
+  // Chế độ xem dùng khi người dùng nạp ảnh từ máy. Bản này chỉ bật chế độ
+  // 'segmentation', không có 'viewer', nên phải ghi rõ — để mặc định thì nạp
+  // ảnh xong ra trang trắng.
   localModePath: 'segmentation',
 
   defaultDataSourceName: 'dicomjson',
 
-  // Mo phan mem len la vao thang ca mau. Khong de no dung o bang danh sach ca:
-  // nguon 'dicomjson' khong liet ke duoc, bang se trong tron va nguoi dung
-  // tuong phan mem hong. Muon mo anh khac thi vao menu Tep > Mo anh tren may.
+  // Mở phần mềm lên là vào thẳng ca mẫu. Không để nó dừng ở bảng danh sách ca:
+  // nguồn 'dicomjson' không liệt kê được, bảng sẽ trống trơn và người dùng
+  // tưởng phần mềm hỏng. Muốn mở ảnh khác thì vào menu Tệp > Mở ảnh trên máy.
   homeRedirect:
     '/segmentation/dicomjson' +
     '?url=__ORIGIN__/du_lieu/BraTS-GLI-01748-000.json' +
@@ -96,7 +96,7 @@ window.config = {
         friendlyName: 'Ca mẫu kèm theo phần mềm',
         name: 'json',
         url: '__ORIGIN__/du_lieu/BraTS-GLI-01748-000.json',
-        // Chi cho phep doc tu chinh may nay, khong mo rong ra dia chi Internet.
+        // Chỉ cho phép đọc từ chính máy này, không mở rộng ra địa chỉ Internet.
         dangerouslyAllowedOriginsForAuthenticatedEnvironments: ['__ORIGIN__'],
       },
     },

@@ -1,14 +1,14 @@
-"""May chu tinh phuc vu anh DICOM cho OHIF doc.
+"""Máy chủ tĩnh phục vụ ảnh DICOM cho OHIF đọc.
 
-Chi lam mot viec: dua file trong `ohif/dicom_out` ra qua HTTP, kem hai thu ma
-`http.server` san co khong dat dung:
+Chỉ làm một việc: đưa file trong `ohif/dicom_out` ra qua HTTP, kèm hai thứ mà
+`http.server` sẵn có không đặt đúng:
 
-  * **CORS** — trang chay o cong 3000, anh o cong 8080. Khac cong la khac nguon,
-    trinh duyet chan neu khong co header cho phep.
-  * **Kieu noi dung** — file .dcm phai bao la `application/dicom`, khong thi
-    trinh duyet doan nham thanh file tai ve.
+  * **CORS** — trang chạy ở cổng 3000, ảnh ở cổng 8080. Khác cổng là khác nguồn,
+    trình duyệt chặn nếu không có header cho phép.
+  * **Kiểu nội dung** — file .dcm phải báo là `application/dicom`, không thì
+    trình duyệt đoán nhầm thành file tải về.
 
-    python ohif/serve_dicom.py            # cong 8080
+    python ohif/serve_dicom.py            # cổng 8080
     python ohif/serve_dicom.py --cong 9000
 """
 from __future__ import annotations
@@ -27,7 +27,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "*")
-        # Anh khong doi nen cho trinh duyet nho lai, do phai tai lai 620 file
+        # Ảnh không đổi nên cho trình duyệt nhớ lại, đỡ phải tải lại 620 file
         self.send_header("Cache-Control", "public, max-age=86400")
         super().end_headers()
 
@@ -44,7 +44,7 @@ class Handler(SimpleHTTPRequestHandler):
         return super().guess_type(path)
 
     def log_message(self, fmt, *args):
-        pass                              # 620 dong log moi lan mo ca thi khong doc noi
+        pass                              # 620 dòng log mỗi lần mở ca thì không đọc nổi
 
 
 def main() -> int:

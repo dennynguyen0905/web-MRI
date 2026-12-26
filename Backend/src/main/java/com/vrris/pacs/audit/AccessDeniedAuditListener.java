@@ -31,7 +31,7 @@ import java.util.Map;
  * <p><b>Lỗ hổng này vá cái gì.</b> {@link AuditLogAspect} chỉ ghi được 403 ném ra từ tầng
  * <i>service</i> (sai người giữ ca, sai luật chuyển trạng thái, CLINICIAN sửa trường định danh…).
  * Còn 403 do {@code @PreAuthorize} ở controller xảy ra <b>trước khi</b> vào service nên không đi
- * qua aspect — chính aspect tự ghi đó là "nợ kỹ thuật đã biết". Hệ quả: phần lớn 403 vì sai vai trò
+ * qua aspect. Trước khi có lớp này, phần lớn 403 vì sai vai trò
  * (RBAC-03, 04, 05, 07, 11…) không để lại dòng audit nào, trong khi {@code doc/06} mục 8 RBAC-14
  * yêu cầu "có thêm dòng audit_log ghi người gọi, endpoint, lý do từ chối".
  *
@@ -42,7 +42,7 @@ import java.util.Map;
  * <p>Giá trị {@code ACCESS_DENIED} đã có sẵn trong {@link AuditAction}; cột {@code audit_log.action}
  * là {@code VARCHAR(20)} nên ghi được ngay. Phần còn treo là <b>comment của cột</b> ở
  * {@code V5__audit_and_conflict.sql} chưa liệt kê giá trị này ({@code doc/09} mục 2.2 vẫn
- * [CHƯA CHỐT], và V1–V7 không được sửa) — đó là việc tài liệu, không chặn việc ghi.
+ * [CHƯA CHỐT], và các migration đã có không được sửa) — đó là việc tài liệu, không chặn việc ghi.
  */
 @Component
 public class AccessDeniedAuditListener {

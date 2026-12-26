@@ -54,7 +54,7 @@ CANCEL_REASONS = [
 ]
 
 # ---------------------------------------------------------------------------------------------------- kịch bản
-# Mỗi kịch bản: dịch vụ, khoa có thể, chẩn đoán phiếu, lâm sàng, xét nghiệm, thuốc, và 2 biến thể kết quả (bình thường / bất thường).
+# Mỗi kịch bản: dịch vụ, khoa có thể, chẩn đoán phiếu, lâm sàng, xét nghiệm, thuốc, và 2 biến thể kết quả.
 SCENARIOS = {
     "HEAD": dict(
         svc=3, depts=[6, 7], dx="Đau đầu kéo dài, loại trừ tổn thương nội sọ", reason="Đau đầu kéo dài",

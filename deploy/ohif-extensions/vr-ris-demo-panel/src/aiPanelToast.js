@@ -1,7 +1,7 @@
-// Thanh thong bao noi (toast) goc tren-phai VIEWPORT - bac si biet NGAY "thao tac vua bam da lam
-// duoc gi" (gui nhap sang RIS, RIS xac nhan/tu choi, ghi audit...) ma khong can tu doc lai console.
-// Vanilla DOM, KHONG dung React/hook - cung nguyen tac voi aiPanelCore.js (tranh loi "Invalid hook
-// call" giua ban React cua OHIF va ban React ma extension nay tu dong goi rieng).
+// Thanh thông báo nổi (toast) góc trên-phải VIEWPORT - bác sĩ biết NGAY "thao tác vừa bấm đã làm
+// được gì" (gửi nháp sang RIS, RIS xác nhận/từ chối, ghi audit...) mà không cần tự đọc lại console.
+// Vanilla DOM, KHÔNG dùng React/hook - cùng nguyên tắc với aiPanelCore.js (tránh lỗi "Invalid hook
+// call" giữa bản React của OHIF và bản React mà extension này tự đóng gói riêng).
 const STACK_ID = 'vr-ris-ai-panel-toast-stack';
 const DURATION_MS = 3500;
 
@@ -18,7 +18,7 @@ function getStack() {
   return stack;
 }
 
-/** kind: 'success' | 'warning'. Tu an sau DURATION_MS; bam vao thi an som. */
+/** kind: 'success' | 'warning'. Tự ẩn sau DURATION_MS; bấm vào thì ẩn sớm. */
 export function showAiToast(kind, message) {
   const stack = getStack();
   const el = document.createElement('div');

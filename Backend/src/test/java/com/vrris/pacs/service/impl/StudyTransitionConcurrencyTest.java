@@ -44,11 +44,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 /**
- * Khoa lac quan (V9 row_version) cho luong ca chup - doc/03-state-machine.md muc 2.4 dieu 5, SM-16.
+ * Khóa lạc quan (V9 row_version) cho luồng ca chụp - doc/03-state-machine.md mục 2.4 điều 5, SM-16.
  *
- * KHONG dung @Transactional o muc test: can hai transaction that, commit that, de thay khoa lac
- * quan/UNIQUE hoat dong (test @Transactional chi co mot transaction va khong bao gio flush/commit).
- * Du lieu duoc tao trong transaction rieng va xoa o @AfterEach.
+ * KHÔNG dùng @Transactional ở mức test: cần hai transaction thật, commit thật, để thấy khóa lạc
+ * quan/UNIQUE hoạt động (test @Transactional chỉ có một transaction và không bao giờ flush/commit).
+ * Dữ liệu được tạo trong transaction riêng và xóa ở @AfterEach.
  */
 class StudyTransitionConcurrencyTest extends AbstractIntegrationTest {
 
@@ -158,9 +158,9 @@ class StudyTransitionConcurrencyTest extends AbstractIntegrationTest {
     }
 
     /**
-     * SM-16: hai bac si cung mo doc (T3) gan nhu dong thoi. Bac si 1 doc ca (transaction 1 dang mo),
-     * bac si 2 mo doc va commit truoc, roi bac si 1 moi chuyen - yeu cau cua bac si 1 phai that bai,
-     * nguoi giu ca la bac si 2.
+     * SM-16: hai bác sĩ cùng mở đọc (T3) gần như đồng thời. Bác sĩ 1 đọc ca (transaction 1 đang mở),
+     * bác sĩ 2 mở đọc và commit trước, rồi bác sĩ 1 mới chuyển - yêu cầu của bác sĩ 1 phải thất bại,
+     * người giữ ca là bác sĩ 2.
      */
     @Test
     void hai_bac_si_cung_mo_doc_chi_mot_nguoi_thanh_cong() {
@@ -182,7 +182,7 @@ class StudyTransitionConcurrencyTest extends AbstractIntegrationTest {
                 .isEqualTo(1);
     }
 
-    /** @Version tren Study: ghi de ban da cu (row_version da tang o transaction khac) bi tu choi khi commit. */
+    /** @Version trên Study: ghi đè bản đã cũ (row_version đã tăng ở transaction khác) bị từ chối khi commit. */
     @Test
     void ghi_ban_study_da_cu_bi_tu_choi_boi_row_version() {
         Throwable thrown = catchThrowable(() -> tx.executeWithoutResult(status -> {

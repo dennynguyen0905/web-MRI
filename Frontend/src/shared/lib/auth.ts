@@ -26,27 +26,27 @@ export type Permission =
   | 'study.markReceived'  // xác nhận PACS đã nhận đủ ảnh
   | 'study.reopen'        // mở lại ca đã duyệt xong (T9)
   | 'study.cancel'        // hủy ca chưa có ảnh (T10, doc/06-rbac-matrix.md mục 6)
-  | 'study.release'       // giải phóng khóa mềm của ca đang đọc/duyệt (T4 do ADMIN thực hiện, D20)
+  | 'study.release'       // giải phóng khóa mềm của ca đang đọc (T4 do ADMIN thực hiện, D20)
   | 'conflict.resolve'    // xử lý ca lệch dữ liệu HIS/RIS (identity_conflict, D22)
   | 'audit.view'          // xem audit log (IN-15)
   | 'list.print'          // in / tải danh sách
   | 'report.print'        // in phiếu kết quả của một bệnh nhân (khác list.print)
   | 'study.viewImage'     // xem ảnh DICOM trong OHIF Viewer (IN-19, IN-23, doc/06-rbac-matrix.md)
   | 'bed.assign'          // chọn / chuyển giường khi tạo hoặc sửa chỉ định nội trú (doc/17)
-  | 'bed.release'         // trả giường (xuất viện / rời giường) — chưa có nút, API đã có (doc/17)
+  | 'bed.release'         // trả giường (xuất viện / rời giường) — nút mới chỉ có ở `/admin` mục Danh mục (doc/17)
   | 'config.system'       // popover cấu hình hệ thống
 
 /**
- * `report.print` là **đề xuất mới** kèm Task 5, chưa có trong `doc/06-rbac-matrix.md` mục 3.
+ * `report.print` là **đề xuất mới** kèm Task 5, đã ghi ở `doc/06-rbac-matrix.md` mục 3 và 6, còn [CHƯA CHỐT].
  * Gán cho cả 5 vai trò vì ai đọc được báo cáo trên màn hình thì in ra không lộ thêm dữ liệu nào;
  * đổi lại mỗi lần in **bắt buộc** ghi `audit_log` action `PRINT` kèm `patient_id` (`doc/09` mục 2.2).
- * Cần nhóm xác nhận rồi bổ sung vào `openapi.yaml` (`x-allowed-roles`) và `doc/06` mục 3.
+ * Cần nhóm xác nhận (`openapi.yaml` đã khai `x-allowed-roles`).
  *
  * Đã đồng bộ theo `doc/06-rbac-matrix.md` mục 6 (bảng đối chiếu, 2026-11-08):
  * - `report.write`, `report.approve`: bỏ `ADMIN` — `ADMIN` không đọc và không duyệt báo cáo (D15).
  * - `study.reopen`: thêm `APPROVER` (T9 cho phép cả `ADMIN`, `APPROVER`, D16).
- * - `study.cancel`, `study.release`, `conflict.resolve`, `audit.view`: quyền mới, chưa có nút/màn
- *   nào trong Frontend dùng tới — xem `doc/06b-ui-permission-spec.md` cột "Trạng thái".
+ * - `study.cancel`, `study.release`, `conflict.resolve`, `audit.view`: quyền mới thêm khi đó, nay đều đã có
+ *   nút/màn trong Frontend — xem `doc/06b-ui-permission-spec.md` mục 3.
  */
 export const ROLE_ORDER: RoleCode[] = ['ADMIN', 'CLINICIAN', 'TECHNICIAN', 'RADIOLOGIST', 'APPROVER']
 

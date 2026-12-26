@@ -1,4 +1,4 @@
-"""Test khong can GPU/PACS: chon chuoi, chi so the tich, noi dung nhap, API (service gia)."""
+"""Test không cần GPU/PACS: chọn chuỗi, chỉ số thể tích, nội dung nháp, API (service giả)."""
 from __future__ import annotations
 
 import numpy as np
@@ -17,9 +17,9 @@ def S(desc, n=100, thick=1.0, ce=False, i="a"):
     return SeriesInfo(orthanc_id=i, series_uid=i, desc=desc, n=n, thick=thick, contrast_tag=ce)
 
 
-# ---- chon chuoi -----------------------------------------------------------------------------
+# ---- chọn chuỗi -----------------------------------------------------------------------------
 def test_chon_du_bon_chuoi_ke_ca_mo_ta_tieng_viet_co_dau():
-    # Mo ta kieu ca da xu ly cua NeuroView: "tiêm" co dau — luat goc tim "tiem".
+    # Mô tả kiểu ca đã xử lý của NeuroView: "tiêm" có dấu — luật gốc tìm "tiem".
     chon, thieu = select_four([S("T1", i="1"), S("T1 sau tiêm thuốc", i="2"), S("T2", i="3"), S("T2 FLAIR", i="4")])
     assert thieu == []
     assert {m: s.orthanc_id for m, s in chon.items()} == {"t1n": "1", "t1c": "2", "t2w": "3", "t2f": "4"}
@@ -40,19 +40,19 @@ def test_uu_tien_chuoi_nhieu_lat_hon_khi_trung_loai():
     assert chon["t2w"].orthanc_id == "many"
 
 
-# ---- UID (di vao ten tep!) -----------------------------------------------------------------
+# ---- UID (đi vào tên tệp!) -----------------------------------------------------------------
 @pytest.mark.parametrize("uid,ok", [("1.2.826.0.1.3680043.8.498.1", True), ("", False), ("../../etc", False),
                                     ("1.2.3 ", False), ("1." + "2" * 70, False), ("a.b", False)])
 def test_uid(uid, ok):
     assert is_valid_uid(uid) is ok
 
 
-# ---- the tich / nhap -----------------------------------------------------------------------
+# ---- thể tích / nháp -----------------------------------------------------------------------
 def _seg():
     seg = np.zeros((20, 20, 20), np.uint8)
-    seg[2:12, 2:12, 2:12] = 2          # phu: 1000 voxel
-    seg[4:8, 4:8, 4:8] = 1             # hoai tu: 64
-    seg[8:10, 8:10, 8:10] = 3          # bat thuoc: 8
+    seg[2:12, 2:12, 2:12] = 2          # phù: 1000 voxel
+    seg[4:8, 4:8, 4:8] = 1             # hoại tử: 64
+    seg[8:10, 8:10, 8:10] = 3          # bắt thuốc: 8
     probs = np.full((3, 20, 20, 20), 0.9, np.float32)
     return seg, probs
 
@@ -71,10 +71,10 @@ def test_chi_vung_du_lon_thanh_finding_va_chung_mot_bo_nhap():
     st = {"wt_ml": 10.0, "tc_ml": 4.0, "et_ml": MIN_REGION_ML / 2, "ncr_ml": 1.0, "ed_ml": 6.0,
           "wt_prob": 0.9, "tc_prob": 0.8, "et_prob": 0.7}
     f = build_findings(st, "1.2.3")
-    assert [x["label"].split(",")[0] for x in f] == ["Toàn bộ vùng nghi u + phù (WT)", "Lõi u (TC)"]   # ET < nguong
+    assert [x["label"].split(",")[0] for x in f] == ["Toàn bộ vùng nghi u + phù (WT)", "Lõi u (TC)"]   # ET < ngưỡng
     assert all(x["seg_sop_instance_uid"] == "1.2.3" for x in f)
     assert len({x["draft_findings"] for x in f}) == 1
-    assert "10,0 mL" in f[0]["draft_conclusion"]                                  # dau phay kieu Viet Nam
+    assert "10,0 mL" in f[0]["draft_conclusion"]                                  # dấu phẩy kiểu Việt Nam
 
 
 def test_khong_co_vung_nao_thi_khong_co_finding():
@@ -82,7 +82,7 @@ def test_khong_co_vung_nao_thi_khong_co_finding():
     assert build_findings(z, None) == []
 
 
-# ---- API (service gia) ----------------------------------------------------------------------
+# ---- API (service giả) ----------------------------------------------------------------------
 class FakeSvc:
     def __init__(self):
         self.rec = {"study_instance_uid": "1.2.3", "status": "READY", "findings": []}

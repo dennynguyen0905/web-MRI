@@ -31,12 +31,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * GET /wards (cay khoa lam sang) va bo loc vi tri cua GET /studies tren MySQL that.
+ * GET /wards (cây khoa lâm sàng) và bộ lọc vị trí của GET /studies trên MySQL thật.
  *
- * Du lieu: khoa CDHA co may (KHONG phai khoa lam sang), khoa CC (buong 101: 2 giuong) va khoa NOI
- * (buong 201: 2 giuong). Benh nhan A: phieu khoa CC khong ghi buong. Benh nhan B: phieu khoa NOI ghi
- * buong 201 / giuong 201.1 nhung DA CHUYEN sang giuong 101.2 (khoa CC) — vi tri hien tai lay tu
- * bed_assignment con mo, khong tu chu tren phieu.
+ * Dữ liệu: khoa CDHA có máy (KHÔNG phải khoa lâm sàng), khoa CC (buồng 101: 2 giường) và khoa NOI
+ * (buồng 201: 2 giường). Bệnh nhân A: phiếu khoa CC không ghi buồng. Bệnh nhân B: phiếu khoa NOI ghi
+ * buồng 201 / giường 201.1 nhưng ĐÃ CHUYỂN sang giường 101.2 (khoa CC) — vị trí hiện tại lấy từ
+ * bed_assignment còn mở, không từ chữ trên phiếu.
  */
 @Transactional
 class WardControllerTest extends AbstractBedIntegrationTest {
@@ -72,7 +72,7 @@ class WardControllerTest extends AbstractBedIntegrationTest {
         saveStudy("2026122200002", orderB.getId(), ct.getId(), StudyStatus.UNREAD);
 
         radiologist = token("bscdha", "RADIOLOGIST");
-        // B dang nam giuong 101.2 cua khoa Cap cuu (xep qua API that, cap nhat is_occupied / is_full).
+        // B đang nằm giường 101.2 của khoa Cấp cứu (xếp qua API thật, cập nhật is_occupied / is_full).
         assignBed(token("bslamsang", "CLINICIAN"), "101.2", b.getId());
         flushAndClear();
     }
@@ -102,12 +102,12 @@ class WardControllerTest extends AbstractBedIntegrationTest {
     void wards_dem_ca_theo_phieu_va_theo_vi_tri_dang_nam() throws Exception {
         wards(null)
                 .andExpect(status().isOk())
-                // CC: A (phieu khoa CC) + B (dang nam buong cua CC).
+                // CC: A (phiếu khoa CC) + B (đang nằm buồng của CC).
                 .andExpect(jsonPath("$[0].study_count").value(2))
                 .andExpect(jsonPath("$[0].rooms[0].study_count").value(1))
                 .andExpect(jsonPath("$[0].rooms[0].beds[0].study_count").value(0))
                 .andExpect(jsonPath("$[0].rooms[0].beds[1].study_count").value(1))
-                // NOI: B theo phieu (khoa NOI, buong 201, giuong 201.1).
+                // NOI: B theo phiếu (khoa NOI, buồng 201, giường 201.1).
                 .andExpect(jsonPath("$[1].study_count").value(1))
                 .andExpect(jsonPath("$[1].rooms[0].study_count").value(1))
                 .andExpect(jsonPath("$[1].rooms[0].beds[0].study_count").value(1));
@@ -115,14 +115,14 @@ class WardControllerTest extends AbstractBedIntegrationTest {
 
     @Test
     void wards_ap_dung_bo_loc_worklist_tab_va_trang_thai() throws Exception {
-        // Tab "Cho" chi con A (SCHEDULED).
+        // Tab "Chờ" chỉ còn A (SCHEDULED).
         wards("PENDING")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].study_count").value(1))
                 .andExpect(jsonPath("$[0].rooms[0].study_count").value(0))
                 .andExpect(jsonPath("$[1].study_count").value(0));
 
-        // Tab "Cho" giao trang thai UNREAD rong: moi nut 0 ca, nhung van tra du cay.
+        // Tab "Chờ" giao trạng thái UNREAD rỗng: mọi nút 0 ca, nhưng vẫn trả đủ cây.
         mockMvc.perform(get("/wards").param("tab", "PENDING").param("status", "UNREAD")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + radiologist))
                 .andExpect(status().isOk())
@@ -139,15 +139,15 @@ class WardControllerTest extends AbstractBedIntegrationTest {
 
     @Test
     void worklist_loc_buong_giuong_khop_ca_benh_nhan_dang_nam_du_phieu_ghi_cho_khac() throws Exception {
-        // B ghi buong 201 tren phieu nhung dang nam 101.2: loc buong 101 / giuong 101.2 van ra B.
+        // B ghi buồng 201 trên phiếu nhưng đang nằm 101.2: lọc buồng 101 / giường 101.2 vẫn ra B.
         studies("room", "101").andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.items[0].accession_number").value("2026122200002"));
         studies("bed", "101.2").andExpect(jsonPath("$.total").value(1));
-        // Theo phieu van khop buong 201.
+        // Theo phiếu vẫn khớp buồng 201.
         studies("room", "201").andExpect(jsonPath("$.total").value(1));
-        // Ca khoa: A (phieu khoa CC) + B (dang nam buong khoa CC).
+        // Cả khoa: A (phiếu khoa CC) + B (đang nằm buồng khoa CC).
         studies("ordering_department_id", capCuu.getId().toString()).andExpect(jsonPath("$.total").value(2));
-        // Giuong trong: khong ca nao.
+        // Giường trống: không ca nào.
         studies("bed", "101.1").andExpect(jsonPath("$.total").value(0));
     }
 

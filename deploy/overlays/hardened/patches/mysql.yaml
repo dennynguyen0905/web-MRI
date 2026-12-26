@@ -1,5 +1,5 @@
-# MySQL o production: them script tao user ris_app (mysql-app-user.yaml), seccomp, tai nguyen lon hon.
-# Khong dong toi cau hinh ma hoa at rest/TLS cua base (deploy/k8s/10-mysql.yaml) - giu nguyen.
+# MySQL ở production: thêm script tạo user ris_app (mysql-app-user.yaml), seccomp, tài nguyên lớn hơn.
+# Không động tới cấu hình mã hóa at rest/TLS của base (deploy/k8s/10-mysql.yaml) - giữ nguyên.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -34,8 +34,8 @@ spec:
           configMap:
             name: mysql-app-user
             defaultMode: 0644
-  # [LUU Y] volumeClaimTemplates KHONG sua duoc tren StatefulSet da ton tai - chi co tac dung khi cai moi.
-  # Danh sach nay thay CA danh sach cua base, nen phai giu du hai PVC "data" va "keyring".
+  # [LƯU Ý] volumeClaimTemplates KHÔNG sửa được trên StatefulSet đã tồn tại - chỉ có tác dụng khi cài mới.
+  # Danh sách này thay CẢ danh sách của base, nên phải giữ đủ hai PVC "data" và "keyring".
   volumeClaimTemplates:
     - metadata:
         name: data

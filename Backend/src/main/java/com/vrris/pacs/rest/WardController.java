@@ -27,8 +27,8 @@ import static com.vrris.pacs.rest.RestSupport.READ_ROLES;
  * Cây khoa lâm sàng ở thanh bên trái worklist: Cấp cứu, Nội tổng hợp, Ngoại tổng hợp… mở ra Buồng → Giường
  * ({@code doc/17-quan-ly-buong-giuong.md}), giống Khoa Chẩn đoán hình ảnh mở ra Nhóm máy → Máy chụp.
  *
- * <p>Nhận cùng bộ lọc với {@code GET /studies} để số ca ghi cạnh mỗi nút khớp với bảng đang xem. Phản hồi
- * chỉ có số đếm, không có dữ liệu định danh bệnh nhân.
+ * <p>Nhận cùng bộ lọc với {@code GET /studies} (trừ vị trí, phân trang, sắp xếp) để số ca ghi cạnh mỗi nút
+ * khớp với bảng đang xem. Phản hồi chỉ có số đếm, không có dữ liệu định danh bệnh nhân.
  */
 @RestController
 @RequestMapping("/wards")

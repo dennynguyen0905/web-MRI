@@ -17,13 +17,13 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * Khoa lai cac ban sua a11y/UX tim ra trong dot QA 2026-11-26.
- * Khong co test nay thi lan refactor sau rat de xoa mat chung.
+ * Khóa lại các bản sửa a11y/UX tìm ra trong đợt QA 2026-11-26.
+ * Không có test này thì lần refactor sau rất dễ xóa mất chúng.
  */
 @DisplayName("Kha nang truy cap (a11y) va UX")
 class AccessibilityTest extends BaseE2ETest {
 
-    /** Dang nhap KTV, chon mot ca "Chờ thực hiện" roi mo hop thoai "Hủy ca". */
+    /** Đăng nhập KTV, chọn một ca "Chờ thực hiện" rồi mở hộp thoại "Hủy ca". */
     private Locator openCancelDialog() {
         Worklist.login(page, Accounts.TECHNICIAN.username());
         Assertions.assertTrue(Worklist.selectRowWithStatus(page, "Chờ thực hiện"));
@@ -42,7 +42,7 @@ class AccessibilityTest extends BaseE2ETest {
             Locator dialog = openCancelDialog();
             assertThat(dialog).isVisible();
             assertThat(dialog).hasAttribute("aria-modal", "true");
-            // aria-labelledby phai tro tới dung tieu de hop thoai.
+            // aria-labelledby phải trỏ tới đúng tiêu đề hộp thoại.
             String labelId = dialog.getAttribute("aria-labelledby");
             Assertions.assertNotNull(labelId, "thieu aria-labelledby tren hop thoai");
             Assertions.assertFalse(labelId.isBlank(), "aria-labelledby rong");
@@ -123,11 +123,11 @@ class AccessibilityTest extends BaseE2ETest {
             Locator dialog = openCancelDialog();
             Locator reason = dialog.getByPlaceholder(Pattern.compile("^Ví dụ: bệnh nhân đã xuất viện"));
 
-            // Luc moi mo: chua cham vao o thi chua bao loi, chi hien goi y.
+            // Lúc mới mở: chưa chạm vào ô thì chưa báo lỗi, chỉ hiện gợi ý.
             assertThat(dialog.getByText("Thao tác này bắt buộc nhập lý do.")).hasCount(0);
             assertThat(reason).hasAttribute("aria-describedby", "transition-reason-hint");
 
-            // Cham vao roi de trong -> loi hien ra dang CHU, co role=alert.
+            // Chạm vào rồi để trống -> lỗi hiện ra dạng CHỮ, có role=alert.
             reason.click();
             dialog.getByRole(AriaRole.BUTTON,
                     new Locator.GetByRoleOptions().setName("Hủy bỏ").setExact(true)).focus();
@@ -137,7 +137,7 @@ class AccessibilityTest extends BaseE2ETest {
             assertThat(reason).hasAttribute("aria-invalid", "true");
             assertThat(reason).hasAttribute("aria-describedby", "transition-reason-error");
 
-            // Nhap ly do -> loi mat, quay ve goi y.
+            // Nhập lý do -> lỗi mất, quay về gợi ý.
             reason.fill("Bệnh nhân đã xuất viện");
             assertThat(dialog.getByRole(AriaRole.ALERT)).hasCount(0);
             assertThat(reason).hasAttribute("aria-describedby", "transition-reason-hint");
@@ -158,7 +158,7 @@ class AccessibilityTest extends BaseE2ETest {
             String max = dob.getAttribute("max");
             Assertions.assertNotNull(max, "thieu thuoc tinh max -> loi L1 tro lai");
             Assertions.assertFalse(max.isBlank(), "thieu thuoc tinh max -> loi L1 tro lai");
-            // max phai la hom nay dang YYYY-MM-DD
+            // max phải là hôm nay dạng YYYY-MM-DD
             Assertions.assertTrue(max.matches("\\d{4}-\\d{2}-\\d{2}"),
                     "max phai dang YYYY-MM-DD, nhan duoc: " + max);
             String expected = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE);

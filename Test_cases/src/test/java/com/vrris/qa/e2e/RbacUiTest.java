@@ -18,33 +18,33 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * MA TRAN QUYEN O TANG GIAO DIEN — 5 vai tro x 7 trang thai.
+ * MA TRẬN QUYỀN Ở TẦNG GIAO DIỆN — 5 vai trò x 7 trạng thái.
  *
- * <p>Day la vung rui ro cao nhat cua frontend va truoc test nay phu 0%: backend co
- * RBAC-01..15 chan rat chac, nhung khong backend nao kiem duoc "PatientPanel co dung nut
- * khong". Loi "hien nut khong duoc phep" chi lo ra o day.
+ * <p>Đây là vùng rủi ro cao nhất của frontend và trước test này phủ 0%: backend có
+ * RBAC-01..15 chặn rất chắc, nhưng không backend nào kiểm được "PatientPanel có đúng nút
+ * không". Lỗi "hiện nút không được phép" chỉ lộ ra ở đây.
  *
- * <p>Dac ta: {@code doc/06b-ui-permission-spec.md} muc 2 + bang PERMISSIONS trong
- * {@code Frontend/src/shared/lib/auth.ts}. Lien quan RBAC-03/04/05/06 ({@code doc/06} muc 8).
+ * <p>Đặc tả: {@code doc/06b-ui-permission-spec.md} mục 2 + bảng PERMISSIONS trong
+ * {@code Frontend/src/shared/lib/auth.ts}. Liên quan RBAC-03/04/05/06 ({@code doc/06} mục 8).
  *
- * <p>Bang quyen (auth.ts): ADMIN khong co report.write/report.approve (D15);
- * RADIOLOGIST chi report.write; APPROVER co report.approve + study.reopen;
- * TECHNICIAN co study.markReceived + study.cancel; CLINICIAN khong co buoc chuyen nao.
+ * <p>Bảng quyền (auth.ts): ADMIN không có report.write/report.approve (D15);
+ * RADIOLOGIST chỉ report.write; APPROVER có report.approve + study.reopen;
+ * TECHNICIAN có study.markReceived + study.cancel; CLINICIAN không có bước chuyển nào.
  *
- * <p>Ban TypeScript cu sinh 35 test bang hai vong lap long nhau tren hang so {@code EXPECTED}.
- * Ban Java viet thang 35 phuong phap: moi test can mot {@code BrowserContext} rieng (xem
- * {@code BaseE2ETest#openContext()}), nen khong the gom vao mot {@code @TestFactory} dung chung
- * mot {@code page} — dang nhap lan hai tren cung mot phien se khong tim ra duoc form dang nhap.
+ * <p>Bản TypeScript cũ sinh 35 test bằng hai vòng lặp lồng nhau trên hằng số {@code EXPECTED}.
+ * Bản Java viết thẳng 35 phương thức: mỗi test cần một {@code BrowserContext} riêng (xem
+ * {@code BaseE2ETest#openContext()}), nên không thể gom vào một {@code @TestFactory} dùng chung
+ * một {@code page} — đăng nhập lần hai trên cùng một phiên sẽ không tìm ra được form đăng nhập.
  */
 @DisplayName("Ma tran quyen o tang giao dien")
 class RbacUiTest extends BaseE2ETest {
 
     /**
-     * Mot o cua ma tran {@code EXPECTED}: dang nhap, chon mot hang dung trang thai, roi doi chieu
-     * danh sach nut chuyen trang thai dang hien.
+     * Một ô của ma trận {@code EXPECTED}: đăng nhập, chọn một hàng đúng trạng thái, rồi đối chiếu
+     * danh sách nút chuyển trạng thái đang hiện.
      *
-     * <p>Khong co ca nao o trang thai can kiem trong seed thi bo qua test (tuong duong
-     * {@code test.skip(!found, ...)} ban TypeScript), khong bao do.
+     * <p>Không có ca nào ở trạng thái cần kiểm trong seed thì bỏ qua test (tương đương
+     * {@code test.skip(!found, ...)} bản TypeScript), không báo đỏ.
      */
     private void expectOnlyButtons(String statusLabel, String username, String... expected) {
         Worklist.login(page, username);
@@ -61,11 +61,11 @@ class RbacUiTest extends BaseE2ETest {
         private static final String STATUS = "Chờ thực hiện";
 
         /**
-         * ADMIN khong con nut "Đánh dấu đã có ảnh" (T2).
+         * ADMIN không còn nút "Đánh dấu đã có ảnh" (T2).
          *
-         * Tu commit 8ffb947 (2026-12-11) quyen {@code study.markReceived} da bi go khoi ADMIN:
-         * "ADMIN chi quan tri va xu ly ngoai le: khong nhap du lieu nghiep vu" (nguyen tac D15).
-         * Con "Hủy ca" (T10) la xu ly ngoai le nen ADMIN van giu.
+         * Từ commit 8ffb947 (2026-12-11) quyền {@code study.markReceived} đã bị gỡ khỏi ADMIN:
+         * "ADMIN chỉ quản trị và xử lý ngoại lệ: không nhập dữ liệu nghiệp vụ" (nguyên tắc D15).
+         * Còn "Hủy ca" (T10) là xử lý ngoại lệ nên ADMIN vẫn giữ.
          */
         @Test
         @DisplayName("ADMIN (admin) chi thay: Hủy ca")
@@ -320,16 +320,16 @@ class RbacUiTest extends BaseE2ETest {
         }
     }
 
-    /** Co quyen: title la ten thao tac, nut dung duoc. */
+    /** Có quyền: title là tên thao tác, nút dùng được. */
     private void expectCreatePatientAllowed(String username) {
         Worklist.login(page, username);
         assertThat(page.getByTitle("Thêm bệnh nhân")).isEnabled();
     }
 
     /**
-     * Thieu quyen: nut KHONG bi an ma doi title thanh ly do tu choi ({@code deniedReason()} sinh
-     * text "Cần vai trò: ...") roi disable. Hanh vi nay tot cho nguoi dung vi noi ro vi sao
-     * khong bam duoc.
+     * Thiếu quyền: nút KHÔNG bị ẩn mà đổi title thành lý do từ chối ({@code deniedReason()} sinh
+     * text "Cần vai trò: ...") rồi disable. Hành vi này tốt cho người dùng vì nói rõ vì sao
+     * không bấm được.
      */
     private void expectCreatePatientDenied(String username) {
         Worklist.login(page, username);
@@ -343,18 +343,16 @@ class RbacUiTest extends BaseE2ETest {
     @DisplayName("RBAC-03: nut tao benh nhan theo vai tro")
     class Rbac03TaoBenhNhan {
 
-        // `patient.create`: CLINICIAN, TECHNICIAN co; ADMIN/RADIOLOGIST/APPROVER khong.
+        // `patient.create`: CLINICIAN, TECHNICIAN có; ADMIN/RADIOLOGIST/APPROVER không.
 
         /**
-         * ADMIN khong con tao duoc benh nhan tren giao dien.
+         * ADMIN không còn tạo được bệnh nhân trên giao diện.
          *
-         * Tu commit 8ffb947 (2026-12-11) quyen {@code patient.create} da bi go khoi ADMIN cung ly
-         * do voi T2 o tren (D15).
+         * Từ commit 8ffb947 (2026-12-11) quyền {@code patient.create} đã bị gỡ khỏi ADMIN cùng lý
+         * do với T2 ở trên (D15).
          *
-         * LUU Y LECH TAI LIEU: `doc/06-rbac-matrix.md` muc 3 van ghi `POST /patients` cho phep
-         * ADMIN, va backend van cho qua (`RestSupport.WRITE_ORDER_ROLES` gom ca ROLE_ADMIN). Tuc
-         * hien gio giao dien an nut nhung API van nhan. Frontend khong phai lop bao ve nen day
-         * khong phai lo hong, nhung hai ben dang noi khac nhau — can nhom chot roi sua mot phia.
+         * Backend cũng chặn: {@code RestSupport.WRITE_ORDER_ROLES} chỉ gồm CLINICIAN và TECHNICIAN,
+         * khớp {@code doc/06-rbac-matrix.md} mục 3 ({@code POST /patients} không cho ADMIN).
          */
         @Test
         @DisplayName("ADMIN (admin): nut \"Thêm bệnh nhân\" bi khoa")
@@ -397,7 +395,7 @@ class RbacUiTest extends BaseE2ETest {
             if (Worklist.selectRowWithStatus(page, "Đang đọc")) {
                 shot("rbac-dangdoc-" + u);
             }
-            // Dang xuat de vong sau con tim thay form dang nhap (cung mot page cho ca 4 vai tro).
+            // Đăng xuất để vòng sau còn tìm thấy form đăng nhập (cùng một page cho cả 4 vai trò).
             page.getByText(u, new Page.GetByTextOptions().setExact(true)).first().click();
             page.getByRole(AriaRole.BUTTON,
                     new Page.GetByRoleOptions().setName("Đăng xuất").setExact(true)).click();

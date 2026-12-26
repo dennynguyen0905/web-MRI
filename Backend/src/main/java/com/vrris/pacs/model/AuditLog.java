@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
  * Entity của bảng "audit_log". Không đổi tên cột hay thêm cột ở đây — muốn đổi schema thì thêm một
  * file migration mới.
  *
- * Bảng chỉ ghi thêm: không có sửa hay xóa. Mỗi dòng do AuditLogAspect ghi, đồng bộ.
+ * Bảng chỉ ghi thêm: không có sửa hay xóa. Mỗi dòng do AuditLogAspect hoặc AccessDeniedAuditListener ghi, đồng bộ.
  */
 @Entity
 @Table(name = "audit_log")

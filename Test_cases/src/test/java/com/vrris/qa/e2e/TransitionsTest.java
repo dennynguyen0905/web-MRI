@@ -15,16 +15,17 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-/** Chuyen trang thai T2-T10: buoc ngoai le bat buoc ly do (SM-11) va chan huy ca da co anh (RBAC-12). */
+/** Chuyển trạng thái T2-T10: bước ngoại lệ bắt buộc lý do (SM-11) và chặn hủy ca đã có ảnh (RBAC-12). */
 @DisplayName("Chuyen trang thai (SM-11 / RBAC-12)")
 class TransitionsTest extends BaseE2ETest {
 
     /**
      * SM-11 / US-KTV-08 / US-BSCDHA-04 / US-BSDUYET-03 / US-ADMIN-01:
-     * 4 buoc ngoai le (T4, T8, T9, T10) BAT BUOC nhap ly do.
+     * 4 bước ngoại lệ (T4, T8, T9, T10) BẮT BUỘC nhập lý do.
      *
-     * <p>Cach frontend chan: nut xac nhan bi {@code disabled} kem {@code title}, KHONG co thong bao
-     * loi dang text. Day la diem yeu trai nghiem da ghi trong bao cao loi ({@code UX-01}).
+     * <p>Cách frontend chặn: nút xác nhận bị {@code disabled} kèm {@code title}; chạm vào ô lý do
+     * rồi để trống thì còn hiện lỗi bằng chữ ({@code role=alert}) — bản sửa {@code UX-01}, khóa
+     * trong {@code AccessibilityTest}.
      */
     @Nested
     @DisplayName("SM-11: buoc ngoai le bat buoc nhap ly do")
@@ -39,7 +40,7 @@ class TransitionsTest extends BaseE2ETest {
             page.getByRole(AriaRole.BUTTON,
                     new Page.GetByRoleOptions().setName("Hủy ca").setExact(true)).click();
 
-            // Trong dialog, nut xac nhan cung ten "Hủy ca" -> lay cai cuoi cung (trong modal).
+            // Trong dialog, nút xác nhận cùng tên "Hủy ca" -> lấy cái cuối cùng (trong modal).
             Locator confirm = page.getByRole(AriaRole.BUTTON,
                     new Page.GetByRoleOptions().setName("Hủy ca").setExact(true)).last();
             assertThat(confirm).isDisabled();
@@ -49,7 +50,7 @@ class TransitionsTest extends BaseE2ETest {
             Locator reason = page.getByPlaceholder(Pattern.compile("^Ví dụ: bệnh nhân đã xuất viện"));
             assertThat(reason).isVisible();
 
-            // Chi khoang trang van phai bi coi la trong (reason.trim() === '').
+            // Chỉ khoảng trắng vẫn phải bị coi là trống (reason.trim() === '').
             reason.fill("   ");
             assertThat(confirm).isDisabled();
 
@@ -115,7 +116,7 @@ class TransitionsTest extends BaseE2ETest {
             Assertions.assertTrue(Worklist.selectRowWithStatus(page, "Chờ thực hiện"));
             Locator t2 = page.getByRole(AriaRole.BUTTON,
                     new Page.GetByRoleOptions().setName("Đánh dấu đã có ảnh").setExact(true));
-            // T2 bi disable khi ca chua co study_instance_uid (RBAC-12 doi xung: SM-12).
+            // T2 bị disable khi ca chưa có study_instance_uid (RBAC-12 đối xứng: SM-12).
             if (t2.isDisabled()) {
                 assertThat(t2).hasAttribute("title",
                         "Ca chưa có StudyInstanceUID — chưa có ảnh trong PACS để đánh dấu");
@@ -125,9 +126,9 @@ class TransitionsTest extends BaseE2ETest {
     }
 
     /**
-     * RBAC-12 / US-KTV-08: khong duoc huy ca DA co anh trong PACS.
+     * RBAC-12 / US-KTV-08: không được hủy ca ĐÃ có ảnh trong PACS.
      *
-     * <p>Frontend chan truoc bang disable nut; backend tra 422 {@code CANNOT_CANCEL_STUDY_WITH_IMAGE}.
+     * <p>Frontend chặn trước bằng disable nút; backend trả 422 {@code CANNOT_CANCEL_STUDY_WITH_IMAGE}.
      */
     @Test
     @DisplayName("RBAC-12: ca da co anh thi nut \"Hủy ca\" bi khoa dung ly do")
@@ -139,7 +140,7 @@ class TransitionsTest extends BaseE2ETest {
         if (cancel.isDisabled()) {
             assertThat(cancel).hasAttribute("title", "Ca đã có ảnh trong PACS nên không hủy được");
         } else {
-            // Ca khong co anh -> huy duoc, dung dac ta.
+            // Ca không có ảnh -> hủy được, đúng đặc tả.
             assertThat(cancel).isEnabled();
         }
     }

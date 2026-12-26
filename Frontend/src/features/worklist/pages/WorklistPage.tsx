@@ -575,7 +575,7 @@ export function WorklistPage() {
             onReport={() => setModal('REPORT')}
             onPrint={() => openGated('report.print', 'PRINT')}
             onUploadImages={() => {
-              // Cùng vai trò với T2 (KTV/Admin) — xem ghi chú trong PatientPanel.
+              // Cùng vai trò với T2 (chỉ KTV) — xem ghi chú trong PatientPanel.
               if (!can(user, 'study.markReceived')) {
                 reportForbidden(`Không đủ quyền. ${deniedReason('study.markReceived')}.`)
                 return

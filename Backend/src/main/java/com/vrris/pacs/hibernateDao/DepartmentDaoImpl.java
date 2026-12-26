@@ -14,7 +14,7 @@ import java.util.Optional;
 /**
  * Truy vấn danh mục khoa.
  *
- * Thứ tự trả về: khoa gốc trước, sau đó theo thứ tự sắp xếp rồi id. MySQL đưa giá trị NULL lên trước
+ * Thứ tự trả về: khoa gốc trước, sau đó theo khoa cha, thứ tự sắp xếp rồi id. MySQL đưa giá trị NULL lên trước
  * khi sắp tăng dần, nên khoa gốc luôn đứng trước nhóm con của nó.
  */
 @Repository

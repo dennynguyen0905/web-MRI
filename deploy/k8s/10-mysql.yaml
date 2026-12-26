@@ -1,10 +1,10 @@
-# MySQL cho cum k8s local. Xem doc/14-devops-trien-khai.md muc 4.
-# StorageClass: "hostpath" la StorageClass mac dinh cua Docker Desktop Kubernetes (ten that la
-# "hostpath", khong phai do nhom dat) - PVC duoi day KHONG khai bao storageClassName, de Kubernetes
-# tu dung StorageClass duoc danh dau (default) trong cum, dung voi moi cum Docker Desktop ma khong
-# phai doi ten cung tay cho tung may.
-# Ma hoa at rest + TLS bat buoc (doc/09-bao-mat-toan-ven-du-lieu.md muc 5.3, 5.4). Ba file duoi day
-# CHEP TU database/mysql-conf/ (kustomize khong doc duoc file ngoai deploy/k8s) - sua mot ben thi sua ca ben kia.
+# MySQL cho cụm k8s local. Xem doc/14-devops-trien-khai.md mục 4.
+# StorageClass: "hostpath" là StorageClass mặc định của Docker Desktop Kubernetes (tên thật là
+# "hostpath", không phải do nhóm đặt) - PVC dưới đây KHÔNG khai báo storageClassName, để Kubernetes
+# tự dùng StorageClass được đánh dấu (default) trong cụm, đúng với mọi cụm Docker Desktop mà không
+# phải đổi tên cứng tay cho từng máy.
+# Mã hóa at rest + TLS bắt buộc (doc/09-bao-mat-toan-ven-du-lieu.md mục 5.3, 5.4). Ba file dưới đây
+# CHÉP TỪ database/mysql-conf/ (kustomize không đọc được file ngoài deploy/k8s) - sửa một bên thì sửa cả bên kia.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -35,7 +35,7 @@ metadata:
     app.kubernetes.io/name: mysql
     app.kubernetes.io/part-of: vr-ris-pacs
 spec:
-  clusterIP: None # headless - dung cho StatefulSet, Pod co DNS rieng mysql-0.mysql.vr-ris.svc...
+  clusterIP: None # headless - dùng cho StatefulSet, Pod có DNS riêng mysql-0.mysql.vr-ris.svc...
   selector:
     app.kubernetes.io/name: mysql
   ports:
@@ -53,8 +53,8 @@ metadata:
     app.kubernetes.io/part-of: vr-ris-pacs
 spec:
   serviceName: mysql
-  replicas: 1 # 1 replica: do an demo, khong can HA. Tang replica khong tu nhan ban du lieu (MySQL
-              # don, khong cau hinh replication) - xem doc/14-devops-trien-khai.md muc 8.2.
+  replicas: 1 # 1 replica: đồ án demo, không cần HA. Tăng replica không tự nhân bản dữ liệu (MySQL
+              # đơn, không cấu hình replication) - xem doc/14-devops-trien-khai.md mục 8.2.
   selector:
     matchLabels:
       app.kubernetes.io/name: mysql
@@ -64,14 +64,14 @@ spec:
         app.kubernetes.io/name: mysql
         app.kubernetes.io/part-of: vr-ris-pacs
     spec:
-      # Chay mysqld bang user mysql (uid 999) ngay tu dau - giong user: "999:999" o database/docker-compose.yml:
-      # entrypoint chay bang root se tao truoc file keyring rong thuoc root, mysqld khong doc duoc.
+      # Chạy mysqld bằng user mysql (uid 999) ngay từ đầu - giống user: "999:999" ở database/docker-compose.yml:
+      # entrypoint chạy bằng root sẽ tạo trước file keyring rỗng thuộc root, mysqld không đọc được.
       securityContext:
         runAsUser: 999
         runAsGroup: 999
         fsGroup: 999
       initContainers:
-        # PVC moi cua StorageClass hostpath thuoc root - trao quyen cho user mysql truoc khi mysqld chay.
+        # PVC mới của StorageClass hostpath thuộc root - trao quyền cho user mysql trước khi mysqld chạy.
         - name: chown-volumes
           image: mysql:8.4
           command: ["sh", "-c", "chown 999:999 /var/lib/mysql /var/lib/mysql-keyring && chmod 750 /var/lib/mysql-keyring"]
@@ -85,12 +85,12 @@ spec:
               mountPath: /var/lib/mysql-keyring
       containers:
         - name: mysql
-          image: mysql:8.4 # dung dung tag database/docker-compose.yml - khong doi phien ban giua 2 moi truong.
+          image: mysql:8.4 # dùng đúng tag database/docker-compose.yml - không đổi phiên bản giữa 2 môi trường.
           args:
             - --character-set-server=utf8mb4
             - --collation-server=utf8mb4_0900_ai_ci
             - --default-time-zone=+00:00
-            # Giong het database/docker-compose.yml (doc/09 muc 5.3, 5.4).
+            # Giống hệt database/docker-compose.yml (doc/09 mục 5.3, 5.4).
             - --default-table-encryption=ON
             - --table-encryption-privilege-check=ON
             - --innodb-redo-log-encrypt=ON
@@ -107,7 +107,7 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /var/lib/mysql
-            # [LUU Y] Mat PVC nay = mat khoa = KHONG doc lai duoc PVC data.
+            # [LƯU Ý] Mất PVC này = mất khóa = KHÔNG đọc lại được PVC data.
             - name: keyring
               mountPath: /var/lib/mysql-keyring
             - name: encryption-config
@@ -134,7 +134,7 @@ spec:
             initialDelaySeconds: 30
             periodSeconds: 10
           resources:
-            # Muc hop ly cho may ca nhan, khong phai so da do (doc/14-devops-trien-khai.md muc 4).
+            # Mức hợp lý cho máy cá nhân, không phải số đã đo (doc/14-devops-trien-khai.md mục 4).
             requests:
               cpu: 250m
               memory: 384Mi
@@ -145,8 +145,8 @@ spec:
         - name: encryption-config
           configMap:
             name: mysql-encryption
-  # [LUU Y] volumeClaimTemplates cua StatefulSet khong sua duoc tai cho: cum da apply ban cu (chi co "data")
-  # thi phai "kubectl delete statefulset mysql" (giu PVC) roi apply lai.
+  # [LƯU Ý] volumeClaimTemplates của StatefulSet không sửa được tại chỗ: cụm đã apply bản cũ (chỉ có "data")
+  # thì phải "kubectl delete statefulset mysql" (giữ PVC) rồi apply lại.
   volumeClaimTemplates:
     - metadata:
         name: data

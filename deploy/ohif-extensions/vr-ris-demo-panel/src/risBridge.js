@@ -1,14 +1,14 @@
-// Kenh postMessage OHIF (AI Panel) <-> RIS (ReportModal) - doc/11-ai-design.md muc 4, 5.2.5.d;
-// doc/07-pacs-dicom.md muc 6 (deep-link, window.open/window.opener). Thiet ke day du o bao cao
-// cuoi task "Noi kenh OHIF AI Panel <-> ReportModal bang postMessage" (xem lich su commit).
+// Kênh postMessage OHIF (AI Panel) <-> RIS (ReportModal) - doc/11-ai-design.md mục 4, 5.2.5.d;
+// doc/07-pacs-dicom.md mục 6 (deep-link, window.open/window.opener). Thiết kế đầy đủ ở báo cáo
+// cuối task "Nối kênh OHIF AI Panel <-> ReportModal bằng postMessage" (xem lịch sử commit).
 //
-// Nguyen tac cung:
-//   - KHONG BAO GIO dung targetOrigin "*".
-//   - RIS_ORIGIN lay tu cau hinh (window.VR_RIS_CONFIG.risOrigin, dat trong app-config.js moi
-//     moi truong - xem deploy/docker/ohif-app-config.js), KHONG hard-code trong file nay.
-//   - Kiem event.source === window.opener truoc khi tin bat ky message nao (chong iframe/tab khac
-//     gia origin dung - du origin dung, source sai van la nguon la).
-//   - Gioi han do dai moi truong (5000 ky tu), chi nhan chuoi thuan, chi nhan dung 5 key da biet.
+// Nguyên tắc cứng:
+//   - KHÔNG BAO GIỜ dùng targetOrigin "*".
+//   - RIS_ORIGIN lấy từ cấu hình (window.VR_RIS_CONFIG.risOrigin, đặt trong app-config.js mỗi
+//     môi trường - xem deploy/docker/ohif-app-config.js), KHÔNG hard-code trong file này.
+//   - Kiểm event.source === window.opener trước khi tin bất kỳ message nào (chống iframe/tab khác
+//     giả origin đúng - dù origin đúng, source sai vẫn là nguồn lạ).
+//   - Giới hạn độ dài mỗi trường (5000 ký tự), chỉ nhận chuỗi thuần, chỉ nhận đúng 5 key đã biết.
 
 export const AI_DRAFT_SCHEMA_VERSION = 1;
 export const ALLOWED_DRAFT_KEYS = ['technique', 'findings', 'diagnosis', 'conclusion', 'recommendation'];
@@ -31,8 +31,8 @@ function sanitizeFields(raw) {
 }
 
 /**
- * Chuyen "draft" cua AI Panel (mang {key,title,text}, xem aiPanelDataSource.js) sang "fields"
- * cho AI_DRAFT_APPLY. Anh xa theo "key", KHONG theo "title" hien thi (yeu cau cung của task).
+ * Chuyển "draft" của AI Panel (mảng {key,title,text}, xem aiPanelDataSource.js) sang "fields"
+ * cho AI_DRAFT_APPLY. Ánh xạ theo "key", KHÔNG theo "title" hiển thị (yêu cầu cứng của task).
  */
 export function draftToFields(draft) {
   const out = {};
@@ -59,7 +59,7 @@ function canSend() {
   return origin;
 }
 
-/** OHIF -> RIS: AI_DRAFT_APPLY. Tra true neu da goi postMessage (khong dam bao RIS nhan/dong y). */
+/** OHIF -> RIS: AI_DRAFT_APPLY. Trả true nếu đã gọi postMessage (không đảm bảo RIS nhận/đồng ý). */
 export function sendDraftApply(mode, studyInstanceUID, rawFields) {
   const origin = canSend();
   if (!origin || !studyInstanceUID) return false;
@@ -72,7 +72,7 @@ export function sendDraftApply(mode, studyInstanceUID, rawFields) {
   return true;
 }
 
-/** OHIF -> RIS: AI_DRAFT_DISMISS (RIS chi ghi nhan cuc bo, khong goi API - doc/11 muc 4.2). */
+/** OHIF -> RIS: AI_DRAFT_DISMISS (RIS chỉ ghi nhận cục bộ, không gọi API - doc/11 mục 4.2). */
 export function sendDraftDismiss(studyInstanceUID) {
   const origin = canSend();
   if (!origin || !studyInstanceUID) return false;
@@ -84,9 +84,9 @@ export function sendDraftDismiss(studyInstanceUID) {
 }
 
 /**
- * Dang ky lang nghe AI_DRAFT_ACK tu RIS. Chi tin message co event.origin == RIS_ORIGIN cau hinh
- * VA event.source === window.opener; sai thi im lang bo qua (console.debug), KHONG bao loi to.
- * Tra ve ham huy dang ky.
+ * Đăng ký lắng nghe AI_DRAFT_ACK từ RIS. Chỉ tin message có event.origin == RIS_ORIGIN cấu hình
+ * VÀ event.source === window.opener; sai thì im lặng bỏ qua (console.debug), KHÔNG báo lỗi to.
+ * Trả về hàm hủy đăng ký.
  */
 export function listenForAck(onAck) {
   const handler = (event) => {

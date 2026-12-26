@@ -28,8 +28,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Ve PDF that bang font dong goi san roi doc lai chu tung trang. Khong can Spring hay Docker. File PDF de lai o
- * target/print-samples de mo xem bang mat.
+ * Vẽ PDF thật bằng font đóng gói sẵn rồi đọc lại chữ từng trang. Không cần Spring hay Docker. File PDF để lại ở
+ * target/print-samples để mở xem bằng mắt.
  */
 class PdfPrintRendererTest {
 
@@ -87,7 +87,7 @@ class PdfPrintRendererTest {
         assertMultiPageFrame(pages);
     }
 
-    /** Quet moi do dai quanh ranh gioi trang: khoi ky khong bao gio dung mot minh hay de len noi dung. */
+    /** Quét mọi độ dài quanh ranh giới trang: khối ký không bao giờ đứng một mình hay đè lên nội dung. */
     @Test
     void moi_so_hang_deu_chia_trang_an_toan() throws IOException {
         for (int count = 10; count <= 40; count++) {
@@ -117,7 +117,7 @@ class PdfPrintRendererTest {
                 });
     }
 
-    /** Dau trang va so trang o moi trang; bang benh nhan chi o trang dau; khoi ky chi o trang cuoi. */
+    /** Đầu trang và số trang ở mọi trang; bảng bệnh nhân chỉ ở trang đầu; khối ký chỉ ở trang cuối. */
     private static void assertMultiPageFrame(List<String> pages) {
         for (int i = 0; i < pages.size(); i++) {
             String page = pages.get(i);
@@ -127,7 +127,7 @@ class PdfPrintRendererTest {
         }
     }
 
-    /** Ve PDF, luu lai de xem (neu co ten), tra ve chu cua tung trang da bo khoang trang. */
+    /** Vẽ PDF, lưu lại để xem (nếu có tên), trả về chữ của từng trang đã bỏ khoảng trắng. */
     private List<String> render(String name, PrintSection section, ObjectNode snapshot, Report report) throws IOException {
         byte[] pdf = renderer.render(PrintSheetFactory.build(section, source(snapshot, report)));
         if (name != null) {

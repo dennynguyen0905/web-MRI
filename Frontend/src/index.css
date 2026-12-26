@@ -4,7 +4,7 @@
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
 
   /* Mốc màn hình desktop chuẩn (doc responsive) — dùng `desktop:` cho 1440px+.
-     1024px là layout mặc định (base, không cần prefix). */
+     Layout desktop bắt đầu từ 1024px (`lg:`); class không prefix áp dụng cho mọi bề rộng, kể cả nhỏ hơn. */
   --breakpoint-desktop: 1440px;
 
   /* Nền & khung */
