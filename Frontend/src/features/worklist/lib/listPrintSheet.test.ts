@@ -35,6 +35,37 @@ describe('buildWorklistPrintHtml', () => {
     // Trạng thái lạ (không có trong STATUS_META) thì in nguyên mã
     expect(html).toContain('<td>WEIRD</td>')
     expect(html).toContain('Người in: KTV &lt;A&gt;')
+    expect(html).toContain('audit_log action PRINT')
+  })
+
+  it('phía trên bảng: trái là tổng số bệnh nhân, phải là dòng chữ nghiêng khoảng thời gian', () => {
+    // Hai ca cùng một bệnh nhân (id 1) chỉ tính một bệnh nhân.
+    const html = buildWorklistPrintHtml({
+      rows: [row(), row()], tab: 'DONE', printedBy: 'x',
+      period: { dateFrom: '2026-12-01', dateTo: '2026-12-27' },
+    })
+    expect(html).toContain('Tổng số bệnh nhân: <strong>1</strong>')
+    expect(html).toContain('<span class="period">Thời gian chụp từ 01/12/2026 00:00 đến 27/12/2026 23:59</span>')
+    expect(html).toContain('.meta .period { font-style: italic;')
+    expect(html.indexOf('Tổng số bệnh nhân')).toBeGreaterThan(html.indexOf('<h1>'))
+    expect(html.indexOf('Tổng số bệnh nhân')).toBeLessThan(html.indexOf('<table>'))
+  })
+
+  it('bộ lọc ngày để trống thì lấy giờ phút của ca sớm nhất/muộn nhất; ô còn lại theo bộ lọc; không có ca nào thì ghi —', () => {
+    const a = row(); (a.study as { scheduledAt: string }).scheduledAt = '2026-11-05T09:00:00'
+    const b = row(); (b.study as { scheduledAt: string }).scheduledAt = '2026-11-20T09:00:00'; (b.patient as { id: number }).id = 2
+    const open = buildWorklistPrintHtml({ rows: [b, a], tab: 'ALL', printedBy: 'x' })
+    expect(open).toContain('Thời gian chụp từ 05/11/2026 09:00 đến 20/11/2026 09:00')
+    expect(open).toContain('Tổng số bệnh nhân: <strong>2</strong>')
+    const half = buildWorklistPrintHtml({
+      rows: [a, b], tab: 'ALL', printedBy: 'x', period: { dateFrom: '', dateTo: '2026-12-31' },
+    })
+    expect(half).toContain('Thời gian chụp từ 05/11/2026 09:00 đến 31/12/2026 23:59')
+    const empty = buildWorklistPrintHtml({
+      rows: [], tab: 'ALL', printedBy: 'x', period: { dateFrom: '', dateTo: '' },
+    })
+    expect(empty).toContain('Thời gian chụp từ — đến —')
+    expect(empty).toContain('Tổng số bệnh nhân: <strong>0</strong>')
   })
 
   it('không có ca nào thì in một dòng thông báo; nhãn phạm vi theo tab', () => {

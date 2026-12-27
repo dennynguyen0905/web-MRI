@@ -1,4 +1,4 @@
-import { formatAge, formatDateTime, formatDob, genderLabel } from '@/shared/lib/format'
+import { formatAge, formatDate, formatDateTime, formatDob, genderLabel, parseApiDate } from '@/shared/lib/format'
 import { STATUS_META } from '@/shared/lib/status'
 import type { WorklistRow, WorklistTab } from '@/shared/lib/types'
 
@@ -43,4 +43,34 @@ export function listScopeLabel(tab: WorklistTab | 'ALL'): string {
   return tab === 'PENDING' ? 'Tab Chờ thực hiện'
     : tab === 'DONE' ? 'Tab Đã thực hiện'
       : 'Toàn bộ danh sách'
+}
+
+/** Khoảng thời gian đang lọc ở thanh trên worklist (`dateFrom`/`dateTo` dạng `yyyy-MM-dd`, rỗng = không giới hạn). */
+export interface ListPeriod {
+  dateFrom: string
+  dateTo: string
+}
+
+/**
+ * Hai dòng tóm tắt đặt ngay trên bảng (bản in và file Excel): số bệnh nhân khác nhau trong danh sách (một bệnh nhân
+ * có nhiều ca chỉ tính một) và khoảng thời gian chụp (giờ lên lịch), có giờ phút. Khoảng thời gian lấy từ bộ lọc ngày (trọn ngày); ô nào
+ * bộ lọc để trống thì lấy mốc sớm nhất / muộn nhất của chính các dòng đang có; không có dòng nào thì ghi `—`.
+ */
+export function listSummary(rows: WorklistRow[], period?: ListPeriod): {
+  patientCount: number
+  periodText: string
+} {
+  const times = rows
+    .map(r => r.study.scheduledAt)
+    .filter(Boolean)
+    .map(t => parseApiDate(t).getTime())
+    .filter(t => !Number.isNaN(t))
+  // Có bộ lọc ngày: ghi trọn ngày (00:00 → 23:59). Để trống: lấy giờ phút thật của ca sớm nhất / muộn nhất.
+  const edge = (pick: (t: number[]) => number) => (times.length ? formatDateTime(new Date(pick(times)).toISOString()) : '—')
+  const from = period?.dateFrom ? `${formatDate(period.dateFrom)} 00:00` : edge(t => Math.min(...t))
+  const to = period?.dateTo ? `${formatDate(period.dateTo)} 23:59` : edge(t => Math.max(...t))
+  return {
+    patientCount: new Set(rows.map(r => r.patient.id)).size,
+    periodText: `Thời gian chụp từ ${from} đến ${to}`,
+  }
 }

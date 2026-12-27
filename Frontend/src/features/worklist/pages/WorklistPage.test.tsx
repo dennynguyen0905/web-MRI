@@ -226,133 +226,181 @@ describe('WorklistPage: danh sách, bộ lọc, xuất/in', () => {
     await waitRows(t => t.length === Math.min(50, total))
   })
 
-  it('đổi trường thời gian lọc vẫn tải lại danh sách', async () => {
+  it('không còn ô chọn loại thời gian; hai ô ngày luôn lọc theo giờ lên lịch chụp và đi vào bản xem trước', async () => {
     renderPage('ktv')
     await waitRows(isPendingPage())
-    const timeSelect = screen.getAllByRole('combobox').find(s => (s as HTMLSelectElement).value === 'SCHEDULED')!
+    expect(screen.queryByText('Thời gian thực hiện')).toBeNull()
+    expect(screen.queryByText('Thời gian kết thúc')).toBeNull()
     const spy = vi.spyOn(api, 'request')
-    fireEvent.change(timeSelect, { target: { value: 'ORDERED' } })
-    await waitFor(() => expect(spy.mock.calls.some(c => c[0].path === '/studies'
-      && (c[0].query as Record<string, unknown>).time_field === 'ORDERED')).toBe(true), T)
+    const [from, to] = Array.from(document.querySelectorAll<HTMLInputElement>('input[type="date"]'))
+    fireEvent.change(from, { target: { value: '2026-12-01' } })
+    fireEvent.change(to, { target: { value: '2026-12-27' } })
+    await waitFor(() => expect(spy.mock.calls.some(([r]) => {
+      const q = r.query as Record<string, unknown> | undefined
+      return r.path === '/studies' && q?.time_field === 'SCHEDULED' && q.date_from === '2026-12-01' && q.date_to === '2026-12-27'
+    })).toBe(true), T)
+    fireEvent.click(screen.getByRole('button', { name: 'In danh sách' }))
+    await screen.findByRole('dialog', {}, T)
+    expect((screen.getByTitle('Bản xem trước danh sách ca chụp') as HTMLIFrameElement).getAttribute('srcdoc'))
+      .toContain('Thời gian chụp từ 01/12/2026 00:00 đến 27/12/2026 23:59')
   })
 
-  it('"Tải danh sách" tải file Word (.docx) gồm mọi ca khớp bộ lọc, ghi audit EXPORT, báo thành công', async () => {
+  /** Khung in ẩn mà `printHtml` dựng (khác iframe xem trước nằm trong hộp thoại). */
+  const printFrame = () => document.querySelector<HTMLIFrameElement>('iframe[aria-hidden="true"]')
+  const previewFrame = () => screen.getByTitle('Bản xem trước danh sách ca chụp') as HTMLIFrameElement
+  const stubDownloads = () => {
     const blobs: Blob[] = []
     vi.stubGlobal('URL', Object.assign(URL, {
-      createObjectURL: vi.fn((b: Blob) => { blobs.push(b); return 'blob:docx' }), revokeObjectURL: vi.fn(),
+      createObjectURL: vi.fn((b: Blob) => { blobs.push(b); return 'blob:xlsx' }), revokeObjectURL: vi.fn(),
     }))
     const downloads: string[] = []
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
       downloads.push(this.download)
     })
-    const reqSpy = vi.spyOn(api, 'request')
+    return { blobs, downloads }
+  }
+
+  it('chỉ còn một nút "In danh sách": không có nút "Tải danh sách" riêng', async () => {
     renderPage('ktv')
     await waitRows(isPendingPage())
-    fireEvent.click(screen.getByRole('button', { name: 'Tải danh sách' }))
-    expect(await screen.findByText('Đã tải danh sách ca chụp', {}, T)).toBeTruthy()
-    expect(screen.getByText(`• ${seedCount('SCHEDULED')} ca chụp`)).toBeTruthy()
-    expect(downloads).toEqual([expect.stringMatching(/^danh-sach-ca-chup_cho_\d{8}-\d{4}\.docx$/)])
-    expect(blobs[0].type).toBe('application/vnd.openxmlformats-officedocument.wordprocessingml.document')
-    const bytes = await blobBytes(blobs[0])
-    const xml = readStoredZip(bytes)['word/document.xml']
-    expect(xml).toContain(`Tab Chờ thực hiện · Tổng số dòng: ${seedCount('SCHEDULED')}`)
-    expect(xml.match(/<w:tr>/g)).toHaveLength(seedCount('SCHEDULED') + 1) // tiêu đề + các ca
-    // Lấy dữ liệu theo đúng bộ lọc đang xem (tab Chờ), trang 200 dòng; ghi audit EXPORT.
-    expect(reqSpy.mock.calls.some(([r]) => r.path === '/studies'
-      && (r.query as Record<string, unknown>).page_size === 200 && (r.query as Record<string, unknown>).tab === 'PENDING')).toBe(true)
-    const audit = reqSpy.mock.calls.find(([r]) => r.path === '/patients/export-events')!
-    expect(audit[0].body).toEqual({ target: 'STUDIES', mode: 'EXPORT', row_count: seedCount('SCHEDULED'), patient_id: null })
+    expect(screen.getByRole('button', { name: 'In danh sách' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Tải danh sách' })).toBeNull()
   })
 
-  it('tải danh sách lỗi thì hiện banner lỗi + toast, bấm "Ẩn" thì banner biến mất', async () => {
-    renderPage('ktv')
-    await waitRows(isPendingPage())
-    const request = api.request.bind(api)
-    vi.spyOn(api, 'request').mockImplementation(req => req.path === '/patients/export-events'
-      ? Promise.reject(new ApiError(500, 'EXPORT_FAILED', 'Máy chủ không ghi nhận được lần tải.'))
-      : request(req))
-    fireEvent.click(screen.getByRole('button', { name: 'Tải danh sách' }))
-    expect(await screen.findByText('Không tải được danh sách', {}, T)).toBeTruthy()
-    const banner = screen.getAllByText('Máy chủ không ghi nhận được lần tải.').find(e => e.tagName === 'SPAN')!
-    expect(banner).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Ẩn' }))
-    await waitFor(() => expect(screen.queryAllByText('Máy chủ không ghi nhận được lần tải.').filter(e => e.tagName === 'SPAN')).toHaveLength(0))
-  })
-
-  it('tải danh sách lỗi không phải Error thì dùng câu báo chung', async () => {
-    renderPage('ktv')
-    await waitRows(isPendingPage())
-    vi.spyOn(api, 'request').mockRejectedValue('hỏng')
-    fireEvent.click(screen.getByRole('button', { name: 'Tải danh sách' }))
-    expect((await screen.findAllByText('Không tải được danh sách.', {}, T)).length).toBeGreaterThanOrEqual(1)
-  })
-
-  it('"In danh sách" ghi audit PRINT với số dòng đang hiển thị rồi mở hộp thoại in', async () => {
+  it('"In danh sách" chỉ mở bản xem trước: chưa in, chưa tải, chưa ghi audit; góc trên có Xuất Excel / Xuất PDF', async () => {
     const reqSpy = vi.spyOn(api, 'request')
     renderPage('ktv')
     await waitRows(isPendingPage())
     fireEvent.click(screen.getByRole('button', { name: 'In danh sách' }))
+    const dialog = await screen.findByRole('dialog', {}, T)
+    expect(within(dialog).getByText('Xem trước bản in danh sách')).toBeTruthy()
+    expect(within(dialog).getByText(`Tab Chờ thực hiện · ${seedCount('SCHEDULED')} ca chụp`)).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'Xuất Excel' })).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'Xuất PDF' })).toBeTruthy()
+    // Bản xem trước là đúng HTML của bản in, mọi ca khớp bộ lọc (không chỉ trang đang xem).
+    const html = previewFrame().getAttribute('srcdoc')!
+    expect(html).toContain('Danh sách bệnh nhân / ca chụp')
+    expect(html.match(/<tbody>[\s\S]*<\/tbody>/)![0].match(/<tr>/g)).toHaveLength(seedCount('SCHEDULED'))
+    expect(html).toMatch(/Tổng số bệnh nhân: <strong>\d+<\/strong>/)
+    expect(html).toMatch(/<span class="period">Thời gian chụp từ \d{2}\/\d{2}\/\d{4} \d{2}:\d{2} đến \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}<\/span>/)
+    expect(previewFrame().getAttribute('sandbox')).toBe('')
+    expect(reqSpy.mock.calls.some(([r]) => r.path === '/patients/export-events')).toBe(false)
+    expect(fakeWin.print).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Đóng hộp thoại' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('"Xuất Excel" tải file .xlsx gồm mọi ca khớp bộ lọc, ghi audit EXPORT, báo thành công', async () => {
+    const { blobs, downloads } = stubDownloads()
+    const reqSpy = vi.spyOn(api, 'request')
+    renderPage('ktv')
+    await waitRows(isPendingPage())
+    fireEvent.click(screen.getByRole('button', { name: 'In danh sách' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Xuất Excel' }, T))
+    expect(await screen.findByText('Đã xuất danh sách ra Excel', {}, T)).toBeTruthy()
+    expect(screen.getByText(`• ${seedCount('SCHEDULED')} ca chụp`)).toBeTruthy()
+    expect(downloads).toEqual([expect.stringMatching(/^danh-sach-ca-chup_cho_\d{8}-\d{4}\.xlsx$/)])
+    expect(blobs[0].type).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    const xml = readStoredZip(await blobBytes(blobs[0]))['xl/worksheets/sheet1.xml']
+    expect(xml).toContain(`Tab Chờ thực hiện · Tổng số dòng: ${seedCount('SCHEDULED')}`)
+    expect(xml.match(/<row /g)).toHaveLength(6 + seedCount('SCHEDULED')) // tiêu đề, ghi chú, tóm tắt, đầu cột + các ca
+    // Lấy dữ liệu theo đúng bộ lọc đang xem (tab Chờ), trang 200 dòng; audit EXPORT đúng một lần.
+    expect(reqSpy.mock.calls.some(([r]) => r.path === '/studies'
+      && (r.query as Record<string, unknown>).page_size === 200 && (r.query as Record<string, unknown>).tab === 'PENDING')).toBe(true)
+    const audits = reqSpy.mock.calls.filter(([r]) => r.path === '/patients/export-events')
+    expect(audits).toHaveLength(1)
+    expect(audits[0][0].body).toEqual({ target: 'STUDIES', mode: 'EXPORT', row_count: seedCount('SCHEDULED'), patient_id: null })
+    expect(fakeWin.print).not.toHaveBeenCalled()
+  })
+
+  it('"Xuất PDF" ghi audit PRINT rồi mở hộp thoại in đúng nội dung bản xem trước', async () => {
+    const reqSpy = vi.spyOn(api, 'request')
+    renderPage('ktv')
+    await waitRows(isPendingPage())
+    fireEvent.click(screen.getByRole('button', { name: 'In danh sách' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Xuất PDF' }, T))
     expect(await screen.findByText('Đã mở hộp thoại in danh sách', {}, T)).toBeTruthy()
     expect(screen.getByText(`• ${seedCount('SCHEDULED')} ca chụp`)).toBeTruthy()
     const audit = reqSpy.mock.calls.find(c => c[0].path === '/patients/export-events')!
-    expect(audit[0].body).toEqual({ target: 'STUDIES', mode: 'PRINT', row_count: seedFirstPage(['SCHEDULED']), patient_id: null })
+    expect(audit[0].body).toEqual({ target: 'STUDIES', mode: 'PRINT', row_count: seedCount('SCHEDULED'), patient_id: null })
     expect(fakeWin.print).toHaveBeenCalledTimes(1)
-    const doc = document.querySelector('iframe')!.contentDocument!
-    expect(doc.querySelectorAll('tbody tr')).toHaveLength(seedFirstPage(['SCHEDULED']))
+    const doc = printFrame()!.contentDocument!
+    expect(doc.querySelectorAll('tbody tr')).toHaveLength(seedCount('SCHEDULED'))
     expect(doc.body.textContent).toContain('Tab Chờ thực hiện')
   })
 
-  it('in danh sách chỉ có một bệnh nhân thì audit kèm patient_id; lỗi ghi audit thì báo lỗi in', async () => {
+  it('danh sách chỉ có một bệnh nhân thì audit kèm patient_id; lỗi ghi audit thì báo lỗi, không in, không tải', async () => {
+    const { downloads } = stubDownloads()
     const reqSpy = vi.spyOn(api, 'request')
     renderPage('ktv')
     await waitRows(isPendingPage())
     fireEvent.change(screen.getByPlaceholderText('Mã bệnh nhân'), { target: { value: 'BN2608553' } })
     await waitRows(t => t.length === 1)
     fireEvent.click(screen.getByRole('button', { name: 'In danh sách' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Xuất PDF' }, T))
     await screen.findByText('Đã mở hộp thoại in danh sách', {}, T)
     const audit = reqSpy.mock.calls.find(c => c[0].path === '/patients/export-events')!
-    expect(audit[0].body).toMatchObject({ row_count: 1, patient_id: 5 })
+    expect(audit[0].body).toMatchObject({ mode: 'PRINT', row_count: 1, patient_id: 5 })
 
     reqSpy.mockImplementation(() => Promise.reject(new Error('Không ghi được audit.')))
-    fireEvent.click(screen.getByRole('button', { name: 'In danh sách' }))
+    fakeWin.print.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Xuất PDF' }))
     expect(await screen.findByText('Không in được danh sách', {}, T)).toBeTruthy()
     expect(screen.getAllByText('Không ghi được audit.').length).toBeGreaterThanOrEqual(1)
+    expect(fakeWin.print).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Xuất Excel' }))
+    expect(await screen.findByText('Không xuất được file Excel', {}, T)).toBeTruthy()
+    expect(downloads).toHaveLength(0)
   })
 
-  it('in danh sách lỗi không phải Error thì dùng câu báo chung', async () => {
+  it('xuất Excel lỗi hiện banner lỗi + toast, bấm "Ẩn" thì banner biến mất', async () => {
     renderPage('ktv')
     await waitRows(isPendingPage())
-    vi.spyOn(api, 'request').mockRejectedValue('x')
     fireEvent.click(screen.getByRole('button', { name: 'In danh sách' }))
-    expect((await screen.findAllByText('Không in được danh sách.', {}, T)).length).toBeGreaterThanOrEqual(1)
+    const excel = await screen.findByRole('button', { name: 'Xuất Excel' }, T)
+    const request = api.request.bind(api)
+    vi.spyOn(api, 'request').mockImplementation(req => req.path === '/patients/export-events'
+      ? Promise.reject(new ApiError(500, 'EXPORT_FAILED', 'Máy chủ không ghi nhận được lần xuất.'))
+      : request(req))
+    fireEvent.click(excel)
+    expect(await screen.findByText('Không xuất được file Excel', {}, T)).toBeTruthy()
+    expect(screen.getAllByText('Máy chủ không ghi nhận được lần xuất.').find(e => e.tagName === 'SPAN')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Ẩn' }))
+    await waitFor(() => expect(screen.queryAllByText('Máy chủ không ghi nhận được lần xuất.').filter(e => e.tagName === 'SPAN')).toHaveLength(0))
   })
 
-  it('ADMIN: in / tải toàn bộ danh sách từ menu cấu hình (cả hai tab)', async () => {
-    const blobs: Blob[] = []
-    vi.stubGlobal('URL', Object.assign(URL, {
-      createObjectURL: vi.fn((b: Blob) => { blobs.push(b); return 'blob:x' }), revokeObjectURL: vi.fn(),
-    }))
-    const downloads: string[] = []
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
-      downloads.push(this.download)
-    })
+  it('nạp danh sách lỗi thì không mở bản xem trước, báo lỗi; lỗi không phải Error dùng câu báo chung', async () => {
+    renderPage('ktv')
+    await waitRows(isPendingPage())
+    vi.spyOn(api, 'request').mockRejectedValue(new Error('Mất kết nối.'))
+    fireEvent.click(screen.getByRole('button', { name: 'In danh sách' }))
+    expect(await screen.findByText('Không mở được bản xem trước danh sách', {}, T)).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    vi.spyOn(api, 'request').mockRejectedValue('hỏng')
+    fireEvent.click(screen.getByRole('button', { name: 'In danh sách' }))
+    expect((await screen.findAllByText('Không mở được bản xem trước danh sách.', {}, T)).length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('ADMIN: "In toàn bộ danh sách" ở menu cấu hình mở bản xem trước cả hai tab; Excel gồm toàn bộ', async () => {
+    const { blobs, downloads } = stubDownloads()
     renderPage('admin')
     await waitRows(isPendingPage())
     fireEvent.click(screen.getByTitle('Cấu hình hệ thống & Quản trị'))
+    expect(screen.queryByRole('button', { name: 'Tải toàn bộ danh sách' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'In toàn bộ danh sách' }))
-    expect(await screen.findByText('Đã mở hộp thoại in danh sách', {}, T)).toBeTruthy()
-    const doc = document.querySelector('iframe')!.contentDocument!
-    expect(doc.body.textContent).toContain('Toàn bộ danh sách')
-    expect(doc.querySelectorAll('tbody tr').length).toBeGreaterThan(30)
+    const dialog = await screen.findByRole('dialog', {}, T)
+    expect(within(dialog).getByText(/^Toàn bộ danh sách · \d+ ca chụp$/)).toBeTruthy()
+    const html = previewFrame().getAttribute('srcdoc')!
+    expect(html).toContain('Toàn bộ danh sách')
+    expect(html.match(/<tbody>[\s\S]*<\/tbody>/)![0].match(/<tr>/g)!.length).toBeGreaterThan(30)
 
-    fireEvent.click(screen.getByTitle('Cấu hình hệ thống & Quản trị'))
-    fireEvent.click(screen.getByRole('button', { name: 'Tải toàn bộ danh sách' }))
-    expect(await screen.findByText('Đã tải danh sách ca chụp', {}, T)).toBeTruthy()
-    expect(downloads[0]).toMatch(/^danh-sach-ca-chup_toan-bo_.*\.docx$/)
-    const xml = readStoredZip(await blobBytes(blobs[0]))['word/document.xml']
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xuất Excel' }))
+    expect(await screen.findByText('Đã xuất danh sách ra Excel', {}, T)).toBeTruthy()
+    expect(downloads[0]).toMatch(/^danh-sach-ca-chup_toan-bo_.*\.xlsx$/)
+    const xml = readStoredZip(await blobBytes(blobs[0]))['xl/worksheets/sheet1.xml']
     expect(xml).toContain('Toàn bộ danh sách')
     // Cả hai tab: nhiều hơn số ca của tab Chờ.
-    expect((xml.match(/<w:tr>/g) ?? []).length - 1).toBeGreaterThan(30)
+    expect((xml.match(/<row /g) ?? []).length - 5).toBeGreaterThan(30)
   })
 
   it('API danh sách lỗi thì hiện banner lỗi màu đỏ với thông báo máy chủ', async () => {

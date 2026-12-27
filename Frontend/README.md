@@ -103,7 +103,7 @@ src/
 - **Kỹ thuật và kết luận** lấy từ báo cáo hiện hành, không lấy từ `study` (`doc/02-erd.md` mục 10).
 - **Lọc theo thời gian**: chỉ hai ô chọn ngày, đúng tham số `date_from`/`date_to` của `GET /studies`.
   Năm nút khoảng thời gian nhanh đã bỏ theo yêu cầu của nhóm.
-- **Bộ lọc worklist**: không còn panel trái. Hàng `StudyFilterBar` ngay trên bảng gồm loại máy (X-quang gộp `CR` + `DX`, CT, MRI, Siêu âm) → tên máy thuộc loại đó, rồi loại bệnh nhân, chỉ định, bộ phận chụp. Tên khoa có máy chụp hiện chính giữa hàng trên cùng (`TopBar`). Mọi ô đều do backend lọc trên cả danh sách (`modality`, `device_id`, `patient_class`, `service_item_id`, `body_part` của `GET /studies`), nên số ca, phân trang và "Tải danh sách" luôn khớp với bộ lọc.
+- **Bộ lọc worklist**: không còn panel trái. Hàng `StudyFilterBar` ngay trên bảng gồm loại máy (X-quang gộp `CR` + `DX`, CT, MRI, Siêu âm) → tên máy thuộc loại đó, rồi loại bệnh nhân, chỉ định, bộ phận chụp. Tên khoa có máy chụp hiện chính giữa hàng trên cùng (`TopBar`). Mọi ô đều do backend lọc trên cả danh sách (`modality`, `device_id`, `patient_class`, `service_item_id`, `body_part` của `GET /studies`), nên số ca, phân trang và "In danh sách" luôn khớp với bộ lọc.
 - **Màn hình nhỏ**: panel bệnh nhân thành ngăn kéo, bảng worklist thành thẻ; dưới 1024px (`lg`) hàng lọc ẩn, mở bằng nút "Bộ lọc".
 - **Bộ lọc đã [HOÃN]** (đồng bộ HIS, BHYT, ca quá hạn) không dựng, vì backend không có tham số
   tương ứng — dựng ra sẽ là nút bấm không làm gì.
@@ -142,12 +142,16 @@ một phiên bản mới, nút "Lịch sử phiên bản" xem lại và khôi ph
 [LƯU Ý] In ấn phiếu lẻ vẫn là chức năng phụ `H-05` [HOÃN] ở `01-scope.md` mục 4. Muốn đưa hẳn vào IN thì phải
 ghi bảng thay đổi phạm vi (mục 9) và chốt quyền `report.print` ở `doc/06` mục 3.
 
-## Tải danh sách & In danh sách (`IN-25` [CHƯA CHỐT])
+## In danh sách (`IN-25` [CHƯA CHỐT])
 
-Các nút **"Tải danh sách"** và **"In danh sách"** trên thanh công cụ worklist (cùng **"Tải toàn bộ danh sách"** / **"In toàn bộ danh sách"** trong menu Cấu hình hệ thống):
+Chỉ còn **một** nút **"In danh sách"** trên thanh công cụ worklist (cùng **"In toàn bộ danh sách"** trong menu Cấu hình hệ thống). Nút "Tải danh sách" cũ (file Word) đã gộp vào đây.
 
-- **Tải danh sách**: gọi `GET /studies/export` (hoặc `GET /patients/export`), trả về file CSV (`UTF-8` có BOM `\uFEFF` để mở trực tiếp bằng Excel giữ nguyên tiếng Việt, chống CSV Formula Injection). Backend tự động ghi `audit_log` với `action = 'EXPORT'` (kèm `patient_id` nếu danh sách xuất chỉ thuộc 1 bệnh nhân, `NULL` nếu nhiều bệnh nhân theo `doc/09` mục 2.2).
-- **In danh sách**: gọi `POST /patients/export-events` để ghi `audit_log` với `action = 'EXPORT'`, sau đó dựng bảng HTML danh sách ca chụp và mở hộp thoại in của trình duyệt.
+- Bấm nút chỉ **mở cửa sổ xem trước** (`ListPreviewModal`) với mọi ca khớp bộ lọc hiện tại (không chỉ trang đang xem; "In toàn bộ" thì cả hai tab). Bản xem trước là đúng HTML sẽ in, đặt trong iframe `sandbox=""`. Chưa in, chưa tải file và **chưa ghi audit**.
+- Ngay trên bảng (bản xem trước, bản in và Excel): bên trái là tổng số bệnh nhân (đếm bệnh nhân khác nhau), bên phải là dòng nghiêng "Thời gian chụp từ … đến …" có giờ phút. Hai ô ngày của worklist luôn lọc theo giờ lên lịch chụp (`time_field=SCHEDULED`); giao diện không còn ô chọn loại thời gian, API vẫn giữ tham số.
+- Góc trên bên phải cửa sổ có hai lựa chọn:
+  - **Xuất Excel**: file `.xlsx` dựng ngay trong trình duyệt (`lib/listXlsx.ts`, cùng cột với bản in), mọi ô là chuỗi nên mã bệnh nhân và công thức không bị Excel diễn giải. Ghi `audit_log` `action = 'EXPORT'`.
+  - **Xuất PDF**: mở hộp thoại in của trình duyệt, chọn "Lưu thành PDF" để ra file PDF (hoặc chọn máy in). Ghi `audit_log` `action = 'PRINT'`.
+- Audit ghi qua `POST /patients/export-events` (kèm `patient_id` nếu cả danh sách chỉ thuộc 1 bệnh nhân, `NULL` nếu nhiều bệnh nhân, theo `doc/09` mục 2.2), mỗi lần chọn Excel hoặc PDF một lần; ghi audit lỗi thì không tải/không in.
 - Hoạt động ở cả hai chế độ `mock` và `live`, chỉ dùng dữ liệu giả (`R-03`), cột Tuổi tuân thủ `AgeCalculator` (`~68` khi ngày sinh chỉ biết năm/tháng, `—` khi không có ngày sinh, không bao giờ là `0`).
 
 ## Lịch sử khám theo bệnh nhân (`IN-27` [CHƯA CHỐT])

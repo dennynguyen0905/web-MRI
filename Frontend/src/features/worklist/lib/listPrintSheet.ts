@@ -1,5 +1,5 @@
 import type { WorklistRow, WorklistTab } from '@/shared/lib/types'
-import { LIST_COLUMNS, listScopeLabel } from './listColumns'
+import { LIST_COLUMNS, type ListPeriod, listScopeLabel, listSummary } from './listColumns'
 
 function esc(value: string | number | null | undefined): string {
   const s = value == null || value === '' ? '—' : String(value)
@@ -18,8 +18,11 @@ export function buildWorklistPrintHtml(opts: {
   rows: WorklistRow[]
   tab: WorklistTab | 'ALL'
   printedBy: string
+  /** Bộ lọc ngày đang áp dụng, để ghi "Thời gian chụp từ … đến …" phía trên bảng. */
+  period?: ListPeriod
 }): string {
-  const { rows, tab, printedBy } = opts
+  const { rows, tab, printedBy, period } = opts
+  const summary = listSummary(rows, period)
   const stamp = new Date().toLocaleString('vi-VN')
   const tabLabel = listScopeLabel(tab)
 
@@ -48,7 +51,15 @@ export function buildWorklistPrintHtml(opts: {
   table { width: 100%; border-collapse: collapse; }
   th, td { border: 1px solid #cbd5e1; padding: 4px 6px; text-align: left; vertical-align: top; }
   th { background: #f1f5f9; font-weight: 600; font-size: 10.5px; }
+  .meta { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 6px; font-size: 11px; }
+  .meta .period { font-style: italic; color: #334155; }
   .foot { margin-top: 12px; display: flex; justify-content: space-between; font-size: 10px; color: #64748b; }
+  /* Xem trước trên màn hình: hiện như một tờ A4 ngang có lề trên nền xám. Khi in, @page và lề 12mm ở trên giữ nguyên. */
+  @media screen {
+    html { background: #e5e9ef; }
+    body { box-sizing: border-box; width: min(297mm, 100%); min-height: 100vh; margin: 0 auto; padding: 12mm; background: #fff; box-shadow: 0 0 0 1px #d5dbe3; }
+  }
+  @media screen and (max-width: 700px) { body { padding: 8px; } }
 </style>
 </head>
 <body>
@@ -63,6 +74,10 @@ export function buildWorklistPrintHtml(opts: {
     </div>
   </div>
   <h1>Danh sách bệnh nhân / ca chụp</h1>
+  <div class="meta">
+    <span>Tổng số bệnh nhân: <strong>${summary.patientCount}</strong></span>
+    <span class="period">${esc(summary.periodText)}</span>
+  </div>
   <table>
     <thead>
       <tr>${LIST_COLUMNS.map(c => `<th${c.center ? ' style="text-align:center"' : ''}>${esc(c.header)}</th>`).join('')}</tr>
@@ -71,7 +86,7 @@ export function buildWorklistPrintHtml(opts: {
   </table>
   <div class="foot">
     <span>Người in: ${esc(printedBy)} · In lúc ${esc(stamp)}</span>
-    <span>Đã ghi nhận audit_log action EXPORT (IN-15)</span>
+    <span>Đã ghi nhận audit_log action PRINT (IN-15)</span>
   </div>
 </body>
 </html>`

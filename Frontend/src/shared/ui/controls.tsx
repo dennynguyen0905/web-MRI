@@ -305,7 +305,7 @@ export function EmptyState({ title, hint, icon, compact }: { title: string; hint
 
 /* ------------------------------------------------------------------- Modal */
 
-export function Modal({ open, onClose, title, icon, width = 520, children, footer, bodyClass }: {
+export function Modal({ open, onClose, title, icon, width = 520, children, footer, bodyClass, actions }: {
   open: boolean
   onClose: () => void
   title: ReactNode
@@ -314,6 +314,8 @@ export function Modal({ open, onClose, title, icon, width = 520, children, foote
   children: ReactNode
   footer?: ReactNode
   bodyClass?: string
+  /** Nút ở góc trên bên phải, ngay trước nút đóng (ví dụ chọn định dạng xuất file). */
+  actions?: ReactNode
 }) {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
@@ -362,6 +364,7 @@ export function Modal({ open, onClose, title, icon, width = 520, children, foote
         <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-4 desktop:h-12">
           {icon}
           <div id={titleId} className="flex-1 text-[13px] font-semibold text-ink">{title}</div>
+          {actions}
           <button
             onClick={onClose}
             aria-label="Đóng hộp thoại"
