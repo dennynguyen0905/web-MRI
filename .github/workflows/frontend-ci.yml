@@ -85,6 +85,11 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+          # Khóa cache riêng theo pom của Test_cases. Không ghi thì setup-java băm MỌI pom.xml trong repo, nên job
+          # này trùng khóa với Backend CI; bên Backend lưu trước (chỉ có plugin của Backend), khóa đã tồn tại thì job
+          # này không bao giờ lưu được, lần nào cũng tải plugin từ Maven Central và đỏ khi Central trả 429
+          # Too Many Requests (đã gặp ở PR #58, 2026-12-27).
+          cache-dependency-path: Test_cases/pom.xml
 
       - name: Set up Node 22
         uses: actions/setup-node@v7
