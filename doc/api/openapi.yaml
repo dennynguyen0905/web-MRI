@@ -699,8 +699,9 @@ paths:
       operationId: listStudies
       summary: Worklist
       description: |
-        Mỗi hàng là một **ca chụp** (không phải một chỉ định). Hai tab của giao diện tương ứng
-        `tab=PENDING` (chỉ `SCHEDULED`) và `tab=DONE` (các trạng thái còn lại).
+        Mỗi hàng là một **ca chụp** (không phải một chỉ định). `tab=PENDING` (chỉ `SCHEDULED`) /
+        `tab=DONE` (các trạng thái còn lại) vẫn nhận. Từ 2026-12-26 giao diện web có 5 tab (Tất cả · Chờ chụp / Chờ đọc ·
+        Đang duyệt · Duyệt xong · Đã hủy) và chỉ gửi danh sách `status` của tab đang chọn, không gửi `tab`.
         Các khoảng thời gian có sẵn trên giao diện (Hôm nay, Hôm qua, −3, −7, −30 ngày) do client quy đổi thành `date_from`/`date_to`.
         `time_field` chọn loại thời gian để lọc. Bộ lọc “quá hạn”, “đồng bộ HIS”, “BHYT” **không có** (hoãn, `01-scope.md` mục 3.2).
         Ghi `audit_log` (`READ`).
@@ -2766,7 +2767,7 @@ components:
     WorklistTab:
       name: tab
       in: query
-      description: '`PENDING` = tab Chờ (chỉ `SCHEDULED`); `DONE` = tab Đã thực hiện (các trạng thái còn lại)'
+      description: '`PENDING` = chỉ `SCHEDULED`; `DONE` = các trạng thái còn lại. Từ 2026-12-26 giao diện web (5 tab) không gửi tham số này nữa, chỉ gửi danh sách `status`; backend vẫn nhận.'
       schema:
         type: string
         enum: [PENDING, DONE]

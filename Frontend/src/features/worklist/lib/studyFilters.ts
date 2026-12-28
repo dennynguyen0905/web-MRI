@@ -1,4 +1,4 @@
-import type { Department, Device, Modality, PatientClass, StudyStatus } from '@/shared/lib/types'
+import type { Department, Device, Modality, PatientClass } from '@/shared/lib/types'
 
 /** Loại máy hiện trên bộ lọc. "X-quang" gộp hai mã DICOM: `CR` và `DX`. */
 export type MachineType = 'XRAY' | 'CT' | 'MRI' | 'US'
@@ -25,29 +25,24 @@ export interface StudyFilters {
   machineType: MachineType | ''
   /** Chỉ có giá trị khi đã chọn loại máy; đổi loại máy thì về rỗng. */
   deviceId: string
-  statuses: StudyStatus[]
   patientClass: PatientClass | ''
   serviceItemId: string
   bodyPart: string
 }
 
 /**
- * `statuses: []` nghĩa là "chưa chọn trạng thái nào" — tương đương không lọc theo trạng thái
- * (xem `worklistApi.ts`: mảng rỗng không gửi tham số `status`), nhưng khác với
- * `[...DONE_STATUSES]` ở chỗ các checkbox trong `TopStatusFilterBar` hiển thị **chưa tick**
- * thay vì tick hết. Dùng `[]` ở đây để nút "Xóa bộ lọc" (resetAll) trả UI về trạng thái rỗng
- * thật sự, không bị hiểu nhầm thành "đã chọn tất cả" (lỗi báo cáo 2026-12-08).
+ * Bộ lọc máy chụp / ca chụp mặc định (không lọc gì). Bộ lọc trạng thái không nằm ở đây mà đi theo tab
+ * worklist đang chọn (`WORKLIST_TABS` trong `shared/lib/status.ts`), nên "Xóa bộ lọc" không đổi tab.
  */
 export const DEFAULT_STUDY_FILTERS: StudyFilters = {
   machineType: '',
   deviceId: '',
-  statuses: [],
   patientClass: '',
   serviceItemId: '',
   bodyPart: '',
 }
 
-/** Số ô lọc đang bật trên `StudyFilterBar` (không tính bộ lọc trạng thái, vốn nằm ở hàng tab). */
+/** Số ô lọc đang bật trên `StudyFilterBar` (không tính trạng thái — trạng thái đi theo tab). */
 export function activeFilterCount(f: StudyFilters): number {
   return [f.machineType, f.deviceId, f.patientClass, f.serviceItemId, f.bodyPart].filter(Boolean).length
 }

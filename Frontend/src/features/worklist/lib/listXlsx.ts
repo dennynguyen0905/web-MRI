@@ -1,6 +1,6 @@
 import { buildZip } from '@/shared/lib/zipStore'
-import type { WorklistRow, WorklistTab } from '@/shared/lib/types'
-import { LIST_COLUMNS, type ListPeriod, listScopeLabel, listSummary } from './listColumns'
+import type { WorklistRow } from '@/shared/lib/types'
+import { LIST_COLUMNS, type ListPeriod, listScopeLabel, listSummary, type ListScope } from './listColumns'
 
 /*
  * Xuất danh sách ca chụp ra file Excel (.xlsx, Office Open XML) — dựng ngay trong trình duyệt từ đúng các
@@ -37,7 +37,7 @@ function cell(ref: string, text: string, style: number): string {
   return `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xml(text)}</t></is></c>`
 }
 
-function sheetXml(rows: WorklistRow[], tab: WorklistTab | 'ALL', exportedBy: string, stamp: string, period?: ListPeriod): string {
+function sheetXml(rows: WorklistRow[], tab: ListScope, exportedBy: string, stamp: string, period?: ListPeriod): string {
   const lastCol = columnName(LIST_COLUMNS.length - 1)
   const summary = listSummary(rows, period)
   const headerRow = 6
@@ -140,7 +140,7 @@ const WORKBOOK_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 /** Dựng file .xlsx (dạng byte) của danh sách. */
 export function buildWorklistXlsx(opts: {
   rows: WorklistRow[]
-  tab: WorklistTab | 'ALL'
+  tab: ListScope
   exportedBy: string
   now?: Date
   period?: ListPeriod
@@ -157,9 +157,18 @@ export function buildWorklistXlsx(opts: {
   ])
 }
 
+/** Phần "phạm vi" trong tên file, không dấu, theo tab worklist hoặc toàn bộ danh sách. */
+const SCOPE_SLUG: Record<ListScope, string> = {
+  ALL: 'tat-ca',
+  ACTION: 'cho-chup-doc',
+  REVIEW: 'dang-duyet',
+  APPROVED: 'duyet-xong',
+  CANCELLED: 'da-huy',
+  EVERYTHING: 'toan-bo',
+}
+
 /** Tên file gợi ý: `danh-sach-ca-chup_<phạm vi>_<yyyyMMdd-HHmm>.xlsx`. */
-export function worklistXlsxFileName(tab: WorklistTab | 'ALL', now: Date = new Date()): string {
+export function worklistXlsxFileName(scope: ListScope, now: Date = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0')
-  const scope = tab === 'PENDING' ? 'cho' : tab === 'DONE' ? 'da-thuc-hien' : 'toan-bo'
-  return `danh-sach-ca-chup_${scope}_${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}.xlsx`
+  return `danh-sach-ca-chup_${SCOPE_SLUG[scope]}_${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}.xlsx`
 }

@@ -88,19 +88,47 @@ class AccessibilityTest extends BaseE2ETest {
     class A11y03Selection {
 
         @Test
-        @DisplayName("hai tab co role=tab va aria-selected dung")
+        @DisplayName("5 tab co role=tab, dung mot tab aria-selected=true, bam tab khac thi doi theo")
         void tabsExposeAriaSelected() {
             Worklist.login(page, Accounts.TECHNICIAN.username());
-            Locator pending = page.getByRole(AriaRole.TAB,
-                    new Page.GetByRoleOptions().setName(Pattern.compile("^Chờ \\(")));
-            Locator done = page.getByRole(AriaRole.TAB,
-                    new Page.GetByRoleOptions().setName("Đã thực hiện").setExact(true));
-            assertThat(pending).hasAttribute("aria-selected", "true");
-            assertThat(done).hasAttribute("aria-selected", "false");
+            Locator action = Worklist.tab(page, "Chờ chụp / Chờ đọc");
+            Locator review = Worklist.tab(page, "Đang duyệt");
+            assertThat(page.getByRole(AriaRole.TABLIST,
+                    new Page.GetByRoleOptions().setName("Chế độ xem worklist"))).isVisible();
+            assertThat(action).hasAttribute("aria-selected", "true");
+            assertThat(review).hasAttribute("aria-selected", "false");
+            assertThat(page.getByRole(AriaRole.TAB, new Page.GetByRoleOptions().setSelected(true))).hasCount(1);
 
-            done.click();
-            assertThat(done).hasAttribute("aria-selected", "true");
-            assertThat(pending).hasAttribute("aria-selected", "false");
+            review.click();
+            assertThat(review).hasAttribute("aria-selected", "true");
+            assertThat(action).hasAttribute("aria-selected", "false");
+            assertThat(page.getByRole(AriaRole.TAB, new Page.GetByRoleOptions().setSelected(true))).hasCount(1);
+        }
+
+        @Test
+        @DisplayName("phim mui ten / Home / End chuyen tab, focus di theo tab duoc chon")
+        void arrowKeysMoveBetweenTabs() {
+            Worklist.login(page, Accounts.TECHNICIAN.username());
+            Locator action = Worklist.tab(page, "Chờ chụp / Chờ đọc");
+            action.focus();
+
+            page.keyboard().press("ArrowRight");
+            assertThat(Worklist.tab(page, "Đang duyệt")).hasAttribute("aria-selected", "true");
+            assertThat(Worklist.tab(page, "Đang duyệt")).isFocused();
+
+            page.keyboard().press("ArrowLeft");
+            page.keyboard().press("ArrowLeft");
+            assertThat(Worklist.tab(page, "Tất cả")).hasAttribute("aria-selected", "true");
+
+            page.keyboard().press("End");
+            assertThat(Worklist.tab(page, "Đã hủy")).hasAttribute("aria-selected", "true");
+            assertThat(Worklist.tab(page, "Đã hủy")).isFocused();
+
+            page.keyboard().press("Home");
+            assertThat(Worklist.tab(page, "Tất cả")).hasAttribute("aria-selected", "true");
+            // Roving tabindex: chỉ tab đang chọn nằm trong thứ tự Tab của bàn phím.
+            assertThat(Worklist.tab(page, "Tất cả")).hasAttribute("tabindex", "0");
+            assertThat(action).hasAttribute("tabindex", "-1");
         }
 
         @Test

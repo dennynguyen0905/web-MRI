@@ -133,36 +133,61 @@ class AuthTest extends BaseE2ETest {
     }
 
     /**
-     * Tab mặc định theo vai trò ({@code WorklistPage.tsx}, yêu cầu T30 của {@code doc/06b} mục 2):
-     * RADIOLOGIST và APPROVER được chuyển sẵn sang tab "Đã thực hiện" với tập trạng thái riêng.
+     * Tab mặc định theo vai trò ({@code defaultTabForRoles} trong {@code WorklistPage.tsx},
+     * {@code doc/06b} mục 2): KTV, bác sĩ lâm sàng và BS CĐHA mở ở "Chờ chụp / Chờ đọc"; BS duyệt
+     * mở ở "Đang duyệt"; tài khoản chỉ có ADMIN (vào worklist qua "Giám sát Worklist") mở ở "Tất cả".
      */
     @Nested
     @DisplayName("Tab mac dinh theo vai tro")
     class DefaultTabByRole {
 
+        private void assertSelectedTab(String label) {
+            assertThat(Worklist.tab(page, label)).hasAttribute("aria-selected", "true");
+            assertThat(page.getByRole(AriaRole.TAB, new Page.GetByRoleOptions().setSelected(true))).hasCount(1);
+        }
+
         @Test
-        @DisplayName("KTV mo o tab \"Cho\"")
-        void technicianOpensPendingTab() {
+        @DisplayName("KTV mo o tab \"Cho chup / Cho doc\", co cot Trang thai + Ma benh nhan + Tuoi")
+        void technicianOpensActionTab() {
             Worklist.login(page, Accounts.TECHNICIAN.username());
-            // Tab Chờ dùng cột riêng: Mã bệnh nhân / Tuổi chỉ có ở tab này.
+            assertSelectedTab("Chờ chụp / Chờ đọc");
+            // Tab này trộn ca chưa chụp và ca chờ đọc nên có cột Trạng thái, cộng bộ cột của KTV.
+            assertThat(Worklist.column(page, "Trạng thái")).isVisible();
             assertThat(Worklist.column(page, "Mã bệnh nhân")).isVisible();
             assertThat(Worklist.column(page, "Tuổi")).isVisible();
         }
 
         @Test
-        @DisplayName("RADIOLOGIST mo san o tab \"Da thuc hien\"")
-        void radiologistOpensDoneTab() {
+        @DisplayName("bac si lam sang mo o tab \"Cho chup / Cho doc\"")
+        void clinicianOpensActionTab() {
+            Worklist.login(page, Accounts.CLINICIAN.username());
+            assertSelectedTab("Chờ chụp / Chờ đọc");
+        }
+
+        @Test
+        @DisplayName("RADIOLOGIST mo san o tab \"Cho chup / Cho doc\" (ca chua doc / dang doc)")
+        void radiologistOpensActionTab() {
             Worklist.login(page, Accounts.RADIOLOGIST.username());
+            assertSelectedTab("Chờ chụp / Chờ đọc");
             assertThat(Worklist.column(page, "Trạng thái")).isVisible();
-            assertThat(Worklist.column(page, "Tuổi")).hasCount(0);
             shot("tab-mac-dinh-radiologist");
         }
 
         @Test
-        @DisplayName("APPROVER mo san o tab \"Da thuc hien\"")
-        void approverOpensDoneTab() {
+        @DisplayName("APPROVER mo san o tab \"Dang duyet\", bo cot khong co Tuoi")
+        void approverOpensReviewTab() {
             Worklist.login(page, Accounts.APPROVER.username());
+            assertSelectedTab("Đang duyệt");
             assertThat(Worklist.column(page, "Trạng thái")).isVisible();
+            assertThat(Worklist.column(page, "Tuổi")).hasCount(0);
+        }
+
+        @Test
+        @DisplayName("ADMIN vao worklist qua \"Giam sat Worklist\" mo o tab \"Tat ca\"")
+        void adminOpensAllTab() {
+            Worklist.login(page, Accounts.ADMIN.username());
+            assertSelectedTab("Tất cả");
+            assertThat(Worklist.column(page, "Tuổi")).hasCount(0);
         }
     }
 }

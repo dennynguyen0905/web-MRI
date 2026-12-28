@@ -318,6 +318,7 @@ export interface PatientTimelineDto {
 
 /** Tham số của `GET /studies` (openapi: operationId `listStudies`). */
 export interface WorklistQueryDto {
+  /** Backend vẫn nhận `tab`, nhưng Frontend không gửi: mỗi tab worklist là một danh sách `status`. */
   tab?: 'PENDING' | 'DONE'
   time_field?: string
   date_from?: string

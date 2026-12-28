@@ -21,15 +21,15 @@ Làm việc ở một khoa lâm sàng (nội, ngoại, cấp cứu…), không t
 
 ### KTV chụp (`TECHNICIAN`, tài khoản demo `ktv`)
 
-Làm việc tại phòng máy (CT/MR/CR/US). Công việc hằng ngày: tiếp nhận bệnh nhân theo lịch, kiểm tra/nhập thông tin hành chính, thực hiện chụp, cập nhật ca chụp sang "đã có ảnh". Màn hình dùng nhiều nhất: worklist tab **Chờ** và form "Thêm ca chụp" / "Cập nhật ca chụp". Điều làm họ mất thời gian: phải nhập tay lại thông tin lẽ ra đã có ở HIS, hoặc xử lý một ca bị báo lệch dữ liệu giữa chừng khi phòng chụp đang đông. Điều họ sợ sai nhất: chụp nhầm bệnh nhân — ghi sai thông tin vào header ảnh khiến ảnh và hồ sơ không khớp.
+Làm việc tại phòng máy (CT/MR/CR/US). Công việc hằng ngày: tiếp nhận bệnh nhân theo lịch, kiểm tra/nhập thông tin hành chính, thực hiện chụp, cập nhật ca chụp sang "đã có ảnh". Màn hình dùng nhiều nhất: worklist tab **Chờ chụp / Chờ đọc** và form "Thêm ca chụp" / "Cập nhật ca chụp". Điều làm họ mất thời gian: phải nhập tay lại thông tin lẽ ra đã có ở HIS, hoặc xử lý một ca bị báo lệch dữ liệu giữa chừng khi phòng chụp đang đông. Điều họ sợ sai nhất: chụp nhầm bệnh nhân — ghi sai thông tin vào header ảnh khiến ảnh và hồ sơ không khớp.
 
 ### Bác sĩ CĐHA — đọc (`RADIOLOGIST`, tài khoản demo `bscdha`)
 
-Đọc ảnh, viết báo cáo kết quả. Công việc hằng ngày: mở lần lượt các ca ở tab **Chưa đọc**, xem ảnh trong OHIF, nhập 5 trường báo cáo (kỹ thuật, mô tả, chẩn đoán, kết luận, khuyến nghị), lưu và chuyển "Đọc xong". Màn hình dùng nhiều nhất: worklist (lọc theo trạng thái) + OHIF + modal báo cáo. Điều làm họ mất thời gian: ca thiếu thông tin lâm sàng nên phải tự suy đoán bối cảnh chỉ định, hoặc phải đọc lại từ đầu khi báo cáo bị người duyệt trả lại. Điều họ sợ sai nhất: bỏ sót tổn thương — đặc biệt khi có gợi ý AI mà lại tin tưởng quá mức (dùng nguyên gợi ý không kiểm tra) hoặc bỏ qua vùng AI không đánh dấu (xem `doc/11-ai-design.md` mục 7).
+Đọc ảnh, viết báo cáo kết quả. Công việc hằng ngày: mở lần lượt các ca *Chưa đọc* ở tab **Chờ chụp / Chờ đọc**, xem ảnh trong OHIF, nhập 5 trường báo cáo (kỹ thuật, mô tả, chẩn đoán, kết luận, khuyến nghị), lưu và chuyển "Đọc xong". Màn hình dùng nhiều nhất: worklist (lọc theo trạng thái) + OHIF + modal báo cáo. Điều làm họ mất thời gian: ca thiếu thông tin lâm sàng nên phải tự suy đoán bối cảnh chỉ định, hoặc phải đọc lại từ đầu khi báo cáo bị người duyệt trả lại. Điều họ sợ sai nhất: bỏ sót tổn thương — đặc biệt khi có gợi ý AI mà lại tin tưởng quá mức (dùng nguyên gợi ý không kiểm tra) hoặc bỏ qua vùng AI không đánh dấu (xem `doc/11-ai-design.md` mục 7).
 
 ### Bác sĩ duyệt (`APPROVER`, tài khoản demo `bsduyet`)
 
-Duyệt kết quả cuối trước khi trả về HIS. Công việc hằng ngày: xem lại báo cáo của bác sĩ CĐHA (không phải của chính mình — người duyệt luôn khác người đọc), đối chiếu ảnh gốc khi cần, duyệt hoặc trả lại kèm lý do. Màn hình dùng nhiều nhất: worklist tab trạng thái "Đang duyệt" + modal báo cáo (chế độ chỉ xem + nút duyệt/trả lại). Điều làm họ mất thời gian: phải mở lại ảnh gốc để kiểm chứng khi phần mô tả của báo cáo không đủ rõ. Điều họ sợ sai nhất: duyệt một báo cáo sai của đồng nghiệp mà không phát hiện kịp khi khối lượng ca lớn — đây là lớp kiểm soát cuối cùng trước khi kết quả về tay bác sĩ lâm sàng.
+Duyệt kết quả cuối trước khi trả về HIS. Công việc hằng ngày: xem lại báo cáo của bác sĩ CĐHA (không phải của chính mình — người duyệt luôn khác người đọc), đối chiếu ảnh gốc khi cần, duyệt hoặc trả lại kèm lý do. Màn hình dùng nhiều nhất: worklist tab "Đang duyệt" + modal báo cáo (chế độ chỉ xem + nút duyệt/trả lại). Điều làm họ mất thời gian: phải mở lại ảnh gốc để kiểm chứng khi phần mô tả của báo cáo không đủ rõ. Điều họ sợ sai nhất: duyệt một báo cáo sai của đồng nghiệp mà không phát hiện kịp khi khối lượng ca lớn — đây là lớp kiểm soát cuối cùng trước khi kết quả về tay bác sĩ lâm sàng.
 
 ### Admin
 
@@ -221,9 +221,9 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 - Given sai mật khẩu, When đăng nhập, Then trả `401`, không cấp token.
 - Given tài khoản bị khóa do đăng nhập sai nhiều lần liên tiếp, When đăng nhập đúng mật khẩu lần tiếp theo, Then vẫn bị từ chối cho tới khi hết thời hạn khóa — [CHƯA CHỐT] ngưỡng và thời hạn khóa chưa chốt (`09-…` mục 1.4).
 
-#### US-KTV-10 — Xem và lọc worklist tab "Chờ"
+#### US-KTV-10 — Xem và lọc worklist tab "Chờ chụp / Chờ đọc"
 
-**Là** KTV chụp, **tôi muốn** xem worklist tab Chờ, lọc theo cây máy/khoa, modality và khoảng thời gian, **để** biết ca nào cần chụp tiếp theo tại phòng máy của mình.
+**Là** KTV chụp, **tôi muốn** xem worklist tab "Chờ chụp / Chờ đọc", lọc theo cây máy/khoa, modality và khoảng thời gian, **để** biết ca nào cần chụp tiếp theo tại phòng máy của mình.
 
 | Trường | Giá trị |
 |---|---|
@@ -234,7 +234,7 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 | Tuần dự kiến | 5–6 |
 | Trạng thái story | Draft |
 
-- Given có ca ở trạng thái `SCHEDULED` cho máy CT-01, When KTV lọc theo khoa → nhóm → máy CT-01 và tab "Chờ", Then danh sách chỉ hiện ca `SCHEDULED` của máy đó, đúng cột theo README mục 3.1.
+- Given có ca ở trạng thái `SCHEDULED` cho máy CT-01, When KTV lọc theo khoa → nhóm → máy CT-01 ở tab "Chờ chụp / Chờ đọc", Then danh sách chỉ hiện ca `SCHEDULED`/`UNREAD`/`READING` của máy đó, có cột Trạng thái để phân biệt ca chưa chụp với ca chờ đọc, còn lại đúng cột theo README mục 3.1.
 - Given KTV chọn khoảng thời gian "Hôm qua", When tải worklist, Then chỉ hiện ca có `scheduled_at` trong khoảng hôm qua (00:00–23:59 giờ Việt Nam, quy đổi từ UTC — `02-erd.md` 4.7).
 - Given tham số lọc không khớp ca nào, When tải worklist, Then trả danh sách rỗng kèm số đếm `0`, không lỗi.
 
@@ -410,7 +410,7 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 
 #### US-BSCDHA-06 — Xem số lượng ca theo nhóm trạng thái
 
-**Là** bác sĩ CĐHA, **tôi muốn** thấy số đếm ca theo từng trạng thái (Chưa đọc, Đang đọc…) trên tiêu đề/bộ lọc, **để** biết còn bao nhiêu ca cần đọc và ưu tiên hợp lý.
+**Là** bác sĩ CĐHA, **tôi muốn** thấy số đếm ca trên từng tab trạng thái (Chờ chụp / Chờ đọc, Đang duyệt…), **để** biết còn bao nhiêu ca cần đọc và ưu tiên hợp lý.
 
 | Trường | Giá trị |
 |---|---|
@@ -421,8 +421,8 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 | Tuần dự kiến | 6 |
 | Trạng thái story | Draft |
 
-- Given có 12 ca `UNREAD` và 3 ca `READING`, When bác sĩ CĐHA mở bộ lọc trạng thái, Then hiển thị đúng "Chưa đọc (12)", "Đang đọc (3)" — khớp `IDX(status, scheduled_at)` ở `02-erd.md` mục 6.
-- Given không có ca nào ở trạng thái `APPROVING`, When xem bộ đếm, Then hiển thị "Đang duyệt (0)", không ẩn dòng đó.
+- Given có 5 ca `SCHEDULED`, 12 ca `UNREAD` và 3 ca `READING`, When bác sĩ CĐHA mở worklist, Then tab hiển thị đúng "Chờ chụp / Chờ đọc (20)" — số mỗi tab là tổng `byStatus` của các trạng thái thuộc tab, "Tất cả" = `total` (`GET /studies/status-counts`, khớp `IDX(status, scheduled_at)` ở `02-erd.md` mục 6). Từ 2026-12-26 giao diện không còn số đếm riêng từng trạng thái.
+- Given không có ca nào ở trạng thái `READ`/`APPROVING`, When xem thanh tab, Then hiển thị "Đang duyệt (0)", không ẩn tab đó.
 
 ---
 
@@ -457,7 +457,7 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 | Tuần dự kiến | 5–6 |
 | Trạng thái story | Draft |
 
-- Given bác sĩ duyệt đang giữ ca ở `APPROVING`, When duyệt, Then báo cáo chuyển `FINAL → APPROVED`, đặt `approved_by_user_id`/`approved_at`, ca chuyển `APPROVED` (tab "Đã thực hiện").
+- Given bác sĩ duyệt đang giữ ca ở `APPROVING`, When duyệt, Then báo cáo chuyển `FINAL → APPROVED`, đặt `approved_by_user_id`/`approved_at`, ca chuyển `APPROVED` (trang tự sang tab "Duyệt xong", dòng vẫn được chọn).
 - Given một tài khoản `ADMIN` gọi T7, When gửi yêu cầu, Then trả `403` (RBAC-06, SM-09) — `ADMIN` không được đọc/duyệt báo cáo (`03-state-machine.md` mục 2.5).
 
 #### US-BSDUYET-03 — Trả báo cáo lại để sửa
@@ -476,9 +476,9 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 - Given báo cáo đang `APPROVING` và bác sĩ duyệt thấy mô tả chưa rõ, When trả lại kèm lý do "Thiếu mô tả vùng tổn thương", Then báo cáo hiện tại chuyển `RETURNED` (giữ nguyên làm lịch sử), ca về `READING`; khi bác sĩ CĐHA chốt lại, tạo bản ghi mới `version + 1`.
 - Given bác sĩ duyệt trả lại nhưng không nhập lý do, When gửi yêu cầu, Then trả `422` (SM-11).
 
-#### US-BSDUYET-04 — Xem worklist tab "Đã thực hiện", lọc theo trạng thái
+#### US-BSDUYET-04 — Xem worklist tab "Đang duyệt"
 
-**Là** bác sĩ duyệt, **tôi muốn** lọc worklist theo trạng thái "Đang duyệt" ở tab Đã thực hiện, **để** chỉ thấy các ca đang chờ mình xử lý.
+**Là** bác sĩ duyệt, **tôi muốn** vào worklist là thấy ngay tab "Đang duyệt", **để** chỉ thấy các ca đang chờ mình xử lý.
 
 | Trường | Giá trị |
 |---|---|
@@ -489,8 +489,8 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 | Tuần dự kiến | 6 |
 | Trạng thái story | Draft |
 
-- Given có ca ở `READ`, `APPROVING`, `APPROVED`, When bác sĩ duyệt lọc trạng thái = "Đang duyệt" ở tab Đã thực hiện, Then chỉ hiện ca `APPROVING`.
-- Given bác sĩ duyệt chọn lọc "Đang duyệt" nhưng không có ca nào ở trạng thái đó, When tải lại, Then danh sách rỗng, số đếm "Đang duyệt (0)" vẫn hiển thị (liên hệ US-BSCDHA-06).
+- Given có ca ở `READ`, `APPROVING`, `APPROVED`, When bác sĩ duyệt đăng nhập và mở worklist, Then tab "Đang duyệt" được chọn sẵn và chỉ hiện ca `READ` + `APPROVING` (ca `APPROVED` nằm ở tab "Duyệt xong").
+- Given không có ca `READ`/`APPROVING` nào, When tải lại, Then danh sách rỗng, nhãn "Đang duyệt (0)" vẫn hiển thị (liên hệ US-BSCDHA-06).
 
 ---
 
@@ -606,7 +606,7 @@ File này "viết dần khi code" (README mục 6A) — không viết hết mộ
 | IN-04 | Màn "Cập nhật ca chụp" so sánh | US-KTV-05 | |
 | IN-05 | Quy tắc đối chiếu + log lệch | US-KTV-07, US-ADMIN-02, US-ADMIN-03 | |
 | IN-06 | State machine 6 trạng thái + lịch sử | US-KTV-06, US-KTV-08, US-BSCDHA-01, US-BSCDHA-03, US-BSCDHA-04, US-BSDUYET-01, US-BSDUYET-02, US-BSDUYET-03, US-ADMIN-01, US-ADMIN-06 | Phủ cả 10 mã chuyển T1–T10 |
-| IN-07 | Worklist 2 tab, cột, phân trang | US-KTV-10, US-BSDUYET-04 | Phân trang/sắp xếp cụ thể chưa có tiêu chí chấp nhận riêng — [CHƯA CHỐT] bổ sung khi code |
+| IN-07 | Worklist 5 tab trạng thái, cột, phân trang | US-KTV-10, US-BSDUYET-04 | Phân trang/sắp xếp cụ thể chưa có tiêu chí chấp nhận riêng — [CHƯA CHỐT] bổ sung khi code |
 | IN-08 | Panel chi tiết + bảng phiếu | US-BSCDHA-05 | |
 | IN-09 | Đếm số lượng theo nhóm trạng thái | US-BSCDHA-06 | |
 | IN-10 | Báo cáo kết quả (nháp→chính thức→duyệt) | US-BSCDHA-03, US-BSDUYET-02 | |

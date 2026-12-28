@@ -5,7 +5,9 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
@@ -18,8 +20,27 @@ public final class Worklist {
             "Đánh dấu đã có ảnh", "Hủy ca", "Mở ca để đọc", "Chốt đọc", "Bỏ dở",
             "Giải phóng khóa", "Mở ca để duyệt", "Duyệt", "Trả lại để sửa", "Mở lại ca");
 
-    private static final List<String> DONE_TAB_STATUSES = List.of(
-            "Chưa đọc", "Đang đọc", "Đọc xong", "Đang duyệt", "Duyệt xong", "Đã hủy");
+    /**
+     * Năm tab của worklist, đúng thứ tự hiển thị ({@code WORKLIST_TABS} trong
+     * {@code Frontend/src/shared/lib/status.ts}).
+     */
+    public static final List<String> TABS =
+            List.of("Tất cả", "Chờ chụp / Chờ đọc", "Đang duyệt", "Duyệt xong", "Đã hủy");
+
+    /**
+     * Tab trạng thái (không tính "Tất cả") → nhãn các trạng thái thuộc tab đó. Bốn tab phủ đủ 7
+     * trạng thái và không chồng nhau.
+     */
+    public static final Map<String, List<String>> TAB_STATUSES;
+
+    static {
+        Map<String, List<String>> m = new LinkedHashMap<>();
+        m.put("Chờ chụp / Chờ đọc", List.of("Chờ thực hiện", "Chưa đọc", "Đang đọc"));
+        m.put("Đang duyệt", List.of("Đọc xong", "Đang duyệt"));
+        m.put("Duyệt xong", List.of("Duyệt xong"));
+        m.put("Đã hủy", List.of("Đã hủy"));
+        TAB_STATUSES = Collections.unmodifiableMap(m);
+    }
 
     private Worklist() {}
 
@@ -93,38 +114,110 @@ public final class Worklist {
     }
 
     /**
+     * Tab có nhãn {@code label}. Tên truy cập của tab có dạng {@code "<nhãn> (<số>)"}, ví dụ
+     * {@code "Chờ chụp / Chờ đọc (24)"}.
+     *
+     * <p>KHÔNG dùng {@code Pattern.quote()} ở đây. Playwright chuyển {@link Pattern} sang RegExp của
+     * JavaScript bằng cách gửi nguyên chuỗi mẫu sang trình duyệt, mà JS KHÔNG hiểu cú pháp
+     * {@code \Q...\E} của Java -> mẫu không bao giờ khớp, test chờ đến hết giờ. Nhãn tab không có
+     * ký tự đặc biệt của biểu thức chính quy nên ghép thẳng là an toàn — trừ dấu {@code /}: Playwright
+     * ghép mẫu thành bộ chọn {@code tab[name=/.../]}, nên {@code /} trần trong "Chờ chụp / Chờ đọc"
+     * đóng mẫu quá sớm và báo {@code InvalidSelectorError}. Phải thoát thành {@code \/}.
+     */
+    public static Locator tab(Page page, String label) {
+        String escaped = label.replace("/", "\\/");
+        return page.getByRole(AriaRole.TAB, new Page.GetByRoleOptions().setName(Pattern.compile("^" + escaped + " \\(")));
+    }
+
+    /** Tab trạng thái chứa một nhãn trạng thái, ví dụ {@code "Đọc xong"} → {@code "Đang duyệt"}. */
+    public static String tabOfStatus(String statusLabel) {
+        for (Map.Entry<String, List<String>> e : TAB_STATUSES.entrySet()) {
+            if (e.getValue().contains(statusLabel)) {
+                return e.getKey();
+            }
+        }
+        throw new IllegalArgumentException("Nhan trang thai la: " + statusLabel);
+    }
+
+    /**
+     * Bấm sang tab {@code label} rồi chờ bảng nạp xong dữ liệu của tab đó (mọi hàng đều thuộc
+     * trạng thái của tab, hoặc bảng rỗng). Với tab "Tất cả" chỉ chờ một nhịp ngắn.
+     */
+    public static void openTab(Page page, String label) {
+        Locator t = tab(page, label);
+        t.click();
+        com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(t)
+                .hasAttribute("aria-selected", "true");
+        List<String> allowed = TAB_STATUSES.get(label);
+        if (allowed == null) {
+            page.waitForTimeout(400);
+            return;
+        }
+        // Bảng cũ có thể còn hiện thêm một nhịp sau khi bấm tab -> chờ tới khi mọi hàng khớp tab.
+        for (int i = 0; i < 25; i++) {
+            page.waitForTimeout(200);
+            List<String> statuses = rowStatuses(page);
+            if (!statuses.isEmpty() && allowed.containsAll(statuses)) {
+                return;
+            }
+            if (statuses.isEmpty() && i >= 5) {
+                return;
+            }
+        }
+    }
+
+    /**
+     * Nhãn trạng thái của từng hàng trong bảng chính, theo thứ tự hàng — đọc dòng đầu của ô cột
+     * "Trạng thái" (dòng thứ hai là tên máy). Trả về danh sách rỗng khi bảng không có cột đó.
+     */
+    @SuppressWarnings("unchecked")
+    public static List<String> rowStatuses(Page page) {
+        Locator table = mainTable(page);
+        if (table.count() == 0) {
+            return List.of();
+        }
+        Object raw = table.evaluate("""
+                t => {
+                  const ths = Array.from(t.querySelectorAll('thead tr:first-child th'));
+                  const idx = ths.findIndex(th => (th.textContent || '').trim() === 'Trạng thái');
+                  if (idx < 0) return [];
+                  return Array.from(t.querySelectorAll('tbody tr')).map(tr => {
+                    const td = tr.children[idx];
+                    return td ? (td.innerText || '').split('\\n')[0].trim() : '';
+                  });
+                }""");
+        return new ArrayList<>((List<String>) raw);
+    }
+
+    /**
+     * Nhãn trạng thái của hàng ĐANG CHỌN ({@code aria-selected="true"}) trong bảng chính, hoặc
+     * {@code null} khi không có hàng nào được chọn. Đọc thẳng DOM nên vẫn dùng được khi đang có
+     * hộp thoại che bảng.
+     */
+    public static String selectedRowStatus(Page page) {
+        List<String> statuses = rowStatuses(page);
+        Object raw = mainTable(page).evaluate(
+                "t => Array.from(t.querySelectorAll('tbody tr')).findIndex(tr => tr.getAttribute('aria-selected') === 'true')");
+        int idx = ((Number) raw).intValue();
+        return idx < 0 || idx >= statuses.size() ? null : statuses.get(idx);
+    }
+
+    /**
      * Chọn một hàng đúng trạng thái cần kiểm rồi mở PatientPanel.
      *
-     * <p>{@code SCHEDULED} nằm ở tab "Chờ"; 6 trạng thái còn lại nằm ở tab "Đã thực hiện" và phải
-     * tick checkbox trạng thái tương ứng trên thanh lọc.
+     * <p>Bấm sang tab chứa trạng thái đó ({@link #TAB_STATUSES}), rồi bấm hàng ĐẦU TIÊN có ô
+     * "Trạng thái" đúng bằng {@code statusLabel}. Tab "Chờ chụp / Chờ đọc" trộn ca chưa chụp và ca
+     * chờ đọc, tab "Đang duyệt" trộn ca đọc xong và ca đang duyệt, nên không được bấm bừa hàng đầu.
      *
      * @return {@code false} khi không có hàng nào ở trạng thái đó — test gọi tự quyết định bỏ qua.
      */
     public static boolean selectRowWithStatus(Page page, String statusLabel) {
-        if ("Chờ thực hiện".equals(statusLabel)) {
-            page.getByRole(AriaRole.TAB, new Page.GetByRoleOptions().setName(Pattern.compile("^Chờ \\("))).click();
-        } else {
-            page.getByRole(AriaRole.TAB,
-                    new Page.GetByRoleOptions().setName("Đã thực hiện").setExact(true)).click();
-            for (String other : DONE_TAB_STATUSES) {
-                // KHÔNG dùng Pattern.quote() ở đây. Playwright chuyển java.util.regex.Pattern sang
-                // RegExp của JavaScript bằng cách gửi nguyên chuỗi mẫu sang trình duyệt, mà JS
-                // KHÔNG hiểu cú pháp \Q...\E của Java -> mẫu trở thành "QChưa đọcE" và không bao
-                // giờ khớp, test chờ đến hết giờ. Nhãn trạng thái không có ký tự đặc biệt của
-                // biểu thức chính quy nên ghép thẳng là an toàn.
-                Locator cb = page.getByRole(AriaRole.CHECKBOX,
-                        new Page.GetByRoleOptions().setName(Pattern.compile("^" + other)));
-                boolean want = other.equals(statusLabel);
-                if (cb.isChecked() != want) {
-                    cb.setChecked(want);
-                }
-            }
-        }
-        page.waitForTimeout(400);
-        if (rows(page).count() == 0) {
+        openTab(page, tabOfStatus(statusLabel));
+        int idx = rowStatuses(page).indexOf(statusLabel);
+        if (idx < 0) {
             return false;
         }
-        rows(page).first().click();
+        rows(page).nth(idx).click();
         return true;
     }
 
@@ -175,8 +268,12 @@ public final class Worklist {
             return false;
         }
         Locator rows = rows(page);
-        int n = rows.count();
-        for (int i = 0; i < n; i++) {
+        List<String> statuses = rowStatuses(page);
+        for (int i = 0; i < statuses.size(); i++) {
+            // Tab trộn nhiều trạng thái -> chỉ xét các hàng đúng trạng thái cần tìm.
+            if (!statusLabel.equals(statuses.get(i))) {
+                continue;
+            }
             rows.nth(i).click();
             page.waitForTimeout(350);
             String holder = panelField(page, holderLabel);

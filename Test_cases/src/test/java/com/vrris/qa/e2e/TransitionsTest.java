@@ -144,4 +144,63 @@ class TransitionsTest extends BaseE2ETest {
             assertThat(cancel).isEnabled();
         }
     }
+
+    /**
+     * Sau khi chuyển trạng thái, ca đang thao tác không được "biến mất" khỏi tầm mắt
+     * ({@code keepRowVisible} trong {@code WorklistPage.tsx}): trạng thái mới còn thuộc tab hiện tại
+     * thì đứng yên; ra ngoài tab thì trang tự sang tab chứa trạng thái mới và giữ dòng đang chọn;
+     * riêng T10 (hủy) thì bỏ chọn, không nhảy sang "Đã hủy"; ở tab "Tất cả" thì không bao giờ nhảy.
+     */
+    @Nested
+    @DisplayName("Giu ca trong tam mat sau khi chuyen trang thai")
+    class KeepRowVisible {
+
+        /** Bấm nút chuyển trạng thái trong panel rồi xác nhận (nút xác nhận cùng tên trong hộp thoại). */
+        private void confirm(String name, String reason) {
+            Worklist.panelButton(page, name).click();
+            Locator dlg = page.getByRole(AriaRole.DIALOG);
+            assertThat(dlg).isVisible();
+            if (reason != null) {
+                dlg.locator("textarea").first().fill(reason);
+            }
+            dlg.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName(name).setExact(true)).last().click();
+            assertThat(page.locator("[data-testid=toast][data-tone=success]").first()).isVisible();
+            page.waitForTimeout(600);
+        }
+
+        @Test
+        @DisplayName("T3 \"Mở ca để đọc\": UNREAD -> READING van o tab \"Chờ chụp / Chờ đọc\", dong van duoc chon")
+        void t3StaysInActionTab() {
+            Worklist.login(page, Accounts.RADIOLOGIST.username());
+            Assumptions.assumeTrue(Worklist.selectRowWithStatus(page, "Chưa đọc"), "khong co ca UNREAD trong seed");
+            confirm("Mở ca để đọc", null);
+            assertThat(Worklist.tab(page, "Chờ chụp / Chờ đọc")).hasAttribute("aria-selected", "true");
+            Assertions.assertEquals("Đang đọc", Worklist.selectedRowStatus(page));
+        }
+
+        @Test
+        @DisplayName("T9 \"Mở lại ca\" o tab \"Duyệt xong\": tu sang tab \"Chờ chụp / Chờ đọc\", giu dong dang chon")
+        void t9SwitchesToActionTab() {
+            Worklist.login(page, Accounts.ADMIN.username());
+            Assumptions.assumeTrue(Worklist.selectRowWithStatus(page, "Duyệt xong"), "khong co ca APPROVED trong seed");
+            confirm("Mở lại ca", "Phát hiện thêm tổn thương sau hội chẩn");
+            assertThat(Worklist.tab(page, "Chờ chụp / Chờ đọc")).hasAttribute("aria-selected", "true");
+            Assertions.assertEquals("Đang đọc", Worklist.selectedRowStatus(page),
+                    "ca vua mo lai phai van duoc chon o tab moi");
+            shot("keep-row-visible-t9");
+        }
+
+        @Test
+        @DisplayName("o tab \"Tất cả\" chuyen trang thai khong nhay tab")
+        void allTabNeverSwitches() {
+            Worklist.login(page, Accounts.ADMIN.username());
+            Worklist.openTab(page, "Tất cả");
+            int idx = Worklist.rowStatuses(page).indexOf("Duyệt xong");
+            Assumptions.assumeTrue(idx >= 0, "trang 1 cua tab Tat ca khong co ca APPROVED");
+            Worklist.rows(page).nth(idx).click();
+            confirm("Mở lại ca", "Phát hiện thêm tổn thương sau hội chẩn");
+            assertThat(Worklist.tab(page, "Tất cả")).hasAttribute("aria-selected", "true");
+            Assertions.assertEquals("Đang đọc", Worklist.selectedRowStatus(page));
+        }
+    }
 }

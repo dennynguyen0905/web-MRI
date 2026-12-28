@@ -12,7 +12,7 @@ Thư mục này do người phụ trách **test + frontend** sở hữu. Nó tá
 
 ```bash
 cd Test_cases
-mvn test                      # chạy toàn bộ 140 test
+mvn test                      # chạy toàn bộ 147 test
 mvn test -Dtest=SmokeTest     # chạy một lớp
 mvn test -Dtest=RbacUiTest\$ChuaDoc   # chạy một lớp lồng
 ```
@@ -31,7 +31,7 @@ Thiếu dòng này thì tiếng Việt **trong thông báo lỗi** in ra thành 
 
 ### Lần chạy gần nhất
 
-2026-12-25, trên bản gộp hai nhánh `Linh` (máy và GitHub): **140/140** (Windows, mock mode); job `test-cases` trên GitHub cũng xanh.
+2026-12-26, sau khi thu gọn thanh trạng thái worklist còn 5 tab: **147/147** (Linux, mock mode, chạy 2 lần liên tiếp đều xanh).
 Muốn chạy nhanh bằng cách chia nhiều phần song song thì mỗi phần cần cổng riêng (`-Dqa.port=`) và một bản sao riêng của thư mục
 này. Test đầu tiên của mỗi phần có thể hết giờ 10 giây vì Vite phải biên dịch lần đầu — chạy lại riêng test đó trước khi kết
 luận là lỗi.
@@ -60,7 +60,7 @@ bật `npm run dev`.
 > Dòng này bắt buộc từ 2026-12-09. Trước đó `mock` là mặc định nên không cần; commit `5a52194` đổi
 > mặc định của `Frontend/src/shared/api/client.ts` thành `live`, nghĩa là nếu không ép thì cả bộ
 > test sẽ gọi thẳng backend thật — ở runner không có backend, không có MySQL, không có Docker nên
-> mọi request trả 500 và **cả 140 test đỏ**, mà thông báo lỗi lại trông y hệt lỗi giao diện. Toàn bộ luồng nghiệp vụ, mã lỗi 403/409/422 và dữ liệu
+> mọi request trả 500 và **cả 147 test đỏ**, mà thông báo lỗi lại trông y hệt lỗi giao diện. Toàn bộ luồng nghiệp vụ, mã lỗi 403/409/422 và dữ liệu
 seed V7/V8 đều được `Frontend/src/shared/api/mock/mockClient.ts` mô phỏng.
 
 Điều này quan trọng: container CI và máy dev thường **không có Docker daemon**, nên các file test
@@ -78,7 +78,7 @@ MySQL trước.
 | `02-uat-checklist.md` | Kịch bản test thủ công kiểu người dùng, in ra tick tay được | commit |
 | `pom.xml` | Khai báo Maven: Java 21, JUnit 5, Playwright for Java | commit |
 | `src/test/java/com/vrris/qa/support/` | Hạ tầng dùng chung (xem bảng dưới) | commit |
-| `src/test/java/com/vrris/qa/e2e/` | 15 lớp test, 140 test | commit |
+| `src/test/java/com/vrris/qa/e2e/` | 15 lớp test, 147 test | commit |
 | `target/` | Kết quả build + báo cáo surefire | gitignore |
 | `reports/` | **Báo cáo lỗi + ảnh chụp** | **gitignore** |
 
@@ -89,7 +89,7 @@ MySQL trước.
 | `DevServer` | Bật `npm run dev` của Frontend một lần cho cả lần chạy, đợi cổng lên, tắt khi JVM thoát. **Đây là thứ Playwright for Java không có sẵn** — bản JavaScript có mục `webServer` trong config, bản Java thì không. |
 | `BaseE2ETest` | Lớp cha: mở trình duyệt, cấp cho mỗi test một `BrowserContext` sạch, viewport 1600×950, timeout assert 10s, gom lỗi console, hàm `shot()`. |
 | `Accounts` | 7 tài khoản seed V7/V8 và mã bệnh nhân seed. |
-| `Worklist` | Thao tác dùng chung: `login`, `loginRaw`, `goToWorklist`, `mainTable`, `column`, `rows`, `selectRowWithStatus`, `selectRowByHolder`, `panelField`, `panelButton`, `visibleTransitionButtons`. `login` tự đi tiếp sang worklist vì từ 2026-12-09 ADMIN đăng nhập xong vào thẳng trung tâm quản trị `/admin`; muốn dừng ở trang mặc định của vai trò thì dùng `loginRaw`. |
+| `Worklist` | Thao tác dùng chung: `login`, `loginRaw`, `goToWorklist`, `mainTable`, `column`, `rows`, `tab`/`openTab` (5 tab trạng thái, `TABS`/`TAB_STATUSES`), `rowStatuses`/`selectedRowStatus` (đọc cột Trạng thái), `selectRowWithStatus` (mở đúng tab chứa trạng thái rồi bấm hàng đầu tiên đúng trạng thái), `selectRowByHolder`, `panelField`, `panelButton`, `visibleTransitionButtons`. `login` tự đi tiếp sang worklist vì từ 2026-12-09 ADMIN đăng nhập xong vào thẳng trung tâm quản trị `/admin`; muốn dừng ở trang mặc định của vai trò thì dùng `loginRaw`. |
 
 ### [LƯU Ý] Về `reports/`
 
@@ -134,6 +134,6 @@ Ba file unit test TypeScript **trong thư mục này** (`unit/format`, `unit/sta
 
 | Unit test TypeScript cũ | Giờ nằm ở đâu |
 |---|---|
-| `unit/status.spec.ts` (11 test) | `e2e/StatusLabelTest.java` — kiểm cùng luật nhưng ở tầng giao diện: đủ 7 trạng thái, `CANCELLED` có nhãn "Đã hủy", hai tab phủ kín không chồng lấn, "Đang đọc"/"Đọc xong" cùng hình khác màu |
+| `unit/status.spec.ts` (11 test) | `e2e/StatusLabelTest.java` — kiểm cùng luật nhưng ở tầng giao diện: đủ 7 trạng thái, `CANCELLED` có nhãn "Đã hủy", 4 tab trạng thái phủ kín 7 trạng thái không chồng lấn, mỗi tab chỉ chứa ca của tab, "Đã hủy" giảm nổi bật, "Đang đọc"/"Đọc xong" cùng hình khác màu |
 | `unit/format.spec.ts` (16 test) | `e2e/AgeDisplayTest.java` (hiển thị tuổi theo `dob_precision`) + `Backend/src/test/java/com/vrris/pacs/rule/AgeCalculatorTest.java` đã có sẵn bằng Java |
 | `unit/stateMachine.spec.ts` (14 test) | `e2e/TransitionsTest.java` (T2–T10 trên giao diện) + `Backend/src/test/java/com/vrris/pacs/rule/StudyStateMachineTest.java` và `TransitionPolicyTest.java` đã có sẵn bằng Java |

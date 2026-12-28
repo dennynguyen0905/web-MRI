@@ -1,5 +1,5 @@
-import type { WorklistRow, WorklistTab } from '@/shared/lib/types'
-import { LIST_COLUMNS, type ListPeriod, listScopeLabel, listSummary } from './listColumns'
+import type { WorklistRow } from '@/shared/lib/types'
+import { LIST_COLUMNS, type ListPeriod, listScopeLabel, listSummary, type ListScope } from './listColumns'
 
 function esc(value: string | number | null | undefined): string {
   const s = value == null || value === '' ? '—' : String(value)
@@ -16,7 +16,7 @@ function esc(value: string | number | null | undefined): string {
  */
 export function buildWorklistPrintHtml(opts: {
   rows: WorklistRow[]
-  tab: WorklistTab | 'ALL'
+  tab: ListScope
   printedBy: string
   /** Bộ lọc ngày đang áp dụng, để ghi "Thời gian chụp từ … đến …" phía trên bảng. */
   period?: ListPeriod

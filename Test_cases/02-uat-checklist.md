@@ -61,13 +61,13 @@ Trạng thái sau: `SCHEDULED` · Ghi chú: ______________________
 > [CHẶN] **Bị chặn bởi `D12-01`** — bộ ảnh DICOM mẫu chưa có (`doc/12` mục 3.3). Bỏ qua và ghi lý do.
 - [ ] *(nếu có ảnh)* `storescu -c VRRIS_PACS@localhost:4242 --bind SIM_CT01 <thư-mục-study>` không lỗi
 - [ ] Nhập tay `study_instance_uid` vào ca
-- [ ] Ca chuyển tab **Đã thực hiện**, trạng thái "Chưa đọc"
+- [ ] Ca **vẫn ở** tab **Chờ chụp / Chờ đọc**, trạng thái "Chưa đọc", dòng vẫn được chọn
 - [ ] Nút **"Xem ảnh chụp"** xuất hiện và bấm được
 
 Trạng thái sau: `UNREAD` · Bỏ qua vì: __________________
 
 ### Bước 4 — `bscdha` mở ca để đọc (T3) · **TC-04**
-- [ ] Đăng nhập `bscdha` → vào **sẵn** tab "Đã thực hiện" (đúng yêu cầu T30)
+- [ ] Đăng nhập `bscdha` → vào **sẵn** tab "Chờ chụp / Chờ đọc" (đúng yêu cầu T30, `doc/06b` mục 2)
 - [ ] Chọn ca → panel bên phải hiện nút "Mở ca để đọc"
 - [ ] Bấm → trạng thái thành "Đang đọc"
 - [ ] *(nếu có ảnh)* Bấm "Xem ảnh chụp" → OHIF mở **đúng** study
@@ -77,15 +77,15 @@ Trạng thái sau: `READING` · Ghi chú: ______________________
 ### Bước 5 — `bscdha` nhập và chốt báo cáo (T5) · **TC-05**
 - [ ] Mở mục Báo cáo, nhập **Kỹ thuật** và **Kết luận**
 - [ ] Thử bấm "Chốt đọc" khi **chưa** nhập đủ → nút bị khóa, tooltip giải thích
-- [ ] Nhập đủ → "Chốt đọc" bấm được → trạng thái "Đọc xong"
+- [ ] Nhập đủ → "Chốt đọc" bấm được → trạng thái "Đọc xong"; trang tự sang tab **Đang duyệt**, dòng vẫn được chọn
 - [ ] [LƯU Ý] Lưu ý `UX-02`: nút ghi "Chốt đọc" nhưng hộp thoại ghi "Lưu báo cáo chính thức"
 
 Trạng thái sau: `READ` · Ghi chú: ________________________
 
 ### Bước 6 — `bsduyet` mở duyệt (T6) rồi duyệt (T7) · **TC-06**
-- [ ] Đăng nhập `bsduyet` → vào sẵn tab "Đã thực hiện"
+- [ ] Đăng nhập `bsduyet` → vào sẵn tab "Đang duyệt"
 - [ ] "Mở ca để duyệt" → trạng thái "Đang duyệt"
-- [ ] "Duyệt" → trạng thái "Duyệt xong"
+- [ ] "Duyệt" → trạng thái "Duyệt xong"; trang tự sang tab **Duyệt xong**, dòng vẫn được chọn
 - [ ] [LƯU Ý] **Thử vượt quyền:** đăng nhập `admin` ở ca "Đang duyệt" → **không** được thấy nút "Duyệt"
       (RBAC-06 / D15)
 
@@ -125,7 +125,8 @@ Ghi chú: ________________________________________________
       (hiện tại **KHÔNG**, chỉ có tooltip khi trỏ chuột)
 - [ ] Nhập chỉ **khoảng trắng** → vẫn bị khóa (đúng)
 - [ ] Nhập lý do thật → xác nhận được → trạng thái "Đã hủy"
-- [ ] Ca đã hủy **vẫn tra cứu được** ở tab "Đã thực hiện" (không biến mất)
+- [ ] Sau khi hủy: dòng bị bỏ chọn, trang **ở nguyên** tab "Chờ chụp / Chờ đọc" (không nhảy sang "Đã hủy")
+- [ ] Ca đã hủy **vẫn tra cứu được** ở tab "Đã hủy" (không biến mất); tab "Đã hủy" chữ nhỏ, xám, nằm cuối thanh tab
 
 Trạng thái sau: `CANCELLED` · Ghi chú: __________________
 

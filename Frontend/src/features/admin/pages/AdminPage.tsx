@@ -74,7 +74,7 @@ export function AdminPage() {
     Promise.all([
       fetchStatusCounts(controller.signal),
       fetchWorklist({
-        tab: '', timeField: 'SCHEDULED', dateFrom: '', dateTo: '', statuses: [],
+        timeField: 'SCHEDULED', dateFrom: '', dateTo: '', statuses: [],
         departmentIds: [], deviceIds: [], modalities: [], serviceItemIds: [], bodyParts: [], patientClass: '',
         patientCode: '', fullName: '', visitCode: '', orderCode: '', page: 1, pageSize: 200, sort: '',
       }, controller.signal),

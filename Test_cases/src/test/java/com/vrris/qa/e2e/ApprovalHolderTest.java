@@ -156,6 +156,11 @@ class ApprovalHolderTest extends BaseE2ETest {
             confirmTransition("Duyệt", null);
             assertEquals(0, transitionError().count(),
                     "nguoi da mo duyet phai duyet duoc, khong duoc bao loi");
+            // Ca vừa duyệt xong không còn thuộc tab "Đang duyệt" -> trang tự sang tab "Duyệt xong"
+            // và giữ nguyên dòng đang chọn, ca không "biến mất" (`keepRowVisible`).
+            assertThat(Worklist.tab(page, "Duyệt xong")).hasAttribute("aria-selected", "true");
+            assertEquals("Duyệt xong", Worklist.selectedRowStatus(page),
+                    "sau khi duyet, dong vua duyet phai van duoc chon o tab Duyệt xong");
             shot("holder01-duyet-thanh-cong");
         }
 
@@ -224,6 +229,10 @@ class ApprovalHolderTest extends BaseE2ETest {
         assertThat(open).isEnabled();
         confirmTransition("Mở ca để duyệt", null);
         assertEquals(0, transitionError().count());
+
+        // READ -> APPROVING vẫn thuộc tab "Đang duyệt" -> không nhảy tab, dòng vẫn được chọn.
+        assertThat(Worklist.tab(page, "Đang duyệt")).hasAttribute("aria-selected", "true");
+        assertEquals(DANG_DUYET, Worklist.selectedRowStatus(page));
 
         // Mở duyệt xong thì chính mình là người giữ -> duyệt được ngay.
         assertEquals(Accounts.APPROVER.fullName(), Worklist.panelField(page, DANG_DUYET));

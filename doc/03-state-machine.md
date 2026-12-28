@@ -25,7 +25,7 @@ Quy ước: mã trạng thái trong DB và API là cột **DB / API** của bả
 | DB / API | UI | Loại | Ghi chú |
 |---|---|---|---|
 | `SCHEDULED` | Chờ thực hiện | Đầu | Có ở tab **Chờ** |
-| `UNREAD` | Chưa đọc | Trung gian | Đã có ảnh; từ đây ca ở tab **Đã thực hiện** |
+| `UNREAD` | Chưa đọc | Trung gian | Đã có ảnh; ca vẫn ở tab **Chờ chụp / Chờ đọc** (tab này gồm `SCHEDULED`, `UNREAD`, `READING` — `Frontend/src/shared/lib/status.ts`) |
 | `READING` | Đang đọc | Trung gian | Có khóa mềm (2.4) |
 | `READ` | Đọc xong | Trung gian | Báo cáo đã chốt `FINAL`, chờ duyệt |
 | `APPROVING` | Đang duyệt | Trung gian | README Phần 4: có thể chỉ tồn tại ở một số khoa — [CHƯA CHỐT] chưa hỏi |

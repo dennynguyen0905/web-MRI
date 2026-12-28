@@ -28,7 +28,7 @@ flowchart TD
 - **Trạng thái quay về `UNREAD`** (qua T4 Bỏ dở). Không thêm chuyển `UNREAD → SCHEDULED` vì README Phần 4 không có; ca đã có ảnh nên không coi là "chờ thực hiện" lại [CHƯA CHỐT].
 - **Ai làm gì:** bác sĩ `RADIOLOGIST` bỏ dở (T4); `TECHNICIAN` chụp lại. Việc chụp lại **không phải chuyển trạng thái**: ảnh mới đi từ máy chụp vào PACS (RIS không nhận hay xử lý ảnh). Ảnh cũ cần loại bỏ (nếu có) là thao tác ở PACS, ngoài RIS.
 - **Ghi lý do ở đâu:** `study_status_history.reason` của dòng chuyển (T4, T8, T9 đều bắt buộc lý do), kèm `audit_log` (`STATUS_CHANGE`). Bản nháp báo cáo đang viết được giữ nguyên.
-- **Làm sao KTV biết ca cần chụp lại?** Trong 8 tuần chưa có cơ chế thông báo; KTV xem lịch sử trạng thái của ca ở tab Đã thực hiện. Cần thêm cờ/ghi chú "cần chụp lại" hay không [CHƯA CHỐT] (không đề xuất thêm cột khi chưa hỏi nghiệp vụ).
+- **Làm sao KTV biết ca cần chụp lại?** Trong 8 tuần chưa có cơ chế thông báo; KTV xem lịch sử trạng thái của ca ở tab "Chờ chụp / Chờ đọc" (ca bị trả về `UNREAD`/`READING`) hoặc tab "Tất cả". Cần thêm cờ/ghi chú "cần chụp lại" hay không [CHƯA CHỐT] (không đề xuất thêm cột khi chưa hỏi nghiệp vụ).
 - Khi ca đã `READ`, chỉ người duyệt trả lại được (README Phần 4 không có đường `READ → READING`); xem câu hỏi 4 ở `03-state-machine.md` mục 2.7.
 
 ## 2. Hủy chỉ định
@@ -38,7 +38,7 @@ flowchart TD
     A["Yêu cầu hủy chỉ định<br/>ADMIN hoặc TECHNICIAN [CHƯA CHỐT]"] --> B{"Ca đang SCHEDULED<br/>và study_instance_uid còn NULL?"}
     B -- "Có" --> C["T10 SCHEDULED sang CANCELLED [CHƯA CHỐT]<br/>bắt buộc nhập lý do"]
     C --> D["Ghi study_status_history và audit_log<br/>CANCELLED là trạng thái cuối"]
-    D --> E["Ca rời tab Chờ<br/>không đưa vào MWL sau này"]
+    D --> E["Ca rời tab Chờ chụp / Chờ đọc<br/>sang tab Đã hủy<br/>không đưa vào MWL sau này"]
     B -- "Không, đã có ảnh" --> F["Từ chối chuyển trạng thái<br/>409 hoặc 422"]
     F --> G["Xử lý ngoài state machine [CHƯA CHỐT]<br/>ví dụ quy trình hành chính hoặc ghi chú"]
 ```

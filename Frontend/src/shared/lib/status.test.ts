@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DONE_STATUSES, PENDING_STATUSES, STATUS_META, STATUS_ORDER, isStudyStatus,
+  STATUS_META, STATUS_ORDER, WORKLIST_TABS, isStudyStatus, tabCount, tabLabel, tabOfStatus, tabStatuses,
 } from '@/shared/lib/status'
 import type { StudyStatus } from '@/shared/lib/types'
 
@@ -58,26 +58,62 @@ describe('TC-16: đủ 7 nhóm trạng thái', () => {
   })
 })
 
-describe('quy tắc phân tab Chờ / Đã thực hiện', () => {
-  it('tab "Chờ" chỉ gồm SCHEDULED', () => {
-    expect(PENDING_STATUSES).toEqual(['SCHEDULED'])
+describe('5 tab worklist (WORKLIST_TABS)', () => {
+  const STATUS_TABS = WORKLIST_TABS.filter(t => t.key !== 'ALL')
+
+  it('đúng 5 tab theo thứ tự hiển thị, nhãn tiếng Việt', () => {
+    expect(WORKLIST_TABS.map(t => [t.key, t.label])).toEqual([
+      ['ALL', 'Tất cả'],
+      ['ACTION', 'Chờ chụp / Chờ đọc'],
+      ['REVIEW', 'Đang duyệt'],
+      ['APPROVED', 'Duyệt xong'],
+      ['CANCELLED', 'Đã hủy'],
+    ])
   })
 
-  it('tab "Đã thực hiện" gồm 6 trạng thái còn lại, CÓ CANCELLED', () => {
-    expect(DONE_STATUSES).toHaveLength(6)
-    expect(DONE_STATUSES).toContain('CANCELLED')
-    expect(DONE_STATUSES).not.toContain('SCHEDULED')
+  it('mỗi tab gửi đúng danh sách trạng thái; "Tất cả" không lọc trạng thái', () => {
+    expect(tabStatuses('ALL')).toEqual([])
+    expect(tabStatuses('ACTION')).toEqual(['SCHEDULED', 'UNREAD', 'READING'])
+    expect(tabStatuses('REVIEW')).toEqual(['READ', 'APPROVING'])
+    expect(tabStatuses('APPROVED')).toEqual(['APPROVED'])
+    expect(tabStatuses('CANCELLED')).toEqual(['CANCELLED'])
   })
 
-  it('hai tab phủ kín 7 trạng thái và không chồng lấn nhau', () => {
-    const union = [...PENDING_STATUSES, ...DONE_STATUSES]
-    expect(new Set(union).size).toBe(7)
+  it('bốn tab trạng thái phủ kín 7 trạng thái và không chồng lấn nhau', () => {
+    const union = STATUS_TABS.flatMap(t => t.statuses)
     expect(union).toHaveLength(7)
-    for (const s of PENDING_STATUSES) expect(DONE_STATUSES).not.toContain(s)
+    expect(new Set(union).size).toBe(7)
+    expect([...union].sort()).toEqual([...STATUS_ORDER].sort())
   })
 
-  it('DONE_STATUSES giữ đúng thứ tự vòng đời', () => {
-    expect(DONE_STATUSES).toEqual(['UNREAD', 'READING', 'READ', 'APPROVING', 'APPROVED', 'CANCELLED'])
+  it('tabOfStatus trả đúng tab cho cả 7 trạng thái, không bao giờ là "Tất cả"', () => {
+    const expected: Record<StudyStatus, string> = {
+      SCHEDULED: 'ACTION', UNREAD: 'ACTION', READING: 'ACTION',
+      READ: 'REVIEW', APPROVING: 'REVIEW', APPROVED: 'APPROVED', CANCELLED: 'CANCELLED',
+    }
+    for (const s of STATUS_ORDER) {
+      expect(tabOfStatus(s)).toBe(expected[s])
+      expect(tabStatuses(tabOfStatus(s))).toContain(s)
+    }
+  })
+
+  it('chỉ tab "Đã hủy" giảm độ nổi bật', () => {
+    expect(WORKLIST_TABS.filter(t => t.muted).map(t => t.key)).toEqual(['CANCELLED'])
+  })
+
+  it('tabLabel và tabCount: "Tất cả" = tổng, tab khác = tổng các trạng thái của tab; chưa có số đếm thì 0', () => {
+    expect(tabLabel('REVIEW')).toBe('Đang duyệt')
+    const byStatus: Record<StudyStatus, number> = {
+      SCHEDULED: 1, UNREAD: 2, READING: 3, READ: 4, APPROVING: 5, APPROVED: 6, CANCELLED: 7,
+    }
+    const counts = { total: 28, byStatus }
+    expect(tabCount('ALL', counts)).toBe(28)
+    expect(tabCount('ACTION', counts)).toBe(6)
+    expect(tabCount('REVIEW', counts)).toBe(9)
+    expect(tabCount('APPROVED', counts)).toBe(6)
+    expect(tabCount('CANCELLED', counts)).toBe(7)
+    expect(tabCount('ACTION', null)).toBe(0)
+    expect(tabCount('ALL', undefined)).toBe(0)
   })
 })
 
