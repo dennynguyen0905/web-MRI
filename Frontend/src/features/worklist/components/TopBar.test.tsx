@@ -10,7 +10,7 @@ const mkUser = (role: RoleCode, email = ''): AppUser => ({
   id: 1, username: `user-${role.toLowerCase()}`, fullName: `Người ${role}`, email, departmentId: 1, roles: [role],
 })
 
-const STATE: TopBarState = { patientCode: '', patientName: '', visitCode: '', dateFrom: '', dateTo: '', timeField: 'SCHEDULED' }
+const STATE: TopBarState = { patientCode: '', patientName: '', visitCode: '', dateFrom: '', dateTo: '' }
 
 function Where() {
   const loc = useLocation()
@@ -20,7 +20,7 @@ function Where() {
 function renderBar(user: AppUser, withAll = true) {
   const h = {
     onChange: vi.fn(), onReset: vi.fn(), onReload: vi.fn(), onAddPatient: vi.fn(), onOpenConflicts: vi.fn(),
-    onExportAll: vi.fn(), onPrintAll: vi.fn(), onLogout: vi.fn(),
+    onPrintAll: vi.fn(), onLogout: vi.fn(),
   }
   render(
     <MemoryRouter initialEntries={['/worklist']}>
@@ -30,7 +30,7 @@ function renderBar(user: AppUser, withAll = true) {
           element={(
             <>
               <TopBar departmentName="Chẩn đoán hình ảnh" state={STATE} user={user} {...h}
-                onExportAll={withAll ? h.onExportAll : undefined} onPrintAll={withAll ? h.onPrintAll : undefined} />
+                onPrintAll={withAll ? h.onPrintAll : undefined} />
               <Where />
             </>
           )}
@@ -112,7 +112,7 @@ describe('TopBar', () => {
     expect(screen.getByTestId('where').textContent).toBe('/admin')
   })
 
-  it('ADMIN: menu cấu hình hiện cấu hình mặc định; in/tải toàn bộ danh sách gọi callback rồi đóng menu', () => {
+  it('ADMIN: menu cấu hình hiện cấu hình mặc định; in toàn bộ danh sách gọi callback rồi đóng menu', () => {
     const h = renderBar(mkUser('ADMIN'))
     fireEvent.click(btnByTitle('Cấu hình hệ thống & Quản trị'))
     expect(screen.getByText('20 dòng')).toBeTruthy()
@@ -124,9 +124,9 @@ describe('TopBar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'In toàn bộ danh sách' }))
     expect(h.onPrintAll).toHaveBeenCalled()
     expect(screen.queryByText('Cấu hình & Quản trị hệ thống')).toBeNull()
+    // Chỉ còn một nút: xuất Excel/PDF nằm trong cửa sổ xem trước, không còn mục "Tải toàn bộ danh sách".
     fireEvent.click(btnByTitle('Cấu hình hệ thống & Quản trị'))
-    fireEvent.click(screen.getByRole('button', { name: 'Tải toàn bộ danh sách' }))
-    expect(h.onExportAll).toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Tải toàn bộ danh sách' })).toBeNull()
   })
 
   it('ADMIN: menu cấu hình phản ánh cấu hình đã đổi và mở trang quản trị / cài đặt', () => {
@@ -136,10 +136,8 @@ describe('TopBar', () => {
     expect(screen.getByText('50 dòng')).toBeTruthy()
     expect(screen.getByText('Mở ảnh NeuroView')).toBeTruthy()
     expect(screen.getByText('Mỗi 60s')).toBeTruthy()
-    // Không truyền onPrintAll/onExportAll: bấm vẫn không lỗi, chỉ đóng menu.
+    // Không truyền onPrintAll: bấm vẫn không lỗi, chỉ đóng menu.
     fireEvent.click(screen.getByRole('button', { name: 'In toàn bộ danh sách' }))
-    fireEvent.click(btnByTitle('Cấu hình hệ thống & Quản trị'))
-    fireEvent.click(screen.getByRole('button', { name: 'Tải toàn bộ danh sách' }))
     fireEvent.click(btnByTitle('Cấu hình hệ thống & Quản trị'))
     fireEvent.click(screen.getByRole('button', { name: 'Chỉnh sửa Cấu hình Hệ thống' }))
     expect(screen.getByTestId('where').textContent).toBe('/admin?section=settings')

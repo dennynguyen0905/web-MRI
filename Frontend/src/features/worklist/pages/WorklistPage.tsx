@@ -21,10 +21,10 @@ import { useSystemConfig } from '@/shared/lib/systemConfig'
 import { compactNumber } from '@/shared/lib/format'
 import { WORKLIST_TABS, tabCount, tabOfStatus, tabStatuses } from '@/shared/lib/status'
 import { TRANSITIONS, type Transition } from '@/shared/lib/stateMachine'
-import type { RoleCode, StudyStatus, TimeField, WorklistRow, WorklistTab } from '@/shared/lib/types'
+import type { RoleCode, StudyStatus, WorklistRow, WorklistTab } from '@/shared/lib/types'
 import { useToast } from '@/shared/ui/Toast'
-import { Button, Select, cx } from '@/shared/ui/controls'
-import { Download, Printer, SlidersH, Warning } from '@/shared/ui/Icon'
+import { Button, cx } from '@/shared/ui/controls'
+import { Printer, SlidersH, Warning } from '@/shared/ui/Icon'
 import { Pagination } from '../components/Pagination'
 import { PatientPanel } from '../components/PatientPanel'
 import { RelatedOrders } from '../components/RelatedOrders'
@@ -34,7 +34,9 @@ import {
   WorklistTable, useOptionalColumns, type ColumnFilters, type ColumnKey,
 } from '../components/WorklistTable'
 import { logListExportEvent } from '../api/exportApi'
-import { DOCX_MIME, buildWorklistDocx, worklistDocxFileName } from '../lib/listDocx'
+import { XLSX_MIME, buildWorklistXlsx, worklistXlsxFileName } from '../lib/listXlsx'
+import { type ListPeriod, type ListScope, listScopeLabel } from '../lib/listColumns'
+import { ListPreviewModal } from '../components/ListPreviewModal'
 import { fetchAllWorklistRows, fetchStudy, fetchWorklist, type WorklistFilters } from '../api/worklistApi'
 import { useReferenceData, useStatusCounts, useWorklist } from '../hooks/useWorklist'
 import { buildWorklistPrintHtml } from '../lib/listPrintSheet'
@@ -64,7 +66,6 @@ const DEFAULT_TOPBAR: TopBarState = {
   visitCode: '',
   dateFrom: '',
   dateTo: '',
-  timeField: 'SCHEDULED',
 }
 
 const EMPTY_COLUMN_FILTERS: ColumnFilters = {
@@ -143,6 +144,8 @@ export function WorklistPage() {
   >(null)
   const [pendingTransition, setPendingTransition] = useState<Transition | null>(null)
   const [busyExport, setBusyExport] = useState(false)
+  // Bản xem trước của "In danh sách": các dòng đã nạp + phạm vi. Chỉ khi chọn Excel/PDF trong đó mới ghi audit.
+  const [listPreview, setListPreview] = useState<{ rows: WorklistRow[]; scope: ListScope; period: ListPeriod } | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const reference = useReferenceData()
@@ -151,7 +154,8 @@ export function WorklistPage() {
   /* ------------------------------------------------- Bộ lọc gửi lên API */
 
   const worklistFilters = useMemo<WorklistFilters>(() => ({
-    timeField: topbar.timeField,
+    // Hai ô ngày trên thanh luôn lọc theo giờ lên lịch chụp.
+    timeField: 'SCHEDULED',
     dateFrom: topbar.dateFrom,
     dateTo: topbar.dateTo,
     // Mỗi tab là một danh sách trạng thái; tab "Tất cả" không gửi `status`. Không gửi `tab`.
@@ -316,11 +320,17 @@ export function WorklistPage() {
     }
   }
 
+  /** `patient_id` của audit: chỉ điền khi cả danh sách thuộc đúng một bệnh nhân (`doc/09` mục 2.2). */
+  const singlePatientIdOf = (list: WorklistRow[]): number | null => {
+    const ids = Array.from(new Set(list.map(r => r.patient.id)))
+    return ids.length === 1 ? ids[0] : null
+  }
+
   /**
-   * "Tải danh sách": file Word (.docx) dựng ngay trong trình duyệt từ MỌI dòng khớp bộ lọc hiện tại (hoặc
-   * toàn bộ), cùng cột với bản in. Ghi audit_log action EXPORT qua `POST /patients/export-events`.
+   * "In danh sách": nạp MỌI dòng khớp bộ lọc hiện tại (hoặc toàn bộ nếu `all`) rồi mở cửa sổ xem trước bản in.
+   * Chưa in, chưa tải gì và chưa ghi audit: người dùng chọn Excel hoặc PDF ở góc trên cửa sổ đó.
    */
-  const handleExportList = async (all = false) => {
+  const handleOpenListPreview = async (all = false) => {
     if (!can(user, 'list.print')) {
       reportForbidden(`Không đủ quyền. ${deniedReason('list.print')}.`)
       return
@@ -330,53 +340,64 @@ export function WorklistPage() {
     setBusyExport(true)
     try {
       const targetRows = await fetchAllWorklistRows(all ? EXPORT_ALL_FILTERS : worklistFilters)
-      const uniquePatientIds = Array.from(new Set(targetRows.map(r => r.patient.id)))
-      await logListExportEvent({
-        target: 'STUDIES',
-        mode: 'EXPORT',
-        rowCount: targetRows.length,
-        patientId: uniquePatientIds.length === 1 ? uniquePatientIds[0] : null,
-      })
-      const scope = all ? 'EVERYTHING' : tab
-      const now = new Date()
-      const filename = worklistDocxFileName(scope, now)
-      const bytes = buildWorklistDocx({ rows: targetRows, tab: scope, exportedBy: user.fullName, now })
-      saveBlob(new Blob([bytes], { type: DOCX_MIME }), filename)
-      toast.success('Đã tải danh sách ca chụp', [filename, `${targetRows.length} ca chụp`])
+      // "Toàn bộ" không áp bộ lọc ngày nên khoảng thời gian lấy theo chính các dòng; còn lại theo bộ lọc ngày trên thanh.
+      const period: ListPeriod = all
+        ? { dateFrom: '', dateTo: '' }
+        : { dateFrom: topbar.dateFrom, dateTo: topbar.dateTo }
+      setListPreview({ rows: targetRows, scope: all ? 'EVERYTHING' : tab, period })
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Không tải được danh sách.'
+      const msg = err instanceof Error ? err.message : 'Không mở được bản xem trước danh sách.'
       setActionError(msg)
-      toast.error('Không tải được danh sách', [msg])
+      toast.error('Không mở được bản xem trước danh sách', [msg])
     } finally {
       setBusyExport(false)
     }
   }
 
-  const handlePrintList = async (all = false) => {
-    if (!can(user, 'list.print')) {
-      reportForbidden(`Không đủ quyền. ${deniedReason('list.print')}.`)
-      return
-    }
+  /** "Xuất Excel" trong bản xem trước: file .xlsx dựng trong trình duyệt, ghi audit_log action EXPORT. */
+  const handleExportPreviewExcel = async () => {
+    if (!listPreview) return
     clearForbidden()
     setActionError(null)
     setBusyExport(true)
     try {
-      // "In toàn bộ" gom đủ mọi trang (backend cắt mỗi trang 200 dòng).
-      const targetRows = all ? await fetchAllWorklistRows(EXPORT_ALL_FILTERS) : rows
-      const uniquePatientIds = Array.from(new Set(targetRows.map(r => r.patient.id)))
-      const singlePatientId = uniquePatientIds.length === 1 ? uniquePatientIds[0] : null
+      const { rows: targetRows, scope, period } = listPreview
+      await logListExportEvent({
+        target: 'STUDIES',
+        mode: 'EXPORT',
+        rowCount: targetRows.length,
+        patientId: singlePatientIdOf(targetRows),
+      })
+      const now = new Date()
+      const filename = worklistXlsxFileName(scope, now)
+      const bytes = buildWorklistXlsx({ rows: targetRows, tab: scope, exportedBy: user.fullName, now, period })
+      saveBlob(new Blob([bytes], { type: XLSX_MIME }), filename)
+      toast.success('Đã xuất danh sách ra Excel', [filename, `${targetRows.length} ca chụp`])
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Không xuất được file Excel.'
+      setActionError(msg)
+      toast.error('Không xuất được file Excel', [msg])
+    } finally {
+      setBusyExport(false)
+    }
+  }
+
+  /** "Xuất PDF" trong bản xem trước: mở hộp thoại in (chọn "Lưu thành PDF" hoặc máy in), ghi audit_log action PRINT. */
+  const handleExportPreviewPdf = async () => {
+    if (!listPreview) return
+    clearForbidden()
+    setActionError(null)
+    setBusyExport(true)
+    try {
+      const { rows: targetRows, scope, period } = listPreview
       await logListExportEvent({
         target: 'STUDIES',
         mode: 'PRINT',
         rowCount: targetRows.length,
-        patientId: singlePatientId,
+        patientId: singlePatientIdOf(targetRows),
       })
-      printHtml(buildWorklistPrintHtml({
-        rows: targetRows,
-        tab: all ? 'EVERYTHING' : tab,
-        printedBy: user.fullName,
-      }))
-      toast.success('Đã mở hộp thoại in danh sách', [`${targetRows.length} ca chụp`])
+      printHtml(buildWorklistPrintHtml({ rows: targetRows, tab: scope, printedBy: user.fullName, period }))
+      toast.success('Đã mở hộp thoại in danh sách', ['Chọn “Lưu thành PDF” để ra file PDF', `${targetRows.length} ca chụp`])
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Không in được danh sách.'
       setActionError(msg)
@@ -385,6 +406,11 @@ export function WorklistPage() {
       setBusyExport(false)
     }
   }
+
+  const listPreviewHtml = useMemo(
+    () => (listPreview ? buildWorklistPrintHtml({ rows: listPreview.rows, tab: listPreview.scope, printedBy: user.fullName, period: listPreview.period }) : ''),
+    [listPreview, user.fullName],
+  )
 
   const apiError = worklist.error ?? counts.error ?? reference.error
   const filterCount = activeFilterCount(filters)
@@ -399,8 +425,7 @@ export function WorklistPage() {
         onReload={refresh}
         onAddPatient={() => setModal('ADD')}
         onOpenConflicts={() => navigate('/conflicts')}
-        onExportAll={() => void handleExportList(true)}
-        onPrintAll={() => void handlePrintList(true)}
+        onPrintAll={() => void handleOpenListPreview(true)}
         user={user}
         onLogout={async () => {
           await signOut()
@@ -447,32 +472,13 @@ export function WorklistPage() {
               />
 
               <div className="flex w-full flex-wrap items-center gap-1.5 lg:ml-auto lg:w-auto">
-                <div className="w-full sm:w-[150px]">
-                  <Select
-                    value={topbar.timeField}
-                    onChange={e => patchTopbar({ timeField: e.target.value as TimeField })}
-                    options={[
-                      { value: 'SCHEDULED', label: 'Thời gian thực hiện' },
-                      { value: 'ORDERED', label: 'Thời gian chỉ định' },
-                      { value: 'COMPLETED', label: 'Thời gian kết thúc' },
-                    ]}
-                  />
-                </div>
                 <Button
                   variant="ghost" icon={<Printer size={12} />}
                   disabled={!can(user, 'list.print') || busyExport}
-                  title={can(user, 'list.print') ? undefined : deniedReason('list.print')}
-                  onClick={() => void handlePrintList(false)}
+                  title={can(user, 'list.print') ? 'Xem trước bản in; xuất ra Excel hoặc PDF ở góc trên cửa sổ xem trước' : deniedReason('list.print')}
+                  onClick={() => void handleOpenListPreview(false)}
                 >
                   In danh sách
-                </Button>
-                <Button
-                  variant="ghost" icon={<Download size={12} />}
-                  disabled={!can(user, 'list.print') || busyExport}
-                  title={can(user, 'list.print') ? 'Tải file Word (.docx) gồm mọi ca khớp bộ lọc hiện tại' : deniedReason('list.print')}
-                  onClick={() => void handleExportList(false)}
-                >
-                  Tải danh sách
                 </Button>
               </div>
             </div>
@@ -608,6 +614,16 @@ export function WorklistPage() {
         }}
       />
       <PrintModal open={modal === 'PRINT'} onClose={() => setModal(null)} row={selected} user={user} />
+      <ListPreviewModal
+        open={listPreview != null}
+        onClose={() => setListPreview(null)}
+        html={listPreviewHtml}
+        rowCount={listPreview?.rows.length ?? 0}
+        scopeLabel={listPreview ? listScopeLabel(listPreview.scope) : ''}
+        busy={busyExport}
+        onExcel={() => void handleExportPreviewExcel()}
+        onPdf={() => void handleExportPreviewPdf()}
+      />
       <IngestStudyImageModal
         open={modal === 'INGEST'}
         onClose={() => setModal(null)}

@@ -1,10 +1,10 @@
 import { useNavigate } from 'react-router-dom'
 import { ROLE_META, can, deniedReason, isAdminUser } from '@/shared/lib/auth'
 import { useSystemConfig } from '@/shared/lib/systemConfig'
-import type { AppUser, TimeField } from '@/shared/lib/types'
+import type { AppUser } from '@/shared/lib/types'
 import { Button, IconButton, Input, Popover, cx, usePopover } from '@/shared/ui/controls'
 import {
-  ChevronDown, Download, Grid, Lock, Plus, Printer, Refresh, Settings, User, UserPlus, Warning, X,
+  ChevronDown, Grid, Lock, Plus, Printer, Refresh, Settings, User, UserPlus, Warning, X,
 } from '@/shared/ui/Icon'
 
 /**
@@ -19,7 +19,6 @@ export interface TopBarState {
   visitCode: string
   dateFrom: string
   dateTo: string
-  timeField: TimeField
 }
 
 interface Props {
@@ -31,14 +30,13 @@ interface Props {
   onReload: () => void
   onAddPatient: () => void
   onOpenConflicts: () => void
-  onExportAll?: () => void
   onPrintAll?: () => void
   user: AppUser
   onLogout: () => void
 }
 
 export function TopBar({
-  departmentName, state, onChange, onReset, onReload, onAddPatient, onOpenConflicts, onExportAll, onPrintAll, user, onLogout,
+  departmentName, state, onChange, onReset, onReload, onAddPatient, onOpenConflicts, onPrintAll, user, onLogout,
 }: Props) {
   const navigate = useNavigate()
   const config = usePopover()
@@ -199,7 +197,6 @@ export function TopBar({
               open={config.open}
               onClose={config.close}
               onAddPatient={onAddPatient}
-              onExportAll={onExportAll}
               onPrintAll={onPrintAll}
               onOpenAdmin={() => { config.close(); void navigate('/admin') }}
               onOpenSettings={() => { config.close(); void navigate('/admin?section=settings') }}
@@ -215,12 +212,11 @@ export function TopBar({
 /* ------------------------------------------------ Popover Cấu hình hệ thống */
 
 function SystemConfigMenu({
-  open, onClose, onAddPatient, onExportAll, onPrintAll, onOpenAdmin, onOpenSettings, user,
+  open, onClose, onAddPatient, onPrintAll, onOpenAdmin, onOpenSettings, user,
 }: {
   open: boolean
   onClose: () => void
   onAddPatient: () => void
-  onExportAll?: () => void
   onPrintAll?: () => void
   onOpenAdmin: () => void
   onOpenSettings: () => void
@@ -283,14 +279,6 @@ function SystemConfigMenu({
           onClick={() => { onAddPatient(); onClose() }}
         >
           Thêm bệnh nhân
-        </Button>
-        <Button
-          variant="outline" block icon={<Download size={13} />}
-          disabled={!can(user, 'list.print')}
-          title={can(user, 'list.print') ? undefined : deniedReason('list.print')}
-          onClick={() => { onExportAll?.(); onClose() }}
-        >
-          Tải toàn bộ danh sách
         </Button>
       </div>
     </Popover>

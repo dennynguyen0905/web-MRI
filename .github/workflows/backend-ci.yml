@@ -35,6 +35,9 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+          # Khóa cache riêng theo pom của Backend, không dùng chung với job test-cases của frontend-ci.yml
+          # (lý do ghi ở đó).
+          cache-dependency-path: Backend/pom.xml
 
       # mvn verify chạy ArchUnit + Testcontainers MySQL (cần Docker - runner ubuntu-latest đã có sẵn).
       # `verify` này chạy luôn JaCoCo: prepare-agent -> report -> check (xem Backend/pom.xml).
