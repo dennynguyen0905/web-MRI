@@ -98,7 +98,7 @@ ghi `study.reopen` là *đề xuất* ([CHƯA CHỐT] D16) và **frontend hiện
 | US-KTV-07 Xử lý lệch HIS/RIS | — | 403 (RBAC-11) | — | [CHƯA] chưa có UI |
 | US-KTV-08 Hủy ca chưa chụp (T10) | T10 | 422 ×2 (RBAC-12, SM-11) | `TransitionsTest` | [OK] tự động |
 | US-KTV-09 Đăng nhập | — | 401 | `AuthTest` | [OK] tự động |
-| US-KTV-10 Worklist tab "Chờ" + lọc | — | *(không có ca lỗi)* | `StatusCountsTest`, `FiltersTest` | [OK] tự động |
+| US-KTV-10 Worklist tab "Chờ chụp / Chờ đọc" + lọc | — | *(không có ca lỗi)* | `StatusCountsTest`, `StatusLabelTest`, `FiltersTest`, `AuthTest$DefaultTabByRole` | [OK] tự động |
 | US-KTV-11 Xuất CSV + in danh sách | — | 200, 401, 400 | `Frontend` chưa có test; backend `ExportServiceUnitTest` | [CHƯA] phần UI chưa phủ — **story duy nhất đã `Done`** |
 | US-BSLS-01 Tạo chỉ định | — | 422 | `CreateStudyTest` | [OK] tự động |
 | US-BSLS-02 Xem thông tin lâm sàng | — | *(không có)* | — | [CHƯA] chưa phủ (`ClinicalModal`) |
@@ -113,7 +113,7 @@ ghi `study.reopen` là *đề xuất* ([CHƯA CHỐT] D16) và **frontend hiện
 | US-BSDUYET-01 Mở ca để duyệt (T6) | T6 | 403/422 [CHƯA CHỐT] (SM-14) | `TransitionsTest`, `studiesApi.test.ts` | [OK] tự động |
 | US-BSDUYET-02 Duyệt (T7) | T7 | 403 (RBAC-06, SM-09) | `TransitionsTest`, `RbacUiTest` | [OK] tự động |
 | US-BSDUYET-03 Trả lại để sửa (T8) | T8 | 422 (SM-11) | `TransitionsTest` | [OK] tự động |
-| US-BSDUYET-04 Tab "Đã thực hiện" + lọc | — | *(không có)* | `StatusCountsTest`, `FiltersTest` | [OK] tự động |
+| US-BSDUYET-04 Tab "Đang duyệt" mặc định | — | *(không có)* | `StatusCountsTest`, `AuthTest$DefaultTabByRole`, `ApprovalHolderTest` (sau T7 tự sang tab "Duyệt xong") | [OK] tự động |
 | US-ADMIN-01 Mở lại ca đã duyệt (T9) | T9 | 403 (SM-15), 422 | `TransitionsTest` | [OK] tự động |
 | US-ADMIN-02 Danh sách lệch HIS/RIS | — | 403 | — | [CHƯA] chưa có UI |
 | US-ADMIN-03 Xử lý lệch (Admin) | — | 422 | — | [CHƯA] chưa có UI |
@@ -154,11 +154,13 @@ Ngoài ra `doc/13` mục 6 ghi "**30 story**" trong khi mục 3 có **31** — l
 | Hạng mục mới được phủ | Test |
 |---|---|
 | Hộp thoại có `role="dialog"`, `aria-modal`, `aria-labelledby`, bẫy focus Tab, Esc | `AccessibilityTest` (4 test) |
-| Tab và hàng đang chọn có `aria-selected` | `AccessibilityTest` (2 test) |
+| 5 tab và hàng đang chọn có `aria-selected`; phím ←/→/Home/End chuyển tab | `AccessibilityTest` (3 test) |
 | Bắt buộc lý do có thông báo lỗi dạng chữ + `aria-invalid`/`aria-describedby` | `AccessibilityTest` (1 test) |
 | Ô ngày sinh có `max` = hôm nay (lớp phòng vệ đầu của `L1`) | `AccessibilityTest` + `AgeDisplayTest` (3 test) |
 | TC-17 lọc Modality, TC-19 lọc loại bệnh nhân | `FiltersTest` (6 test) |
-| Tuổi xấp xỉ `~` qua panel (vì cột Tuổi ở tab Chờ không có bệnh nhân xấp xỉ — `DATA-02`) | `AgeDisplayTest` (2 test) |
+| Tuổi xấp xỉ `~` qua panel (mở tab "Tất cả" để tìm bệnh nhân xấp xỉ — `DATA-02`) | `AgeDisplayTest` (2 test) |
+| Thanh 5 tab trạng thái (2026-12-26): đúng thứ tự, số trên tab khớp bảng, "Tất cả" = tổng 4 tab, 4 tab phủ 7 trạng thái không trùng, "Đã hủy" giảm nổi bật, tab mặc định theo vai trò | `StatusCountsTest` (5), `StatusLabelTest` (6), `AuthTest$DefaultTabByRole` (5) |
+| Sau chuyển trạng thái ca không "biến mất": tự sang tab chứa trạng thái mới, giữ dòng chọn; T10 bỏ chọn, ở nguyên tab; tab "Tất cả" không nhảy | `TransitionsTest$KeepRowVisible` (3), `ApprovalHolderTest`, `ConfirmExitAndToastTest` |
 
 **Tổng test tự động toàn dự án:** 41 (`Test_cases/unit`) + 92 (`Test_cases/e2e`) + 80
 (`Frontend`) + 152 (Backend unit, không cần Docker) = **365**, 0 skip.

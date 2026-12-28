@@ -95,18 +95,21 @@ describe('WorklistTable', () => {
     expect(headers).not.toContain('Mã đoàn khám')
   })
 
-  it('Chỉ định và Kết luận chia chỗ theo tỉ lệ; tab Chờ chưa có kết luận nên cột đó hẹp lại', () => {
-    const widths = (columns: ColumnKey[]) => {
+  it('Chỉ định và Kết luận chia chỗ theo tỉ lệ; bố cục gọn (tab Chờ chụp / Chờ đọc) thu hẹp cột Kết luận', () => {
+    const widths = (columns: ColumnKey[], compactWidths?: boolean) => {
       render(
         <WorklistTable rows={[makeRow({ conclusion: 'Không thấy bất thường' })]} loading={false} columns={columns}
-          selectedId={null} onSelect={() => {}} visibleOptional={allOptional} sort="" onSort={() => {}} />,
+          selectedId={null} onSelect={() => {}} visibleOptional={allOptional} sort="" onSort={() => {}}
+          compactWidths={compactWidths} />,
       )
       const w = ['Chỉ định', 'Kết luận'].map(n => screen.getByRole('columnheader', { name: n }).style.width)
       cleanup()
       return w
     }
     expect(widths(['index', 'status', 'service', 'conclusion'])).toEqual(['20%', '26%'])
-    expect(widths(['index', 'patientCode', 'service', 'conclusion'])).toEqual(['28%', '12%'])
+    // Bố cục do prop quyết định, không còn suy ra từ việc có cột Trạng thái hay không.
+    expect(widths(['index', 'patientCode', 'service', 'conclusion'])).toEqual(['20%', '26%'])
+    expect(widths(['index', 'status', 'patientCode', 'service', 'conclusion'], true)).toEqual(['28%', '12%'])
   })
 
   it('bấm tiêu đề cột sắp xếp được thì gọi onSort đúng trường; cột không sắp xếp thì nút bị khóa', () => {
@@ -303,7 +306,7 @@ describe('studyFilters', () => {
   })
 
   it('đếm số ô lọc đang bật, không tính trạng thái', () => {
-    expect(activeFilterCount({ ...DEFAULT_STUDY_FILTERS, statuses: ['READ'] })).toBe(0)
+    expect(activeFilterCount(DEFAULT_STUDY_FILTERS)).toBe(0)
     expect(activeFilterCount({ ...DEFAULT_STUDY_FILTERS, machineType: 'CT', deviceId: '2', bodyPart: 'Ngực' })).toBe(3)
   })
 

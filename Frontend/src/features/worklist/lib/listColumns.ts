@@ -1,5 +1,5 @@
 import { formatAge, formatDateTime, formatDob, genderLabel } from '@/shared/lib/format'
-import { STATUS_META } from '@/shared/lib/status'
+import { STATUS_META, tabLabel } from '@/shared/lib/status'
 import type { WorklistRow, WorklistTab } from '@/shared/lib/types'
 
 /**
@@ -38,9 +38,13 @@ export const LIST_COLUMNS: ListColumn[] = [
   { header: 'TG lên lịch', width: 8, value: r => dash(formatDateTime(r.study.scheduledAt)) },
 ]
 
-/** Nhãn phạm vi danh sách theo tab. */
-export function listScopeLabel(tab: WorklistTab | 'ALL'): string {
-  return tab === 'PENDING' ? 'Tab Chờ thực hiện'
-    : tab === 'DONE' ? 'Tab Đã thực hiện'
-      : 'Toàn bộ danh sách'
+/**
+ * Phạm vi của một lần in / tải: một tab worklist (theo bộ lọc đang xem), hoặc `EVERYTHING` — menu ADMIN
+ * "In/Tải toàn bộ danh sách", bỏ qua mọi bộ lọc.
+ */
+export type ListScope = WorklistTab | 'EVERYTHING'
+
+/** Nhãn phạm vi danh sách: `Tab <tên tab>` hoặc `Toàn bộ danh sách`. */
+export function listScopeLabel(scope: ListScope): string {
+  return scope === 'EVERYTHING' ? 'Toàn bộ danh sách' : `Tab ${tabLabel(scope)}`
 }

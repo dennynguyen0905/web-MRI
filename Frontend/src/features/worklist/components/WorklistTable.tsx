@@ -14,8 +14,11 @@ export interface Column {
   key: ColumnKey
   label: string
   width?: string
-  /** Bề rộng ở tab "Chờ" (chưa chụp nên chưa có kết luận); không đặt thì dùng `width`. */
-  pendingWidth?: string
+  /**
+   * Bề rộng khi bảng dùng bố cục gọn (`compactWidths`, tab "Chờ chụp / Chờ đọc": phần lớn ca chưa có kết
+   * luận); không đặt thì dùng `width`.
+   */
+  compactWidth?: string
   align?: 'left' | 'center'
   /** Khóa sắp xếp gửi lên API (`sort=<field>,<asc|desc>`); không có thì cột không sắp xếp được. */
   sortField?: string
@@ -109,7 +112,7 @@ export const COLUMNS: Record<ColumnKey, Column> = {
   service: {
     // Hai cột chữ dài (Chỉ định, Kết luận) chia nhau chỗ trống theo tỉ lệ. Trước đây Chỉ định không có `width` nên
     // lấy hết chỗ trống, còn Kết luận bị cắt chữ.
-    key: 'service', label: 'Chỉ định', width: '20%', pendingWidth: '28%',
+    key: 'service', label: 'Chỉ định', width: '20%', compactWidth: '28%',
     // `min-w`: khi mở khung thông tin bệnh nhân cột này từng bị bóp còn "Chụp X-…".
     render: r => <span className="line-clamp-2 min-w-[180px] text-ink-2">{r.service.name}</span>,
   },
@@ -127,7 +130,7 @@ export const COLUMNS: Record<ColumnKey, Column> = {
     render: r => <span className={cellMuted}>{r.service.bodyPart}</span>,
   },
   conclusion: {
-    key: 'conclusion', label: 'Kết luận', width: '26%', pendingWidth: '12%',
+    key: 'conclusion', label: 'Kết luận', width: '26%', compactWidth: '12%',
     render: r => (
       <span
         className={cx(cellMuted, 'line-clamp-2', r.reportSummary?.conclusion && 'min-w-[180px]')}
@@ -184,18 +187,17 @@ interface Props {
   visibleOptional: Set<ColumnKey>
   sort: string
   onSort: (field: string) => void
+  /** Dùng `compactWidth` của các cột (tab "Chờ chụp / Chờ đọc"). */
+  compactWidths?: boolean
 }
 
 export function WorklistTable({
   rows, loading, columns, selectedId, onSelect, onOpen,
-  visibleOptional, sort, onSort,
+  visibleOptional, sort, onSort, compactWidths = false,
 }: Props) {
   const cols = columns
     .filter(k => !OPTIONAL_COLUMNS.some(o => o.key === k) || visibleOptional.has(k))
     .map(k => COLUMNS[k])
-
-  // Chỉ tab "Đã thực hiện" có cột trạng thái.
-  const isPendingTab = !columns.includes('status')
 
   const [sortField] = sort.split(',')
 
@@ -250,7 +252,7 @@ export function WorklistTable({
               {cols.map(c => (
                 <th
                   key={c.key}
-                  style={{ width: (isPendingTab && c.pendingWidth) || c.width }}
+                  style={{ width: (compactWidths && c.compactWidth) || c.width }}
                   className={cx(
                     'border-b border-brand-100 px-2 py-0 text-[11.5px] font-semibold text-[#1e3a6b] desktop:text-[12px]',
                     c.align === 'center' ? 'text-center' : 'text-left',

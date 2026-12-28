@@ -179,7 +179,7 @@ class ConfirmExitAndToastTest extends BaseE2ETest {
     }
 
     @Test
-    @DisplayName("chuyen trang thai (T10): co toast thanh cong, ca roi khoi tab Cho")
+    @DisplayName("chuyen trang thai (T10): co toast thanh cong, bo chon ca, van o tab Cho chup / Cho doc")
     void transitionShowsSuccessToast() {
         Worklist.login(page, Accounts.TECHNICIAN.username());
         assertTrue(Worklist.selectRowWithStatus(page, "Chờ thực hiện"));
@@ -191,6 +191,9 @@ class ConfirmExitAndToastTest extends BaseE2ETest {
         assertThat(toast).isVisible();
         assertThat(toast).containsText("Hủy ca: thành công");
         assertThat(toast).containsText("Trạng thái mới");
+        // Hủy (T10) KHÔNG nhảy sang tab "Đã hủy": giữ tab hiện tại và bỏ chọn dòng (`keepRowVisible`).
+        assertThat(Worklist.tab(page, "Chờ chụp / Chờ đọc")).hasAttribute("aria-selected", "true");
+        assertThat(page.getByRole(AriaRole.ROW, new Page.GetByRoleOptions().setSelected(true))).hasCount(0);
     }
 
     @Test

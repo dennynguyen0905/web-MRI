@@ -5,8 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.microsoft.playwright.Locator;
-import com.microsoft.playwright.Page;
-import com.microsoft.playwright.options.AriaRole;
 import com.vrris.qa.support.Accounts;
 import com.vrris.qa.support.BaseE2ETest;
 import com.vrris.qa.support.Worklist;
@@ -19,7 +17,8 @@ import org.junit.jupiter.api.Test;
  * bước 10.
  *
  * <p>Yêu cầu: tuổi xấp xỉ có tiền tố {@code ~}, chưa có ngày sinh thì {@code —}, và KHÔNG BAO GIỜ
- * ra "0". Cột "Tuổi" chỉ tồn tại ở tab "Chờ".
+ * ra "0". Cột "Tuổi" chỉ tồn tại ở tab "Chờ chụp / Chờ đọc" (tab mặc định của KTV); các tab
+ * khác dùng bộ cột "Thông tin bệnh nhân" không có cột Tuổi.
  */
 @DisplayName("TC-09: cot Tuoi tren worklist")
 class AgeDisplayTest extends BaseE2ETest {
@@ -31,7 +30,7 @@ class AgeDisplayTest extends BaseE2ETest {
     private static final String APPROX_TITLE = "Xấp xỉ vì ngày sinh chỉ có năm hoặc tháng";
 
     @Test
-    @DisplayName("cot \"Tuổi\" ton tai o tab Cho va khong o nao hien dung \"0\"")
+    @DisplayName("cot \"Tuổi\" ton tai o tab Cho chup / Cho doc va khong o nao hien dung \"0\"")
     void ageColumnNeverRendersZero() {
         Worklist.login(page, Accounts.TECHNICIAN.username());
         assertThat(Worklist.column(page, "Tuổi")).isVisible();
@@ -62,13 +61,11 @@ class AgeDisplayTest extends BaseE2ETest {
     @Test
     @DisplayName("tuoi xap xi co tien to ~ va tooltip giai thich (qua panel)")
     void approximateAgeHasTildeAndTooltip() {
-        // Cột "Tuổi" chỉ có ở tab "Chờ", nhưng mọi ca SCHEDULED của seed đều thuộc bệnh nhân có
-        // dob_precision = DAY. Các bệnh nhân xấp xỉ (BN2608473/BN2608484 = YEAR/MONTH,
-        // BN2608618 = YEAR) nằm ở tab "Đã thực hiện". Panel bên phải cũng dùng `formatAge` nên kiểm
-        // ở đây là kiểm đúng hàm đó.
+        // Các bệnh nhân xấp xỉ (BN2608473/BN2608484 = YEAR/MONTH, BN2608618 = YEAR) có ca ở
+        // nhiều trạng thái -> mở tab "Tất cả" để chắc chắn tìm thấy. Panel bên phải cũng dùng
+        // `formatAge` nên kiểm ở đây là kiểm đúng hàm đó.
         Worklist.login(page, Accounts.TECHNICIAN.username());
-        page.getByRole(AriaRole.TAB,
-                new Page.GetByRoleOptions().setName("Đã thực hiện").setExact(true)).click();
+        Worklist.openTab(page, "Tất cả");
 
         // Tìm bệnh nhân BN2608618 (dob_precision = YEAR) bằng ô tìm kiếm trên thanh trên.
         page.getByPlaceholder("Mã bệnh nhân").first().fill("BN2608618");
@@ -88,8 +85,7 @@ class AgeDisplayTest extends BaseE2ETest {
     @DisplayName("benh nhan ngay sinh du (DAY) khong co tien to ~")
     void fullDobHasNoTildePrefix() {
         Worklist.login(page, Accounts.TECHNICIAN.username());
-        page.getByRole(AriaRole.TAB,
-                new Page.GetByRoleOptions().setName("Đã thực hiện").setExact(true)).click();
+        Worklist.openTab(page, "Tất cả");
         page.getByPlaceholder("Mã bệnh nhân").first().fill("BN2608436");
         page.keyboard().press("Enter");
         assertThat(Worklist.rows(page).first()).isVisible();

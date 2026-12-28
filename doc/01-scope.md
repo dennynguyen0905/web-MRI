@@ -67,7 +67,7 @@ flowchart TB
 | IN-04 | Màn hình “Cập nhật ca chụp” so sánh hiện tại ↔ cập nhật theo từng trường | Đầy đủ | 4 |
 | IN-05 | Quy tắc đối chiếu dữ liệu + bảng log lệch (README 2.5) | Đầy đủ, kể cả khi chưa có HIS | 4 |
 | IN-06 | State machine 6 trạng thái + bảng lịch sử trạng thái + kiểm tra điều kiện chuyển | Đầy đủ | 5 |
-| IN-07 | Worklist 2 tab Chờ / Đã thực hiện, cột theo README 3.1, phân trang, sắp xếp | Đầy đủ | 5–6 |
+| IN-07 | Worklist 5 tab trạng thái (Tất cả · Chờ chụp / Chờ đọc · Đang duyệt · Duyệt xong · Đã hủy — từ 2026-12-26, thay 2 tab Chờ / Đã thực hiện), cột theo README 3.1, phân trang, sắp xếp | Đầy đủ | 5–6 |
 | IN-08 | Panel chi tiết bệnh nhân bên phải + bảng phiếu cùng bệnh nhân phía dưới | Đầy đủ | 6 |
 | IN-09 | Đếm số lượng theo nhóm trạng thái trên tiêu đề và trong bộ lọc | Đầy đủ | 6 |
 | IN-10 | Báo cáo kết quả: kỹ thuật, mô tả, chẩn đoán, kết luận, khuyến nghị; nháp → chính thức → duyệt | Đầy đủ | 5–6 |
@@ -199,11 +199,11 @@ Demo được tính là đạt khi chạy trọn vẹn, một lượt, không s�
 
 1. `kubectl apply -k ...` → toàn bộ pod Ready.
 2. Đăng nhập vai trò **KTV**.
-3. Tạo bệnh nhân giả + chỉ định + ca chụp → ca xuất hiện ở tab **Chờ**, trạng thái *Chờ thực hiện*.
+3. Tạo bệnh nhân giả + chỉ định + ca chụp → ca xuất hiện ở tab **Chờ chụp / Chờ đọc**, trạng thái *Chờ thực hiện*.
 4. Chạy `storescu` đẩy study DICOM công khai vào Orthanc; cập nhật ca chụp sang *Chưa đọc* (thao tác tay — tự động là H-02).
 5. Đăng nhập vai trò **Bác sĩ CĐHA** → mở ca → trạng thái *Đang đọc*; OHIF mở đúng study.
 6. Nhập báo cáo → lưu → *Đọc xong*.
-7. Đăng nhập vai trò **Bác sĩ duyệt** → *Đang duyệt* → duyệt → *Duyệt xong*; ca chuyển sang tab **Đã thực hiện**.
+7. Đăng nhập vai trò **Bác sĩ duyệt** → tab **Đang duyệt** → duyệt → *Duyệt xong*; ca tự chuyển sang tab **Duyệt xong** (dòng vẫn được chọn).
 8. Đăng nhập **Admin** → mở audit log → thấy đủ 6 bước trên kèm người thực hiện và thời điểm.
 9. Thử một ca lệch dữ liệu (ngày sinh khác giữa snapshot HIS giả và RIS) → hệ thống chặn/cảnh báo đúng quy tắc và ghi vào bảng log lệch.
 10. Kiểm tra cột **Tuổi** hiển thị đúng với mọi bệnh nhân, kể cả bệnh nhân chỉ có năm sinh — không có ca nào ra “Tuổi 0”.

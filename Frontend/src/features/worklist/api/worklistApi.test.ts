@@ -11,7 +11,7 @@ import {
 } from './worklistApi'
 
 const BASE: WorklistFilters = {
-  tab: '', timeField: 'SCHEDULED', dateFrom: '', dateTo: '', statuses: [], departmentIds: [], deviceIds: [],
+  timeField: 'SCHEDULED', dateFrom: '', dateTo: '', statuses: [], departmentIds: [], deviceIds: [],
   modalities: [], serviceItemIds: [], bodyParts: [], patientClass: '', patientCode: '', fullName: '', visitCode: '', orderCode: '', page: 1, pageSize: 20, sort: '',
 }
 
@@ -24,20 +24,25 @@ const blobText = (b: Blob) => new Promise<string>(resolve => {
 describe('toWorklistQuery', () => {
   it('bỏ các trường rỗng, cắt khoảng trắng và giữ mảng khi có giá trị', () => {
     expect(toWorklistQuery(BASE)).toEqual({
-      tab: undefined, time_field: 'SCHEDULED', date_from: undefined, date_to: undefined, status: undefined,
+      time_field: 'SCHEDULED', date_from: undefined, date_to: undefined, status: undefined,
       department_id: undefined, device_id: undefined, modality: undefined, service_item_id: undefined, body_part: undefined, patient_class: undefined,
       patient_code: undefined, full_name: undefined, visit_code: undefined, order_code: undefined,
       page: 1, page_size: 20, sort: undefined,
     })
     expect(toWorklistQuery({
-      ...BASE, tab: 'DONE', dateFrom: '2026-11-01', dateTo: '2026-11-30', statuses: ['READ'], departmentIds: [1],
+      ...BASE, dateFrom: '2026-11-01', dateTo: '2026-11-30', statuses: ['READ'], departmentIds: [1],
       deviceIds: [2, 3], modalities: ['CR', 'DX'], serviceItemIds: [2], bodyParts: ['Ngực'], patientClass: 'INPATIENT', patientCode: ' BN1 ', fullName: ' An ',
       visitCode: ' LS ', orderCode: ' PH ', sort: 'status,asc',
     })).toMatchObject({
-      tab: 'DONE', date_from: '2026-11-01', date_to: '2026-11-30', status: ['READ'], department_id: [1],
+      date_from: '2026-11-01', date_to: '2026-11-30', status: ['READ'], department_id: [1],
       device_id: [2, 3], modality: ['CR', 'DX'], service_item_id: [2], body_part: ['Ngực'], patient_class: 'INPATIENT', patient_code: 'BN1', full_name: 'An',
       visit_code: 'LS', order_code: 'PH', sort: 'status,asc',
     })
+  })
+
+  it('không bao giờ gửi tham số `tab`: mỗi tab worklist chỉ là một danh sách `status`', () => {
+    expect(toWorklistQuery(BASE)).not.toHaveProperty('tab')
+    expect(toWorklistQuery({ ...BASE, statuses: ['SCHEDULED', 'UNREAD', 'READING'] })).not.toHaveProperty('tab')
   })
 
 })
@@ -61,7 +66,7 @@ describe('worklistApi + exportApi (qua mock server)', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('lấy worklist, số đếm, một ca và dữ liệu tham chiếu đã đổi sang kiểu miền', async () => {
-    const page = await fetchWorklist({ ...BASE, tab: 'PENDING' })
+    const page = await fetchWorklist({ ...BASE, statuses: ['SCHEDULED'] })
     expect(page.total).toBe(seedCount('SCHEDULED'))
     expect(page.items.every(r => r.study.status === 'SCHEDULED')).toBe(true)
     const counts = await fetchStatusCounts()
@@ -86,13 +91,16 @@ describe('worklistApi + exportApi (qua mock server)', () => {
 
   it('fetchAllWorklistRows: gom mọi dòng khớp bộ lọc, mỗi lần 200 dòng (giới hạn của backend)', async () => {
     const spy = vi.spyOn(api, 'request')
-    const { total } = await fetchWorklist({ ...BASE, tab: 'DONE' })
-    const rows = await fetchAllWorklistRows({ ...BASE, tab: 'DONE', page: 3, pageSize: 20 })
+    const review = ['READ', 'APPROVING'] as const
+    const { total } = await fetchWorklist({ ...BASE, statuses: [...review] })
+    const rows = await fetchAllWorklistRows({ ...BASE, statuses: [...review], page: 3, pageSize: 20 })
+    expect(total).toBe(seedCount(...review))
     expect(rows).toHaveLength(total)
-    expect(rows.every(r => r.study.status !== 'SCHEDULED')).toBe(true)
+    expect(rows.every(r => (review as readonly string[]).includes(r.study.status))).toBe(true)
     const pageCalls = spy.mock.calls.map(([r]) => r).filter(r => r.path === '/studies' && r.query?.page_size === 200)
     expect(pageCalls).toHaveLength(1)
-    expect(pageCalls[0].query).toMatchObject({ page: 1, tab: 'DONE' })
+    expect(pageCalls[0].query).toMatchObject({ page: 1, status: ['READ', 'APPROVING'] })
+    expect(pageCalls[0].query).not.toHaveProperty('tab')
   })
 
   it('fetchAllWorklistRows: nhiều trang thì gọi lần lượt tới đủ tổng; dừng ở trần 5000 dòng', async () => {
