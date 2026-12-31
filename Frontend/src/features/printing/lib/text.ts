@@ -19,7 +19,7 @@ export type CharWidth = (char: string) => number
  */
 export function cleanText(raw: string | null | undefined): string {
   if (raw == null) return ''
-  return raw
+  const cleaned = raw
     .normalize('NFC')
     .replace(/\r\n|[\r\v\f\u0085\u2028\u2029]/g, '\n')
     .replace(/\t/g, '    ')
@@ -28,7 +28,29 @@ export function cleanText(raw: string | null | undefined): string {
     // Bỏ đúng các ký tự điều khiển: đây là mục đích của biểu thức, không phải gõ nhầm.
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u0009\u000e-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '')
-    .replace(/^[ \n]+|[ \n]+$/g, '')
+  return trimSpacesAndNewlines(cleaned)
+}
+
+/*
+ * Hai hàm cắt dưới đây viết bằng vòng lặp thay cho /^[ \n]+|[ \n]+$/ và / +$/: hai biểu thức đó quay lui nên
+ * chạy O(n²) với chuỗi có nhiều dấu cách ở giữa (Sonar S8786). Cố ý không dùng trim()/trimEnd(), vì chúng còn
+ * cắt cả các khoảng trắng khác, làm lệch với PrintText.java.
+ */
+
+/** Bỏ dấu cách và xuống dòng ở hai đầu chuỗi. */
+function trimSpacesAndNewlines(s: string): string {
+  let start = 0
+  let end = s.length
+  while (start < end && (s[start] === ' ' || s[start] === '\n')) start++
+  while (end > start && (s[end - 1] === ' ' || s[end - 1] === '\n')) end--
+  return s.slice(start, end)
+}
+
+/** Bỏ dấu cách ở cuối chuỗi. */
+function trimTrailingSpaces(s: string): string {
+  let end = s.length
+  while (end > 0 && s[end - 1] === ' ') end--
+  return s.slice(0, end)
 }
 
 /** Giá trị đã chuẩn hóa; không có gì để in thì trả dấu gạch ngang. */
@@ -61,14 +83,13 @@ export function wrapText(text: string, maxWidth: number, width: CharWidth): stri
 
 function wrapParagraph(paragraph: string, max: number, width: CharWidth): string[] {
   const lines: string[] = []
-  const trimEnd = (s: string) => s.replace(/ +$/, '')
   let line = ''
   let used = 0
   for (const token of paragraph.match(/ +|[^ ]+/g) ?? []) {
     const spaces = token[0] === ' '
     const tokenWidth = widthOf(token, width)
     if (!spaces && used + tokenWidth > max) {
-      const done = trimEnd(line)
+      const done = trimTrailingSpaces(line)
       if (done) lines.push(done)
       line = ''
       used = 0
@@ -89,6 +110,6 @@ function wrapParagraph(paragraph: string, max: number, width: CharWidth): string
       used += charWidth
     }
   }
-  lines.push(trimEnd(line))
+  lines.push(trimTrailingSpaces(line))
   return lines
 }

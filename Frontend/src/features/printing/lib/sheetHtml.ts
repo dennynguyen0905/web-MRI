@@ -275,11 +275,13 @@ export function qrSvg(text: string): string {
   const count = qr.getModuleCount()
   let path = ''
   for (let row = 0; row < count; row++) {
-    for (let col = 0; col < count; col++) {
+    // Gom mỗi dải ô đen liền nhau trên một hàng thành một hình chữ nhật, rồi nhảy qua ô sáng ngay sau dải.
+    let col = 0
+    while (col < count) {
       let end = col
       while (end < count && qr.isDark(row, end)) end++
       if (end > col) path += `M${col} ${row}h${end - col}v1h-${end - col}z`
-      col = end
+      col = end + 1
     }
   }
   return `<svg class="abs qr" width="${pt(QR_SIZE)}" height="${pt(QR_SIZE)}" viewBox="0 0 ${count} ${count}" aria-hidden="true"><path d="${path}"/></svg>`
