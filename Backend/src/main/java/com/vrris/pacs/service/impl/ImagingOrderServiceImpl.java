@@ -40,6 +40,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
+import static com.vrris.pacs.service.impl.ClinicianScopeSupport.enforceCanChangeDoctor;
 import static com.vrris.pacs.service.impl.ClinicianScopeSupport.enforceClinicianScope;
 import static com.vrris.pacs.service.impl.ClinicianScopeSupport.resolveOrderingDoctorId;
 import static com.vrris.pacs.service.impl.ServiceSupport.SortSpec;
@@ -178,6 +179,12 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
         if (request.orderingDepartmentId() != null) {
             validateDepartment(request.orderingDepartmentId());
         }
+        // Gửi lại đúng tên cũ thì không tính là đổi: không được chuyển chỉ định sang một bác sĩ trùng tên (D34).
+        String newDoctor = request.orderingDoctorName();
+        boolean doctorChanged = newDoctor != null && !newDoctor.equals(order.getOrderingDoctorName());
+        if (doctorChanged) {
+            enforceCanChangeDoctor(order, appUserDao);
+        }
 
         // PATCH bỏ qua trường null nên không xóa được buồng/giường bằng cách gửi null (muốn trả giường
         // mà vẫn nội trú dùng POST /beds/{id}/release). Gửi giường mới = chuyển giường; chỉ gửi giường
@@ -205,10 +212,7 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
             bedAssignmentService.releaseIfPatientAt(order.getPatientId(), order.getBed());
         }
 
-        // Chỉ gắn lại tài khoản khi tên thật sự đổi: gửi lại đúng tên cũ không được phép chuyển chỉ định sang
-        // một bác sĩ trùng tên (D34).
-        String newDoctor = request.orderingDoctorName();
-        if (newDoctor != null && !newDoctor.equals(order.getOrderingDoctorName())) {
+        if (doctorChanged) {
             order.setOrderingDoctorUserId(resolveOrderingDoctorId(newDoctor, appUserDao));
         }
         imagingOrderMapper.updateEntityFromRequest(normalized, order);

@@ -11,7 +11,7 @@ Cần Docker Desktop (có `docker compose`). Mở Docker Desktop lên trước, 
 ```bash
 cd database
 docker compose up -d
-docker compose logs -f flyway     # đợi thấy: Successfully applied 17 migrations
+docker compose logs -f flyway     # đợi thấy: Successfully applied 18 migrations
 ```
 
 Xong. Database `vr_ris` đã có đủ 19 bảng (chưa kể `flyway_schema_history`) và dữ liệu giả để dev: 83 bệnh nhân, 104 chỉ định, 109 ca chụp.

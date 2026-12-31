@@ -321,7 +321,7 @@ Viết lại từ đầu theo đúng yêu cầu (không chép `01-scope.md` mụ
 
 ```bash
 kubectl delete -k deploy/k8s     # xóa toàn bộ, kể cả PVC (mất ca vừa tạo ở bước 2 — chủ ý)
-kubectl apply -k deploy/k8s      # dựng lại từ migration V1-V17 sạch
+kubectl apply -k deploy/k8s      # dựng lại từ migration V1-V18 sạch
 ```
 
 Ca tạo ở bước 2 **không phải seed** (nhập tay) nên sau khi reset, bước 2 lại tạo đúng một ca mới — demo lặp lại được nhiều lần không cần sửa gì thêm.

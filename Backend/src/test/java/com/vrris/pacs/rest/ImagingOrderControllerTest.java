@@ -27,6 +27,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -497,6 +498,42 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
         assertThat(snapshotStatus(orderId, tokenB)).isEqualTo(200);
     }
 
+    /** Trước 2026-12-31 bác sĩ tự ghi tên mình lên ca người khác là xem được hồ sơ. */
+    @Test
+    void bac_si_khong_doi_duoc_bac_si_chi_dinh_tren_ca_cua_nguoi_khac() throws Exception {
+        String tokenA = clinician("bs.chu", "BS. Chu Ca");
+        String tokenB = clinician("bs.khac", "BS. Nguoi Khac");
+        Long cuaA = createOrder(tokenA, "BS. Chu Ca");
+        Long chuaGanTaiKhoan = createOrder(technicianToken, "BS. Khong Co Tai Khoan");
+
+        for (Long orderId : List.of(cuaA, chuaGanTaiKhoan)) {
+            saveClinicalSnapshot(orderId, EMPTY_PAYLOAD);
+            patchDoctorResult(orderId, tokenB, "BS. Nguoi Khac")
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+            assertThat(snapshotStatus(orderId, tokenB)).isEqualTo(403);
+        }
+        assertThat(snapshotStatus(cuaA, tokenA)).isEqualTo(200);
+    }
+
+    @Test
+    void bac_si_chuyen_duoc_chi_dinh_cua_minh_va_van_sua_duoc_truong_khac_tren_ca_nguoi_khac() throws Exception {
+        String tokenA = clinician("bs.chu", "BS. Chu Ca");
+        String tokenB = clinician("bs.khac", "BS. Nguoi Khac");
+        Long orderId = createOrder(tokenA, "BS. Chu Ca");
+        saveClinicalSnapshot(orderId, EMPTY_PAYLOAD);
+
+        mockMvc.perform(patch("/imaging-orders/" + orderId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenB)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"clinical_diagnosis\": \"Chan doan gia lap\"}"))
+                .andExpect(status().isOk());
+        patchDoctor(orderId, tokenA, "BS. Nguoi Khac");
+
+        assertThat(snapshotStatus(orderId, tokenB)).isEqualTo(200);
+        assertThat(snapshotStatus(orderId, tokenA)).isEqualTo(403);
+    }
+
     private String clinician(String username, String fullName) {
         ClinicianAccounts.save(jdbcTemplate, username, fullName);
         return jwtService.generateToken(username, List.of("CLINICIAN"));
@@ -509,11 +546,14 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
     }
 
     private void patchDoctor(Long orderId, String token, String doctorName) throws Exception {
-        mockMvc.perform(patch("/imaging-orders/" + orderId)
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("ordering_doctor_name", doctorName))))
-                .andExpect(status().isOk());
+        patchDoctorResult(orderId, token, doctorName).andExpect(status().isOk());
+    }
+
+    private ResultActions patchDoctorResult(Long orderId, String token, String doctorName) throws Exception {
+        return mockMvc.perform(patch("/imaging-orders/" + orderId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("ordering_doctor_name", doctorName))));
     }
 
     private Long createOrder(String token, String orderingDoctorName) throws Exception {

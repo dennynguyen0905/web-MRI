@@ -147,8 +147,13 @@ export function UpdateStudyModal({ open, onClose, row, user, onSaved }: {
 
   const isLocation = (f: FieldDef) => f.key === 'room' || f.key === 'bed'
 
+  // Bác sĩ chỉ đổi được bác sĩ chỉ định trên chỉ định của mình (D34). So tên ở đây chỉ để khóa ô cho đúng;
+  // backend kiểm lại theo tài khoản.
+  const lockDoctor = user.roles.includes('CLINICIAN') && initial.orderingDoctorName !== user.fullName
+
   const isLocked = (f: FieldDef) =>
-    ((f.identityField || f.techOnly) && lockIdentityFields) || f.key === 'patientCode' || !allowed
+    (f.key === 'orderingDoctorName' && lockDoctor)
+    || ((f.identityField || f.techOnly) && lockIdentityFields) || f.key === 'patientCode' || !allowed
     || (isLocation(f) && (!canPickBed || !isInpatient || (f.key === 'bed' && !selectedRoom)))
 
   /** Lựa chọn của ô select: buồng/giường lấy từ danh mục, ô khác dùng `options` khai báo sẵn. */
@@ -169,6 +174,9 @@ export function UpdateStudyModal({ open, onClose, row, user, onSaved }: {
     if (!allowed) return deniedReason('patient.update')
     if (isLocation(f) && !canPickBed) return deniedReason('bed.assign')
     if (isLocation(f) && !isInpatient) return 'Chỉ bệnh nhân nội trú mới có buồng/giường'
+    if (f.key === 'orderingDoctorName' && lockDoctor) {
+      return 'Chỉ bác sĩ đang đứng tên hoặc kỹ thuật viên được đổi bác sĩ chỉ định'
+    }
     if (f.key === 'patientCode') return 'Mã bệnh nhân là khóa đối chiếu, không đổi được sau khi tạo'
     if ((f.identityField || f.techOnly) && lockIdentityFields) return IDENTITY_LOCK_TOOLTIP
     return undefined

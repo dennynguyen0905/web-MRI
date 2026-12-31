@@ -114,10 +114,18 @@ describe('studiesApi: chỉ định và ca chụp', () => {
   })
 
   it('updateImagingOrder đổi chẩn đoán và bác sĩ chỉ định', async () => {
-    await login('bslamsang')
+    await login('ktv')
     const updated = await updateImagingOrder(1, { clinicalDiagnosis: 'Chẩn đoán mới', orderingDoctorName: 'BS. Mới' })
     expect(updated.clinicalDiagnosis).toBe('Chẩn đoán mới')
     expect(updated.orderingDoctorName).toBe('BS. Mới')
+  })
+
+  it('updateImagingOrder: bác sĩ ghi tên mình lên chỉ định của người khác thì 403 (D34)', async () => {
+    await login('ktv')
+    await updateImagingOrder(1, { orderingDoctorName: 'BS. Người Khác' })
+    await login('bslamsang')
+    await expect(updateImagingOrder(1, { orderingDoctorName: 'BS. Lâm Sàng (demo)' }))
+      .rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' })
   })
 
   it('updateStudy chỉ gửi trường có trong input: KTV đặt UID và đổi máy chụp', async () => {

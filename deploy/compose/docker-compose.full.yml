@@ -8,7 +8,7 @@
 # Chạy (từ bất kỳ đâu — "context:"/"include:" dưới đây được Docker Compose tính tương đối với VỊ
 # TRÍ FILE NÀY, không phải thư mục đang gọi lệnh; đã xác nhận bằng `docker compose ... config`):
 #   docker compose -f deploy/compose/docker-compose.full.yml up -d --build
-#   docker compose -f deploy/compose/docker-compose.full.yml logs -f flyway   # đợi "Successfully applied 17 migrations"
+#   docker compose -f deploy/compose/docker-compose.full.yml logs -f flyway   # đợi "Successfully applied 18 migrations"
 # Mở: http://localhost:8090
 #
 # "include" (Compose v2.20+, xem `docker compose version`) đưa service mysql/flyway và volume

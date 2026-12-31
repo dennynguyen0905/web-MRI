@@ -261,7 +261,7 @@ kubectl apply -k deploy/k8s
 # 4. Theo dõi tới khi mọi pod Ready.
 kubectl get pods -n vr-ris -w
 
-# 5. Theo dõi backend tự chạy Flyway xong (xem log có "Successfully applied 17 migrations").
+# 5. Theo dõi backend tự chạy Flyway xong (xem log có "Successfully applied 18 migrations").
 kubectl logs -n vr-ris deployment/ris-backend -f
 
 # 6. Mở trình duyệt: http://localhost:8080

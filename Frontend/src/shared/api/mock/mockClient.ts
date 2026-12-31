@@ -1457,6 +1457,11 @@ function updateImagingOrder(orderId: number, body: Record<string, unknown>) {
   const order = orders.find(o => o.id === orderId)
   if (!order) throw new ApiError(404, 'IMAGING_ORDER_NOT_FOUND', 'Không tìm thấy chỉ định.')
 
+  // Bác sĩ chỉ đổi được bác sĩ chỉ định trên chỉ định của mình (D34). Mock so họ tên vì seed không có tên trùng;
+  // backend so theo tài khoản.
+  const newDoctor = str(body.ordering_doctor_name)
+  if (newDoctor && newDoctor !== order.ordering_doctor_name) enforceMockClinicianScope(order)
+
   // Khớp `ImagingOrderServiceImpl.update`: PATCH bỏ qua trường null nên KHÔNG xóa được buồng/giường
   // qua đây (trả giường dùng POST /beds/{id}/release). Gửi giường mới = chuyển giường; chỉ gửi
   // giường (không gửi buồng) = đổi giường trong buồng hiện tại. Chuyển sang NGOẠI TRÚ thì giường được

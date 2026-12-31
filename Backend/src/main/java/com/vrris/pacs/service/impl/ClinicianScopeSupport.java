@@ -45,6 +45,19 @@ final class ClinicianScopeSupport {
     }
 
     /**
+     * CLINICIAN chỉ được đổi bác sĩ chỉ định trên chỉ định của chính mình, ngoài ra trả 403.
+     *
+     * Không chặn thì bác sĩ ghi tên mình lên chỉ định của người khác là xem được dữ liệu lâm sàng. Chỉ định chưa gắn
+     * tài khoản cũng bị chặn; kỹ thuật viên đổi hộ.
+     */
+    static void enforceCanChangeDoctor(ImagingOrder order, AppUserDao appUserDao) {
+        if (!clinicalVisibility(appUserDao).test(order)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
+                    "Chi bac si dang dung ten chi dinh hoac ky thuat vien duoc doi bac si chi dinh.");
+        }
+    }
+
+    /**
      * Tài khoản ứng với họ tên bác sĩ chỉ định vừa nhập; null nếu không xác định được chắc chắn.
      *
      * Bác sĩ nhập đúng tên mình thì là chính tài khoản đang đăng nhập, kể cả khi có người trùng tên. Người khác

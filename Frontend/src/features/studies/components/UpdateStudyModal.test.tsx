@@ -218,6 +218,23 @@ describe('UpdateStudyModal', () => {
     expect(order.clinical_diagnosis).toBe('Chẩn đoán sửa')
   })
 
+  it('Bác sĩ lâm sàng chỉ đổi được bác sĩ chỉ định trên ca của mình; KTV đổi được mọi ca (D34)', async () => {
+    const row = await loadRow(STUDY_OUTPATIENT)
+    const cuaMinh = { ...row, order: { ...row.order, orderingDoctorName: 'BS. Lâm Sàng (demo)' } }
+
+    await renderModal('bslamsang', { ...row, order: { ...row.order, orderingDoctorName: 'BS. Người Khác' } })
+    expect(field('Bác sĩ chỉ định').disabled).toBe(true)
+    expect(field('Bác sĩ chỉ định').title).toMatch(/bác sĩ đang đứng tên hoặc kỹ thuật viên/)
+    cleanup()
+
+    await renderModal('bslamsang', cuaMinh)
+    expect(field('Bác sĩ chỉ định').disabled).toBe(false)
+    cleanup()
+
+    await renderModal('ktv', row)
+    expect(field('Bác sĩ chỉ định').disabled).toBe(false)
+  })
+
   it('BS CĐHA không có quyền sửa: chỉ xem, mọi ô khóa, nút Lưu khóa kèm lý do', async () => {
     const row = await loadRow(STUDY_OUTPATIENT)
     await renderModal('bscdha', row)

@@ -24,7 +24,7 @@ bắt lỗi nghiệp vụ mà chưa ai nghĩ tới.
 Lệnh reset để chạy lại từ đầu (chế độ `live`):
 ```bash
 kubectl delete -k deploy/k8s     # xóa cả PVC, mất ca vừa tạo — chủ ý
-kubectl apply -k deploy/k8s      # dựng lại từ migration V1-V17 sạch
+kubectl apply -k deploy/k8s      # dựng lại từ migration V1-V18 sạch
 ```
 
 ## Tài khoản (mật khẩu chung `123456`)

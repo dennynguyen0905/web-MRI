@@ -514,6 +514,9 @@ paths:
         thì 422 `ORDER_LOCATION_INCOMPLETE`. Gửi `patient_class = OUTPATIENT` cho chỉ định đang có buồng/giường thì
         giường được **trả** (nếu bệnh nhân đang nằm đúng giường đó) và `room`/`bed` trên chỉ định bị xóa; việc trả giường
         này không đòi quyền chọn giường (`17-quan-ly-buong-giuong.md` mục 4.1).
+
+        Đổi `ordering_doctor_name`: `CLINICIAN` chỉ đổi được trên chỉ định của mình (D34), ngoài ra `403`; `TECHNICIAN`
+        đổi được mọi chỉ định. Gửi lại đúng tên cũ thì không tính là đổi.
       x-allowed-roles: [CLINICIAN, TECHNICIAN]
       x-audit: UPDATE
       requestBody:
