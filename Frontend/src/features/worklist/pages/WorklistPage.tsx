@@ -668,7 +668,8 @@ function WorklistTabs({ tab, countOf, onSelect }: {
 }) {
   const refs = useRef<Partial<Record<WorklistTab, HTMLButtonElement | null>>>({})
 
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+  // Gắn vào từng nút tab (phần tử focus được), không gắn vào thẻ tablist bao ngoài (Sonar S6852).
+  const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
     const i = WORKLIST_TABS.findIndex(t => t.key === tab)
     const n = WORKLIST_TABS.length
     const target = e.key === 'ArrowRight' ? (i + 1) % n
@@ -687,7 +688,6 @@ function WorklistTabs({ tab, countOf, onSelect }: {
     <div
       role="tablist"
       aria-label="Chế độ xem worklist"
-      onKeyDown={onKeyDown}
       className="order-last flex w-full items-center gap-1 overflow-x-auto whitespace-nowrap pb-0.5 lg:order-none lg:w-auto lg:overflow-visible lg:pb-0"
     >
       {WORKLIST_TABS.map(t => (
@@ -697,6 +697,7 @@ function WorklistTabs({ tab, countOf, onSelect }: {
           active={tab === t.key}
           muted={t.muted}
           onClick={() => onSelect(t.key)}
+          onKeyDown={onKeyDown}
         >
           {`${t.label} (${compactNumber(countOf(t.key))})`}
         </TabButton>
@@ -705,10 +706,11 @@ function WorklistTabs({ tab, countOf, onSelect }: {
   )
 }
 
-function TabButton({ active, muted = false, onClick, children, ref }: {
+function TabButton({ active, muted = false, onClick, onKeyDown, children, ref }: {
   active: boolean
   muted?: boolean
   onClick: () => void
+  onKeyDown?: (e: KeyboardEvent<HTMLButtonElement>) => void
   children: React.ReactNode
   ref?: React.Ref<HTMLButtonElement>
 }) {
@@ -727,6 +729,7 @@ function TabButton({ active, muted = false, onClick, children, ref }: {
         tabIndex={active ? 0 : -1}
         data-variant={muted ? 'muted' : 'default'}
         onClick={onClick}
+        onKeyDown={onKeyDown}
         className={cx(
           'focus-ring shrink-0 rounded-md transition-colors',
           muted
