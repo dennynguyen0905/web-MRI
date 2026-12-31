@@ -310,7 +310,7 @@ export function AddStudyModal({ open, onClose, user, patient = null, visitCode =
     setFieldErrors({})
     try {
       // Hồ sơ mới: `createPatient` KHÔNG gửi `patient_code` — backend cấp mã theo thứ tự tiếp nhận
-      // trong ngày (`rule.PatientCodeGenerator`). Giữ lại mã vừa cấp để hiện trong thông báo, vì
+      // trong ngày (`rule.DailyCode`). Giữ lại mã vừa cấp để hiện trong thông báo, vì
       // người dùng không còn tự biết mã của bệnh nhân mình vừa tạo.
       const created = mode === 'NEW'
         ? await createPatient({
@@ -817,7 +817,7 @@ function LocationHint({ isInpatient, canPickBed, departmentName, departmentHasNo
 
 /**
  * Ô "Mã bệnh nhân" ở dạng chỉ đọc. `code === null` nghĩa là hồ sơ mới, mã do backend cấp theo thứ tự
- * bệnh nhân trong ngày (`rule.PatientCodeGenerator`) khi bấm "Tạo mới".
+ * bệnh nhân trong ngày (`rule.DailyCode`) khi bấm "Tạo mới".
  */
 function PatientCodeBox({ code }: { code: string | null }) {
   return (

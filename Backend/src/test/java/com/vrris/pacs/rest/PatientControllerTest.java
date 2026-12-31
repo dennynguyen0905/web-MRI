@@ -126,7 +126,7 @@ class PatientControllerTest extends AbstractIntegrationTest {
 
     /**
      * Tiếp nhận không phải gõ mã bệnh nhân: không gửi patient_code thì hệ thống cấp mã theo thứ tự
-     * trong ngày (rule.PatientCodeGenerator) - "BN" + YYMMDD + 3 chữ số tăng dần.
+     * trong ngày (rule.DailyCode) - "BN" + YYMMDD + 3 chữ số tăng dần.
      */
     @Test
     void create_tu_cap_patient_code_tang_dan_khi_khong_gui_ma() throws Exception {

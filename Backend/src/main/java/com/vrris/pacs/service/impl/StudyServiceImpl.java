@@ -41,7 +41,7 @@ import com.vrris.pacs.model.Patient;
 import com.vrris.pacs.model.Report;
 import com.vrris.pacs.model.ServiceItem;
 import com.vrris.pacs.model.Study;
-import com.vrris.pacs.rule.AccessionNumberGenerator;
+import com.vrris.pacs.rule.DailyCode;
 import com.vrris.pacs.service.StudyService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -383,26 +383,9 @@ public class StudyServiceImpl implements StudyService {
         return toUserRef(appUserDao.findById(userId).orElse(null));
     }
 
-    /**
-     * Cấp accession_number kế tiếp của ngày.
-     *
-     * Bỏ qua số đã bị dùng (dữ liệu nhập tay hoặc seed tạo sau khi khởi tạo sequence) thay vì để
-     * ràng buộc UNIQUE vỡ thành lỗi 500. Hết số trong ngày thì trả 409.
-     */
     private String nextAccessionNumber(LocalDate date) {
-        String key = AccessionNumberGenerator.sequenceKey(date);
-        while (true) {
-            int sequence = dailySequenceDao.next(key);
-            if (sequence > AccessionNumberGenerator.MAX_SEQUENCE_PER_DAY) {
-                throw new ApiException(HttpStatus.CONFLICT, "ACCESSION_SEQUENCE_EXHAUSTED",
-                        "Da het so accession_number trong ngay " + date
-                                + " (toi da " + AccessionNumberGenerator.MAX_SEQUENCE_PER_DAY + ")");
-            }
-            String candidate = AccessionNumberGenerator.format(date, sequence);
-            if (studyDao.findByAccessionNumber(candidate).isEmpty()) {
-                return candidate;
-            }
-        }
+        return DailyCodeSupport.next(dailySequenceDao, DailyCode.ACCESSION_NUMBER, date,
+                code -> studyDao.findByAccessionNumber(code).isPresent(), "ACCESSION_SEQUENCE_EXHAUSTED", "accession_number");
     }
 
     /** Chuẩn hóa bộ lọc — một nhánh code với status-counts và cây khoa, xem {@link WorklistFilterSupport}. */

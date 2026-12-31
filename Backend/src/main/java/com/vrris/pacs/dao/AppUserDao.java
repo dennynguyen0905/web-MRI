@@ -12,4 +12,7 @@ public interface AppUserDao extends BaseDao<AppUser, Long> {
 
     /** Toàn bộ tài khoản trong hệ thống (gồm cả tài khoản đang bị khóa), sắp theo id tăng dần. */
     List<AppUser> findAllOrdered();
+
+    /** Bác sĩ lâm sàng đang hoạt động có đúng họ tên này (phân biệt dấu và hoa thường). */
+    List<AppUser> findActiveCliniciansByFullName(String fullName);
 }

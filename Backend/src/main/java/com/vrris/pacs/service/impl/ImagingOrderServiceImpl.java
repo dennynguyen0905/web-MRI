@@ -22,14 +22,11 @@ import com.vrris.pacs.enums.AuditEntityType;
 import com.vrris.pacs.enums.OrderSource;
 import com.vrris.pacs.enums.PatientClass;
 import com.vrris.pacs.enums.SyncStatus;
-import com.vrris.pacs.enums.UserRole;
 import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.mapper.ImagingOrderMapper;
-import com.vrris.pacs.model.AppUser;
 import com.vrris.pacs.model.ClinicalSnapshot;
 import com.vrris.pacs.model.ImagingOrder;
-import com.vrris.pacs.rule.OrderCodeGenerator;
-import com.vrris.pacs.rule.VisitCodeGenerator;
+import com.vrris.pacs.rule.DailyCode;
 import com.vrris.pacs.service.BedAssignmentService;
 import com.vrris.pacs.service.ImagingOrderService;
 import com.vrris.pacs.service.StudyService;
@@ -43,11 +40,10 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
+import static com.vrris.pacs.service.impl.ClinicianScopeSupport.enforceClinicianScope;
+import static com.vrris.pacs.service.impl.ClinicianScopeSupport.resolveOrderingDoctorId;
 import static com.vrris.pacs.service.impl.ServiceSupport.SortSpec;
 import static com.vrris.pacs.service.impl.ServiceSupport.blankToNull;
-import static com.vrris.pacs.service.impl.ServiceSupport.currentAuth;
-import static com.vrris.pacs.service.impl.ServiceSupport.currentUsername;
-import static com.vrris.pacs.service.impl.ServiceSupport.hasAuthority;
 import static com.vrris.pacs.service.impl.ServiceSupport.parseSort;
 import static com.vrris.pacs.service.impl.ServiceSupport.safePage;
 import static com.vrris.pacs.service.impl.ServiceSupport.safePageSize;
@@ -160,6 +156,7 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
         entity.setBed(bed);
         entity.setVisitCode(visitCode);
         entity.setOrderCode(nextOrderCode(now.toLocalDate()));
+        entity.setOrderingDoctorUserId(resolveOrderingDoctorId(request.orderingDoctorName(), appUserDao));
         entity.setSource(OrderSource.MANUAL);
         entity.setSyncStatus(SyncStatus.NOT_SYNCED);
         entity.setOrderedAt(request.orderedAt() != null ? request.orderedAt() : now);
@@ -208,6 +205,12 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
             bedAssignmentService.releaseIfPatientAt(order.getPatientId(), order.getBed());
         }
 
+        // Chỉ gắn lại tài khoản khi tên thật sự đổi: gửi lại đúng tên cũ không được phép chuyển chỉ định sang
+        // một bác sĩ trùng tên (D34).
+        String newDoctor = request.orderingDoctorName();
+        if (newDoctor != null && !newDoctor.equals(order.getOrderingDoctorName())) {
+            order.setOrderingDoctorUserId(resolveOrderingDoctorId(newDoctor, appUserDao));
+        }
         imagingOrderMapper.updateEntityFromRequest(normalized, order);
         if (toOutpatient) {
             order.setRoom(null);
@@ -224,7 +227,7 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
         ImagingOrder order = findOrThrow(orderId);
         // Đọc thông tin lâm sàng của bệnh nhân, nên audit_log.patient_id bắt buộc phải có.
         AuditContext.recordPatientId(order.getPatientId());
-        enforceClinicianScope(order);
+        enforceClinicianScope(order, appUserDao);
 
         ClinicalSnapshot snapshot = clinicalSnapshotDao.findByOrderId(orderId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "CLINICAL_SNAPSHOT_NOT_FOUND",
@@ -240,18 +243,6 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
         if (departmentDao.findById(departmentId).isEmpty()) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "IMAGING_ORDER_DEPARTMENT_NOT_FOUND",
                     "Khong tim thay khoa id=" + departmentId);
-        }
-    }
-
-    /** Nếu người gọi là CLINICIAN thì chỉ cho xem chỉ định do chính họ chỉ định, không khớp thì 403. */
-    private void enforceClinicianScope(ImagingOrder order) {
-        if (!hasAuthority(currentAuth(), UserRole.CLINICIAN.authority())) {
-            return;
-        }
-        String fullName = appUserDao.findByUsername(currentUsername()).map(AppUser::getFullName).orElse(null);
-        if (fullName == null || !fullName.equals(order.getOrderingDoctorName())) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
-                    "Chi dinh id=" + order.getId() + " khong thuoc pham vi cua CLINICIAN dang dang nhap.");
         }
     }
 
@@ -296,47 +287,13 @@ public class ImagingOrderServiceImpl implements ImagingOrderService {
                 .orElseGet(() -> nextVisitCode(date));
     }
 
-    /**
-     * Cấp visit_code kế tiếp của ngày.
-     *
-     * Cùng cách làm với order_code và patient_code: số thứ tự lấy nguyên tử từ bảng daily_sequence,
-     * bỏ qua mã đã bị dùng (dữ liệu seed hoặc mã nhập tay từ HIS) để không gộp nhầm hai lần khám vào
-     * một mã (cột visit_code không có ràng buộc UNIQUE). Hết số trong ngày thì trả 409.
-     */
     private String nextVisitCode(LocalDate date) {
-        String key = VisitCodeGenerator.sequenceKey(date);
-        while (true) {
-            int sequence = dailySequenceDao.next(key);
-            if (sequence > VisitCodeGenerator.MAX_SEQUENCE_PER_DAY) {
-                throw new ApiException(HttpStatus.CONFLICT, "VISIT_CODE_SEQUENCE_EXHAUSTED",
-                        "Da het so ma LSVV trong ngay " + date
-                                + " (toi da " + VisitCodeGenerator.MAX_SEQUENCE_PER_DAY + ")");
-            }
-            String candidate = VisitCodeGenerator.format(date, sequence);
-            if (imagingOrderDao.findByVisitCode(candidate).isEmpty()) {
-                return candidate;
-            }
-        }
+        return DailyCodeSupport.next(dailySequenceDao, DailyCode.VISIT_CODE, date,
+                code -> imagingOrderDao.findByVisitCode(code).isPresent(), "VISIT_CODE_SEQUENCE_EXHAUSTED", "ma LSVV");
     }
 
-    /**
-     * Cấp order_code kế tiếp của ngày.
-     *
-     * Bỏ qua số đã bị dùng thay vì để ràng buộc UNIQUE vỡ thành lỗi 500. Hết số trong ngày thì trả 409.
-     */
     private String nextOrderCode(LocalDate date) {
-        String key = OrderCodeGenerator.sequenceKey(date);
-        while (true) {
-            int sequence = dailySequenceDao.next(key);
-            if (sequence > OrderCodeGenerator.MAX_SEQUENCE_PER_DAY) {
-                throw new ApiException(HttpStatus.CONFLICT, "ORDER_CODE_SEQUENCE_EXHAUSTED",
-                        "Da het so phieu chi dinh trong ngay " + date
-                                + " (toi da " + OrderCodeGenerator.MAX_SEQUENCE_PER_DAY + ")");
-            }
-            String candidate = OrderCodeGenerator.format(date, sequence);
-            if (imagingOrderDao.findByOrderCode(candidate).isEmpty()) {
-                return candidate;
-            }
-        }
+        return DailyCodeSupport.next(dailySequenceDao, DailyCode.ORDER_CODE, date,
+                code -> imagingOrderDao.findByOrderCode(code).isPresent(), "ORDER_CODE_SEQUENCE_EXHAUSTED", "phieu chi dinh");
     }
 }

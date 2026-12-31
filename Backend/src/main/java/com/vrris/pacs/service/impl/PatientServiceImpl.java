@@ -18,7 +18,7 @@ import com.vrris.pacs.enums.UserRole;
 import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.mapper.PatientMapper;
 import com.vrris.pacs.model.Patient;
-import com.vrris.pacs.rule.PatientCodeGenerator;
+import com.vrris.pacs.rule.DailyCode;
 import com.vrris.pacs.rule.PatientDuplicateRule;
 import com.vrris.pacs.rule.PatientIdentityRule;
 import com.vrris.pacs.rule.PatientListCsvExporter;
@@ -145,27 +145,9 @@ public class PatientServiceImpl implements PatientService {
         }
     }
 
-    /**
-     * Cấp patient_code kế tiếp của ngày.
-     *
-     * Cùng cách làm với order_code (`ImagingOrderServiceImpl.nextOrderCode`): số thứ tự lấy nguyên tử
-     * từ bảng daily_sequence, bỏ qua mã đã bị dùng (dữ liệu seed hoặc mã nhập tay) thay vì để ràng
-     * buộc UNIQUE vỡ thành lỗi 500. Hết số trong ngày thì trả 409.
-     */
     private String nextPatientCode(LocalDate date) {
-        String key = PatientCodeGenerator.sequenceKey(date);
-        while (true) {
-            int sequence = dailySequenceDao.next(key);
-            if (sequence > PatientCodeGenerator.MAX_SEQUENCE_PER_DAY) {
-                throw new ApiException(HttpStatus.CONFLICT, "PATIENT_CODE_SEQUENCE_EXHAUSTED",
-                        "Da het so ma benh nhan trong ngay " + date
-                                + " (toi da " + PatientCodeGenerator.MAX_SEQUENCE_PER_DAY + ")");
-            }
-            String candidate = PatientCodeGenerator.format(date, sequence);
-            if (patientDao.findByPatientCode(candidate).isEmpty()) {
-                return candidate;
-            }
-        }
+        return DailyCodeSupport.next(dailySequenceDao, DailyCode.PATIENT_CODE, date,
+                code -> patientDao.findByPatientCode(code).isPresent(), "PATIENT_CODE_SEQUENCE_EXHAUSTED", "ma benh nhan");
     }
 
     /** Sửa thông tin bệnh nhân; chặn CLINICIAN đổi trường định danh và chặn nghi trùng số BHXH. */

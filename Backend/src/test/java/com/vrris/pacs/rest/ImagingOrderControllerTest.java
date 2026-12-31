@@ -19,6 +19,7 @@ import com.vrris.pacs.model.Patient;
 import com.vrris.pacs.model.ServiceItem;
 import com.vrris.pacs.security.JwtService;
 import com.vrris.pacs.support.AbstractIntegrationTest;
+import com.vrris.pacs.support.ClinicianAccounts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,6 +47,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @Transactional
 class ImagingOrderControllerTest extends AbstractIntegrationTest {
+
+    private static final String EMPTY_PAYLOAD = "{\"overview\":{},\"labs\":[],\"drugs\":[],\"surgery\":[]}";
 
     @Autowired
     private MockMvc mockMvc;
@@ -399,8 +402,8 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
 
     @Test
     void getClinicalSnapshot_CLINICIAN_tra_200_khi_la_nguoi_chi_dinh() throws Exception {
-        // D34 (06-rbac-matrix.md mục 5): ordering_doctor_name khớp full_name của app_user gọi API.
-        saveAppUser("bslamsang.test", "BS. Lam Sang (test D34)");
+        // D34 (06-rbac-matrix.md mục 5): KTV nhập tên khớp đúng một tài khoản bác sĩ thì chỉ định thuộc tài khoản đó.
+        ClinicianAccounts.save(jdbcTemplate, "bslamsang.test", "BS. Lam Sang (test D34)");
         String clinicianToken = jwtService.generateToken("bslamsang.test", List.of("CLINICIAN"));
         Long orderId = createOrder(technicianToken, "BS. Lam Sang (test D34)");
         saveClinicalSnapshot(orderId, "{\"overview\":{},\"labs\":[],\"drugs\":[],\"surgery\":[]}");
@@ -413,7 +416,7 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
 
     @Test
     void getClinicalSnapshot_CLINICIAN_tra_403_khi_khong_phai_nguoi_chi_dinh() throws Exception {
-        saveAppUser("bslamsang.khac", "BS. Lam Sang Khac (test D34)");
+        ClinicianAccounts.save(jdbcTemplate, "bslamsang.khac", "BS. Lam Sang Khac (test D34)");
         String clinicianToken = jwtService.generateToken("bslamsang.khac", List.of("CLINICIAN"));
         Long orderId = createOrder(technicianToken, "BS Nguyen Van A");
 
@@ -421,6 +424,96 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + clinicianToken))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    /* D34 khi hai bác sĩ trùng họ tên: so theo tài khoản, không so theo tên (V18). */
+
+    @Test
+    void hai_bac_si_trung_ten_moi_nguoi_chi_xem_duoc_chi_dinh_minh_tao() throws Exception {
+        String tokenA = clinician("bs.trung.a", "BS. Trung Ten");
+        String tokenB = clinician("bs.trung.b", "BS. Trung Ten");
+        Long orderA = createOrder(tokenA, "BS. Trung Ten");
+        Long orderB = createOrder(tokenB, "BS. Trung Ten");
+        saveClinicalSnapshot(orderA, EMPTY_PAYLOAD);
+        saveClinicalSnapshot(orderB, EMPTY_PAYLOAD);
+
+        assertThat(snapshotStatus(orderA, tokenA)).isEqualTo(200);
+        assertThat(snapshotStatus(orderA, tokenB)).isEqualTo(403);
+        assertThat(snapshotStatus(orderB, tokenB)).isEqualTo(200);
+        assertThat(snapshotStatus(orderB, tokenA)).isEqualTo(403);
+    }
+
+    @Test
+    void ky_thuat_vien_nhap_ho_ten_bi_trung_thi_khong_doan_bac_si_nao() throws Exception {
+        String tokenA = clinician("bs.trung.a", "BS. Trung Ten");
+        String tokenB = clinician("bs.trung.b", "BS. Trung Ten");
+        Long orderId = createOrder(technicianToken, "BS. Trung Ten");
+        saveClinicalSnapshot(orderId, EMPTY_PAYLOAD);
+
+        assertThat(snapshotStatus(orderId, tokenA)).isEqualTo(403);
+        assertThat(snapshotStatus(orderId, tokenB)).isEqualTo(403);
+        assertThat(snapshotStatus(orderId, adminToken)).isEqualTo(200);
+    }
+
+    /** MySQL so chuỗi không phân biệt dấu và hoa thường; tên chỉ khác dấu vẫn là hai người khác nhau. */
+    @Test
+    void ten_chi_khac_dau_hoac_hoa_thuong_khong_duoc_coi_la_trung() throws Exception {
+        String token = clinician("bs.co.dau", "BS. Lê Gia Lập");
+        Long khacDau = createOrder(technicianToken, "BS. Le Gia Lap");
+        Long khacHoaThuong = createOrder(technicianToken, "bs. lê gia lập");
+        Long dungTen = createOrder(technicianToken, "BS. Lê Gia Lập");
+        for (Long id : List.of(khacDau, khacHoaThuong, dungTen)) {
+            saveClinicalSnapshot(id, EMPTY_PAYLOAD);
+        }
+
+        assertThat(snapshotStatus(khacDau, token)).isEqualTo(403);
+        assertThat(snapshotStatus(khacHoaThuong, token)).isEqualTo(403);
+        assertThat(snapshotStatus(dungTen, token)).isEqualTo(200);
+    }
+
+    @Test
+    void bac_si_trung_ten_gui_lai_dung_ten_cu_khong_chiem_duoc_chi_dinh() throws Exception {
+        String tokenA = clinician("bs.trung.a", "BS. Trung Ten");
+        String tokenB = clinician("bs.trung.b", "BS. Trung Ten");
+        Long orderA = createOrder(tokenA, "BS. Trung Ten");
+        saveClinicalSnapshot(orderA, EMPTY_PAYLOAD);
+
+        patchDoctor(orderA, tokenB, "BS. Trung Ten");
+
+        assertThat(snapshotStatus(orderA, tokenB)).isEqualTo(403);
+        assertThat(snapshotStatus(orderA, tokenA)).isEqualTo(200);
+    }
+
+    @Test
+    void doi_bac_si_chi_dinh_thi_quyen_xem_lam_sang_chuyen_theo() throws Exception {
+        String tokenA = clinician("bs.cu", "BS. Cu");
+        String tokenB = clinician("bs.moi", "BS. Moi");
+        Long orderId = createOrder(tokenA, "BS. Cu");
+        saveClinicalSnapshot(orderId, EMPTY_PAYLOAD);
+
+        patchDoctor(orderId, technicianToken, "BS. Moi");
+
+        assertThat(snapshotStatus(orderId, tokenA)).isEqualTo(403);
+        assertThat(snapshotStatus(orderId, tokenB)).isEqualTo(200);
+    }
+
+    private String clinician(String username, String fullName) {
+        ClinicianAccounts.save(jdbcTemplate, username, fullName);
+        return jwtService.generateToken(username, List.of("CLINICIAN"));
+    }
+
+    private int snapshotStatus(Long orderId, String token) throws Exception {
+        return mockMvc.perform(get("/imaging-orders/" + orderId + "/clinical-snapshot")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andReturn().getResponse().getStatus();
+    }
+
+    private void patchDoctor(Long orderId, String token, String doctorName) throws Exception {
+        mockMvc.perform(patch("/imaging-orders/" + orderId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("ordering_doctor_name", doctorName))))
+                .andExpect(status().isOk());
     }
 
     private Long createOrder(String token, String orderingDoctorName) throws Exception {
@@ -451,13 +544,6 @@ class ImagingOrderControllerTest extends AbstractIntegrationTest {
         snapshot.setFetchedAt(LocalDateTime.now());
         snapshot.setSource(SnapshotSource.SEED);
         clinicalSnapshotDao.save(snapshot);
-    }
-
-    /** Chưa có model.AppUser đầy đủ lúc viết test này nên thêm bằng SQL - giống PrintControllerTest. */
-    private void saveAppUser(String username, String fullName) {
-        jdbcTemplate.update(
-                "INSERT INTO app_user (username, password_hash, full_name, email) VALUES (?, ?, ?, ?)",
-                username, "khong-dung-trong-test", fullName, username + "@vr-ris.local");
     }
 
     private Patient savePatient(String code) {

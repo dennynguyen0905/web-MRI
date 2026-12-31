@@ -19,6 +19,7 @@ import com.vrris.pacs.model.Patient;
 import com.vrris.pacs.model.ServiceItem;
 import com.vrris.pacs.security.JwtService;
 import com.vrris.pacs.support.AbstractIntegrationTest;
+import com.vrris.pacs.support.ClinicianAccounts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -84,7 +85,7 @@ class ClinicalSnapshotControllerTest extends AbstractIntegrationTest {
     void seed() {
         adminToken = jwtService.generateToken("admin", List.of("ADMIN"));
         technicianToken = jwtService.generateToken("ktv.test", List.of("TECHNICIAN"));
-        saveAppUser("bslamsang.a", "BS Nguyen Van A");
+        ClinicianAccounts.save(jdbcTemplate, "bslamsang.a", "BS Nguyen Van A");
         clinicianToken = jwtService.generateToken("bslamsang.a", List.of("CLINICIAN"));
         patientId = savePatient("TEST0001").getId();
         departmentId = saveDepartment("K01").getId();
@@ -278,7 +279,7 @@ class ClinicalSnapshotControllerTest extends AbstractIntegrationTest {
 
     @Test
     void CLINICIAN_sua_duoc_chi_dinh_cua_minh() throws Exception {
-        saveAppUser("bslamsang.sua", "BS. Lam Sang Sua");
+        ClinicianAccounts.save(jdbcTemplate, "bslamsang.sua", "BS. Lam Sang Sua");
         String token = jwtService.generateToken("bslamsang.sua", List.of("CLINICIAN"));
         Long orderId = createOrder("BS. Lam Sang Sua");
         saveSnapshot(orderId, SEED_PAYLOAD);
@@ -290,7 +291,7 @@ class ClinicalSnapshotControllerTest extends AbstractIntegrationTest {
 
     @Test
     void CLINICIAN_khong_sua_duoc_chi_dinh_cua_nguoi_khac() throws Exception {
-        saveAppUser("bslamsang.khac", "BS. Lam Sang Khac");
+        ClinicianAccounts.save(jdbcTemplate, "bslamsang.khac", "BS. Lam Sang Khac");
         String token = jwtService.generateToken("bslamsang.khac", List.of("CLINICIAN"));
         Long orderId = createOrder("BS Nguyen Van A");
         saveSnapshot(orderId, SEED_PAYLOAD);
@@ -363,7 +364,7 @@ class ClinicalSnapshotControllerTest extends AbstractIntegrationTest {
 
     @Test
     void CLINICIAN_khong_xem_duoc_lich_su_cua_chi_dinh_nguoi_khac() throws Exception {
-        saveAppUser("bslamsang.khac2", "BS. Lam Sang Khac Hai");
+        ClinicianAccounts.save(jdbcTemplate, "bslamsang.khac2", "BS. Lam Sang Khac Hai");
         String token = jwtService.generateToken("bslamsang.khac2", List.of("CLINICIAN"));
         Long orderId = createOrder("BS Nguyen Van A");
         saveSnapshot(orderId, SEED_PAYLOAD);
@@ -433,12 +434,6 @@ class ClinicalSnapshotControllerTest extends AbstractIntegrationTest {
         snapshot.setFetchedAt(LocalDateTime.now());
         snapshot.setSource(SnapshotSource.SEED);
         clinicalSnapshotDao.save(snapshot);
-    }
-
-    private void saveAppUser(String username, String fullName) {
-        jdbcTemplate.update(
-                "INSERT INTO app_user (username, password_hash, full_name, email) VALUES (?, ?, ?, ?)",
-                username, "khong-dung-trong-test", fullName, username + "@vr-ris.local");
     }
 
     private Patient savePatient(String code) {

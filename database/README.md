@@ -81,6 +81,7 @@ Mật khẩu của cả 7 tài khoản đều là `123456`, chỉ dùng để de
 | `V4__workflow.sql` | `study_status_history`, `report` |
 | `V5__audit_and_conflict.sql` | `audit_log`, `identity_conflict` |
 | `V6__clinical_snapshot.sql` | `clinical_snapshot` |
+| `V18__imaging_order_ordering_doctor_user.sql` | thêm cột `imaging_order.ordering_doctor_user_id` (FK `app_user`) cho quy tắc D34; gán sẵn cho dữ liệu cũ khi họ tên khớp đúng một tài khoản bác sĩ lâm sàng, trùng tên thì để `NULL` |
 | `V17__seed_worklist_for_new_patients.sql` | chỉ dữ liệu giả: **chỉ định + ca chụp cho 50 bệnh nhân V14** (id 34-83) để họ hiện ở worklist: 50 `imaging_order` ngoại trú (id 55-104), 50 `study` (id 60-109, đủ 7 trạng thái: APPROVED 12, SCHEDULED 12, UNREAD 8, READING 6, READ 5, APPROVING 5, CANCELLED 2), 28 `report`, 167 `study_status_history`, 50 `clinical_snapshot` kèm phiên bản 1, `daily_sequence`. Sinh bằng `database/tools/gen_seed_worklist.py`. Test backend bỏ qua (`SEED_VERSIONS`). Đã áp `V1…V17` trên MySQL 8.4 sạch: 83/83 bệnh nhân có chỉ định, 109 ca chụp |
 | `V16__seed_exam_history.sql` | chỉ dữ liệu giả: **lịch sử khám cũ cho 10 bệnh nhân** (id 1, 2, 3, 4, 5, 6, 12, 15, 19, 21; mỗi người 1-3 lần khám trước lần hiện tại): 21 `imaging_order` (id 34-54), 23 `study` APPROVED (id 37-59), 23 `report`, 138 `study_status_history`, 21 `clinical_snapshot` kèm phiên bản 1, và `daily_sequence`. Sinh bằng `database/tools/gen_seed_history.py`. Test backend bỏ qua (`SEED_VERSIONS`). Đã áp `V1…V16` trên MySQL 8.4 sạch |
 | `V15__clinical_snapshot_versioning.sql` | `clinical_snapshot_version` (mới); thêm cột `version_no`/`row_version`/`updated_at`/`updated_by` cho `clinical_snapshot` và ghi sẵn phiên bản 1 cho dữ liệu hiện có. **Là migration schema nên vẫn chạy trong test** (không thuộc `SEED_VERSIONS`) |
@@ -100,8 +101,8 @@ Mã trạng thái ca chụp lưu dạng chữ: `SCHEDULED`, `UNREAD`, `READING`,
 ## Quy tắc làm việc nhóm (quan trọng)
 
 1. **Không sửa file migration đã có trên `main`.** Flyway ghi lại checksum của từng file; sửa file cũ sẽ làm máy của mọi người báo lỗi `checksum mismatch`.
-2. **Muốn đổi cấu trúc bảng: thêm file mới**, đánh số tiếp theo (hiện mới nhất là `V17`) và đặt tên dạng `V18__mo_ta_ngan.sql`. Tên file: chữ `V`, số, **hai gạch dưới**, mô tả không dấu.
-3. **Trước khi tạo file mới, `git pull` để xem số version đã bị lấy chưa.** Hai người cùng tạo `V18` sẽ xung đột; người merge sau phải đổi sang `V19`.
+2. **Muốn đổi cấu trúc bảng: thêm file mới**, đánh số tiếp theo (hiện mới nhất là `V18`) và đặt tên dạng `V19__mo_ta_ngan.sql`. Tên file: chữ `V`, số, **hai gạch dưới**, mô tả không dấu.
+3. **Trước khi tạo file mới, `git pull` để xem số version đã bị lấy chưa.** Hai người cùng tạo `V19` sẽ xung đột; người merge sau phải đổi sang `V20`.
 4. **Không sửa cấu trúc bảng bằng tay trên máy** (ví dụ `ALTER TABLE` trong DBeaver) mà không có file migration. Máy bạn sẽ lệch với cả nhóm. Lỡ làm rồi thì `docker compose down -v && docker compose up -d`.
 5. **Dữ liệu thì tự do.** Thêm bệnh nhân, ca chụp, báo cáo bao nhiêu tùy ý trên máy mình. Không đưa dữ liệu thử của cá nhân vào file migration; nếu cả nhóm cần thêm dữ liệu mẫu chung thì thêm một file `V…__seed_…` mới.
 6. Gặp lỗi `checksum mismatch` hoặc `Detected failed migration`: chạy lệnh "xóa sạch, tạo lại" ở bảng trên.

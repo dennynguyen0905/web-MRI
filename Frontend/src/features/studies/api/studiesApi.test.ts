@@ -352,7 +352,7 @@ describe('mock: PATCH khớp luật định danh của backend', () => {
 })
 
 /**
- * Mã bệnh nhân do hệ thống cấp, không gõ tay (`rule.PatientCodeGenerator` của backend):
+ * Mã bệnh nhân do hệ thống cấp, không gõ tay (`rule.DailyCode` của backend):
  * "BN" + YYMMDD + 3 chữ số tăng dần trong ngày. Mock phải cấp giống backend, nếu không thì giao diện
  * chạy được ở chế độ `mock` mà hỏng khi nối thật.
  */

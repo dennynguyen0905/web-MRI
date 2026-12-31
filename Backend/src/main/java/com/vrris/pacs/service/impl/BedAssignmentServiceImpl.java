@@ -20,7 +20,6 @@ import com.vrris.pacs.model.Bed;
 import com.vrris.pacs.model.BedAssignment;
 import com.vrris.pacs.model.Room;
 import com.vrris.pacs.rule.RoomBedNamingRule;
-import com.vrris.pacs.rule.RoomOccupancyRule;
 import com.vrris.pacs.service.BedAssignmentService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -29,11 +28,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeSet;
 
+import static com.vrris.pacs.service.impl.RoomLockSupport.lockRoom;
+import static com.vrris.pacs.service.impl.RoomLockSupport.recomputeRoomFull;
 import static com.vrris.pacs.service.impl.ServiceSupport.blankToNull;
 import static com.vrris.pacs.service.impl.ServiceSupport.currentAuth;
 import static com.vrris.pacs.service.impl.ServiceSupport.currentUser;
@@ -131,7 +131,7 @@ public class BedAssignmentServiceImpl implements BedAssignmentService {
     /** Lõi của việc trả giường: khóa buồng, khóa giường và đợt nằm, đóng đợt, rồi tính lại cờ. */
     private BedAssignmentResponse doRelease(Long bedId) {
         Long roomId = bedDao.findRoomIdByBedId(bedId).orElseThrow(() -> bedNotFound(bedId));
-        Room room = lockRoom(roomId);
+        Room room = lockRoom(roomDao, roomId);
         Bed bed = bedDao.findByIdForUpdate(bedId).orElseThrow(() -> bedNotFound(bedId));
 
         BedAssignment open = bedAssignmentDao.findOpenByBedIdForUpdate(bedId)
@@ -145,7 +145,7 @@ public class BedAssignmentServiceImpl implements BedAssignmentService {
         bedDao.save(bed);
         bedAssignmentDao.flush();
 
-        recomputeRoomFull(room);
+        recomputeRoomFull(roomDao, bedDao, room);
         return bedAssignmentMapper.toResponse(open, bed.getCode(), room.getCode());
     }
 
@@ -208,7 +208,7 @@ public class BedAssignmentServiceImpl implements BedAssignmentService {
         currentRoomId.ifPresent(roomIds::add);
         Map<Long, Room> lockedRooms = new LinkedHashMap<>();
         for (Long id : roomIds) {
-            lockedRooms.put(id, lockRoom(id));
+            lockedRooms.put(id, lockRoom(roomDao, id));
         }
         Room room = lockedRooms.get(roomId);
         Bed bed = bedDao.findByIdForUpdate(bedId).orElseThrow(() -> bedNotFound(bedId));
@@ -261,36 +261,8 @@ public class BedAssignmentServiceImpl implements BedAssignmentService {
         bedDao.save(bed);
         bedAssignmentDao.flush();
 
-        lockedRooms.values().forEach(this::recomputeRoomFull);
+        lockedRooms.values().forEach(locked -> recomputeRoomFull(roomDao, bedDao, locked));
         return bedAssignmentMapper.toResponse(saved, bed.getCode(), room.getCode());
-    }
-
-    /**
-     * Tính lại cờ buồng hết chỗ từ các giường đã khóa.
-     *
-     * Luôn đặt lại từ số giường thật, không cộng dồn +1/-1, để cờ không bị lệch tích lũy theo thời gian.
-     */
-    private void recomputeRoomFull(Room room) {
-        List<Bed> beds = bedDao.findByRoomIdForUpdate(room.getId());
-        int active = 0;
-        int occupied = 0;
-        for (Bed b : beds) {
-            if (Boolean.TRUE.equals(b.getIsActive())) {
-                active++;
-                if (Boolean.TRUE.equals(b.getIsOccupied())) {
-                    occupied++;
-                }
-            }
-        }
-        room.setIsFull(RoomOccupancyRule.isFull(active, occupied));
-        roomDao.save(room);
-    }
-
-    /** Khóa một buồng và đọc lại dữ liệu mới nhất; buồng không tồn tại thì trả 404. */
-    private Room lockRoom(Long roomId) {
-        return roomDao.findByIdForUpdate(roomId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ROOM_NOT_FOUND",
-                        "Khong tim thay buong id=" + roomId));
     }
 
     /** Chỉ ADMIN và CLINICIAN được xếp hoặc chuyển giường. */

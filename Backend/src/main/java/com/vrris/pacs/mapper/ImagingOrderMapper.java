@@ -36,6 +36,7 @@ public interface ImagingOrderMapper {
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "rowVersion", ignore = true)
+    @Mapping(target = "orderingDoctorUserId", ignore = true)
     ImagingOrder toEntity(ImagingOrderCreateRequest request);
 
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
@@ -49,5 +50,6 @@ public interface ImagingOrderMapper {
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "rowVersion", ignore = true)
+    @Mapping(target = "orderingDoctorUserId", ignore = true)
     void updateEntityFromRequest(ImagingOrderUpdateRequest request, @MappingTarget ImagingOrder order);
 }

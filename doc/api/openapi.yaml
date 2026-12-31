@@ -582,7 +582,7 @@ paths:
         đoán chức năng) **không** đọc từ snapshot — Frontend tự ghép từ `service_item`/`report` hiện
         hành (RIS tự sinh, `01-scope.md` mục 3.3). `version_no` là phiên bản hiện hành (bắt đầu 1) dùng làm
         `base_version` khi sửa; `updated_at`/`updated_by` là `null` nếu chưa ai sửa trong RIS. `CLINICIAN` chỉ gọi được chỉ định do chính mình chỉ định —
-        `imaging_order.ordering_doctor_name` khớp `app_user.full_name` của người gọi (D34,
+        `imaging_order.ordering_doctor_user_id` là tài khoản người gọi, không so họ tên (D34,
         `06-rbac-matrix.md` mục 5); không khớp → `403`. Không có snapshot cho chỉ định này → `404`.
         Ghi `audit_log` (`READ`).
       x-allowed-roles: [ADMIN, CLINICIAN, TECHNICIAN, RADIOLOGIST, APPROVER]
@@ -3058,7 +3058,7 @@ components:
       type: object
       description: >-
         Không có `age`. `patient_code` là tùy chọn: bỏ trống thì hệ thống tự cấp mã theo thứ tự
-        bệnh nhân trong ngày (`rule.PatientCodeGenerator`, dạng `BN` + `YYMMDD` + 3 chữ số).
+        bệnh nhân trong ngày (`rule.DailyCode`, dạng `BN` + `YYMMDD` + 3 chữ số).
         Chỉ gửi mã khi nhập lại hồ sơ đã có mã sẵn từ HIS. **Từ 2026-12-23:** `gender` chỉ nhận `M` hoặc `F`
         (`O`/`U` → 400 `VALIDATION_ERROR`) và `social_insurance_no` bắt buộc, không rỗng (`rule.PatientIdentityRule`).
       required: [full_name, dob_precision, gender, social_insurance_no]
@@ -3218,6 +3218,9 @@ components:
           format: int64
         ordering_doctor_name:
           type: string
+          description: |
+            Tên hiển thị. Server tự gắn tài khoản bác sĩ theo tên này (D34, `06-rbac-matrix.md` mục 5); không khớp
+            hoặc trùng nhiều tài khoản thì để trống và không `CLINICIAN` nào xem được phần lâm sàng.
         patient_class:
           $ref: '#/components/schemas/PatientClass'
         room:

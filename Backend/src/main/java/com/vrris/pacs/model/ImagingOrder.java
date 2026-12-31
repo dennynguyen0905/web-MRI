@@ -57,6 +57,10 @@ public class ImagingOrder {
     @Column(name = "ordering_doctor_name")
     private String orderingDoctorName;
 
+    /** Tài khoản bác sĩ chỉ định, dùng cho quy tắc D34; null nếu không xác định được chắc chắn. */
+    @Column(name = "ordering_doctor_user_id")
+    private Long orderingDoctorUserId;
+
     @Column(name = "patient_class", nullable = false)
     @Enumerated(EnumType.STRING)
     private PatientClass patientClass;
@@ -173,6 +177,14 @@ public class ImagingOrder {
 
     public void setOrderingDoctorName(String orderingDoctorName) {
         this.orderingDoctorName = orderingDoctorName;
+    }
+
+    public Long getOrderingDoctorUserId() {
+        return orderingDoctorUserId;
+    }
+
+    public void setOrderingDoctorUserId(Long orderingDoctorUserId) {
+        this.orderingDoctorUserId = orderingDoctorUserId;
     }
 
     public PatientClass getPatientClass() {

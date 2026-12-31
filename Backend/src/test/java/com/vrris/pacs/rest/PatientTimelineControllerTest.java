@@ -28,6 +28,7 @@ import com.vrris.pacs.model.ServiceItem;
 import com.vrris.pacs.model.Study;
 import com.vrris.pacs.security.JwtService;
 import com.vrris.pacs.support.AbstractIntegrationTest;
+import com.vrris.pacs.support.ClinicianAccounts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -89,6 +90,7 @@ class PatientTimelineControllerTest extends AbstractIntegrationTest {
     private String radiologistToken;
     /** Bác sĩ "BS Nguyen Van A": người chỉ định của các chỉ định mang tên này trong test (D34). */
     private String clinicianAToken;
+    private Long clinicianAId;
     private Long patientId;
     private Long departmentId;
     private Long serviceItemId;
@@ -98,7 +100,7 @@ class PatientTimelineControllerTest extends AbstractIntegrationTest {
     void seed() {
         adminToken = jwtService.generateToken("admin", List.of("ADMIN"));
         radiologistToken = jwtService.generateToken("bs.cdha.tl", List.of("RADIOLOGIST"));
-        saveAppUser("bslamsang.a", "BS Nguyen Van A");
+        clinicianAId = ClinicianAccounts.save(jdbcTemplate, "bslamsang.a", "BS Nguyen Van A");
         clinicianAToken = jwtService.generateToken("bslamsang.a", List.of("CLINICIAN"));
         reportUserId = saveAppUser("bs.cdha.tl", "BS CDHA Timeline");
         patientId = savePatient("TL000001").getId();
@@ -240,8 +242,22 @@ class PatientTimelineControllerTest extends AbstractIntegrationTest {
 
     @Test
     void CLINICIAN_khac_nguoi_chi_dinh_khong_thay_lam_sang_nao() throws Exception {
-        saveAppUser("bslamsang.khac", "BS Khac Hoan Toan");
+        ClinicianAccounts.save(jdbcTemplate, "bslamsang.khac", "BS Khac Hoan Toan");
         String token = jwtService.generateToken("bslamsang.khac", List.of("CLINICIAN"));
+        ImagingOrder order = saveOrder("TL-ORD-1", "BS Nguyen Van A", LocalDateTime.of(2026, 11, 1, 8, 0));
+        saveSnapshot(order.getId(), PAYLOAD_A);
+
+        timeline(token)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.encounters[0].clinical_restricted").value(true))
+                .andExpect(jsonPath("$.encounters[0].clinical").value(nullValue()));
+    }
+
+    /** Trùng họ tên với người chỉ định cũng không thấy: D34 so theo tài khoản. */
+    @Test
+    void CLINICIAN_trung_ten_nguoi_chi_dinh_khong_thay_lam_sang() throws Exception {
+        ClinicianAccounts.save(jdbcTemplate, "bslamsang.trungten", "BS Nguyen Van A");
+        String token = jwtService.generateToken("bslamsang.trungten", List.of("CLINICIAN"));
         ImagingOrder order = saveOrder("TL-ORD-1", "BS Nguyen Van A", LocalDateTime.of(2026, 11, 1, 8, 0));
         saveSnapshot(order.getId(), PAYLOAD_A);
 
@@ -350,6 +366,7 @@ class PatientTimelineControllerTest extends AbstractIntegrationTest {
         order.setSyncStatus(SyncStatus.NOT_SYNCED);
         order.setOrderingDepartmentId(departmentId);
         order.setOrderingDoctorName(orderingDoctorName);
+        order.setOrderingDoctorUserId("BS Nguyen Van A".equals(orderingDoctorName) ? clinicianAId : null);
         order.setPatientClass(PatientClass.OUTPATIENT);
         order.setOrderedAt(orderedAt);
         LocalDateTime now = LocalDateTime.now();

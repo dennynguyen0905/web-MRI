@@ -36,7 +36,6 @@ import com.vrris.pacs.model.Patient;
 import com.vrris.pacs.model.Room;
 import com.vrris.pacs.model.ServiceItem;
 import com.vrris.pacs.rule.RoomBedNamingRule;
-import com.vrris.pacs.rule.RoomOccupancyRule;
 import com.vrris.pacs.service.AdminCatalogService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -48,6 +47,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import static com.vrris.pacs.service.impl.RoomLockSupport.lockRoom;
+import static com.vrris.pacs.service.impl.RoomLockSupport.recomputeRoomFull;
 import static com.vrris.pacs.service.impl.ServiceSupport.blankToNull;
 
 /** Quản trị danh mục gốc: khoa/nhóm, thiết bị chụp, dịch vụ kỹ thuật và buồng/giường nội trú. */
@@ -354,7 +355,7 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
     @Override
     @Transactional
     public AdminRoomOverviewResponse updateRoom(Long id, AdminRoomUpdateRequest request) {
-        Room room = lockRoom(id);
+        Room room = lockRoom(roomDao, id);
 
         List<Bed> beds = bedDao.findByRoomIdForUpdate(room.getId());
         if (Boolean.FALSE.equals(request.isActive())) {
@@ -382,7 +383,7 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
     @Override
     @Transactional
     public AdminBedOverviewResponse createBed(Long roomId, AdminBedCreateRequest request) {
-        Room room = lockRoom(roomId);
+        Room room = lockRoom(roomDao, roomId);
 
         int bedNo = request.bedNo();
         if (bedNo < 1) {
@@ -403,7 +404,7 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
         bed.setIsOccupied(Boolean.FALSE);
         Bed savedBed = bedDao.save(bed);
 
-        recomputeRoomFull(room);
+        recomputeRoomFull(roomDao, bedDao, room);
         return new AdminBedOverviewResponse(
                 savedBed.getId(), savedBed.getRoomId(), savedBed.getCode(), savedBed.getBedNo(),
                 savedBed.getIsActive(), savedBed.getIsOccupied(), null
@@ -414,7 +415,7 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
     @Transactional
     public AdminBedOverviewResponse updateBed(Long id, AdminBedUpdateRequest request) {
         // Khóa buồng trước, giường sau - cùng thứ tự với BedAssignmentServiceImpl để không deadlock.
-        Room room = lockRoom(bedDao.findRoomIdByBedId(id).orElseThrow(() -> bedNotFound(id)));
+        Room room = lockRoom(roomDao, bedDao.findRoomIdByBedId(id).orElseThrow(() -> bedNotFound(id)));
         Bed bed = bedDao.findByIdForUpdate(id).orElseThrow(() -> bedNotFound(id));
 
         if (Boolean.FALSE.equals(request.isActive()) && Boolean.TRUE.equals(bed.getIsOccupied())) {
@@ -425,7 +426,7 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
         bed.setIsActive(request.isActive());
         Bed savedBed = bedDao.save(bed);
 
-        recomputeRoomFull(room);
+        recomputeRoomFull(roomDao, bedDao, room);
 
         AdminBedOccupantResponse occupant = Boolean.TRUE.equals(savedBed.getIsOccupied())
                 ? buildOccupantMap().get(savedBed.getId()) : null;
@@ -436,37 +437,8 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
         );
     }
 
-    /**
-     * Khóa buồng và đọc lại dữ liệu mới nhất; buồng không tồn tại thì trả 404.
-     *
-     * Mọi thao tác sửa buồng/giường ở lớp này phải khóa buồng trước: người khác có thể đang xếp giường cùng lúc,
-     * ghi từ bản đọc cũ sẽ đè mất cờ is_occupied / is_full vừa cập nhật (doc/17 mục 4.4).
-     */
-    private Room lockRoom(Long roomId) {
-        return roomDao.findByIdForUpdate(roomId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ROOM_NOT_FOUND",
-                        "Khong tim thay buong id=" + roomId));
-    }
-
     private static ApiException bedNotFound(Long bedId) {
         return new ApiException(HttpStatus.NOT_FOUND, "BED_NOT_FOUND", "Khong tim thay giuong id=" + bedId);
-    }
-
-    /** Tính lại cờ buồng hết chỗ từ các giường đọc kèm khóa; buồng phải được khóa trước. */
-    private void recomputeRoomFull(Room room) {
-        List<Bed> beds = bedDao.findByRoomIdForUpdate(room.getId());
-        int activeBeds = 0;
-        int occupiedActiveBeds = 0;
-        for (Bed bed : beds) {
-            if (Boolean.TRUE.equals(bed.getIsActive())) {
-                activeBeds++;
-                if (Boolean.TRUE.equals(bed.getIsOccupied())) {
-                    occupiedActiveBeds++;
-                }
-            }
-        }
-        room.setIsFull(RoomOccupancyRule.isFull(activeBeds, occupiedActiveBeds));
-        roomDao.save(room);
     }
 
     private Map<Long, AdminBedOccupantResponse> buildOccupantMap() {

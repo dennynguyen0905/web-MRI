@@ -122,7 +122,7 @@ class UxDuplicateTest extends BaseE2ETest {
 
         /**
          * Từ 2026-12-05 form không cho gõ mã bệnh nhân nữa: hệ thống cấp mã theo thứ tự tiếp nhận
-         * trong ngày (`rule.PatientCodeGenerator`), nên DUP với lỗi "trùng mã bệnh nhân" không còn
+         * trong ngày (`rule.DailyCode`), nên DUP với lỗi "trùng mã bệnh nhân" không còn
          * tạo ra được từ giao diện. Test này thay cho test cũ: không có ô nhập mã, và mã hệ thống
          * cấp được nói rõ trong thông báo thành công để người tiếp nhận biết mã vừa tạo.
          */

@@ -93,6 +93,7 @@ erDiagram
         varchar sync_status "NOT_SYNCED|SYNCED|RESULT_SENT|FAILED"
         bigint ordering_department_id FK
         varchar ordering_doctor_name
+        bigint ordering_doctor_user_id FK
         varchar patient_class "INPATIENT|OUTPATIENT"
         varchar room "buong"
         varchar bed "giuong"
@@ -422,6 +423,7 @@ Các file này đã được viết thật ở `database/migrations/` (chạy b�
 | V11__room_bed_catalog.sql | room, bed, bed_assignment (mục 4.13) |
 | V12__seed_room_bed.sql | Dữ liệu giả: 10 buồng, 40 giường, đổi mã `room`/`bed` của 2 chỉ định nội trú cũ, 2 bản ghi nằm giường |
 | V13__reseed_vietnamese_demo_data.sql | Dữ liệu giả: xóa và nạp lại toàn bộ dữ liệu nghiệp vụ demo (33 bệnh nhân, 36 ca chụp…) — xem `12-seed-data-va-kich-ban-demo.md` mục 3.2.1 |
+| V18__imaging_order_ordering_doctor_user.sql | Schema: `imaging_order.ordering_doctor_user_id BIGINT NULL` FK→`app_user` (D34), kèm một câu `UPDATE` gán cho dữ liệu cũ |
 | V17__seed_worklist_for_new_patients.sql | Dữ liệu giả: chỉ định + ca chụp cho 50 bệnh nhân V14 (50 chỉ định, 50 ca đủ 7 trạng thái, 28 báo cáo, 50 snapshot lâm sàng) — xem `12-seed-data-va-kich-ban-demo.md` mục 3.2.7. Không đổi schema |
 | V16__seed_exam_history.sql | Dữ liệu giả: lịch sử khám cũ cho 10 bệnh nhân (21 chỉ định, 23 ca APPROVED, 23 báo cáo, 21 snapshot lâm sàng) — xem `12-seed-data-va-kich-ban-demo.md` mục 3.2.6. Không đổi schema |
 | V15__clinical_snapshot_versioning.sql | `clinical_snapshot` thêm `version_no`/`row_version`/`updated_at`/`updated_by`, `source` nới thành `SEED\|HIS\|MANUAL`; bảng mới `clinical_snapshot_version`; ghi sẵn bản gốc = phiên bản 1 (mục 5) |
@@ -440,7 +442,7 @@ Cột "Đề xuất" là trả lời của tài liệu; cột "Trạng thái" ch
 | Có trạng thái `CANCELLED` không, ai được hủy | **Có.** Chỉ hủy khi ca đang `SCHEDULED` (chưa có ảnh). Vai trò hủy: `ADMIN`, `TECHNICIAN`. Bắt buộc ghi lý do vào `study_status_history.reason`. `CANCELLED` là trạng thái cuối (liên quan README Phần 4, Phần 9 câu 1) | [CHƯA CHỐT] đề xuất, chờ nhóm xác nhận |
 | `due_at` tính theo quy tắc nào | **Để NULL, chưa dùng**, cho đến khi định nghĩa "quá hạn" được chốt (README Phần 9 câu 2) | [CHƯA CHỐT] đề xuất, chờ nhóm xác nhận |
 | Một `imaging_order` có nhiều `study` | **Giữ quan hệ 1–n** (khớp IN-02 trong scope doc). Cần đối chiếu với nghiệp vụ thật ở UI tham chiếu | [CHƯA CHỐT] đề xuất, chờ nhóm xác nhận |
-| "Bác sĩ chỉ định" lưu tên tự do hay là `app_user` | **Tên tự do** (`ordering_doctor_name`) trong 8 tuần; ghi vào nợ kỹ thuật tuần 8. Vai trò Bác sĩ lâm sàng (README mục 5) là người dùng đăng nhập nhưng chưa gắn khóa ngoại vào chỉ định | [CHƯA CHỐT] đề xuất, chờ nhóm xác nhận |
+| "Bác sĩ chỉ định" lưu tên tự do hay là `app_user` | **Cả hai** (từ `V18`, 2026-12-31): `ordering_doctor_name` để hiển thị, in phiếu và cho bác sĩ không có tài khoản; `ordering_doctor_user_id` để kiểm quyền D34, `NULL` khi không xác định được chắc chắn tài khoản | [OK] người dùng yêu cầu 2026-12-31 |
 | Có cần `facility_id` không | **Không thêm** (một bệnh viện, nhiều khoa). Phụ thuộc câu 8 ở `01-scope.md`, câu này **chưa được xác nhận** nên ô này cũng chưa chốt | [CHƯA CHỐT] đề xuất, chờ nhóm xác nhận |
 | Một `study` có luôn đúng **một** `service_item`, hay một `study` gồm **nhiều dịch vụ** | **Giữ đúng một** (`study.service_item_id` là FK đơn, không nullable về nghiệp vụ). Hệ quả: chụp 2 dịch vụ trên cùng một lần vào máy = **2 study**, 2 `accession_number`, nhưng có thể **chung một `study_instance_uid`** nếu máy gộp vào một study DICOM — khi đó cột `UK(study_instance_uid)` sẽ **vỡ**. Cần đối chiếu nghiệp vụ thật ở UI tham chiếu, và kiểm tra lại ràng buộc UNIQUE | [CHƯA CHỐT] đề xuất, chờ nhóm xác nhận — **ảnh hưởng ràng buộc DB, nên chốt trước tuần 7** |
 | `patient_code` (mã bệnh nhân) và `visit_code` (mã hồ sơ / LSVV) là **hai mã tách biệt** | **Có, hai mã khác nhau, không suy ra được từ nhau.** `patient_code` gắn với **một người** và sống qua mọi lần đến viện (khóa đối chiếu chính, mục 4.9 → PID-3). `visit_code` gắn với **một lần vào viện**, nằm ở `imaging_order.visit_code`, một bệnh nhân có nhiều `visit_code`. Đã khớp với hệ thống tham chiếu: bộ lọc README 3.2 cho tìm **riêng** theo “mã bệnh nhân” và theo “mã LSVV”, và cột hiển thị có “Mã hồ sơ” riêng | [CHƯA CHỐT] đề xuất, chờ nhóm xác nhận (suy luận từ UI tham chiếu, chưa có người xác nhận nghiệp vụ) |

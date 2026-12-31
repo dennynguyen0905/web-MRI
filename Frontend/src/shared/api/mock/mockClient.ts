@@ -984,7 +984,7 @@ function requireFields(body: Record<string, unknown>, fields: string[]) {
 }
 
 /**
- * Mã bệnh nhân kế tiếp của ngày — chép đúng `rule.PatientCodeGenerator` của backend:
+ * Mã bệnh nhân kế tiếp của ngày — chép đúng `rule.DailyCode` của backend:
  * "BN" + YYMMDD + 3 chữ số tăng dần trong ngày. Bỏ qua mã đã có trong seed.
  */
 function nextPatientCode(): string {
@@ -1000,7 +1000,7 @@ function nextPatientCode(): string {
 
 /**
  * Mã LSVV (lần khám) kế tiếp của ngày: "VV" + YYMMDD + 3 chữ số tăng dần, cùng khuôn với
- * `nextPatientCode` và `rule.VisitCodeGenerator` của backend.
+ * `nextPatientCode` và `rule.DailyCode` của backend.
  *
  * Nghiệp vụ tiếp nhận cấp mã này, bác sĩ không gõ tay — gõ tay thì hai người dễ nhập trùng,
  * hoặc nhập lệch khuôn làm tra cứu theo lần khám trượt.

@@ -16,7 +16,7 @@ import type {
 export interface PatientCreateInput {
   /**
    * Bỏ trống (mặc định) thì backend tự cấp mã theo thứ tự bệnh nhân trong ngày
-   * (`rule.PatientCodeGenerator`). Chỉ truyền khi nhập lại hồ sơ đã có mã sẵn từ HIS.
+   * (`rule.DailyCode`). Chỉ truyền khi nhập lại hồ sơ đã có mã sẵn từ HIS.
    */
   patientCode?: string
   fullName: string

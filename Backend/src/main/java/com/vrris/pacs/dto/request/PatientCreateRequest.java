@@ -11,7 +11,7 @@ import java.time.LocalDate;
  * Body tạo bệnh nhân. Không nhận tuổi (tính từ ngày sinh); trùng mã bệnh nhân bị chặn ở service.
  *
  * {@code patientCode} là TÙY CHỌN: để trống thì service tự cấp mã theo thứ tự bệnh nhân trong ngày
- * ({@code rule.PatientCodeGenerator}). Chỉ gửi mã khi cần nhập lại hồ sơ đã có mã sẵn từ HIS.
+ * ({@code rule.DailyCode}). Chỉ gửi mã khi cần nhập lại hồ sơ đã có mã sẵn từ HIS.
  *
  * Giới tính chỉ nhận M/F và mã BHXH bắt buộc ({@code rule.PatientIdentityRule}).
  */

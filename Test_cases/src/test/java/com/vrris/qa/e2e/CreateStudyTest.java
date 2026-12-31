@@ -313,7 +313,7 @@ class CreateStudyTest extends BaseE2ETest {
      *
      * <ol>
      *   <li>mã bệnh nhân KHÔNG bắt gõ tay — hệ thống cấp theo thứ tự trong ngày
-     *       ({@code rule.PatientCodeGenerator}: "BN" + YYMMDD + 3 chữ số);</li>
+     *       ({@code rule.DailyCode}: "BN" + YYMMDD + 3 chữ số);</li>
      *   <li>buồng và giường phải là ô CHỌN, không phải ô gõ;</li>
      *   <li>mã LSVV tự sinh mỗi lần tạo ca mới; thêm chỉ định vào ca đang chọn thì dùng lại
      *       đúng mã lần khám của ca đó, bác sĩ không gõ và không sửa được.</li>

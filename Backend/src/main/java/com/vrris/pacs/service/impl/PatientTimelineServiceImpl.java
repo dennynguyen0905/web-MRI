@@ -19,12 +19,10 @@ import com.vrris.pacs.dto.response.PatientTimelineResponse;
 import com.vrris.pacs.dto.response.PatientTimelineStudy;
 import com.vrris.pacs.enums.AuditAction;
 import com.vrris.pacs.enums.AuditEntityType;
-import com.vrris.pacs.enums.UserRole;
 import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.integration.PacsGateway;
 import com.vrris.pacs.mapper.PatientMapper;
 import com.vrris.pacs.mapper.PatientTimelineMapper;
-import com.vrris.pacs.model.AppUser;
 import com.vrris.pacs.model.ClinicalSnapshot;
 import com.vrris.pacs.model.Department;
 import com.vrris.pacs.model.ImagingOrder;
@@ -47,9 +45,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
-import static com.vrris.pacs.service.impl.ServiceSupport.currentAuth;
-import static com.vrris.pacs.service.impl.ServiceSupport.currentUser;
-import static com.vrris.pacs.service.impl.ServiceSupport.hasAuthority;
+import static com.vrris.pacs.service.impl.ClinicianScopeSupport.clinicalVisibility;
 import static com.vrris.pacs.service.impl.ServiceSupport.toPatientResponseWithAge;
 
 /**
@@ -121,7 +117,7 @@ public class PatientTimelineServiceImpl implements PatientTimelineService {
         Map<String, Boolean> imageInPacs = imageAvailability(studies);
 
         // D34: chỉ nạp dữ liệu lâm sàng của những chỉ định người gọi được phép xem.
-        Predicate<ImagingOrder> clinicalVisible = clinicalVisibility();
+        Predicate<ImagingOrder> clinicalVisible = clinicalVisibility(appUserDao);
         List<Long> visibleOrderIds = orders.stream().filter(clinicalVisible).map(ImagingOrder::getId).toList();
         Map<Long, ClinicalSnapshot> snapshotByOrder = clinicalSnapshotDao.findByOrderIds(visibleOrderIds).stream()
                 .collect(Collectors.toMap(ClinicalSnapshot::getOrderId, Function.identity(), (a, b) -> a));
@@ -174,20 +170,6 @@ public class PatientTimelineServiceImpl implements PatientTimelineService {
                 : null;
         return timelineMapper.toEncounter(order, department == null ? null : department.getName(),
                 studyResponses, clinical, !clinicalVisible);
-    }
-
-    /**
-     * Quy tắc D34, cùng nội dung với enforceClinicianScope của ImagingOrderServiceImpl và
-     * ClinicalSnapshotServiceImpl nhưng không ném 403: CLINICIAN chỉ xem dữ liệu lâm sàng của chỉ định do chính
-     * mình chỉ định (so full_name của app_user với ordering_doctor_name); vai trò khác thì thấy hết.
-     * Tên người gọi chỉ tra một lần cho cả hồ sơ.
-     */
-    private Predicate<ImagingOrder> clinicalVisibility() {
-        if (!hasAuthority(currentAuth(), UserRole.CLINICIAN.authority())) {
-            return order -> true;
-        }
-        String fullName = currentUser(appUserDao).map(AppUser::getFullName).orElse(null);
-        return order -> fullName != null && fullName.equals(order.getOrderingDoctorName());
     }
 
     private JsonNode parsePayload(ClinicalSnapshot snapshot) {

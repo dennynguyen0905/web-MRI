@@ -110,7 +110,7 @@ Chỉ ghi lệnh đã chạy thử được trong phiên làm việc gần nhấ
 - Đổi stack đã chốt (React, Spring Boot, MySQL, Docker+K8s local, OHIF).
 - Đưa dữ liệu bệnh nhân thật vào repo dưới bất kỳ hình thức nào.
 - Mở thẳng Orthanc, OHIF hoặc dịch vụ AI ra Internet, kể cả tạm thời để demo: cả ba không có đăng nhập. Người dùng yêu cầu xem ảnh được trên web (2026-12-26) và việc đó đi qua cổng `/api/xem-anh`; sửa `deploy/docker/viewer-gateway.conf` thì phải chạy lại `deploy/scripts/kiem-tra-cong-anh.py`.
-- Sửa bất kỳ file migration nào đã có trong `database/migrations/` (hiện tới `V17`) — Flyway so checksum, sửa là hỏng máy của người khác. Đổi schema thì thêm file số kế tiếp (`database/README.md`).
+- Sửa bất kỳ file migration nào đã có trong `database/migrations/` (hiện tới `V18`) — Flyway so checksum, sửa là hỏng máy của người khác. Đổi schema thì thêm file số kế tiếp (`database/README.md`).
 
 ## 8. Trạng thái hiện tại
 
@@ -120,7 +120,7 @@ Cập nhật 2026-12-26. Số endpoint, số test đổi liên tục — đếm 
 |---|---|
 | **Frontend:** nối API thật, đăng nhập, bốn route `/login`, `/worklist`, `/conflicts`, `/admin`; tạo/sửa ca, T2–T10, báo cáo, lâm sàng có phiên bản, lịch sử khám, tải ảnh lên PACS, in phiếu, dùng được trên màn hình nhỏ. Cổng quản trị `/admin`: audit log, tài khoản, danh mục, buồng/giường, giải phóng khóa ca | Giao diện cho một số tham số lọc; xem `Frontend/README.md` mục "Chưa làm" |
 | **Backend:** toàn bộ RIS core, `/admin/**`, tải ảnh qua PACS, đối chiếu định danh, khóa lạc quan, ghi audit cả lần bị từ chối (403) và đăng nhập sai | Refresh token, thu hồi token ngay khi khóa tài khoản; các lỗi còn mở sau review 2026-12-25 |
-| **`database/`:** MySQL 8.4 + Flyway `V1`–`V17`, 19 bảng, mã hóa at rest + bắt buộc TLS | — |
+| **`database/`:** MySQL 8.4 + Flyway `V1`–`V18`, 19 bảng, mã hóa at rest + bắt buộc TLS | — |
 | **Deploy:** Docker Compose đầy đủ, `deploy/k8s` (cụm demo), `deploy/overlays/{staging,prod}`, `deploy/scripts` (`doc/19`) | `kubectl apply` trên cụm thật; chưa có cụm staging/production |
 | **CI/CD:** 6 workflow, đã chạy trên GitHub | Bản workflow sửa ngày 2026-12-25 cần push lên mới chạy; `Deploy` cần cụm và secret |
 | **AI:** `ai-panel/` (panel trong OHIF + `inference-server`) và `neuroview/` là phần nghiên cứu chạy trên máy cá nhân, nằm ngoài RIS core | Tích hợp AI chính thức vào luồng RIS vẫn [HOÃN] H-04 |

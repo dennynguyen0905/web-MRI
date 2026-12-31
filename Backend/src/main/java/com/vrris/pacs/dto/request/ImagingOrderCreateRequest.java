@@ -15,7 +15,7 @@ import java.util.List;
  * Không có mã phiếu: order_code do server sinh.
  *
  * {@code visitCode} (mã LSVV) là TÙY CHỌN: để trống thì service dùng lại mã lần khám trong ngày của
- * chính bệnh nhân đó, hoặc cấp mã mới theo thứ tự trong ngày ({@code rule.VisitCodeGenerator}).
+ * chính bệnh nhân đó, hoặc cấp mã mới theo thứ tự trong ngày ({@code rule.DailyCode}).
  * Chỉ gửi mã khi nhận chỉ định từ HIS, hoặc khi thêm chỉ định vào đúng một lần khám đang mở.
  */
 public record ImagingOrderCreateRequest(

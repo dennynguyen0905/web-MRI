@@ -18,9 +18,7 @@ import com.vrris.pacs.dto.response.ClinicalSnapshotVersionSummaryResponse;
 import com.vrris.pacs.enums.AuditAction;
 import com.vrris.pacs.enums.AuditEntityType;
 import com.vrris.pacs.enums.SnapshotSource;
-import com.vrris.pacs.enums.UserRole;
 import com.vrris.pacs.exception.ApiException;
-import com.vrris.pacs.model.AppUser;
 import com.vrris.pacs.model.ClinicalSnapshot;
 import com.vrris.pacs.model.ClinicalSnapshotVersion;
 import com.vrris.pacs.model.ImagingOrder;
@@ -34,10 +32,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import static com.vrris.pacs.service.impl.ServiceSupport.currentAuth;
-import static com.vrris.pacs.service.impl.ServiceSupport.currentUser;
+import static com.vrris.pacs.service.impl.ClinicianScopeSupport.enforceClinicianScope;
 import static com.vrris.pacs.service.impl.ServiceSupport.currentUsername;
-import static com.vrris.pacs.service.impl.ServiceSupport.hasAuthority;
 
 @Service
 public class ClinicalSnapshotServiceImpl implements ClinicalSnapshotService {
@@ -67,7 +63,7 @@ public class ClinicalSnapshotServiceImpl implements ClinicalSnapshotService {
         ImagingOrder order = findOrderOrThrow(orderId);
         // Sửa thông tin lâm sàng của bệnh nhân: audit_log.patient_id bắt buộc phải có.
         AuditContext.recordPatientId(order.getPatientId());
-        enforceClinicianScope(order);
+        enforceClinicianScope(order, appUserDao);
 
         LocalDateTime now = LocalDateTime.now();
         String actor = currentUsername();
@@ -169,7 +165,7 @@ public class ClinicalSnapshotServiceImpl implements ClinicalSnapshotService {
     private ClinicalSnapshot loadSnapshotForRead(Long orderId) {
         ImagingOrder order = findOrderOrThrow(orderId);
         AuditContext.recordPatientId(order.getPatientId());
-        enforceClinicianScope(order);
+        enforceClinicianScope(order, appUserDao);
         return snapshotDao.findByOrderId(orderId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "CLINICAL_SNAPSHOT_NOT_FOUND",
                         "Chi dinh id=" + orderId + " chua co du lieu lam sang."));
@@ -248,22 +244,6 @@ public class ClinicalSnapshotServiceImpl implements ClinicalSnapshotService {
         return imagingOrderDao.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "IMAGING_ORDER_NOT_FOUND",
                         "Khong tim thay chi dinh id=" + id));
-    }
-
-    /**
-     * CLINICIAN chỉ đụng được chỉ định do chính mình chỉ định (D34, cùng quy tắc với đọc snapshot ở
-     * ImagingOrderServiceImpl); không khớp thì 403. Các vai trò khác không bị chặn ở đây — quyền sửa
-     * theo vai trò do @PreAuthorize ở controller quyết định (chỉ CLINICIAN, ADMIN không sửa từ 2026-12-11).
-     */
-    private void enforceClinicianScope(ImagingOrder order) {
-        if (!hasAuthority(currentAuth(), UserRole.CLINICIAN.authority())) {
-            return;
-        }
-        String fullName = currentUser(appUserDao).map(AppUser::getFullName).orElse(null);
-        if (fullName == null || !fullName.equals(order.getOrderingDoctorName())) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
-                    "Chi dinh id=" + order.getId() + " khong thuoc pham vi cua CLINICIAN dang dang nhap.");
-        }
     }
 
     private static ApiException versionConflict(String message) {
