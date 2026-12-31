@@ -109,6 +109,20 @@ class AuditLogCommittedTransactionTest extends AbstractIntegrationTest {
         assertThat(count).isEqualTo(1);
     }
 
+    /** S-17: sơ đồ buồng/giường trả tên, mã bệnh nhân đang nằm nên mỗi lần xem phải để lại một dòng audit. */
+    @Test
+    void xem_so_do_buong_giuong_ghi_audit_READ_BED_ASSIGNMENT() throws Exception {
+        String token = jwtService.generateToken("admin_audit_tx", List.of("ADMIN"));
+        mockMvc.perform(get("/admin/rooms").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk());
+
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM audit_log WHERE action = 'READ' AND entity_type = 'BED_ASSIGNMENT' "
+                        + "AND actor_username = 'admin_audit_tx'",
+                Integer.class);
+        assertThat(count).isEqualTo(1);
+    }
+
     @Test
     void login_sai_mat_khau_van_de_lai_audit_LOGIN_FAILED() throws Exception {
         mockMvc.perform(post("/auth/login")

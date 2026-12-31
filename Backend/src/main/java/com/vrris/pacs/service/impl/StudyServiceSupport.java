@@ -11,8 +11,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 
+import java.util.Collection;
 import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /** Tiện ích nội bộ dùng chung cho ba service của luồng ca chụp: worklist, chuyển trạng thái, tải ảnh. */
 final class StudyServiceSupport {
@@ -42,6 +48,16 @@ final class StudyServiceSupport {
         return imagingOrderDao.findById(study.getOrderId())
                 .map(ImagingOrder::getPatientId)
                 .orElse(null);
+    }
+
+    /** Danh sách id không null, không trùng của một tập đối tượng - đầu vào cho StudyLookupDao. */
+    static <T> List<Long> collectIds(Collection<T> items, Function<T, Long> idGetter) {
+        return items.stream().map(idGetter).filter(Objects::nonNull).distinct().toList();
+    }
+
+    /** Dựng map tra nhanh theo id. */
+    static <T> Map<Long, T> byId(Collection<T> items, Function<T, Long> idGetter) {
+        return items.stream().collect(Collectors.toMap(idGetter, Function.identity(), (a, b) -> a));
     }
 
     /**

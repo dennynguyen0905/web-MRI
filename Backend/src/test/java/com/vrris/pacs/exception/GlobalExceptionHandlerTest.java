@@ -3,7 +3,9 @@ package com.vrris.pacs.exception;
 import jakarta.persistence.OptimisticLockException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -68,6 +70,16 @@ class GlobalExceptionHandlerTest {
             throw new OptimisticLockException("stale");
         }
 
+        @GetMapping("/lock-timeout")
+        void lockTimeout() {
+            throw new PessimisticLockingFailureException("select id from room where id=? for update");
+        }
+
+        @GetMapping("/deadlock")
+        void deadlock() {
+            throw new CannotAcquireLockException("Deadlock found when trying to get lock");
+        }
+
         @GetMapping("/api-500")
         void api500() {
             throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "payload hong");
@@ -116,6 +128,17 @@ class GlobalExceptionHandlerTest {
         mockMvc.perform(get("/optimistic-jpa"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CONCURRENT_MODIFICATION"));
+    }
+
+    @Test
+    void cho_khoa_qua_lau_va_deadlock_deu_tra_409_RESOURCE_BUSY_khong_lo_sql() throws Exception {
+        mockMvc.perform(get("/lock-timeout"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("RESOURCE_BUSY"))
+                .andExpect(content().string(not(containsString("for update"))));
+        mockMvc.perform(get("/deadlock"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("RESOURCE_BUSY"));
     }
 
     @Test

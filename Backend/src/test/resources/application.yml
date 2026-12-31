@@ -10,6 +10,10 @@ server:
     context-path: ""
 
 spring:
+  datasource:
+    hikari:
+      # Phải giống src/main/resources/application.yml (config.LockWaitTimeoutConfigTest so hai file).
+      connection-init-sql: SET SESSION innodb_lock_wait_timeout = 5
   jpa:
     open-in-view: false
     hibernate:

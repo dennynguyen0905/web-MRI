@@ -111,7 +111,11 @@ class AdminCatalogServiceImplTest {
         occupied.setIsActive(true);
         occupied.setIsOccupied(true);
 
-        when(bedDao.findById(5L)).thenReturn(Optional.of(occupied));
+        Room room = new Room();
+        room.setId(1L);
+        when(bedDao.findRoomIdByBedId(5L)).thenReturn(Optional.of(1L));
+        when(roomDao.findByIdForUpdate(1L)).thenReturn(Optional.of(room));
+        when(bedDao.findByIdForUpdate(5L)).thenReturn(Optional.of(occupied));
 
         assertThatThrownBy(() -> service.updateBed(5L, new AdminBedUpdateRequest(false)))
                 .isInstanceOf(ApiException.class)
@@ -146,10 +150,11 @@ class AdminCatalogServiceImplTest {
         room.setIsActive(true);
         room.setIsFull(false);
 
-        when(bedDao.findById(2L)).thenReturn(Optional.of(freeBed));
+        when(bedDao.findRoomIdByBedId(2L)).thenReturn(Optional.of(10L));
+        when(bedDao.findByIdForUpdate(2L)).thenReturn(Optional.of(freeBed));
         when(bedDao.save(any(Bed.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(roomDao.findById(10L)).thenReturn(Optional.of(room));
-        when(bedDao.findAllByRoomId(10L)).thenReturn(List.of(occupiedBed, freeBed));
+        when(roomDao.findByIdForUpdate(10L)).thenReturn(Optional.of(room));
+        when(bedDao.findByRoomIdForUpdate(10L)).thenReturn(List.of(occupiedBed, freeBed));
         when(roomDao.save(any(Room.class))).thenAnswer(inv -> inv.getArgument(0));
 
         AdminBedOverviewResponse res = service.updateBed(2L, new AdminBedUpdateRequest(false));

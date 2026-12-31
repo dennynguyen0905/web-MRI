@@ -65,6 +65,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -107,9 +108,6 @@ class StudyServiceImplBranchTest {
         when(studyDao.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(reportDao.findCurrentByStudyId(anyLong())).thenReturn(Optional.empty());
         when(departmentDao.findAll()).thenReturn(List.of());
-        when(deviceDao.findAll()).thenReturn(List.of());
-        when(serviceItemDao.findAll()).thenReturn(List.of());
-        when(appUserDao.findAll()).thenReturn(List.of());
         when(appUserDao.findById(anyLong())).thenReturn(Optional.empty());
     }
 
@@ -227,30 +225,28 @@ class StudyServiceImplBranchTest {
         Study orphan = study(2L, 20L, StudyStatus.SCHEDULED);
         Study noDept = study(3L, 30L, StudyStatus.SCHEDULED);
         when(studyDao.search(any())).thenReturn(new StudyDao.SearchResult(List.of(full, orphan, noDept), 3));
-        when(imagingOrderDao.findById(10L)).thenReturn(Optional.of(order(10L, 100L, 4L)));
-        when(imagingOrderDao.findById(20L)).thenReturn(Optional.empty());
-        when(imagingOrderDao.findById(30L)).thenReturn(Optional.of(order(30L, 300L, null)));
-        when(patientDao.findById(100L)).thenReturn(Optional.of(patient(100L)));
-        when(patientDao.findById(300L)).thenReturn(Optional.empty());
+        when(studyLookupDao.findAllByIds(ImagingOrder.class, List.of(10L, 20L, 30L)))
+                .thenReturn(List.of(order(10L, 100L, 4L), order(30L, 300L, null)));
+        when(studyLookupDao.findAllByIds(eq(Patient.class), any())).thenReturn(List.of(patient(100L)));
         Department dept = new Department();
         dept.setId(4L);
         dept.setName("Khoa Noi");
-        when(departmentDao.findAll()).thenReturn(List.of(dept));
+        when(studyLookupDao.findAllByIds(Department.class, List.of(4L))).thenReturn(List.of(dept));
         Device device = new Device();
         device.setId(5L);
         device.setName("CT 1");
-        when(deviceDao.findAll()).thenReturn(List.of(device));
+        when(studyLookupDao.findAllByIds(Device.class, List.of(5L))).thenReturn(List.of(device));
         ServiceItem item = new ServiceItem();
         item.setId(1L);
         item.setName("CT so nao");
-        when(serviceItemDao.findAll()).thenReturn(List.of(item));
+        when(studyLookupDao.findAllByIds(ServiceItem.class, List.of(1L))).thenReturn(List.of(item));
         AppUser u7 = new AppUser();
         u7.setId(7L);
         u7.setUsername("ktv");
         AppUser u8 = new AppUser();
         u8.setId(8L);
         u8.setUsername("bscdha");
-        when(appUserDao.findAll()).thenReturn(List.of(u7, u8));
+        when(studyLookupDao.findAllByIds(AppUser.class, List.of(7L, 8L, 9L))).thenReturn(List.of(u7, u8));
 
         StudyPageResponse r = service.search(filter(null, null, null, null), 1, 20, null);
 

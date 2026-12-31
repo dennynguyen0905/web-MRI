@@ -256,6 +256,8 @@ paths:
         Ghi `audit_log` (`EXPORT`, `entity_type = PATIENT`) cho mỗi lần tải (IN-15,
         `09-bao-mat-toan-ven-du-lieu.md` mục 2.2): `patient_id` có giá trị nếu kết quả xuất chỉ thuộc
         đúng một bệnh nhân, `NULL` nếu nhiều bệnh nhân.
+
+        Bộ lọc khớp hơn 5000 bệnh nhân: `422` (`EXPORT_TOO_MANY_ROWS`), không cắt bớt.
       x-allowed-roles: [ADMIN, CLINICIAN, TECHNICIAN, RADIOLOGIST, APPROVER]
       x-audit: EXPORT
       parameters:
@@ -287,6 +289,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /patients/export-events:
     post:
       tags: [patients]
@@ -2309,8 +2313,9 @@ paths:
       summary: Buồng kèm từng giường và người đang nằm
       description: |
         Trả tên, mã bệnh nhân và mã lượt khám của người đang nằm (`beds[].occupant`).
-        ❓ **Hiện chưa ghi `audit_log`** dù là đọc dữ liệu bệnh nhân (phát hiện khi review 2026-12-25, chưa sửa).
+        Mỗi lần gọi ghi một dòng `audit_log` (`READ`, `entity_type = BED_ASSIGNMENT`, `patient_id = NULL` vì là danh sách).
       x-allowed-roles: [ADMIN]
+      x-audit: READ
       parameters:
         - name: department_id
           in: query
@@ -2824,7 +2829,9 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     Conflict:
-      description: Xung đột (trùng mã, trạng thái không cho phép, hoặc yêu cầu đồng thời)
+      description: |
+        Xung đột (trùng mã, trạng thái không cho phép, hoặc yêu cầu đồng thời). `RESOURCE_BUSY`: dữ liệu đang bị
+        người khác khóa để ghi quá 5 giây, chưa có gì được ghi, thử lại được ngay.
       content:
         application/json:
           schema:

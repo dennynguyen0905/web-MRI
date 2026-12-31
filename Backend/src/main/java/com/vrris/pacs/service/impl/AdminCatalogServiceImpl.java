@@ -1,5 +1,6 @@
 package com.vrris.pacs.service.impl;
 
+import com.vrris.pacs.audit.Audited;
 import com.vrris.pacs.dao.BedAssignmentDao;
 import com.vrris.pacs.dao.BedDao;
 import com.vrris.pacs.dao.DepartmentDao;
@@ -23,6 +24,8 @@ import com.vrris.pacs.dto.response.AdminDepartmentResponse;
 import com.vrris.pacs.dto.response.AdminDeviceResponse;
 import com.vrris.pacs.dto.response.AdminRoomOverviewResponse;
 import com.vrris.pacs.dto.response.AdminServiceItemResponse;
+import com.vrris.pacs.enums.AuditAction;
+import com.vrris.pacs.enums.AuditEntityType;
 import com.vrris.pacs.enums.DepartmentType;
 import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.model.Bed;
@@ -281,8 +284,10 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
 
     /* ---------------------------------------------------------- Rooms & Beds */
 
+    /** Sơ đồ buồng/giường kèm người đang nằm: là đọc dữ liệu bệnh nhân nên phải ghi audit (doc/09 S-17). */
     @Override
     @Transactional(readOnly = true)
+    @Audited(action = AuditAction.READ, entityType = AuditEntityType.BED_ASSIGNMENT)
     public List<AdminRoomOverviewResponse> listRoomsOverview(Long departmentId) {
         List<Room> rooms = roomDao.findAllOrdered().stream()
                 .filter(r -> departmentId == null || departmentId.equals(r.getDepartmentId()))
@@ -349,11 +354,9 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
     @Override
     @Transactional
     public AdminRoomOverviewResponse updateRoom(Long id, AdminRoomUpdateRequest request) {
-        Room room = roomDao.findById(id)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ROOM_NOT_FOUND",
-                        "Khong tim thay buong id=" + id));
+        Room room = lockRoom(id);
 
-        List<Bed> beds = bedDao.findAllByRoomId(room.getId());
+        List<Bed> beds = bedDao.findByRoomIdForUpdate(room.getId());
         if (Boolean.FALSE.equals(request.isActive())) {
             boolean hasOccupied = beds.stream().anyMatch(b -> Boolean.TRUE.equals(b.getIsOccupied()));
             if (hasOccupied) {
@@ -379,9 +382,7 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
     @Override
     @Transactional
     public AdminBedOverviewResponse createBed(Long roomId, AdminBedCreateRequest request) {
-        Room room = roomDao.findById(roomId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ROOM_NOT_FOUND",
-                        "Khong tim thay buong id=" + roomId));
+        Room room = lockRoom(roomId);
 
         int bedNo = request.bedNo();
         if (bedNo < 1) {
@@ -412,9 +413,9 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
     @Override
     @Transactional
     public AdminBedOverviewResponse updateBed(Long id, AdminBedUpdateRequest request) {
-        Bed bed = bedDao.findById(id)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BED_NOT_FOUND",
-                        "Khong tim thay giuong id=" + id));
+        // Khóa buồng trước, giường sau - cùng thứ tự với BedAssignmentServiceImpl để không deadlock.
+        Room room = lockRoom(bedDao.findRoomIdByBedId(id).orElseThrow(() -> bedNotFound(id)));
+        Bed bed = bedDao.findByIdForUpdate(id).orElseThrow(() -> bedNotFound(id));
 
         if (Boolean.FALSE.equals(request.isActive()) && Boolean.TRUE.equals(bed.getIsOccupied())) {
             throw new ApiException(HttpStatus.CONFLICT, "BED_CURRENTLY_OCCUPIED",
@@ -424,9 +425,6 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
         bed.setIsActive(request.isActive());
         Bed savedBed = bedDao.save(bed);
 
-        Room room = roomDao.findById(savedBed.getRoomId())
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ROOM_NOT_FOUND",
-                        "Khong tim thay buong id=" + savedBed.getRoomId()));
         recomputeRoomFull(room);
 
         AdminBedOccupantResponse occupant = Boolean.TRUE.equals(savedBed.getIsOccupied())
@@ -438,8 +436,25 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
         );
     }
 
+    /**
+     * Khóa buồng và đọc lại dữ liệu mới nhất; buồng không tồn tại thì trả 404.
+     *
+     * Mọi thao tác sửa buồng/giường ở lớp này phải khóa buồng trước: người khác có thể đang xếp giường cùng lúc,
+     * ghi từ bản đọc cũ sẽ đè mất cờ is_occupied / is_full vừa cập nhật (doc/17 mục 4.4).
+     */
+    private Room lockRoom(Long roomId) {
+        return roomDao.findByIdForUpdate(roomId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ROOM_NOT_FOUND",
+                        "Khong tim thay buong id=" + roomId));
+    }
+
+    private static ApiException bedNotFound(Long bedId) {
+        return new ApiException(HttpStatus.NOT_FOUND, "BED_NOT_FOUND", "Khong tim thay giuong id=" + bedId);
+    }
+
+    /** Tính lại cờ buồng hết chỗ từ các giường đọc kèm khóa; buồng phải được khóa trước. */
     private void recomputeRoomFull(Room room) {
-        List<Bed> beds = bedDao.findAllByRoomId(room.getId());
+        List<Bed> beds = bedDao.findByRoomIdForUpdate(room.getId());
         int activeBeds = 0;
         int occupiedActiveBeds = 0;
         for (Bed bed : beds) {

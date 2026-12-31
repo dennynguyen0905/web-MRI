@@ -10,7 +10,6 @@ import com.vrris.pacs.enums.AuditEntityType;
 import com.vrris.pacs.enums.DobPrecision;
 import com.vrris.pacs.enums.StudyStatus;
 import com.vrris.pacs.enums.WorklistTimeField;
-import com.vrris.pacs.exception.ApiException;
 import com.vrris.pacs.model.Device;
 import com.vrris.pacs.model.ImagingOrder;
 import com.vrris.pacs.model.Patient;
@@ -19,22 +18,17 @@ import com.vrris.pacs.model.ServiceItem;
 import com.vrris.pacs.model.Study;
 import com.vrris.pacs.rule.PatientListCsvExporter;
 import com.vrris.pacs.service.StudyExportService;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 import static com.vrris.pacs.service.impl.ServiceSupport.MAX_EXPORT_ROWS;
 import static com.vrris.pacs.service.impl.ServiceSupport.SortSpec;
@@ -42,6 +36,9 @@ import static com.vrris.pacs.service.impl.ServiceSupport.blankToNull;
 import static com.vrris.pacs.service.impl.ServiceSupport.normalizeLower;
 import static com.vrris.pacs.service.impl.ServiceSupport.parseEnumOrNull;
 import static com.vrris.pacs.service.impl.ServiceSupport.parseSort;
+import static com.vrris.pacs.service.impl.ServiceSupport.rejectTooManyExportRows;
+import static com.vrris.pacs.service.impl.StudyServiceSupport.byId;
+import static com.vrris.pacs.service.impl.StudyServiceSupport.collectIds;
 
 /**
  * Xuất worklist ca chụp ra CSV.
@@ -83,15 +80,15 @@ public class StudyExportServiceImpl implements StudyExportService {
                 : searchStudies(normalizedStatus, deviceId, patientCode, fullName, sortSpec);
 
         Map<Long, ImagingOrder> orders = byId(studyLookupDao.findAllByIds(ImagingOrder.class,
-                collect(studies, Study::getOrderId)), ImagingOrder::getId);
+                collectIds(studies, Study::getOrderId)), ImagingOrder::getId);
         Map<Long, Patient> patients = byId(studyLookupDao.findAllByIds(Patient.class,
-                collect(orders.values(), ImagingOrder::getPatientId)), Patient::getId);
+                collectIds(orders.values(), ImagingOrder::getPatientId)), Patient::getId);
         Map<Long, ServiceItem> services = byId(studyLookupDao.findAllByIds(ServiceItem.class,
-                collect(studies, Study::getServiceItemId)), ServiceItem::getId);
+                collectIds(studies, Study::getServiceItemId)), ServiceItem::getId);
         Map<Long, Device> devices = byId(studyLookupDao.findAllByIds(Device.class,
-                collect(studies, Study::getDeviceId)), Device::getId);
+                collectIds(studies, Study::getDeviceId)), Device::getId);
         Map<Long, Report> reports = byId(studyLookupDao.findCurrentReportsByStudyIds(
-                collect(studies, Study::getId)), Report::getStudyId);
+                collectIds(studies, Study::getId)), Report::getStudyId);
 
         String normQ = normalizeLower(q);
         String normCode = normalizeLower(patientCode);
@@ -144,22 +141,8 @@ public class StudyExportServiceImpl implements StudyExportService {
                 filter, status == null ? null : List.of(status),
                 1, MAX_EXPORT_ROWS, sortSpec.field(), sortSpec.ascending());
         StudyDao.SearchResult result = studyDao.search(criteria);
-        if (result.total() > MAX_EXPORT_ROWS) {
-            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "EXPORT_TOO_MANY_ROWS",
-                    "Bo loc khop " + result.total() + " ca chup, vuot gioi han xuat " + MAX_EXPORT_ROWS
-                            + " dong - hay thu hep bo loc");
-        }
+        rejectTooManyExportRows(result.total(), "ca chup");
         return result.items();
-    }
-
-    /** Lấy danh sách id không null, không trùng từ một tập đối tượng. */
-    private static <T> List<Long> collect(Collection<T> items, Function<T, Long> idGetter) {
-        return items.stream().map(idGetter).filter(Objects::nonNull).distinct().toList();
-    }
-
-    /** Dựng map tra nhanh theo id. */
-    private static <T> Map<Long, T> byId(List<T> items, Function<T, Long> idGetter) {
-        return items.stream().collect(Collectors.toMap(idGetter, Function.identity(), (a, b) -> a));
     }
 
     /** Dựng một dòng CSV từ ca chụp cùng các dữ liệu liên quan. */

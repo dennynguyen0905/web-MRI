@@ -49,6 +49,15 @@ final class ServiceSupport {
         return (pageSize == null || pageSize < 1) ? defaultSize : Math.min(pageSize, maxSize);
     }
 
+    /** Số dòng khớp vượt giới hạn xuất thì trả 422, để không xuất một file thiếu dòng mà người dùng không biết. */
+    static void rejectTooManyExportRows(long total, String what) {
+        if (total > MAX_EXPORT_ROWS) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "EXPORT_TOO_MANY_ROWS",
+                    "Bo loc khop " + total + " " + what + ", vuot gioi han xuat " + MAX_EXPORT_ROWS
+                            + " dong - hay thu hep bo loc");
+        }
+    }
+
     /** Chuỗi rỗng hoặc chỉ có khoảng trắng thành null; còn lại thì trim. */
     static String blankToNull(String value) {
         return (value == null || value.isBlank()) ? null : value.trim();

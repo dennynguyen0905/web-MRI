@@ -553,6 +553,7 @@ describe('messageFor', () => {
   it('mỗi mã lỗi buồng/giường/bệnh nhân có thông điệp hướng dẫn riêng', () => {
     expect(m('BED_OCCUPIED')).toMatch(/Giường này vừa có bệnh nhân khác/)
     expect(m('BED_ASSIGNMENT_CONFLICT')).toMatch(/vừa bị người khác thay đổi/)
+    expect(m('RESOURCE_BUSY')).toMatch(/đang được người khác cập nhật/)
     expect(m('BED_INACTIVE')).toMatch(/ngừng sử dụng/)
     expect(m('ROOM_NOT_IN_DEPARTMENT')).toMatch(/không thuộc khoa chỉ định/)
     expect(m('ORDER_LOCATION_ONLY_INPATIENT')).toMatch(/Chỉ bệnh nhân nội trú/)

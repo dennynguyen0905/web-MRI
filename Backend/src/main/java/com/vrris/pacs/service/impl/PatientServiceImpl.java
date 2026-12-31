@@ -39,6 +39,7 @@ import static com.vrris.pacs.service.impl.ServiceSupport.currentAuth;
 import static com.vrris.pacs.service.impl.ServiceSupport.currentUsername;
 import static com.vrris.pacs.service.impl.ServiceSupport.hasAnyAuthority;
 import static com.vrris.pacs.service.impl.ServiceSupport.parseSort;
+import static com.vrris.pacs.service.impl.ServiceSupport.rejectTooManyExportRows;
 import static com.vrris.pacs.service.impl.ServiceSupport.safePage;
 import static com.vrris.pacs.service.impl.ServiceSupport.safePageSize;
 import static com.vrris.pacs.service.impl.ServiceSupport.toPatientResponseWithAge;
@@ -205,7 +206,7 @@ public class PatientServiceImpl implements PatientService {
         return toPatientResponseWithAge(patientDao.save(patient), patientMapper, LocalDate.now(clock));
     }
 
-    /** Xuất danh sách bệnh nhân theo bộ lọc hiện tại ra file CSV. */
+    /** Xuất danh sách bệnh nhân theo bộ lọc ra CSV; khớp nhiều hơn giới hạn xuất thì trả 422, không cắt bớt. */
     @Override
     @Transactional
     @Audited(action = AuditAction.EXPORT, entityType = AuditEntityType.PATIENT)
@@ -215,6 +216,7 @@ public class PatientServiceImpl implements PatientService {
                 blankToNull(q), blankToNull(patientCode), blankToNull(fullName), null,
                 1, MAX_EXPORT_ROWS, sortSpec.field(), sortSpec.ascending());
         PatientDao.SearchResult result = patientDao.search(criteria);
+        rejectTooManyExportRows(result.total(), "benh nhan");
 
         List<PatientListCsvExporter.PatientRow> rows = result.items().stream()
                 .map(p -> new PatientListCsvExporter.PatientRow(

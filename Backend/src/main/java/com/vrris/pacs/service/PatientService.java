@@ -47,6 +47,7 @@ public interface PatientService {
      * Xuất danh sách bệnh nhân ra file CSV UTF-8 kèm BOM và ghi audit_log hành động EXPORT.
      *
      * patient_id trong audit chỉ được gán khi kết quả chỉ có một bệnh nhân, NULL nếu nhiều.
+     * Bộ lọc khớp quá nhiều dòng: ném ApiException (EXPORT_TOO_MANY_ROWS, 422) thay vì cắt bớt âm thầm.
      */
     ExportDocumentResponse exportCsv(String q, String patientCode, String fullName, String sort);
 

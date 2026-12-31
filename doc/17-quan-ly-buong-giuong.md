@@ -125,6 +125,10 @@ Hai bác sĩ cùng chọn một giường trống là tình huống thật. Th�
 
 Người đến sau nhận 409 `BED_OCCUPIED`; giao diện lấy lại danh sách và bỏ chọn giường.
 
+Màn quản trị (`PATCH /admin/rooms/{id}`, `POST /admin/rooms/{roomId}/beds`, `PATCH /admin/beds/{id}`) theo cùng thứ tự khóa: buồng trước, giường sau. Nhờ vậy sửa danh mục cùng lúc có người xếp giường không ghi đè `is_occupied` / `is_full`; ngừng dùng giường hoặc buồng vừa có người nằm trả 409.
+
+Khóa chỉ giữ trong lúc máy chủ đang ghi, không giữ khi người dùng đang mở form. Người đến sau chờ tối đa 5 giây (`innodb_lock_wait_timeout`, đặt ở `spring.datasource.hikari.connection-init-sql` trong `application.yml`); quá giờ hoặc bị MySQL hủy vì deadlock thì nhận 409 `RESOURCE_BUSY`, chưa có gì được ghi và chỉ cần thử lại.
+
 ### 4.5. Audit
 
 `assign` ghi `CREATE`, `release` và việc xếp qua chỉ định ghi `UPDATE`, đều với `entity_type = BED_ASSIGNMENT`, đồng bộ qua `@Audited` (`doc/09`).

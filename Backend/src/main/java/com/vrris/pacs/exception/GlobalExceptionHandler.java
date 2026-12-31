@@ -2,7 +2,9 @@ package com.vrris.pacs.exception;
 
 import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
+import jakarta.persistence.LockTimeoutException;
 import jakarta.persistence.OptimisticLockException;
+import jakarta.persistence.PessimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -10,6 +12,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -188,6 +191,20 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(ApiError.of("CONCURRENT_MODIFICATION",
                         "Du lieu vua bi nguoi khac thay doi, vui long tai lai va thu lai"));
+    }
+
+    /**
+     * Khóa bi quan: chờ khóa dòng quá lâu, hoặc MySQL hủy transaction để gỡ deadlock (doc/17 mục 4.4).
+     *
+     * Transaction đã rollback nên không có gì được ghi, người dùng chỉ cần thử lại.
+     */
+    @ExceptionHandler({PessimisticLockingFailureException.class, PessimisticLockException.class,
+            LockTimeoutException.class})
+    public ResponseEntity<ApiError> handlePessimisticLock(RuntimeException ex) {
+        log.warn("Khong lay duoc khoa du lieu: {}", rootMessage(ex));
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiError.of("RESOURCE_BUSY",
+                        "Du lieu dang duoc nguoi khac cap nhat, vui long thu lai sau vai giay"));
     }
 
     @ExceptionHandler(Exception.class)

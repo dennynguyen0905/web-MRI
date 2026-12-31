@@ -25,6 +25,10 @@ spring:
     username: ris
     password: ris_dev_pw
     driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      # Chờ khóa dòng tối đa 5 giây (mặc định của MySQL là 50): người đến sau nhận 409 RESOURCE_BUSY sớm thay
+      # vì treo gần một phút. Transaction bình thường nhả khóa trong vài mili giây (doc/17 mục 4.4).
+      connection-init-sql: SET SESSION innodb_lock_wait_timeout = 5
   jpa:
     open-in-view: false
     hibernate:

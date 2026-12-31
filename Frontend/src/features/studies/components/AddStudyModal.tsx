@@ -1059,6 +1059,8 @@ export function messageFor(err: ApiError): string {
       return 'Giường này vừa có bệnh nhân khác nằm. Chọn giường khác.'
     case 'BED_ASSIGNMENT_CONFLICT':
       return 'Vị trí giường của bệnh nhân vừa bị người khác thay đổi. Mở lại hộp thoại rồi thử lại.'
+    case 'RESOURCE_BUSY':
+      return 'Dữ liệu đang được người khác cập nhật. Chờ vài giây rồi bấm lưu lại.'
     case 'BED_INACTIVE':
       return 'Giường này đã ngừng sử dụng. Chọn giường khác.'
     case 'ROOM_NOT_IN_DEPARTMENT':

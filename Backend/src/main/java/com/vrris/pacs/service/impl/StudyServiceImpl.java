@@ -15,12 +15,6 @@ import com.vrris.pacs.dao.StudyLookupDao;
 import com.vrris.pacs.dto.request.StudyCreateRequest;
 import com.vrris.pacs.dto.request.StudyUpdateRequest;
 import com.vrris.pacs.dto.request.WorklistFilterRequest;
-import com.vrris.pacs.dto.response.DepartmentResponse;
-import com.vrris.pacs.dto.response.DeviceResponse;
-import com.vrris.pacs.dto.response.ImagingOrderResponse;
-import com.vrris.pacs.dto.response.PatientResponse;
-import com.vrris.pacs.dto.response.ReportResponse;
-import com.vrris.pacs.dto.response.ServiceItemResponse;
 import com.vrris.pacs.dto.response.StatusCountsResponse;
 import com.vrris.pacs.dto.response.StudyDetailResponse;
 import com.vrris.pacs.dto.response.StudyPageResponse;
@@ -59,12 +53,13 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.function.Function;
+import java.util.stream.Stream;
 
 import static com.vrris.pacs.service.impl.ServiceSupport.SortSpec;
 import static com.vrris.pacs.service.impl.ServiceSupport.currentAuth;
@@ -72,6 +67,8 @@ import static com.vrris.pacs.service.impl.ServiceSupport.parseSort;
 import static com.vrris.pacs.service.impl.ServiceSupport.safePage;
 import static com.vrris.pacs.service.impl.ServiceSupport.safePageSize;
 import static com.vrris.pacs.service.impl.ServiceSupport.toPatientResponseWithAge;
+import static com.vrris.pacs.service.impl.StudyServiceSupport.byId;
+import static com.vrris.pacs.service.impl.StudyServiceSupport.collectIds;
 import static com.vrris.pacs.service.impl.StudyServiceSupport.findOrderOrThrow;
 import static com.vrris.pacs.service.impl.StudyServiceSupport.findStudyOrThrow;
 import static com.vrris.pacs.service.impl.StudyServiceSupport.hasAnyRole;
@@ -320,63 +317,70 @@ public class StudyServiceImpl implements StudyService {
     /**
      * Ghép thông tin bệnh nhân, chỉ định, dịch vụ, máy chụp, khoa, báo cáo hiện hành và người đọc/duyệt
      * cho một trang kết quả worklist, để Frontend ở chế độ LIVE dựng trực tiếp bảng từ `GET /studies`.
+     *
+     * Mỗi loại dữ liệu nạp theo lô bằng MỘT truy vấn qua StudyLookupDao, không tra theo từng dòng (N+1).
      */
     private List<StudyResponse> enrichWorklistItems(List<Study> studies) {
         if (studies.isEmpty()) {
             return List.of();
         }
         LocalDate today = LocalDate.now(clock);
-        Map<Long, DepartmentResponse> deptMap = departmentDao.findAll().stream()
-                .collect(Collectors.toMap(Department::getId, departmentMapper::toResponse, (a, b) -> a));
-        Map<Long, DeviceResponse> deviceMap = deviceDao.findAll().stream()
-                .collect(Collectors.toMap(Device::getId, deviceMapper::toResponse, (a, b) -> a));
-        Map<Long, ServiceItemResponse> serviceMap = serviceItemDao.findAll().stream()
-                .collect(Collectors.toMap(ServiceItem::getId, serviceItemMapper::toResponse, (a, b) -> a));
-        Map<Long, UserRef> userMap = appUserDao.findAll().stream()
-                .collect(Collectors.toMap(
-                        AppUser::getId,
-                        u -> new UserRef(u.getId(), u.getUsername(), u.getFullName()),
-                        (a, b) -> a));
-
-        Map<Long, ImagingOrder> orderCache = new HashMap<>();
-        Map<Long, PatientResponse> patientCache = new HashMap<>();
+        Map<Long, ImagingOrder> orders = lookup(ImagingOrder.class, collectIds(studies, Study::getOrderId),
+                ImagingOrder::getId);
+        Map<Long, Patient> patients = lookup(Patient.class, collectIds(orders.values(), ImagingOrder::getPatientId),
+                Patient::getId);
+        Map<Long, Department> departments = lookup(Department.class,
+                collectIds(orders.values(), ImagingOrder::getOrderingDepartmentId), Department::getId);
+        Map<Long, ServiceItem> services = lookup(ServiceItem.class, collectIds(studies, Study::getServiceItemId),
+                ServiceItem::getId);
+        Map<Long, Device> devices = lookup(Device.class, collectIds(studies, Study::getDeviceId), Device::getId);
+        Map<Long, AppUser> users = lookup(AppUser.class, userIdsOf(studies), AppUser::getId);
+        Map<Long, Report> reports = byId(studyLookupDao.findCurrentReportsByStudyIds(
+                collectIds(studies, Study::getId)), Report::getStudyId);
 
         List<StudyResponse> out = new ArrayList<>(studies.size());
         for (Study study : studies) {
-            StudyResponse base = studyMapper.toResponse(study);
-            ImagingOrder order = orderCache.computeIfAbsent(
-                    study.getOrderId(),
-                    oid -> imagingOrderDao.findById(oid).orElse(null));
-            PatientResponse patient = order == null ? null : patientCache.computeIfAbsent(
-                    order.getPatientId(),
-                    pid -> patientDao.findById(pid)
-                            .map(p -> toPatientResponseWithAge(p, patientMapper, today))
-                            .orElse(null));
-            ImagingOrderResponse orderDto = order == null ? null : imagingOrderMapper.toResponse(order, List.of());
-            ServiceItemResponse serviceDto = serviceMap.get(study.getServiceItemId());
-            DeviceResponse deviceDto = study.getDeviceId() == null ? null : deviceMap.get(study.getDeviceId());
-            DepartmentResponse deptDto = (order == null || order.getOrderingDepartmentId() == null)
-                    ? null : deptMap.get(order.getOrderingDepartmentId());
-            ReportResponse reportDto = reportDao.findCurrentByStudyId(study.getId())
-                    .map(reportMapper::toResponse)
-                    .orElse(null);
+            ImagingOrder order = orders.get(study.getOrderId());
+            Patient patient = order == null ? null : patients.get(order.getPatientId());
+            Department department = order == null ? null : departments.get(order.getOrderingDepartmentId());
 
-            out.add(base.withWorklistRelations(
-                    study.getPerformedByUserId() == null ? null : userMap.get(study.getPerformedByUserId()),
-                    study.getReadingUserId() == null ? null : userMap.get(study.getReadingUserId()),
-                    study.getApprovingUserId() == null ? null : userMap.get(study.getApprovingUserId()),
-                    patient, orderDto, serviceDto, deviceDto, deptDto, reportDto));
+            out.add(studyMapper.toResponse(study).withWorklistRelations(
+                    toUserRef(users.get(study.getPerformedByUserId())),
+                    toUserRef(users.get(study.getReadingUserId())),
+                    toUserRef(users.get(study.getApprovingUserId())),
+                    patient == null ? null : toPatientResponseWithAge(patient, patientMapper, today),
+                    order == null ? null : imagingOrderMapper.toResponse(order, List.of()),
+                    serviceItemMapper.toResponse(services.get(study.getServiceItemId())),
+                    deviceMapper.toResponse(devices.get(study.getDeviceId())),
+                    departmentMapper.toResponse(department),
+                    reportMapper.toResponse(reports.get(study.getId()))));
         }
         return out;
+    }
+
+    /** Nạp các bản ghi theo id bằng một truy vấn, trả về map tra theo id. */
+    private <T> Map<Long, T> lookup(Class<T> entityType, List<Long> ids, Function<T, Long> idGetter) {
+        return byId(studyLookupDao.findAllByIds(entityType, ids), idGetter);
+    }
+
+    /** Id của mọi người thực hiện, người đọc và người duyệt trong danh sách ca. */
+    private static List<Long> userIdsOf(List<Study> studies) {
+        return studies.stream()
+                .flatMap(s -> Stream.of(s.getPerformedByUserId(), s.getReadingUserId(), s.getApprovingUserId()))
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+    }
+
+    private static UserRef toUserRef(AppUser user) {
+        return user == null ? null : new UserRef(user.getId(), user.getUsername(), user.getFullName());
     }
 
     private UserRef toUserRef(Long userId) {
         if (userId == null) {
             return null;
         }
-        return appUserDao.findById(userId)
-                .map(u -> new UserRef(u.getId(), u.getUsername(), u.getFullName()))
-                .orElse(null);
+        return toUserRef(appUserDao.findById(userId).orElse(null));
     }
 
     /**

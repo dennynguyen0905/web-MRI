@@ -289,6 +289,26 @@ class ExportServiceUnitTest {
     }
 
     @Test
+    void export_benh_nhan_vuot_gioi_han_tra_422_thay_vi_cat_bot_im_lang() {
+        when(patientDao.search(any())).thenReturn(new PatientDao.SearchResult(List.of(), 5001));
+
+        assertThatThrownBy(() -> patientController.exportPatients(null, null, null, null))
+                .isInstanceOf(ApiException.class)
+                .satisfies(ex -> {
+                    assertThat(((ApiException) ex).getStatus()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                    assertThat(((ApiException) ex).getCode()).isEqualTo("EXPORT_TOO_MANY_ROWS");
+                });
+        verify(auditLogDao, never()).save(any());
+    }
+
+    @Test
+    void export_benh_nhan_dung_bang_gioi_han_van_xuat_duoc() {
+        when(patientDao.search(any())).thenReturn(new PatientDao.SearchResult(List.of(), 5000));
+
+        assertThat(patientController.exportPatients(null, null, null, null).getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
     void export_worklist_theo_order_id_lay_moi_ca_cua_chi_dinh_khong_qua_search() {
         Study s1 = new Study();
         s1.setId(601L);

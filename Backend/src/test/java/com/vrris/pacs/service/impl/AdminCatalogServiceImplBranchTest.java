@@ -592,7 +592,7 @@ class AdminCatalogServiceImplBranchTest {
 
     @Test
     void sua_buong_khong_ton_tai_tra_404() {
-        when(roomDao.findById(1L)).thenReturn(Optional.empty());
+        when(roomDao.findByIdForUpdate(1L)).thenReturn(Optional.empty());
 
         assertApi(() -> service.updateRoom(1L, new AdminRoomUpdateRequest(null, null)),
                 HttpStatus.NOT_FOUND, "ROOM_NOT_FOUND");
@@ -600,8 +600,8 @@ class AdminCatalogServiceImplBranchTest {
 
     @Test
     void ngung_buong_dang_co_benh_nhan_tra_409() {
-        when(roomDao.findById(1L)).thenReturn(Optional.of(room(1L, 1L)));
-        when(bedDao.findAllByRoomId(1L)).thenReturn(List.of(bed(11L, 1L, 1, true, false), bed(12L, 1L, 2, true, true)));
+        when(roomDao.findByIdForUpdate(1L)).thenReturn(Optional.of(room(1L, 1L)));
+        when(bedDao.findByRoomIdForUpdate(1L)).thenReturn(List.of(bed(11L, 1L, 1, true, false), bed(12L, 1L, 2, true, true)));
 
         assertApi(() -> service.updateRoom(1L, new AdminRoomUpdateRequest(null, Boolean.FALSE)),
                 HttpStatus.CONFLICT, "ROOM_HAS_OCCUPIED_BEDS");
@@ -609,8 +609,8 @@ class AdminCatalogServiceImplBranchTest {
 
     @Test
     void ngung_buong_trong_va_doi_khoa() {
-        when(roomDao.findById(1L)).thenReturn(Optional.of(room(1L, 1L)));
-        when(bedDao.findAllByRoomId(1L)).thenReturn(List.of(bed(11L, 1L, 1, true, false)));
+        when(roomDao.findByIdForUpdate(1L)).thenReturn(Optional.of(room(1L, 1L)));
+        when(bedDao.findByRoomIdForUpdate(1L)).thenReturn(List.of(bed(11L, 1L, 1, true, false)));
         when(departmentDao.findById(2L)).thenReturn(Optional.of(department(2L, DepartmentType.KHOA, null)));
 
         AdminRoomOverviewResponse r = service.updateRoom(1L, new AdminRoomUpdateRequest(2L, Boolean.FALSE));
@@ -622,8 +622,8 @@ class AdminCatalogServiceImplBranchTest {
 
     @Test
     void sua_buong_doi_khoa_khong_ton_tai_tra_422() {
-        when(roomDao.findById(1L)).thenReturn(Optional.of(room(1L, 1L)));
-        when(bedDao.findAllByRoomId(1L)).thenReturn(List.of());
+        when(roomDao.findByIdForUpdate(1L)).thenReturn(Optional.of(room(1L, 1L)));
+        when(bedDao.findByRoomIdForUpdate(1L)).thenReturn(List.of());
 
         assertApi(() -> service.updateRoom(1L, new AdminRoomUpdateRequest(9L, Boolean.TRUE)),
                 HttpStatus.UNPROCESSABLE_ENTITY, "ROOM_DEPARTMENT_NOT_FOUND");
@@ -631,8 +631,8 @@ class AdminCatalogServiceImplBranchTest {
 
     @Test
     void sua_buong_khong_truyen_gi_giu_nguyen() {
-        when(roomDao.findById(1L)).thenReturn(Optional.of(room(1L, 1L)));
-        when(bedDao.findAllByRoomId(1L)).thenReturn(List.of());
+        when(roomDao.findByIdForUpdate(1L)).thenReturn(Optional.of(room(1L, 1L)));
+        when(bedDao.findByRoomIdForUpdate(1L)).thenReturn(List.of());
 
         AdminRoomOverviewResponse r = service.updateRoom(1L, new AdminRoomUpdateRequest(null, null));
 
@@ -642,7 +642,7 @@ class AdminCatalogServiceImplBranchTest {
 
     @Test
     void them_giuong_buong_khong_ton_tai_tra_404() {
-        when(roomDao.findById(1L)).thenReturn(Optional.empty());
+        when(roomDao.findByIdForUpdate(1L)).thenReturn(Optional.empty());
 
         assertApi(() -> service.createBed(1L, new AdminBedCreateRequest(1, null)),
                 HttpStatus.NOT_FOUND, "ROOM_NOT_FOUND");
@@ -650,7 +650,7 @@ class AdminCatalogServiceImplBranchTest {
 
     @Test
     void them_giuong_so_nho_hon_1_tra_422() {
-        when(roomDao.findById(1L)).thenReturn(Optional.of(room(1L, 1L)));
+        when(roomDao.findByIdForUpdate(1L)).thenReturn(Optional.of(room(1L, 1L)));
 
         assertApi(() -> service.createBed(1L, new AdminBedCreateRequest(0, null)),
                 HttpStatus.UNPROCESSABLE_ENTITY, "BED_CODE_INVALID");
@@ -658,7 +658,7 @@ class AdminCatalogServiceImplBranchTest {
 
     @Test
     void them_giuong_trung_ma_tra_409() {
-        when(roomDao.findById(1L)).thenReturn(Optional.of(room(1L, 1L)));
+        when(roomDao.findByIdForUpdate(1L)).thenReturn(Optional.of(room(1L, 1L)));
         when(bedDao.findByCode("103.2")).thenReturn(Optional.of(bed(12L, 1L, 2, true, false)));
 
         assertApi(() -> service.createBed(1L, new AdminBedCreateRequest(2, null)),
@@ -669,9 +669,9 @@ class AdminCatalogServiceImplBranchTest {
     void them_giuong_moi_tinh_lai_co_day_buong() {
         Room room = room(1L, 1L);
         room.setIsFull(Boolean.TRUE);
-        when(roomDao.findById(1L)).thenReturn(Optional.of(room));
+        when(roomDao.findByIdForUpdate(1L)).thenReturn(Optional.of(room));
         when(bedDao.findByCode("103.3")).thenReturn(Optional.empty());
-        when(bedDao.findAllByRoomId(1L)).thenReturn(List.of(
+        when(bedDao.findByRoomIdForUpdate(1L)).thenReturn(List.of(
                 bed(11L, 1L, 1, true, true), bed(12L, 1L, 2, false, false), bed(13L, 1L, 3, true, false)));
 
         AdminBedOverviewResponse r = service.createBed(1L, new AdminBedCreateRequest(3, null));
@@ -686,9 +686,9 @@ class AdminCatalogServiceImplBranchTest {
     @Test
     void them_giuong_ngung_dung_giu_active_false() {
         Room room = room(1L, 1L);
-        when(roomDao.findById(1L)).thenReturn(Optional.of(room));
+        when(roomDao.findByIdForUpdate(1L)).thenReturn(Optional.of(room));
         when(bedDao.findByCode("103.4")).thenReturn(Optional.empty());
-        when(bedDao.findAllByRoomId(1L)).thenReturn(List.of(bed(11L, 1L, 1, true, true)));
+        when(bedDao.findByRoomIdForUpdate(1L)).thenReturn(List.of(bed(11L, 1L, 1, true, true)));
 
         AdminBedOverviewResponse r = service.createBed(1L, new AdminBedCreateRequest(4, Boolean.FALSE));
 
@@ -698,7 +698,7 @@ class AdminCatalogServiceImplBranchTest {
 
     @Test
     void sua_giuong_khong_ton_tai_tra_404() {
-        when(bedDao.findById(1L)).thenReturn(Optional.empty());
+        when(bedDao.findRoomIdByBedId(1L)).thenReturn(Optional.empty());
 
         assertApi(() -> service.updateBed(1L, new AdminBedUpdateRequest(Boolean.TRUE)),
                 HttpStatus.NOT_FOUND, "BED_NOT_FOUND");
@@ -706,8 +706,9 @@ class AdminCatalogServiceImplBranchTest {
 
     @Test
     void sua_giuong_buong_khong_ton_tai_tra_404() {
-        when(bedDao.findById(11L)).thenReturn(Optional.of(bed(11L, 1L, 1, false, false)));
-        when(roomDao.findById(1L)).thenReturn(Optional.empty());
+        when(bedDao.findRoomIdByBedId(11L)).thenReturn(Optional.of(1L));
+        when(bedDao.findByIdForUpdate(11L)).thenReturn(Optional.of(bed(11L, 1L, 1, false, false)));
+        when(roomDao.findByIdForUpdate(1L)).thenReturn(Optional.empty());
 
         assertApi(() -> service.updateBed(11L, new AdminBedUpdateRequest(Boolean.TRUE)),
                 HttpStatus.NOT_FOUND, "ROOM_NOT_FOUND");
@@ -716,9 +717,10 @@ class AdminCatalogServiceImplBranchTest {
     @Test
     void kich_hoat_giuong_dang_co_benh_nhan_tra_kem_thong_tin_nguoi_nam() {
         Bed occupied = bed(11L, 1L, 1, true, true);
-        when(bedDao.findById(11L)).thenReturn(Optional.of(occupied));
-        when(roomDao.findById(1L)).thenReturn(Optional.of(room(1L, 1L)));
-        when(bedDao.findAllByRoomId(1L)).thenReturn(List.of(occupied));
+        when(bedDao.findRoomIdByBedId(11L)).thenReturn(Optional.of(1L));
+        when(bedDao.findByIdForUpdate(11L)).thenReturn(Optional.of(occupied));
+        when(roomDao.findByIdForUpdate(1L)).thenReturn(Optional.of(room(1L, 1L)));
+        when(bedDao.findByRoomIdForUpdate(1L)).thenReturn(List.of(occupied));
         BedAssignment a = new BedAssignment();
         a.setId(100L);
         a.setBedId(11L);
@@ -739,9 +741,10 @@ class AdminCatalogServiceImplBranchTest {
     @Test
     void ngung_giuong_trong_khong_co_nguoi_nam() {
         Bed free = bed(12L, 1L, 2, true, false);
-        when(bedDao.findById(12L)).thenReturn(Optional.of(free));
-        when(roomDao.findById(1L)).thenReturn(Optional.of(room(1L, 1L)));
-        when(bedDao.findAllByRoomId(1L)).thenReturn(List.of(free));
+        when(bedDao.findRoomIdByBedId(12L)).thenReturn(Optional.of(1L));
+        when(bedDao.findByIdForUpdate(12L)).thenReturn(Optional.of(free));
+        when(roomDao.findByIdForUpdate(1L)).thenReturn(Optional.of(room(1L, 1L)));
+        when(bedDao.findByRoomIdForUpdate(1L)).thenReturn(List.of(free));
 
         AdminBedOverviewResponse r = service.updateBed(12L, new AdminBedUpdateRequest(Boolean.FALSE));
 

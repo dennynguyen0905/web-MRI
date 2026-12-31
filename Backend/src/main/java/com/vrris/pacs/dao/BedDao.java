@@ -31,7 +31,4 @@ public interface BedDao extends BaseDao<Bed, Long> {
 
     /** Toàn bộ giường toàn viện (gồm cả bảo trì), sắp theo roomId rồi số giường. */
     List<Bed> findAllOrdered();
-
-    /** Toàn bộ giường của một buồng (gồm cả bảo trì), sắp theo số giường. */
-    List<Bed> findAllByRoomId(Long roomId);
 }

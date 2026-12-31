@@ -64,6 +64,7 @@ public class PatientController {
     @GetMapping(path = "/export", produces = "text/csv;charset=UTF-8")
     @Operation(summary = "Xuất danh sách bệnh nhân ra CSV")
     @ApiResponse(responseCode = "200", description = "File CSV, UTF-8 kèm BOM")
+    @ApiResponse(responseCode = "422", description = "Bộ lọc khớp quá nhiều dòng so với giới hạn xuất")
     @PreAuthorize(READ_ROLES)
     public ResponseEntity<Resource> exportPatients(
             @RequestParam(required = false) String q,

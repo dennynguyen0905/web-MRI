@@ -244,7 +244,7 @@ Dùng lại nghiệp vụ đã có (3 endpoint reference-data), đổi sang cấ
 - Vì sao AOP, không gọi tay trong `service.impl`: tránh quên gọi ở một trong nhiều chỗ đọc/sửa dữ liệu bệnh nhân (README nguyên tắc bất biến "mọi hành vi đọc/sửa/duyệt dữ liệu bệnh nhân đều phải ghi audit log") — annotation là cách duy nhất để ArchUnit (hoặc review) kiểm được "đã đánh dấu audit chưa" bằng cách grep `@Audited`, thay vì phải đọc từng dòng code.
 - `audit/` chỉ phụ thuộc `dao` (interface), `model`, `enums` và Spring AOP; không phụ thuộc `rest`/`hibernateDao` — giữ đúng hướng phụ thuộc một chiều ở mục 4.
 - **[OK] Ghi đồng bộ** (trong cùng thread/transaction với hành vi chính, trước khi request trả về) — xác nhận 2026-11-05, không chuyển bất đồng bộ trong 8 tuần (khối lượng nhỏ, không cần hàng đợi).
-- **Còn thiếu (review 2026-12-25):** `AdminCatalogServiceImpl` chưa gắn `@Audited`, trong khi `GET /admin/rooms` trả thông tin bệnh nhân đang nằm (`09-bao-mat-toan-ven-du-lieu.md` S-17). Các service nghiệp vụ khác đã gắn đủ.
+- **Còn thiếu:** trong `AdminCatalogServiceImpl` mới có `GET /admin/rooms` ghi audit (sửa 2026-12-31); các thao tác thêm/sửa danh mục vẫn chưa ghi (`09-bao-mat-toan-ven-du-lieu.md` S-17). Các service nghiệp vụ khác đã gắn đủ.
 
 ---
 
